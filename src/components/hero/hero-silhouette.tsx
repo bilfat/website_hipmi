@@ -1,28 +1,35 @@
 "use client";
 
 import React from "react";
+import Image from "next/image";
 import { motion } from "framer-motion";
+import { LeadershipProfile } from "./hero-config";
 
 interface HeroSilhouetteProps {
+  leaders: [LeadershipProfile, LeadershipProfile];
   className?: string;
   isReducedMotion?: boolean;
 }
 
 export const HeroSilhouette: React.FC<HeroSilhouetteProps> = ({
+  leaders,
   className = "",
   isReducedMotion = false,
 }) => {
-  // Cubic bezier easing per Section 9: cubic-bezier(0.22, 0.8, 0.3, 1)
+  const [ketum, ketua] = leaders;
   const editorialEase = [0.22, 0.8, 0.3, 1] as const;
+
+  const ketumPhoto = ketum.photo || "/assets/eca.png";
+  const ketuaPhoto = ketua.photo || "/assets/riksa.png";
 
   return (
     <div
       className={`relative flex items-end justify-center pointer-events-none select-none ${className}`}
-      aria-label="Siluet Dua Pimpinan Kabinet ARTHAKARSA"
+      aria-label="Foto Pimpinan Kabinet ARTHAKARSA"
     >
-      {/* Dual Figure Container: Anchored right to the bottom bar, comfortably enlarged */}
+      {/* Dual Leader Portrait Container: Balanced waist-up editorial duo anchored flush to bottom bar */}
       <motion.div
-        className="relative flex items-end justify-center -space-x-10 xs:-space-x-14 sm:-space-x-24 md:-space-x-32 lg:-space-x-36 xl:-space-x-40 w-full max-w-[950px]"
+        className="relative flex items-end justify-center -space-x-10 xs:-space-x-12 sm:-space-x-16 md:-space-x-20 lg:-space-x-24 xl:-space-x-28 w-full max-w-[920px]"
         initial={isReducedMotion ? undefined : { x: 70, opacity: 0 }}
         animate={{ x: 0, opacity: 1 }}
         transition={{
@@ -31,60 +38,40 @@ export const HeroSilhouette: React.FC<HeroSilhouetteProps> = ({
           ease: editorialEase,
         }}
       >
-        {/* Figure 1 (Left - Ketua Umum)
-            Primary Burgundy #5A1722 with Dark Wine #3D0F16 gradient fill via CSS masking */}
-        <div className="relative z-20 w-[200px] xs:w-[240px] sm:w-[320px] md:w-[370px] lg:w-[410px] xl:w-[460px] 2xl:w-[500px] aspect-square flex-shrink-0">
-          <div
-            className="w-full h-full transition-transform duration-500"
-            style={{
-              filter: "drop-shadow(0 16px 28px rgba(61, 15, 22, 0.32))",
-            }}
-          >
-            <div
-              className="w-full h-full"
-              style={{
-                maskImage: "url(/assets/siluet.png)",
-                WebkitMaskImage: "url(/assets/siluet.png)",
-                maskSize: "contain",
-                WebkitMaskSize: "contain",
-                maskPosition: "bottom center",
-                WebkitMaskPosition: "bottom center",
-                maskRepeat: "no-repeat",
-                WebkitMaskRepeat: "no-repeat",
-                background: "linear-gradient(180deg, #6B1B28 0%, #5A1722 45%, #3D0F16 100%)",
-              }}
-              role="img"
-              aria-label="Siluet Ketua Umum Kabinet ARTHAKARSA"
-            />
-          </div>
+        {/* Figure 1 (Left - Ketua Umum: Reysa Tridesta Caesyar)
+            Full-body source (941x1672) framed waist-up via object-cover object-top + gentle scale so eye-level & shoulder proportions match Figure 2 */}
+        <div
+          className="relative z-20 w-[190px] xs:w-[220px] sm:w-[295px] md:w-[340px] lg:w-[375px] xl:w-[420px] 2xl:w-[455px] aspect-square flex-shrink-0 overflow-hidden"
+          style={{
+            filter: "drop-shadow(0 16px 26px rgba(61, 15, 22, 0.24))",
+          }}
+        >
+          <Image
+            src={ketumPhoto}
+            alt={`${ketum.name} - ${ketum.role}`}
+            fill
+            priority
+            sizes="(max-width: 640px) 220px, (max-width: 1024px) 340px, 455px"
+            className="object-cover object-top scale-[1.12] origin-top"
+          />
         </div>
 
-        {/* Figure 2 (Right - Wakil Ketua Umum)
-            Subtle horizontal mirror & scale offset for natural depth, Dark Wine #3D0F16 dominance */}
-        <div className="relative z-10 w-[190px] xs:w-[225px] sm:w-[300px] md:w-[350px] lg:w-[390px] xl:w-[440px] 2xl:w-[480px] aspect-square flex-shrink-0 scale-x-[-1]">
-          <div
-            className="w-full h-full transition-transform duration-500"
-            style={{
-              filter: "drop-shadow(0 14px 24px rgba(61, 15, 22, 0.28))",
-            }}
-          >
-            <div
-              className="w-full h-full"
-              style={{
-                maskImage: "url(/assets/siluet.png)",
-                WebkitMaskImage: "url(/assets/siluet.png)",
-                maskSize: "contain",
-                WebkitMaskSize: "contain",
-                maskPosition: "bottom center",
-                WebkitMaskPosition: "bottom center",
-                maskRepeat: "no-repeat",
-                WebkitMaskRepeat: "no-repeat",
-                background: "linear-gradient(180deg, #52151E 0%, #3D0F16 55%, #24080D 100%)",
-              }}
-              role="img"
-              aria-label="Siluet Wakil Ketua Umum Kabinet ARTHAKARSA"
-            />
-          </div>
+        {/* Figure 2 (Right - Ketua: Muhammad Riksa Biantara)
+            Square waist-up source (1254x1254) aligned cleanly at bottom edge beside Ketua Umum */}
+        <div
+          className="relative z-10 w-[180px] xs:w-[208px] sm:w-[280px] md:w-[322px] lg:w-[355px] xl:w-[395px] 2xl:w-[430px] aspect-square flex-shrink-0 overflow-hidden"
+          style={{
+            filter: "drop-shadow(0 14px 22px rgba(61, 15, 22, 0.20))",
+          }}
+        >
+          <Image
+            src={ketuaPhoto}
+            alt={`${ketua.name} - ${ketua.role}`}
+            fill
+            priority
+            sizes="(max-width: 640px) 210px, (max-width: 1024px) 325px, 430px"
+            className="object-contain object-bottom"
+          />
         </div>
       </motion.div>
     </div>

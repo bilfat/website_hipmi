@@ -130,9 +130,12 @@ export const HeroSection: React.FC = () => {
               />
             </div>
 
-            {/* Center Column: Dual Silhouette & Minimalist Identity Cards (Anchored to Bottom Bar) */}
+            {/* Center Column: Dual Leader Portraits & Minimalist Identity Cards (Anchored to Bottom Bar) */}
             <div className="lg:col-span-6 order-1 lg:order-2 flex flex-col items-center justify-end relative self-end">
-              <HeroSilhouette isReducedMotion={isReducedMotion} />
+              <HeroSilhouette
+                leaders={slide.leaders}
+                isReducedMotion={isReducedMotion}
+              />
               <HeroIdentityCards
                 leaders={slide.leaders}
                 isReducedMotion={isReducedMotion}

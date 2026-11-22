@@ -2,23 +2,33 @@
 
 import { use, useState } from "react";
 import Link from "next/link";
-import { useMockStore, mutateStore, addActivityHistory, addAuditEvent } from "@/lib/mock/store";
+import { useMockStore, mutateStore, addAuditEvent, addActivityHistory } from "@/lib/mock/store";
+import { formatRoleLabel } from "@/lib/personal/labels";
+import { EditorialModal } from "@/components/ui/editorial-modal";
+import { User, AccountStatus, CadreStatus } from "@/types/domain";
 import {
-  Users,
-  ArrowLeft,
   Search,
-  Filter,
-  ShieldCheck,
+  Plus,
+  Edit3,
+  Trash2,
+  UserCheck,
   CheckCircle2,
-  XCircle,
-  Award,
   ChevronRight,
-  ExternalLink,
-  ShieldAlert
+  FolderKanban,
+  CalendarCheck,
+  Store,
+  Award,
 } from "lucide-react";
-import { CadreStatus, AccountStatus } from "@/types/domain";
 
-export default function UserManagementPage({
+const CADRE_STATUS_MAP: Record<string, { label: string; tone: string }> = {
+  verified: { label: "Kader Terverifikasi", tone: "bg-emerald-50 text-emerald-800 border-emerald-200" },
+  pending_verification: { label: "Menunggu Verifikasi", tone: "bg-amber-50 text-amber-800 border-amber-200" },
+  candidate: { label: "Calon Anggota", tone: "bg-sky-50 text-sky-800 border-sky-200" },
+  not_verified: { label: "Mahasiswa Biasa", tone: "bg-neutral-100 text-neutral-700 border-neutral-200" },
+  rejected: { label: "Ditolak", tone: "bg-rose-50 text-rose-700 border-rose-200" },
+};
+
+export default function AdminUsersAndCadresPage({
   params,
 }: {
   params: Promise<{ cabinetId: string }>;
@@ -26,250 +36,448 @@ export default function UserManagementPage({
   const { cabinetId } = use(params);
   const { store, currentUser } = useMockStore();
 
-  const cab = store.cabinets.find((c) => c.id === cabinetId) || store.cabinets[0];
-
-  const [search, setSearch] = useState("");
-  const [roleFilter, setRoleFilter] = useState("all");
+  const [searchTerm, setSearchTerm] = useState("");
   const [cadreFilter, setCadreFilter] = useState("all");
-
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<User | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
+  // Form states (Add / Edit / Verify / Correct NIM)
+  const [name, setName] = useState("");
+  const [nim, setNim] = useState("");
+  const [email, setEmail] = useState("");
+  const [studyProgram, setStudyProgram] = useState("S1 Informatika");
+  const [batchYear, setBatchYear] = useState("2024");
+  const [accountStatus, setAccountStatus] = useState<AccountStatus>("active");
+  const [cadreStatus, setCadreStatus] = useState<CadreStatus>("verified");
+  const [memberId, setMemberId] = useState("");
+
   const filteredUsers = store.users.filter((u) => {
-    const matchesSearch =
-      u.name.toLowerCase().includes(search.toLowerCase()) ||
-      u.email.toLowerCase().includes(search.toLowerCase()) ||
-      (u.nim && u.nim.includes(search)) ||
-      u.demo_id.toLowerCase().includes(search.toLowerCase());
-
-    const matchesRole = roleFilter === "all" || u.base_role === roleFilter;
-    const matchesCadre = cadreFilter === "all" || u.cadre_status === cadreFilter;
-
-    return matchesSearch && matchesRole && matchesCadre;
+    if (cadreFilter !== "all" && u.cadre_status !== cadreFilter) return false;
+    if (searchTerm.trim()) {
+      const q = searchTerm.trim().toLowerCase();
+      if (
+        !u.name.toLowerCase().includes(q) &&
+        !(u.nim || "").toLowerCase().includes(q) &&
+        !u.email.toLowerCase().includes(q) &&
+        !(u.member_id || "").toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+    }
+    return true;
   });
 
-  const handleToggleCadreStatus = (userId: string) => {
+  const getTrackRecord = (u: User) => {
+    const prokerCount = store.roster.filter(
+      (r) => r.user_id === u.id || (u.nim && r.nim === u.nim)
+    ).length;
+    const eventCount = store.tickets.filter(
+      (t) => (u.nim && t.participant_nim === u.nim) || t.participant_email === u.email
+    ).length;
+    const businessCount = store.businesses.filter((b) => b.owner_user_id === u.id).length;
+    const achievementCount = store.achievements.filter(
+      (a) =>
+        a.linked_cadre_ids.includes(u.id) ||
+        a.cadre_names.some((cn) => cn.toLowerCase().includes(u.name.toLowerCase()))
+    ).length;
+    return { prokerCount, eventCount, businessCount, achievementCount };
+  };
+
+  const openCreateModal = () => {
+    setEditingUser(null);
+    setName("");
+    setNim("");
+    setEmail("");
+    setStudyProgram("S1 Informatika");
+    setBatchYear("2024");
+    setAccountStatus("active");
+    setCadreStatus("verified");
+    setMemberId("");
+    setModalOpen(true);
+  };
+
+  const openEditModal = (u: User) => {
+    setEditingUser(u);
+    setName(u.name);
+    setNim(u.nim || "");
+    setEmail(u.email);
+    setStudyProgram(u.study_program || "S1 Informatika");
+    setBatchYear(u.batch_year || "2024");
+    setAccountStatus(u.account_status);
+    setCadreStatus(u.cadre_status);
+    setMemberId(u.member_id || "");
+    setModalOpen(true);
+  };
+
+  const handleQuickPromoteToCadre = (u: User) => {
+    const generatedKta =
+      u.member_id ||
+      `HIPMI-PT-${u.batch_year || "2024"}-${Math.floor(1000 + Math.random() * 9000)}`;
     mutateStore((draft) => {
-      const u = draft.users.find((item) => item.id === userId);
-      if (u) {
-        const next: CadreStatus = u.cadre_status === "verified" ? "candidate" : "verified";
-        u.cadre_status = next;
+      const target = draft.users.find((usr) => usr.id === u.id);
+      if (target) {
+        target.cadre_status = "verified";
+        target.member_id = generatedKta;
+        if (target.base_role === "mahasiswa") {
+          target.base_role = "kader";
+        }
+      }
+      addAuditEvent(
+        currentUser.id,
+        currentUser.name,
+        "VERIFY_MAHASISWA_TO_CADRE",
+        "User",
+        u.id,
+        u.cadre_status,
+        `verified (${generatedKta})`
+      );
+      addActivityHistory(
+        currentUser.name,
+        "memverifikasi akun menjadi Kader Terverifikasi",
+        `${u.name} (${generatedKta})`,
+        "Admin Pengguna & Kader"
+      );
+    });
+    setFeedback(
+      `${u.name} resmi berubah menjadi Kader Terverifikasi dengan e-KTA ${generatedKta}.`
+    );
+  };
 
-        addActivityHistory(
-          currentUser.name,
-          next === "verified" ? "memverifikasi keanggotaan kader" : "mengubah status kader ke calon",
-          `${u.name} (${u.demo_id})`,
-          "Database Kader"
-        );
+  const handleSaveUser = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim() || !nim.trim()) return;
 
+    const resolvedKta =
+      cadreStatus === "verified" && !memberId.trim()
+        ? `HIPMI-PT-${batchYear || "2024"}-${Math.floor(1000 + Math.random() * 9000)}`
+        : memberId.trim() || undefined;
+
+    mutateStore((draft) => {
+      if (editingUser) {
+        const target = draft.users.find((u) => u.id === editingUser.id);
+        if (target) {
+          target.name = name.trim();
+          target.full_name = name.trim();
+          target.nim = nim.trim();
+          target.email = email.trim() || target.email;
+          target.study_program = studyProgram.trim();
+          target.batch_year = batchYear.trim();
+          target.account_status = accountStatus;
+          target.cadre_status = cadreStatus;
+          target.member_id = resolvedKta;
+          if (cadreStatus === "verified" && target.base_role === "mahasiswa") {
+            target.base_role = "kader";
+          }
+        }
         addAuditEvent(
           currentUser.id,
           currentUser.name,
-          "UPDATE_CADRE_STATUS",
+          "ADMIN_UPDATE_USER_CADRE",
           "User",
-          u.id,
-          u.cadre_status,
-          next
+          editingUser.id,
+          editingUser.nim || "-",
+          `${name.trim()} (NIM: ${nim.trim()}, ${cadreStatus})`
         );
+      } else {
+        const newId = `usr-adm-${Date.now()}`;
+        draft.users.unshift({
+          id: newId,
+          demo_id: `KDR-${Math.floor(100 + Math.random() * 900)}`,
+          name: name.trim(),
+          full_name: name.trim(),
+          nim: nim.trim(),
+          email: email.trim() || `${nim.trim()}@student.telkomuniversity.ac.id`,
+          phone: "081200000000",
+          faculty_id: "fac-fif",
+          study_program_id: "sp-if",
+          study_program: studyProgram.trim(),
+          batch_year: batchYear.trim(),
+          account_status: accountStatus,
+          cadre_status: cadreStatus,
+          member_id: resolvedKta,
+          base_role: cadreStatus === "verified" ? "kader" : "mahasiswa",
+          additional_permissions: [],
+          created_at: new Date().toISOString(),
+        });
+        addAuditEvent(currentUser.id, currentUser.name, "ADMIN_CREATE_CADRE", "User", newId, undefined, name.trim());
       }
     });
 
-    setFeedback("Status kader berhasil diperbarui!");
+    setModalOpen(false);
+    setFeedback(
+      editingUser
+        ? `Data akun & kader "${name.trim()}" berhasil diperbarui.`
+        : `Kader baru "${name.trim()}" berhasil ditambahkan ke database global.`
+    );
   };
 
-  const handleToggleAccountSuspension = (userId: string) => {
+  const handleConfirmDelete = () => {
+    if (!deleteTarget) return;
+    const removedName = deleteTarget.name;
     mutateStore((draft) => {
-      const u = draft.users.find((item) => item.id === userId);
-      if (u) {
-        const next: AccountStatus = u.account_status === "active" ? "suspended" : "active";
-        u.account_status = next;
-
-        addActivityHistory(
-          currentUser.name,
-          next === "suspended" ? "menonaktifkan (suspend) akun pengguna" : "mengaktifkan kembali akun",
-          `${u.name} (${u.demo_id})`,
-          "Manajemen Pengguna"
-        );
-      }
+      draft.users = draft.users.filter((u) => u.id !== deleteTarget.id);
+      addAuditEvent(currentUser.id, currentUser.name, "ADMIN_DELETE_USER", "User", deleteTarget.id, removedName, "DELETED");
     });
-
-    setFeedback("Status akun pengguna berhasil diperbarui!");
+    setDeleteTarget(null);
+    setFeedback(`Akun "${removedName}" berhasil dihapus.`);
   };
 
   return (
-    <div className="max-w-6xl mx-auto space-y-8 pb-16">
-      {/* Navigation Breadcrumb */}
-      <Link
-        href={`/admin/cabinets/${cab.id}`}
-        className="inline-flex items-center gap-1.5 text-xs text-neutral-dark hover:text-brand-burgundy transition-colors"
-      >
-        <ArrowLeft className="w-3.5 h-3.5" />
-        <span>Kembali ke Dasbor Kabinet</span>
-      </Link>
-
-      {/* Header Section */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-6 pb-14">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-brand-burgundy/10 text-brand-burgundy">
-              Screen ID: ADM-08
-            </span>
-            <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-wine-950/5 text-neutral-light">
-              Database Kader & Pengguna
-            </span>
-          </div>
-          <h1 className="font-serif text-3xl font-bold text-wine-950">
-            Manajemen Akun Pengguna ({store.users.length} Akun)
+          <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#AF7D66] font-bold">
+            Sumber Data Tunggal (Global Lintas Kabinet)
+          </span>
+          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
+            Pengguna, Database Kader &amp; Rekam Jejak
           </h1>
-          <p className="text-xs text-neutral-dark">
-            Pangkalan data 28 akun demo, pengelolaan status verifikasi kader, dan hak akses kelembagaan.
+          <p className="text-xs text-neutral-dark max-w-2xl">
+            Kelola seluruh akun, ubah mahasiswa biasa menjadi Kader Terverifikasi beserta e-KTA, koreksi NIM, dan pantau rekam jejak proker, kegiatan, bisnis, serta prestasi kader.
           </p>
         </div>
+
+        <button
+          type="button"
+          onClick={openCreateModal}
+          className="px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm inline-flex items-center gap-1.5 self-start sm:self-auto"
+        >
+          <Plus className="w-4 h-4" />
+          <span>Tambah Data Kader</span>
+        </button>
       </div>
 
       {feedback && (
-        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-          <span>{feedback}</span>
+        <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{feedback}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            className="text-[11px] font-semibold text-emerald-700 hover:underline"
+          >
+            Tutup
+          </button>
         </div>
       )}
 
-      {/* Filter and Search Bar */}
-      <div className="p-5 rounded-3xl bg-surface-card border border-wine-950/10 shadow-sm flex flex-col md:flex-row gap-4 items-center justify-between">
-        <div className="relative w-full md:w-80">
+      {/* Filter Bar */}
+      <div className="p-4 rounded-2xl bg-white border border-[#E9E1DC] shadow-xs flex flex-col sm:flex-row gap-3">
+        <div className="relative flex-1">
+          <Search className="w-3.5 h-3.5 text-neutral-light absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari nama, NIM, email, demo ID..."
-            className="w-full pl-9 pr-4 py-2 rounded-xl bg-white border border-wine-950/15 focus:outline-none focus:ring-2 focus:ring-brand-burgundy/30 text-xs text-wine-950"
+            placeholder="Cari nama, NIM Telkom, email, atau nomor e-KTA..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] text-xs text-wine-950"
           />
-          <Search className="w-4 h-4 text-neutral-light absolute left-3 top-1/2 -translate-y-1/2" />
         </div>
-
-        <div className="flex flex-wrap items-center gap-3 w-full md:w-auto text-xs">
-          <div className="flex items-center gap-1.5">
-            <span className="text-neutral-light">Role:</span>
-            <select
-              value={roleFilter}
-              onChange={(e) => setRoleFilter(e.target.value)}
-              className="px-3 py-1.5 rounded-xl bg-white border border-wine-950/15 focus:outline-none text-wine-950"
-            >
-              <option value="all">Semua Role</option>
-              <option value="system_admin">System Admin</option>
-              <option value="ketum">Ketum</option>
-              <option value="sekum">Sekum</option>
-              <option value="bendum">Bendum</option>
-              <option value="kakom">Kakom</option>
-              <option value="staff">Staff</option>
-              <option value="member">Member</option>
-            </select>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <span className="text-neutral-light">Kader:</span>
-            <select
-              value={cadreFilter}
-              onChange={(e) => setCadreFilter(e.target.value)}
-              className="px-3 py-1.5 rounded-xl bg-white border border-wine-950/15 focus:outline-none text-wine-950"
-            >
-              <option value="all">Semua Status</option>
-              <option value="verified">Verified</option>
-              <option value="candidate">Candidate</option>
-              <option value="not_verified">Not Verified</option>
-            </select>
-          </div>
-        </div>
+        <select
+          value={cadreFilter}
+          onChange={(e) => setCadreFilter(e.target.value)}
+          className="px-3.5 py-2 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] text-xs text-wine-950"
+        >
+          <option value="all">Semua Akun ({store.users.length})</option>
+          <option value="verified">Kader Terverifikasi</option>
+          <option value="pending_verification">Menunggu Verifikasi</option>
+          <option value="candidate">Calon Anggota</option>
+          <option value="not_verified">Mahasiswa Biasa</option>
+        </select>
       </div>
 
-      {/* Users Table */}
-      <div className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-lg space-y-4">
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left">
-            <thead>
-              <tr className="border-b border-wine-950/10 text-neutral-light font-mono uppercase text-[10px]">
-                <th className="py-2.5 px-3">Preset Demo</th>
-                <th className="py-2.5 px-3">Nama & NIM</th>
-                <th className="py-2.5 px-3">Email</th>
-                <th className="py-2.5 px-3">Base Role</th>
-                <th className="py-2.5 px-3">Status Kader</th>
-                <th className="py-2.5 px-3">Status Akun</th>
-                <th className="py-2.5 px-3 text-right">Aksi</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-wine-950/5">
-              {filteredUsers.map((u) => (
-                <tr key={u.id} className="hover:bg-wine-950/5">
-                  <td className="py-2.5 px-3 font-mono font-bold text-brand-burgundy">
-                    {u.demo_id}
-                  </td>
-                  <td className="py-2.5 px-3">
-                    <strong className="text-wine-950 block">{u.name}</strong>
-                    <span className="text-[10px] font-mono text-neutral-light">
-                      NIM: {u.nim || "-"}
-                    </span>
-                  </td>
-                  <td className="py-2.5 px-3 text-neutral-dark">
-                    {u.email}
-                  </td>
-                  <td className="py-2.5 px-3 font-mono text-[10px] uppercase font-semibold text-neutral-dark">
-                    {u.base_role}
-                  </td>
-                  <td className="py-2.5 px-3">
-                    <button
-                      onClick={() => handleToggleCadreStatus(u.id)}
-                      className={`text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded cursor-pointer transition-colors ${
-                        u.cadre_status === "verified"
-                          ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
-                          : u.cadre_status === "candidate"
-                          ? "bg-amber-100 text-amber-800 hover:bg-amber-200"
-                          : "bg-neutral-200 text-neutral-700 hover:bg-neutral-300"
-                      }`}
-                      title="Klik untuk toggle status kader"
-                    >
-                      {u.cadre_status}
-                    </button>
-                  </td>
-                  <td className="py-2.5 px-3">
-                    <span
-                      className={`text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded ${
-                        u.account_status === "active"
-                          ? "bg-emerald-100 text-emerald-800"
-                          : u.account_status === "verification_pending"
-                          ? "bg-amber-100 text-amber-800"
-                          : "bg-red-100 text-red-800"
-                      }`}
-                    >
-                      {u.account_status}
-                    </span>
-                  </td>
-                  <td className="py-2.5 px-3 text-right">
-                    <div className="flex items-center justify-end gap-2">
-                      <Link
-                        href={`/admin/cabinets/${cab.id}/users/${u.id}`}
-                        className="px-3 py-1 rounded-full border border-wine-950/20 text-wine-950 hover:bg-wine-950/5 text-[11px] font-semibold"
-                      >
-                        Detail (ADM-09)
-                      </Link>
+      {/* Users & Cadres List with Inline Track-Record Summary */}
+      <div className="space-y-3">
+        {filteredUsers.map((u) => {
+          const st = CADRE_STATUS_MAP[u.cadre_status] || CADRE_STATUS_MAP.not_verified;
+          const tr = getTrackRecord(u);
 
-                      <button
-                        onClick={() => handleToggleAccountSuspension(u.id)}
-                        className={`text-[10px] px-2 py-0.5 rounded font-mono font-bold uppercase ${
-                          u.account_status === "active"
-                            ? "text-red-700 hover:bg-red-50"
-                            : "text-emerald-700 hover:bg-emerald-50"
-                        }`}
-                        title="Toggle Suspend / Aktif"
-                      >
-                        {u.account_status === "active" ? "Suspend" : "Aktifkan"}
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+          return (
+            <div
+              key={u.id}
+              className="p-4 sm:p-5 rounded-3xl bg-white border border-[#E9E1DC] shadow-xs hover:border-brand-burgundy/40 transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-4 text-xs"
+            >
+              <div className="space-y-1.5 min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${st.tone}`}>
+                    {st.label}
+                  </span>
+                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-[#FCF8F6] border border-[#E9E1DC] text-wine-950">
+                    {formatRoleLabel(u.base_role)}
+                  </span>
+                  <span className="text-[10px] font-mono text-neutral-light">
+                    NIM: {u.nim || "-"}
+                  </span>
+                  {u.member_id && (
+                    <span className="text-[10px] font-mono font-bold text-brand-burgundy bg-brand-burgundy/10 px-2 py-0.5 rounded-md">
+                      {u.member_id}
+                    </span>
+                  )}
+                </div>
+
+                <strong className="font-serif text-base text-wine-950 block">{u.name}</strong>
+
+                {/* Inline Track Record Strip (Proker, Kegiatan, Bisnis, Prestasi!) */}
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-neutral-dark pt-0.5">
+                  <span className="inline-flex items-center gap-1 font-medium">
+                    <FolderKanban className="w-3.5 h-3.5 text-brand-burgundy" />
+                    <span>{tr.prokerCount} Proker</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 font-medium">
+                    <CalendarCheck className="w-3.5 h-3.5 text-[#AF7D66]" />
+                    <span>{tr.eventCount} Kegiatan</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 font-medium">
+                    <Store className="w-3.5 h-3.5 text-emerald-700" />
+                    <span>{tr.businessCount} Bisnis</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 font-medium">
+                    <Award className="w-3.5 h-3.5 text-amber-600" />
+                    <span>{tr.achievementCount} Prestasi</span>
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {u.cadre_status !== "verified" && (
+                  <button
+                    type="button"
+                    onClick={() => handleQuickPromoteToCadre(u)}
+                    className="px-3.5 py-1.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white font-semibold inline-flex items-center gap-1 shadow-xs"
+                  >
+                    <UserCheck className="w-3.5 h-3.5" />
+                    <span>Jadikan Kader + e-KTA</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => openEditModal(u)}
+                  className="px-3 py-1.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 font-semibold inline-flex items-center gap-1"
+                >
+                  <Edit3 className="w-3 h-3" />
+                  <span>Edit / NIM</span>
+                </button>
+
+                {u.id !== currentUser.id && (
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTarget(u)}
+                    className="p-1.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100"
+                    title="Hapus akun"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
+
+                <Link
+                  href={`/admin/cabinets/${cabinetId}/users/${u.id}`}
+                  className="px-3.5 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white font-semibold inline-flex items-center gap-1 shadow-xs"
+                >
+                  <span>Rekam Jejak</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+            </div>
+          );
+        })}
       </div>
+
+      {/* Modal Tambah / Edit Kader & Koreksi NIM */}
+      <EditorialModal
+        isOpen={modalOpen}
+        onClose={() => setModalOpen(false)}
+        badge="Manajemen Pengguna & Kader Global"
+        title={editingUser ? "Edit Akun, Koreksi NIM & Status Kader" : "Tambah Data Kader Baru"}
+        subtitle="Status Terverifikasi otomatis menerbitkan e-KTA dan membuka akses fitur Keanggotaan bagi akun tersebut."
+        maxWidth="md"
+        footer={
+          <>
+            <button type="button" onClick={() => setModalOpen(false)} className="px-4 py-2 rounded-full border border-[#E9E1DC] bg-white text-xs font-semibold text-wine-950">
+              Batal
+            </button>
+            <button type="submit" form="admin-user-crud-form" className="px-6 py-2 rounded-full bg-brand-burgundy text-white text-xs font-semibold shadow-sm">
+              Simpan Data
+            </button>
+          </>
+        }
+      >
+        <form id="admin-user-crud-form" onSubmit={handleSaveUser} className="space-y-3.5 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="sm:col-span-2 space-y-1">
+              <label className="font-semibold text-wine-950">Nama Lengkap *</label>
+              <input type="text" required value={name} onChange={(e) => setName(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm" />
+            </div>
+            <div className="space-y-1">
+              <label className="font-semibold text-wine-950">NIM (Koreksi khusus Admin) *</label>
+              <input type="text" required value={nim} onChange={(e) => setNim(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm font-mono" />
+            </div>
+            <div className="space-y-1">
+              <label className="font-semibold text-wine-950">Email</label>
+              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs" />
+            </div>
+            <div className="space-y-1">
+              <label className="font-semibold text-wine-950">Program Studi</label>
+              <input type="text" value={studyProgram} onChange={(e) => setStudyProgram(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs" />
+            </div>
+            <div className="space-y-1">
+              <label className="font-semibold text-wine-950">Angkatan</label>
+              <input type="text" value={batchYear} onChange={(e) => setBatchYear(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs font-mono" />
+            </div>
+            <div className="space-y-1">
+              <label className="font-semibold text-wine-950">Status Kader</label>
+              <select value={cadreStatus} onChange={(e) => setCadreStatus(e.target.value as CadreStatus)} className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs">
+                <option value="verified">Kader Terverifikasi</option>
+                <option value="pending_verification">Menunggu Verifikasi</option>
+                <option value="candidate">Calon Anggota</option>
+                <option value="not_verified">Mahasiswa Biasa</option>
+                <option value="rejected">Ditolak</option>
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label className="font-semibold text-wine-950">Status Akun</label>
+              <select value={accountStatus} onChange={(e) => setAccountStatus(e.target.value as AccountStatus)} className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs">
+                <option value="active">Aktif</option>
+                <option value="verification_pending">Menunggu Verifikasi Email</option>
+                <option value="inactive">Nonaktif</option>
+                <option value="suspended">Ditangguhkan (Suspended)</option>
+              </select>
+            </div>
+            <div className="sm:col-span-2 space-y-1">
+              <label className="font-semibold text-wine-950">Nomor e-KTA (otomatis jika dikosongkan saat Terverifikasi)</label>
+              <input type="text" value={memberId} onChange={(e) => setMemberId(e.target.value)} placeholder="HIPMI-PT-2024-XXXX" className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs font-mono" />
+            </div>
+          </div>
+        </form>
+      </EditorialModal>
+
+      {/* Modal Konfirmasi Hapus */}
+      <EditorialModal
+        isOpen={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        badge="Konfirmasi Hapus"
+        title={`Hapus Akun ${deleteTarget?.name || ""}?`}
+        maxWidth="sm"
+        footer={
+          <>
+            <button type="button" onClick={() => setDeleteTarget(null)} className="px-4 py-2 rounded-full border border-[#E9E1DC] bg-white text-xs font-semibold text-wine-950">
+              Batal
+            </button>
+            <button type="button" onClick={handleConfirmDelete} className="px-5 py-2 rounded-full bg-rose-700 text-white text-xs font-semibold">
+              Ya, Hapus
+            </button>
+          </>
+        }
+      >
+        <p className="text-xs text-neutral-dark">
+          Penghapusan akun akan dicatat secara permanen pada Log Audit Sistem.
+        </p>
+      </EditorialModal>
     </div>
   );
 }

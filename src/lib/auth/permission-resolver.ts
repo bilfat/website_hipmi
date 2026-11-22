@@ -1,5 +1,9 @@
-import { User, MockStoreData } from "@/types/domain";
+import { User, MockStoreData, SpecialServiceKey } from "@/types/domain";
 import { formatRoleLabel } from "@/lib/personal/labels";
+import {
+  getCabinetServiceAssignment,
+  SPECIAL_SERVICES_CATALOG,
+} from "@/lib/admin/service-catalog";
 
 export type OrgRoleProfile =
   | "top_management"
@@ -52,6 +56,8 @@ export interface ResolvedPermissions {
   canReadSponsors: boolean;
   canManageFeedback: boolean;
   canReviewLPJ: boolean;
+  assignedSpecialServices: SpecialServiceKey[];
+  serviceOwnerLabels: Record<SpecialServiceKey, string>;
   allowedAreas: ("personal" | "organization" | "workspace" | "admin")[];
   assignedWorkspaces: {
     type: "field" | "compartment" | "project";
@@ -149,20 +155,49 @@ export function resolveUserPermissions(user: User, store: MockStoreData): Resolv
     });
   });
 
-  // Service-specific permissions
+  // Live Admin-configured 7 Special Service Assignments (All-in-One per package!)
+  const cabinetServiceCfg = getCabinetServiceAssignment(store);
+  const serviceOwnerLabels = {} as Record<SpecialServiceKey, string>;
+  const assignedSpecialServices: SpecialServiceKey[] = [];
+
+  SPECIAL_SERVICES_CATALOG.forEach((svc) => {
+    const ownerCompId = cabinetServiceCfg.service_owners[svc.key];
+    const ownerComp = store.compartments.find((c) => c.id === ownerCompId);
+    serviceOwnerLabels[svc.key] = ownerComp ? ownerComp.name : "Belum ditetapkan";
+    if (managedCompartmentId && ownerCompId === managedCompartmentId) {
+      assignedSpecialServices.push(svc.key);
+    }
+  });
+
+  const ownsService = (key: SpecialServiceKey) => assignedSpecialServices.includes(key);
+
+  // Service-specific permissions (All-in-One bundling when compartment owns the package + legacy additional_permissions fallback)
   const canManageEvents = perms.includes("event:manage") || isTopManagement || isKakom;
   const canVerifyTicketPayment = perms.includes("payment:verify") || perms.includes("ticket:deliver");
   const canScanAttendance = perms.includes("attendance:scan") || perms.includes("attendance:manual");
-  const canReviewMedpart = perms.includes("medpart:review");
-  const canPublishMedpart = perms.includes("medpart:publish_manual");
-  const canCreateContent = perms.includes("content_creator");
-  const canPublishContent = perms.includes("publisher");
-  const canManageCadres = perms.includes("cadre:manage") || isSystemAdmin;
-  const canVerifyCadres = perms.includes("cadre:verify") || isSystemAdmin;
-  const canManagePartnerships = perms.includes("partnership:manage");
-  const canManageBusinesses = canManagePartnerships || isTopManagement;
-  const canManageFeedback = perms.includes("feedback:triage") || perms.includes("feedback:close");
-  const canReviewLPJ = perms.includes("lpj:review") || isTopManagement;
+  const canReviewMedpart = ownsService("medpart") || perms.includes("medpart:review");
+  const canPublishMedpart = ownsService("medpart") || perms.includes("medpart:publish_manual") || perms.includes("medpart:review");
+  const canCreateContent =
+    ownsService("articles") ||
+    ownsService("achievements") ||
+    perms.includes("content_creator") ||
+    perms.includes("publisher");
+  const canPublishContent =
+    ownsService("articles") ||
+    ownsService("achievements") ||
+    perms.includes("publisher") ||
+    perms.includes("content_creator");
+  const canManageCadres = ownsService("cadres") || perms.includes("cadre:manage") || isSystemAdmin;
+  const canVerifyCadres = ownsService("cadres") || perms.includes("cadre:verify") || isSystemAdmin;
+  const canManagePartnerships = ownsService("companies") || perms.includes("partnership:manage");
+  const canManageBusinesses = ownsService("businesses") || perms.includes("partnership:manage");
+  const canManageFeedback =
+    ownsService("feedback") || perms.includes("feedback:triage") || perms.includes("feedback:close");
+  const canReviewLPJ =
+    perms.includes("lpj:review") ||
+    (cabinetServiceCfg.lpj_reviewer_scope === "top_management" && isTopManagement) ||
+    (cabinetServiceCfg.lpj_reviewer_scope === "sekum" && isSekum) ||
+    (cabinetServiceCfg.lpj_reviewer_scope === "both" && (isTopManagement || isSekum));
 
   const hasSpecialServicePerm =
     canVerifyTicketPayment ||
@@ -327,6 +362,8 @@ export function resolveUserPermissions(user: User, store: MockStoreData): Resolv
     canReadSponsors,
     canManageFeedback,
     canReviewLPJ,
+    assignedSpecialServices,
+    serviceOwnerLabels,
     allowedAreas,
     assignedWorkspaces,
   };

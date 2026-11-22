@@ -159,14 +159,16 @@ export const DEFAULT_HERO_SLIDE: HeroSlideData = {
   ],
   leaders: [
     {
-      name: "Muhammad Fathur",
+      name: "Reysa Tridesta Caesyar",
       role: "KETUA UMUM",
-      bio: "FEB S1 MBTI • Kabinet ARTHAKARSA",
+      photo: "/assets/eca.png",
+      bio: "D4 SIKC • Kabinet ARTHAKARSA",
     },
     {
-      name: "Sarah Andini",
+      name: "Muhammad Riksa Biantara",
       role: "WAKIL KETUA UMUM",
-      bio: "FRI S1 Teknik Industri • Kabinet ARTHAKARSA",
+      photo: "/assets/riksa.png",
+      bio: "S1 Adbis • Kabinet ARTHAKARSA",
     },
   ],
 };

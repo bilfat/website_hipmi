@@ -1,131 +1,456 @@
 "use client";
 
-import { use } from "react";
-import Link from "next/link";
-import { useMockStore } from "@/lib/mock/store";
+import { use, useState } from "react";
+import { useMockStore, mutateStore, addAuditEvent, addActivityHistory } from "@/lib/mock/store";
+import { formatRoleLabel } from "@/lib/personal/labels";
+import { EditorialModal } from "@/components/ui/editorial-modal";
+import { CadreNimLookup } from "@/components/organization/cadre-nim-lookup";
+import { User } from "@/types/domain";
 import {
   Shield,
-  ArrowLeft,
+  ShieldCheck,
+  ShieldAlert,
+  UserPlus,
+  UserMinus,
+  CheckCircle2,
+  Info,
   Check,
   X,
   Lock,
-  Sparkles,
-  Info
 } from "lucide-react";
 
-export default function RolePermissionMatrixPage({
+const GOVERNANCE_MATRIX = [
+  {
+    capability: "Kelola Kabinet, Struktur, Master Jabatan & Penempatan",
+    admin: true,
+    topMgmt: false,
+    sekum: false,
+    bendum: false,
+    kakom: false,
+  },
+  {
+    capability: "Atur Distribusi 7 Layanan Khusus & Reviewer LPJ",
+    admin: true,
+    topMgmt: false,
+    sekum: false,
+    bendum: false,
+    kakom: false,
+  },
+  {
+    capability: "Koreksi NIM & Kelola Hak Akses Admin Sistem",
+    admin: true,
+    topMgmt: false,
+    sekum: false,
+    bendum: false,
+    kakom: false,
+  },
+  {
+    capability: "Verifikasi & Penomoran Surat Organisasi",
+    admin: false,
+    topMgmt: false,
+    sekum: true,
+    bendum: false,
+    kakom: false,
+  },
+  {
+    capability: "Persetujuan Pengajuan Dana, Pencairan & Kas",
+    admin: false,
+    topMgmt: false,
+    sekum: false,
+    bendum: true,
+    kakom: false,
+  },
+  {
+    capability: "Tunjuk Project Manager & Tutup Program Kerja",
+    admin: false,
+    topMgmt: false,
+    sekum: false,
+    bendum: false,
+    kakom: true,
+  },
+  {
+    capability: "Review & Persetujuan LPJ Organisasi (Sesuai Pengaturan)",
+    admin: false,
+    topMgmt: true,
+    sekum: true,
+    bendum: false,
+    kakom: false,
+  },
+  {
+    capability: "Pemantauan Lintas Bidang, Proker & 7 Layanan (Read-Only)",
+    admin: true,
+    topMgmt: true,
+    sekum: true,
+    bendum: true,
+    kakom: false,
+  },
+];
+
+export default function AdminAccessPermissionsPage({
   params,
 }: {
   params: Promise<{ cabinetId: string }>;
 }) {
   const { cabinetId } = use(params);
-  const { store } = useMockStore();
+  const { store, currentUser } = useMockStore();
 
   const cab = store.cabinets.find((c) => c.id === cabinetId) || store.cabinets[0];
 
-  const roles = [
-    { key: "system_admin", label: "System Admin" },
-    { key: "ketum", label: "Ketua Umum" },
-    { key: "sekum", label: "Sekretaris Umum" },
-    { key: "bendum", label: "Bendahara Umum" },
-    { key: "kakom", label: "Ketua Kompartemen" },
-    { key: "staff", label: "Staff Pelaksana" },
-    { key: "cadre", label: "Kader Resmi" },
-    { key: "member", label: "Anggota Umum" }
-  ];
+  const [grantModalOpen, setGrantModalOpen] = useState(false);
+  const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  const [revokeTarget, setRevokeTarget] = useState<User | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
 
-  const permissions = [
-    { key: "personal", label: "Personal Area & Profil", allowed: ["system_admin", "ketum", "sekum", "bendum", "kakom", "staff", "cadre", "member"] },
-    { key: "membership", label: "e-KTA & Keanggotaan Kader", allowed: ["ketum", "sekum", "bendum", "kakom", "staff", "cadre"] },
-    { key: "cadre_biz", label: "Daftar Bisnis Kader", allowed: ["ketum", "sekum", "bendum", "kakom", "staff", "cadre"] },
-    { key: "workspace", label: "Workspace Operasional", allowed: ["ketum", "sekum", "bendum", "kakom", "staff"] },
-    { key: "letters_approve", label: "Verifikasi & TTD Surat (Sekum)", allowed: ["sekum", "ketum"] },
-    { key: "finance_disburse", label: "Pencairan Kas & Approval (Bendum)", allowed: ["bendum", "ketum"] },
-    { key: "event_manage", label: "Kelola Event & Tiket", allowed: ["ketum", "sekum", "bendum", "kakom", "staff"] },
-    { key: "attendance_scan", label: "Operator Scanner Presensi", allowed: ["ketum", "sekum", "bendum", "kakom", "staff"] },
-    { key: "cms_manage", label: "Kelola Berita & Publikasi", allowed: ["ketum", "sekum", "kakom", "staff"] },
-    { key: "admin_panel", label: "Admin Panel & Cabinet Center", allowed: ["system_admin"] }
-  ];
+  const systemAdmins = store.users.filter(
+    (u) =>
+      u.base_role === "system_admin" ||
+      u.additional_permissions?.includes("system:superadmin")
+  );
+  const systemAdminIds = systemAdmins.map((u) => u.id);
+
+  const handleGrantAdmin = () => {
+    if (!selectedUser) return;
+    if (systemAdminIds.includes(selectedUser.id)) {
+      setGrantModalOpen(false);
+      return;
+    }
+
+    mutateStore((draft) => {
+      const target = draft.users.find((u) => u.id === selectedUser.id);
+      if (target) {
+        if (!target.additional_permissions) target.additional_permissions = [];
+        if (!target.additional_permissions.includes("system:superadmin")) {
+          target.additional_permissions.push("system:superadmin");
+        }
+      }
+      addAuditEvent(
+        currentUser.id,
+        currentUser.name,
+        "GRANT_SYSTEM_ADMIN",
+        "User",
+        selectedUser.id,
+        "non_admin",
+        "system:superadmin"
+      );
+      addActivityHistory(
+        currentUser.name,
+        "memberikan hak akses Admin Sistem",
+        `${selectedUser.name} (${selectedUser.nim || selectedUser.email})`,
+        "Hak Akses Admin"
+      );
+    });
+
+    setFeedback(`Hak akses Admin Sistem berhasil diberikan kepada ${selectedUser.name}.`);
+    setSelectedUser(null);
+    setGrantModalOpen(false);
+  };
+
+  const handleConfirmRevoke = () => {
+    if (!revokeTarget) return;
+    if (revokeTarget.id === currentUser.id) return;
+
+    const targetName = revokeTarget.name;
+    mutateStore((draft) => {
+      const target = draft.users.find((u) => u.id === revokeTarget.id);
+      if (target) {
+        target.additional_permissions = (target.additional_permissions || []).filter(
+          (p) => p !== "system:superadmin"
+        );
+        if (target.base_role === "system_admin") {
+          target.base_role = target.cadre_status === "verified" ? "kader" : "mahasiswa";
+        }
+      }
+      addAuditEvent(
+        currentUser.id,
+        currentUser.name,
+        "REVOKE_SYSTEM_ADMIN",
+        "User",
+        revokeTarget.id,
+        "system:superadmin",
+        "revoked"
+      );
+      addActivityHistory(
+        currentUser.name,
+        "mencabut hak akses Admin Sistem",
+        targetName,
+        "Hak Akses Admin"
+      );
+    });
+
+    setRevokeTarget(null);
+    setFeedback(`Hak akses Admin Sistem untuk ${targetName} berhasil dicabut.`);
+  };
 
   return (
-    <div className="max-w-6xl mx-auto space-y-8 pb-16">
-      {/* Navigation Breadcrumb */}
-      <Link
-        href={`/admin/cabinets/${cab.id}`}
-        className="inline-flex items-center gap-1.5 text-xs text-neutral-dark hover:text-brand-burgundy transition-colors"
-      >
-        <ArrowLeft className="w-3.5 h-3.5" />
-        <span>Kembali ke Dasbor Kabinet</span>
-      </Link>
-
-      {/* Header Section */}
-      <div className="space-y-1">
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-brand-burgundy/10 text-brand-burgundy">
-            Screen ID: ADM-10
+    <div className="space-y-6 pb-16">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="space-y-1">
+          <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#AF7D66] font-bold">
+            Keamanan &amp; Tata Kelola • {cab?.name}
           </span>
-          <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-wine-950/5 text-neutral-light">
-            Hak Akses Kelembagaan
-          </span>
+          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
+            Hak Akses Admin Sistem
+          </h1>
+          <p className="text-xs text-neutral-dark max-w-2xl">
+            Kelola akun yang memiliki izin masuk ke Panel Admin untuk mengelola kabinet, struktur, database kader, dan distribusi 7 paket layanan khusus.
+          </p>
         </div>
-        <h1 className="font-serif text-3xl font-bold text-wine-950">
-          Matriks Role & Permission
-        </h1>
-        <p className="text-xs text-neutral-dark">
-          Pemetaan otoritas Role × Permission × Scope berdasarkan regulasi organisasi HIPMI CENTRAL.
-        </p>
+
+        <button
+          type="button"
+          onClick={() => {
+            setSelectedUser(null);
+            setGrantModalOpen(true);
+          }}
+          className="px-4 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm inline-flex items-center gap-1.5 self-start sm:self-auto"
+        >
+          <UserPlus className="w-3.5 h-3.5" />
+          <span>Tambah Admin Sistem</span>
+        </button>
       </div>
 
-      {/* Notice info */}
-      <div className="p-4 rounded-2xl bg-surface-card border border-wine-950/10 flex items-start gap-3 text-xs text-neutral-dark">
-        <Info className="w-4 h-4 text-brand-burgundy shrink-0 mt-0.5" />
-        <p className="leading-relaxed">
-          <strong>Aturan Keamanan Sistem:</strong> Otoritas Sekum (surat) dan Bendum (keuangan) berlaku sentral lintas kompartemen dan tidak diberikan secara otomatis ke admin sistem (prinsip segregation of duties).
-        </p>
+      {/* Segregation of Duties Banner */}
+      <div className="p-4 rounded-2xl bg-amber-50/85 border border-amber-200/90 text-xs text-amber-950 flex items-start gap-3">
+        <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+        <div className="space-y-1 leading-relaxed">
+          <strong className="font-semibold block">
+            Prinsip Pemisahan Wewenang (Segregation of Duties)
+          </strong>
+          <p>
+            Jabatan struktural (Ketua Umum, BPH, Kabid, maupun Kakom) <strong>tidak otomatis</strong> membuka akses Panel Admin. Hanya akun yang ditunjuk secara eksplisit di daftar ini yang mendapatkan tombol <strong>Admin</strong> di Topbar. Sebaliknya, Admin Sistem tidak mengambil alih persetujuan surat Sekum, pencairan dana Bendum, atau penunjukan Project Manager oleh Kakom.
+          </p>
+        </div>
       </div>
 
-      {/* Matrix Table */}
-      <div className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-lg space-y-4">
+      {feedback && (
+        <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{feedback}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            className="text-[11px] font-semibold text-emerald-700 hover:underline"
+          >
+            Tutup
+          </button>
+        </div>
+      )}
+
+      {/* Active System Admins List */}
+      <section className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-4">
+        <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#E9E1DC]/80">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-brand-burgundy/10 text-brand-burgundy flex items-center justify-center">
+              <ShieldCheck className="w-4 h-4" />
+            </div>
+            <div>
+              <h2 className="font-serif text-lg font-bold text-wine-950">
+                Pemegang Akses Admin Sistem ({systemAdmins.length})
+              </h2>
+              <p className="text-[11px] text-neutral-dark">
+                Setiap penambahan atau pencabutan izin langsung tercatat permanen di Log Audit.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          {systemAdmins.map((admin) => {
+            const isSelf = admin.id === currentUser.id;
+            const isPrimaryBaseAdmin = admin.base_role === "system_admin";
+
+            return (
+              <div
+                key={admin.id}
+                className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-2xl bg-brand-darkWine text-[#F5D6A8] font-serif text-base font-bold flex items-center justify-center shrink-0">
+                    {admin.name.charAt(0)}
+                  </div>
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <strong className="font-serif text-base text-wine-950">
+                        {admin.name}
+                      </strong>
+                      {isSelf && (
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy border border-brand-burgundy/20">
+                          Akun Anda Saat Ini
+                        </span>
+                      )}
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+                        {isPrimaryBaseAdmin ? "Admin Sistem Utama" : "Izin Tambahan Admin"}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-neutral-dark truncate">
+                      <span className="font-mono">NIM: {admin.nim || "-"}</span> •{" "}
+                      <span>{admin.email}</span> •{" "}
+                      <span>Peran Struktural: {formatRoleLabel(admin.base_role)}</span>
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
+                  {isSelf ? (
+                    <span className="px-3.5 py-1.5 rounded-full bg-white border border-[#E9E1DC] text-neutral-light text-[11px] font-medium inline-flex items-center gap-1.5">
+                      <Lock className="w-3 h-3" />
+                      <span>Dilindungi (Tidak dapat cabut diri sendiri)</span>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setRevokeTarget(admin)}
+                      className="px-3.5 py-1.5 rounded-full bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors"
+                    >
+                      <UserMinus className="w-3.5 h-3.5" />
+                      <span>Cabut Akses Admin</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Governance Separation Matrix */}
+      <section className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-4">
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] text-wine-950 flex items-center justify-center">
+            <Shield className="w-4 h-4 text-brand-burgundy" />
+          </div>
+          <div>
+            <h2 className="font-serif text-lg font-bold text-wine-950">
+              Peta Batas Wewenang Organisasi
+            </h2>
+            <p className="text-[11px] text-neutral-dark">
+              Ringkasan otoritas baku HIPMI PT Telkom University agar tidak terjadi tumpang tindih kewenangan.
+            </p>
+          </div>
+        </div>
+
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left">
             <thead>
-              <tr className="border-b border-wine-950/10 text-neutral-light font-mono uppercase text-[10px]">
-                <th className="py-3 px-3 min-w-[200px]">Modul & Wewenang</th>
-                {roles.map((r) => (
-                  <th key={r.key} className="py-3 px-2 text-center">
-                    {r.label}
-                  </th>
-                ))}
+              <tr className="border-b border-[#E9E1DC] text-[10px] font-mono uppercase text-neutral-light">
+                <th className="py-3 px-3 min-w-[260px]">Kewenangan / Aksi</th>
+                <th className="py-3 px-2 text-center">Admin Sistem</th>
+                <th className="py-3 px-2 text-center">Top Mgmt</th>
+                <th className="py-3 px-2 text-center">Sekum</th>
+                <th className="py-3 px-2 text-center">Bendum</th>
+                <th className="py-3 px-2 text-center">Kakom</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-wine-950/5">
-              {permissions.map((perm) => (
-                <tr key={perm.key} className="hover:bg-wine-950/5">
-                  <td className="py-3 px-3 font-semibold text-wine-950">
-                    {perm.label}
+            <tbody className="divide-y divide-[#E9E1DC]/60">
+              {GOVERNANCE_MATRIX.map((row) => (
+                <tr key={row.capability} className="hover:bg-[#FCF8F6]/70">
+                  <td className="py-3 px-3 font-medium text-wine-950">
+                    {row.capability}
                   </td>
-                  {roles.map((r) => {
-                    const isAllowed = perm.allowed.includes(r.key);
-                    return (
-                      <td key={r.key} className="py-3 px-2 text-center">
-                        {isAllowed ? (
+                  {[row.admin, row.topMgmt, row.sekum, row.bendum, row.kakom].map(
+                    (allowed, idx) => (
+                      <td key={idx} className="py-3 px-2 text-center">
+                        {allowed ? (
                           <div className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
-                            <Check className="w-3.5 h-3.5 stroke-[3]" />
+                            <Check className="w-3.5 h-3.5 stroke-[2.8]" />
                           </div>
                         ) : (
                           <div className="w-5 h-5 rounded-full bg-neutral-100 text-neutral-300 flex items-center justify-center mx-auto">
-                            <X className="w-3.5 h-3.5" />
+                            <X className="w-3 h-3" />
                           </div>
                         )}
                       </td>
-                    );
-                  })}
+                    )
+                  )}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
+
+      {/* Modal Tambah Admin Sistem */}
+      <EditorialModal
+        isOpen={grantModalOpen}
+        onClose={() => setGrantModalOpen(false)}
+        badge="Otorisasi Panel Admin"
+        title="Tambah Admin Sistem"
+        subtitle="Cari pengguna berdasarkan NIM atau nama untuk memberikan hak akses penuh ke Panel Admin."
+        maxWidth="md"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setGrantModalOpen(false)}
+              className="px-4 py-2 rounded-full border border-[#E9E1DC] bg-white text-xs font-semibold text-wine-950"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={!selectedUser}
+              onClick={handleGrantAdmin}
+              className="px-5 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine disabled:opacity-40 text-white text-xs font-semibold shadow-sm"
+            >
+              Berikan Akses Admin
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div className="p-3 rounded-2xl bg-amber-50/80 border border-amber-200 text-[11px] text-amber-950 flex items-start gap-2">
+            <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+            <span>
+              Pastikan hanya pengurus inti yang bertanggung jawab atas sistem &amp; struktur data yang diberikan akses Admin Sistem.
+            </span>
+          </div>
+
+          <CadreNimLookup
+            users={store.users}
+            assignedUserIds={systemAdminIds}
+            selectedUserId={selectedUser?.id}
+            mode="select"
+            onSelect={(u) => setSelectedUser(u)}
+            onClearSelection={() => setSelectedUser(null)}
+          />
+        </div>
+      </EditorialModal>
+
+      {/* Modal Konfirmasi Cabut Akses */}
+      <EditorialModal
+        isOpen={!!revokeTarget}
+        onClose={() => setRevokeTarget(null)}
+        badge="Konfirmasi Pencabutan Akses"
+        title={`Cabut Akses Admin ${revokeTarget?.name || ""}?`}
+        subtitle="Pengguna tidak lagi dapat membuka Panel Admin, namun jabatan struktural dan riwayat kadernya tetap utuh."
+        maxWidth="sm"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setRevokeTarget(null)}
+              className="px-4 py-2 rounded-full border border-[#E9E1DC] bg-white text-xs font-semibold text-wine-950"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmRevoke}
+              className="px-5 py-2 rounded-full bg-rose-700 hover:bg-rose-800 text-white text-xs font-semibold shadow-sm"
+            >
+              Ya, Cabut Akses
+            </button>
+          </>
+        }
+      >
+        <p className="text-xs text-neutral-dark leading-relaxed">
+          Tindakan ini akan mencabut izin <strong className="font-mono text-wine-950">system:superadmin</strong> dari akun{" "}
+          <strong className="text-wine-950">{revokeTarget?.name}</strong> (NIM: {revokeTarget?.nim || "-"}) dan mencatatnya pada Log Audit Sistem.
+        </p>
+      </EditorialModal>
     </div>
   );
 }

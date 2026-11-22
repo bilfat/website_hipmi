@@ -2,24 +2,27 @@
 
 import { use, useState } from "react";
 import Link from "next/link";
-import { useMockStore, mutateStore, addActivityHistory } from "@/lib/mock/store";
+import { motion } from "framer-motion";
+import { useMockStore, mutateStore, addAuditEvent } from "@/lib/mock/store";
+import { formatRoleLabel } from "@/lib/personal/labels";
+import { CadreStatus } from "@/types/domain";
 import {
-  ArrowLeft,
-  User,
-  Shield,
+  ChevronLeft,
+  User as UserIcon,
   Award,
   Briefcase,
-  Clock,
+  FolderKanban,
+  CalendarCheck,
+  Store,
+  History,
   CheckCircle2,
-  AlertTriangle,
-  Lock,
-  Mail,
-  Phone,
-  Building,
-  GraduationCap
+  AlertCircle,
+  Save,
 } from "lucide-react";
 
-export default function UserDetailPage({
+type DetailTab = "identitas" | "keanggotaan" | "jabatan" | "proker" | "agenda" | "bisnis_prestasi" | "riwayat";
+
+export default function AdminUserTrackRecordPage({
   params,
 }: {
   params: Promise<{ cabinetId: string; userId: string }>;
@@ -27,299 +30,341 @@ export default function UserDetailPage({
   const { cabinetId, userId } = use(params);
   const { store, currentUser } = useMockStore();
 
-  const cab = store.cabinets.find((c) => c.id === cabinetId) || store.cabinets[0];
-  const targetUser = store.users.find((u) => u.id === userId) || store.users[0];
+  const user = store.users.find((u) => u.id === userId);
+  const [activeTab, setActiveTab] = useState<DetailTab>("identitas");
+  const [nim, setNim] = useState(user?.nim || "");
+  const [cadreStatus, setCadreStatus] = useState<CadreStatus>(user?.cadre_status || "not_verified");
+  const [memberId, setMemberId] = useState(user?.member_id || "");
+  const [notice, setNotice] = useState<string | null>(null);
 
-  const targetFaculty = store.faculties.find((f) => f.id === targetUser?.faculty_id);
-  const targetStudyProgram = targetFaculty?.study_programs?.find(
-    (sp: { id: string; name: string }) => sp.id === targetUser?.study_program_id
-  );
-
-  const targetRosters = store.roster.filter((r) => r.user_id === targetUser?.id);
-  const targetActivities = store.activity_history.filter(
-    (a) => a.actor_name === targetUser?.name
-  );
-
-  const [activeTab, setActiveTab] = useState<
-    "identity" | "membership" | "position" | "permission" | "history"
-  >("identity");
-
-  if (!targetUser) {
+  if (!user) {
     return (
-      <div className="max-w-xl mx-auto py-20 text-center space-y-4">
-        <AlertTriangle className="w-12 h-12 text-amber-600 mx-auto" />
-        <h1 className="font-serif text-2xl font-bold text-wine-950">
-          Pengguna Tidak Ditemukan
-        </h1>
+      <div className="p-12 text-center rounded-3xl bg-white border border-[#E9E1DC] space-y-4">
+        <AlertCircle className="w-10 h-10 text-brand-burgundy mx-auto" />
+        <h2 className="font-serif text-xl font-bold text-wine-950">Akun Tidak Ditemukan</h2>
         <Link
-          href={`/admin/cabinets/${cab.id}/users`}
-          className="inline-block px-6 py-2.5 rounded-full bg-brand-burgundy text-white text-xs font-semibold"
+          href={`/admin/cabinets/${cabinetId}/users`}
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-brand-burgundy text-white text-xs font-semibold"
         >
-          Kembali ke Manajemen Pengguna
+          <ChevronLeft className="w-4 h-4" /> Kembali ke Pengguna &amp; Kader
         </Link>
       </div>
     );
   }
 
+  const userRoster = store.roster.filter(
+    (r) => r.user_id === user.id || (user.nim && r.nim === user.nim)
+  );
+  const userTickets = store.tickets.filter(
+    (t) => (user.nim && t.participant_nim === user.nim) || t.participant_email === user.email
+  );
+  const userBusinesses = store.businesses.filter((b) => b.owner_user_id === user.id);
+  const userAchievements = store.achievements.filter(
+    (a) =>
+      a.linked_cadre_ids.includes(user.id) ||
+      a.cadre_names.some((cn) => cn.toLowerCase().includes(user.name.toLowerCase()))
+  );
+  const userActivities = store.activity_history.filter((a) =>
+    a.actor_name.toLowerCase().includes(user.name.toLowerCase())
+  );
+
+  const handleSaveCadreVerification = () => {
+    let finalKta = memberId.trim();
+    if (cadreStatus === "verified" && !finalKta) {
+      finalKta = `HIPMI-PT-${user.batch_year || "2024"}-${Math.floor(1000 + Math.random() * 9000)}`;
+      setMemberId(finalKta);
+    }
+
+    mutateStore((draft) => {
+      const target = draft.users.find((u) => u.id === user.id);
+      if (target) {
+        target.nim = nim.trim() || target.nim;
+        target.cadre_status = cadreStatus;
+        target.member_id = finalKta || undefined;
+        if (cadreStatus === "verified" && target.base_role === "mahasiswa") {
+          target.base_role = "kader";
+        }
+      }
+      addAuditEvent(
+        currentUser.id,
+        currentUser.name,
+        "ADMIN_VERIFY_CADRE_PROFILE",
+        "User",
+        user.id,
+        `${user.cadre_status} (NIM: ${user.nim || "-"})`,
+        `${cadreStatus} (NIM: ${nim.trim()}, e-KTA: ${finalKta || "-"})`
+      );
+    });
+    setNotice("NIM, status kader, dan nomor e-KTA berhasil diperbarui.");
+  };
+
+  const tabs: { id: DetailTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+    { id: "identitas", label: "Identitas", icon: UserIcon },
+    { id: "keanggotaan", label: "Keanggotaan & e-KTA", icon: Award },
+    { id: "jabatan", label: "Jabatan", icon: Briefcase },
+    { id: "proker", label: `Proker (${userRoster.length})`, icon: FolderKanban },
+    { id: "agenda", label: `Kegiatan (${userTickets.length})`, icon: CalendarCheck },
+    { id: "bisnis_prestasi", label: `Bisnis & Prestasi (${userBusinesses.length + userAchievements.length})`, icon: Store },
+    { id: "riwayat", label: "Riwayat", icon: History },
+  ];
+
   return (
-    <div className="max-w-4xl mx-auto space-y-8 pb-16">
-      {/* Navigation Breadcrumb */}
-      <Link
-        href={`/admin/cabinets/${cab.id}/users`}
-        className="inline-flex items-center gap-1.5 text-xs text-neutral-dark hover:text-brand-burgundy transition-colors"
-      >
-        <ArrowLeft className="w-3.5 h-3.5" />
-        <span>Kembali ke Database Kader & Pengguna</span>
-      </Link>
+    <div className="space-y-6 pb-14">
+      <div className="space-y-1">
+        <Link
+          href={`/admin/cabinets/${cabinetId}/users`}
+          className="text-xs font-semibold text-brand-burgundy hover:underline inline-flex items-center gap-1"
+        >
+          <ChevronLeft className="w-3.5 h-3.5" />
+          <span>Pengguna &amp; Database Kader</span>
+        </Link>
+        <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
+          Rekam Jejak: {user.name}
+        </h1>
+        <p className="text-xs text-neutral-dark">
+          NIM: <strong className="font-mono text-wine-950">{user.nim || "-"}</strong> •{" "}
+          {formatRoleLabel(user.base_role)} •{" "}
+          {user.member_id ? `e-KTA: ${user.member_id}` : "Belum memiliki e-KTA"}
+        </p>
+      </div>
 
-      {/* Header Section */}
-      <div className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-lg space-y-4">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-2xl bg-brand-darkWine text-gold-300 font-serif text-2xl font-bold flex items-center justify-center border border-gold-400/40">
-              {targetUser.name.charAt(0)}
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-brand-burgundy/10 text-brand-burgundy">
-                  {targetUser.demo_id}
-                </span>
-                <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-gold-400/20 text-wine-950">
-                  {targetUser.base_role}
-                </span>
+      {/* 4 Summary Counters */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+        <div className="p-4 rounded-2xl bg-white border border-[#E9E1DC]">
+          <span className="text-[10px] font-mono uppercase text-neutral-light block">Proker Diikuti</span>
+          <strong className="font-serif text-2xl text-brand-burgundy">{userRoster.length}</strong>
+        </div>
+        <div className="p-4 rounded-2xl bg-white border border-[#E9E1DC]">
+          <span className="text-[10px] font-mono uppercase text-neutral-light block">Kegiatan / Event</span>
+          <strong className="font-serif text-2xl text-wine-950">{userTickets.length}</strong>
+        </div>
+        <div className="p-4 rounded-2xl bg-white border border-[#E9E1DC]">
+          <span className="text-[10px] font-mono uppercase text-neutral-light block">Bisnis Kader</span>
+          <strong className="font-serif text-2xl text-emerald-700">{userBusinesses.length}</strong>
+        </div>
+        <div className="p-4 rounded-2xl bg-white border border-[#E9E1DC]">
+          <span className="text-[10px] font-mono uppercase text-neutral-light block">Prestasi</span>
+          <strong className="font-serif text-2xl text-amber-700">{userAchievements.length}</strong>
+        </div>
+      </div>
+
+      {notice && (
+        <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{notice}</span>
+          </div>
+          <button type="button" onClick={() => setNotice(null)} className="text-[11px] font-semibold text-emerald-700 hover:underline">
+            Tutup
+          </button>
+        </div>
+      )}
+
+      {/* 7 Sliding Tabs */}
+      <div className="p-1.5 rounded-2xl bg-white border border-[#E9E1DC] shadow-xs flex flex-wrap gap-1">
+        {tabs.map((tab) => {
+          const Icon = tab.icon;
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`relative px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors inline-flex items-center gap-1.5 ${
+                active ? "text-white" : "text-neutral-dark hover:text-wine-950"
+              }`}
+            >
+              {active && (
+                <motion.div
+                  layoutId="admin-user-track-tab"
+                  transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                  className="absolute inset-0 rounded-xl bg-brand-burgundy shadow-sm"
+                />
+              )}
+              <span className="relative z-10 inline-flex items-center gap-1.5">
+                <Icon className="w-3.5 h-3.5" />
+                <span>{tab.label}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Tab Content */}
+      <section className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E9E1DC] shadow-sm text-xs space-y-4">
+        {activeTab === "identitas" && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            {[
+              { label: "Nama Lengkap", value: user.name },
+              { label: "NIM", value: user.nim || "-" },
+              { label: "Email", value: user.email },
+              { label: "Program Studi", value: user.study_program || "-" },
+              { label: "Status Akun", value: user.account_status },
+              { label: "Jabatan Saat Ini", value: formatRoleLabel(user.base_role) },
+            ].map((item) => (
+              <div key={item.label} className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC]">
+                <span className="text-[10px] font-mono uppercase text-neutral-light block">{item.label}</span>
+                <strong className="text-sm text-wine-950 mt-0.5 block">{item.value}</strong>
               </div>
-              <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 mt-1">
-                {targetUser.name}
-              </h1>
-              <p className="text-xs text-neutral-dark font-mono">
-                NIM: {targetUser.nim || "-"} • Email: {targetUser.email}
-              </p>
-            </div>
+            ))}
           </div>
-        </div>
-      </div>
+        )}
 
-      {/* 5-Tab Segmented Control */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-wine-950/10 pb-3 text-xs font-semibold">
-        <button
-          onClick={() => setActiveTab("identity")}
-          className={`px-3.5 py-1.5 rounded-xl transition-all ${
-            activeTab === "identity"
-              ? "bg-brand-burgundy text-white shadow-sm"
-              : "text-neutral-dark hover:text-wine-950 bg-surface-card"
-          }`}
-        >
-          1. Identitas
-        </button>
-
-        <button
-          onClick={() => setActiveTab("membership")}
-          className={`px-3.5 py-1.5 rounded-xl transition-all ${
-            activeTab === "membership"
-              ? "bg-brand-burgundy text-white shadow-sm"
-              : "text-neutral-dark hover:text-wine-950 bg-surface-card"
-          }`}
-        >
-          2. Keanggotaan
-        </button>
-
-        <button
-          onClick={() => setActiveTab("position")}
-          className={`px-3.5 py-1.5 rounded-xl transition-all ${
-            activeTab === "position"
-              ? "bg-brand-burgundy text-white shadow-sm"
-              : "text-neutral-dark hover:text-wine-950 bg-surface-card"
-          }`}
-        >
-          3. Jabatan ({targetRosters.length})
-        </button>
-
-        <button
-          onClick={() => setActiveTab("permission")}
-          className={`px-3.5 py-1.5 rounded-xl transition-all ${
-            activeTab === "permission"
-              ? "bg-brand-burgundy text-white shadow-sm"
-              : "text-neutral-dark hover:text-wine-950 bg-surface-card"
-          }`}
-        >
-          4. Permission
-        </button>
-
-        <button
-          onClick={() => setActiveTab("history")}
-          className={`px-3.5 py-1.5 rounded-xl transition-all ${
-            activeTab === "history"
-              ? "bg-brand-burgundy text-white shadow-sm"
-              : "text-neutral-dark hover:text-wine-950 bg-surface-card"
-          }`}
-        >
-          5. Riwayat Aktivitas
-        </button>
-      </div>
-
-      {/* Tab 1: Identitas */}
-      {activeTab === "identity" && (
-        <div className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-lg space-y-4">
-          <h2 className="font-serif text-lg font-bold text-wine-950">
-            Informasi Data Diri Lengkap
-          </h2>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-            <div className="p-4 rounded-2xl bg-surface-ivory border border-wine-950/10 space-y-1">
-              <span className="text-neutral-light block">Nama Lengkap</span>
-              <strong className="text-wine-950 text-sm block">{targetUser.name}</strong>
+        {activeTab === "keanggotaan" && (
+          <div className="space-y-4 max-w-xl">
+            <div className="space-y-1">
+              <label className="font-semibold text-wine-950">NIM Mahasiswa (Koreksi khusus Admin)</label>
+              <input
+                type="text"
+                value={nim}
+                onChange={(e) => setNim(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] font-mono text-xs"
+              />
             </div>
-
-            <div className="p-4 rounded-2xl bg-surface-ivory border border-wine-950/10 space-y-1">
-              <span className="text-neutral-light block">Nomor Induk Mahasiswa</span>
-              <strong className="text-wine-950 font-mono text-sm block">
-                {targetUser.nim || "-"}
-              </strong>
+            <div className="space-y-1">
+              <label className="font-semibold text-wine-950">Status Keanggotaan Kader</label>
+              <select
+                value={cadreStatus}
+                onChange={(e) => setCadreStatus(e.target.value as CadreStatus)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] text-xs"
+              >
+                <option value="verified">Kader Terverifikasi (Aktifkan e-KTA)</option>
+                <option value="pending_verification">Menunggu Verifikasi</option>
+                <option value="candidate">Calon Anggota</option>
+                <option value="not_verified">Mahasiswa Biasa</option>
+                <option value="rejected">Ditolak</option>
+              </select>
             </div>
-
-            <div className="p-4 rounded-2xl bg-surface-ivory border border-wine-950/10 space-y-1">
-              <span className="text-neutral-light block">Alamat Email</span>
-              <strong className="text-wine-950 text-sm block">{targetUser.email}</strong>
+            <div className="space-y-1">
+              <label className="font-semibold text-wine-950">Nomor e-KTA Resmi</label>
+              <input
+                type="text"
+                value={memberId}
+                onChange={(e) => setMemberId(e.target.value)}
+                placeholder="Terbit otomatis bila dikosongkan"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] font-mono text-xs"
+              />
             </div>
-
-            <div className="p-4 rounded-2xl bg-surface-ivory border border-wine-950/10 space-y-1">
-              <span className="text-neutral-light block">Nomor Telepon</span>
-              <strong className="text-wine-950 text-sm block">
-                {targetUser.phone || "-"}
-              </strong>
-            </div>
-
-            <div className="p-4 rounded-2xl bg-surface-ivory border border-wine-950/10 space-y-1">
-              <span className="text-neutral-light block">Fakultas</span>
-              <strong className="text-wine-950 text-sm block">
-                {targetFaculty?.name || "Fakultas Informatika"}
-              </strong>
-            </div>
-
-            <div className="p-4 rounded-2xl bg-surface-ivory border border-wine-950/10 space-y-1">
-              <span className="text-neutral-light block">Program Studi</span>
-              <strong className="text-wine-950 text-sm block">
-                {targetStudyProgram?.name || "S1 Informatika"}
-              </strong>
-            </div>
+            <button
+              type="button"
+              onClick={handleSaveCadreVerification}
+              className="px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white font-semibold inline-flex items-center gap-1.5 shadow-sm"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>Simpan Verifikasi &amp; e-KTA</span>
+            </button>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Tab 2: Keanggotaan */}
-      {activeTab === "membership" && (
-        <div className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-lg space-y-4">
-          <h2 className="font-serif text-lg font-bold text-wine-950">
-            Status Keanggotaan & Kaderisasi
-          </h2>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-            <div className="p-4 rounded-2xl bg-surface-ivory border border-wine-950/10 space-y-1">
-              <span className="text-neutral-light block">Status Kader</span>
-              <strong className="text-emerald-700 font-serif text-base block uppercase">
-                {targetUser.cadre_status}
-              </strong>
+        {activeTab === "jabatan" && (
+          <div className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] flex items-center justify-between">
+            <div>
+              <strong className="font-serif text-sm text-wine-950 block">{formatRoleLabel(user.base_role)}</strong>
+              <span className="text-[11px] text-neutral-dark">Kabinet Arthakarsa (2026/2027)</span>
             </div>
-
-            <div className="p-4 rounded-2xl bg-surface-ivory border border-wine-950/10 space-y-1">
-              <span className="text-neutral-light block">Status Akun Login</span>
-              <strong className="text-wine-950 font-serif text-base block uppercase">
-                {targetUser.account_status}
-              </strong>
-            </div>
+            <span className="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-bold uppercase">
+              Aktif
+            </span>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Tab 3: Jabatan */}
-      {activeTab === "position" && (
-        <div className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-lg space-y-4">
-          <h2 className="font-serif text-lg font-bold text-wine-950">
-            Penempatan Jabatan & Tim Kerja
-          </h2>
-
-          <div className="space-y-3">
-            {targetRosters.length > 0 ? (
-              targetRosters.map((r) => {
-                const project = store.projects.find((p) => p.id === r.project_id);
+        {activeTab === "proker" && (
+          <div className="space-y-2.5">
+            {userRoster.length > 0 ? (
+              userRoster.map((r) => {
+                const proj = store.projects.find((p) => p.id === r.project_id);
                 return (
-                  <div
-                    key={r.id}
-                    className="p-4 rounded-2xl bg-surface-ivory border border-wine-950/10 flex items-center justify-between text-xs"
-                  >
+                  <div key={r.id} className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] flex items-center justify-between gap-3">
                     <div>
-                      <strong className="text-brand-burgundy font-serif text-sm block">
-                        {r.role_title}
-                      </strong>
-                      <span className="text-wine-950">{project?.name || "Program Kerja"}</span>
+                      <strong className="font-serif text-sm text-wine-950 block">{proj?.name || r.project_id}</strong>
+                      <span className="text-[11px] text-neutral-dark">{r.role_title} ({r.access_level})</span>
                     </div>
-                    <span className="font-mono text-[10px] bg-white px-2 py-0.5 rounded border border-wine-950/10">
-                      {r.access_level}
+                    <Link href={`/workspace/projects/${r.project_id}`} className="text-brand-burgundy font-semibold hover:underline">
+                      Lihat Proker →
+                    </Link>
+                  </div>
+                );
+              })
+            ) : (
+              <p className="text-neutral-dark p-6 rounded-2xl bg-[#FCF8F6] text-center">Belum tercatat mengikuti program kerja.</p>
+            )}
+          </div>
+        )}
+
+        {activeTab === "agenda" && (
+          <div className="space-y-2.5">
+            {userTickets.length > 0 ? (
+              userTickets.map((t) => {
+                const evt = store.events.find((e) => e.id === t.event_id);
+                return (
+                  <div key={t.id} className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] flex items-center justify-between gap-3">
+                    <div>
+                      <strong className="font-serif text-sm text-wine-950 block">{evt?.title || t.event_id}</strong>
+                      <span className="text-[11px] font-mono text-neutral-dark">{t.ticket_token}</span>
+                    </div>
+                    <span className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${t.is_checked_in ? "bg-emerald-50 text-emerald-800 border-emerald-200" : "bg-amber-50 text-amber-800 border-amber-200"}`}>
+                      {t.is_checked_in ? "Hadir" : "Terdaftar"}
                     </span>
                   </div>
                 );
               })
             ) : (
-              <p className="text-xs text-neutral-light">Tidak ada penugasan roster aktif.</p>
+              <p className="text-neutral-dark p-6 rounded-2xl bg-[#FCF8F6] text-center">Belum ada riwayat keikutsertaan event.</p>
             )}
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Tab 4: Permission */}
-      {activeTab === "permission" && (
-        <div className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-lg space-y-4">
-          <h2 className="font-serif text-lg font-bold text-wine-950">
-            Hak Akses & Additional Permissions
-          </h2>
-
-          <div className="flex flex-wrap gap-2 text-xs">
-            {targetUser.additional_permissions?.length > 0 ? (
-              targetUser.additional_permissions.map((perm, i) => (
-                <span
-                  key={i}
-                  className="px-3 py-1 rounded-full bg-brand-burgundy/10 text-brand-burgundy font-mono text-[11px] font-semibold"
-                >
-                  {perm}
-                </span>
-              ))
-            ) : (
-              <p className="text-neutral-light text-xs">
-                Tidak ada izin tambahan khusus. Mengikuti aturan base role: {targetUser.base_role}.
-              </p>
-            )}
+        {activeTab === "bisnis_prestasi" && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2.5">
+              <h3 className="font-serif text-sm font-bold text-wine-950">Bisnis Kader ({userBusinesses.length})</h3>
+              {userBusinesses.length > 0 ? (
+                userBusinesses.map((b) => (
+                  <div key={b.id} className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC]">
+                    <strong className="text-wine-950 block">{b.name}</strong>
+                    <span className="text-[11px] text-neutral-dark">{b.category} • {b.publication_status}</span>
+                  </div>
+                ))
+              ) : (
+                <p className="text-neutral-dark p-4 rounded-2xl bg-[#FCF8F6]">Belum ada bisnis terdaftar.</p>
+              )}
+            </div>
+            <div className="space-y-2.5">
+              <h3 className="font-serif text-sm font-bold text-wine-950">Prestasi Kader ({userAchievements.length})</h3>
+              {userAchievements.length > 0 ? (
+                userAchievements.map((a) => (
+                  <div key={a.id} className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC]">
+                    <strong className="text-wine-950 block">{a.title}</strong>
+                    <span className="text-[11px] text-neutral-dark">{a.level} • {a.year}</span>
+                  </div>
+                ))
+              ) : (
+                <p className="text-neutral-dark p-4 rounded-2xl bg-[#FCF8F6]">Belum ada prestasi tercatat.</p>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Tab 5: Riwayat */}
-      {activeTab === "history" && (
-        <div className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-lg space-y-4">
-          <h2 className="font-serif text-lg font-bold text-wine-950">
-            Log Aktivitas Pengguna
-          </h2>
-
-          <div className="space-y-2 text-xs">
-            {targetActivities.length > 0 ? (
-              targetActivities.map((act) => (
-                <div
-                  key={act.id}
-                  className="p-3 rounded-xl bg-surface-ivory border border-wine-950/10 flex items-center justify-between"
-                >
+        {activeTab === "riwayat" && (
+          <div className="space-y-2.5">
+            {userActivities.length > 0 ? (
+              userActivities.map((a) => (
+                <div key={a.id} className="p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] flex items-center justify-between gap-2">
                   <span>
-                    {act.action}: <strong className="text-wine-950">{act.target}</strong>
+                    <strong>{a.actor_name}</strong> {a.action}{" "}
+                    <span className="text-brand-burgundy font-semibold">{a.target}</span>
                   </span>
-                  <span className="text-[10px] font-mono text-neutral-light">
-                    {new Date(act.timestamp).toLocaleTimeString("id-ID")}
+                  <span className="text-[10px] font-mono text-neutral-light shrink-0">
+                    {new Date(a.timestamp).toLocaleDateString("id-ID")}
                   </span>
                 </div>
               ))
             ) : (
-              <p className="text-neutral-light text-xs">Belum ada rekaman aktivitas.</p>
+              <p className="text-neutral-dark p-6 rounded-2xl bg-[#FCF8F6] text-center">Belum ada riwayat aktivitas sistem.</p>
             )}
           </div>
-        </div>
-      )}
+        )}
+      </section>
     </div>
   );
 }

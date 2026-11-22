@@ -2,17 +2,20 @@
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Image from "next/image";
+import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { useMockStore, setCurrentUserId, mutateStore } from "@/lib/mock/store";
 import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
-import { formatRoleLabel } from "@/lib/personal/labels";
+import { buildUnifiedTopNav, buildAdminCabinetTopNav, TopNavItem } from "@/lib/navigation/unified-nav";
 import { CommandPalette } from "@/components/layout/command-palette";
 import {
-  Building,
   User,
+  Award,
+  Compass,
+  Calendar,
+  SlidersHorizontal,
   Shield,
-  FolderKanban,
   Bell,
   ChevronDown,
   ExternalLink,
@@ -23,6 +26,8 @@ import {
   ArrowRight,
   MailCheck,
   Inbox,
+  Clock,
+  ArrowLeft,
 } from "lucide-react";
 
 interface DashboardTopbarProps {
@@ -30,27 +35,54 @@ interface DashboardTopbarProps {
   onToggleMobileSidebar?: () => void;
 }
 
+interface RecentEntry {
+  label: string;
+  href: string;
+  tag: string;
+}
+
+const RECENT_STORAGE_KEY = "hipmi-central:recent-pages:v1";
+
 export function DashboardTopbar({
   currentArea,
   onToggleMobileSidebar,
 }: DashboardTopbarProps) {
+  const pathname = usePathname();
   const router = useRouter();
   const { store, currentUser } = useMockStore();
   const permissions = resolveUserPermissions(currentUser, store);
 
-  const showGlobalSearch = currentArea !== "personal";
+  const isAdminArea = currentArea === "admin";
+  const showGlobalSearch = permissions.canAccessOrganization || permissions.isPureProjectManager || isAdminArea;
+  const navItems = buildUnifiedTopNav(permissions);
 
+  const [openDropdownId, setOpenDropdownId] = useState<string | null>(null);
+  const [cabMenuOpen, setCabMenuOpen] = useState(false);
+  const [recentMenuOpen, setRecentMenuOpen] = useState(false);
   const [notifMenuOpen, setNotifMenuOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [recentPages, setRecentPages] = useState<RecentEntry[]>([]);
 
+  const navRef = useRef<HTMLDivElement>(null);
+  const cabRef = useRef<HTMLDivElement>(null);
+  const recentRef = useRef<HTMLDivElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
 
-  // Close dropdowns on outside click or Escape
+  // Close menus on outside click or Escape
   useEffect(() => {
     const handlePointerDown = (e: MouseEvent) => {
       const target = e.target as Node;
+      if (navRef.current && !navRef.current.contains(target)) {
+        setOpenDropdownId(null);
+      }
+      if (cabRef.current && !cabRef.current.contains(target)) {
+        setCabMenuOpen(false);
+      }
+      if (recentRef.current && !recentRef.current.contains(target)) {
+        setRecentMenuOpen(false);
+      }
       if (notifRef.current && !notifRef.current.contains(target)) {
         setNotifMenuOpen(false);
       }
@@ -61,6 +93,9 @@ export function DashboardTopbar({
 
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        setOpenDropdownId(null);
+        setCabMenuOpen(false);
+        setRecentMenuOpen(false);
         setNotifMenuOpen(false);
         setProfileMenuOpen(false);
       }
@@ -74,7 +109,67 @@ export function DashboardTopbar({
     };
   }, []);
 
-  // Global Command Palette Shortcut (only outside Personal Area)
+  // Track Recent Pages (CeLOE LMS "Recent v" feature)
+  useEffect(() => {
+    if (typeof window === "undefined" || isAdminArea) return;
+
+    let label = "";
+    let tag = "Halaman";
+
+    const projMatch = pathname.match(/^\/workspace\/projects\/([^/]+)/);
+    const unitMatch = pathname.match(/^\/workspace\/(?!projects\/)([^/]+)/);
+
+    if (projMatch) {
+      const p = store.projects.find((pr) => pr.id === projMatch[1]);
+      label = p ? p.name : "Workspace Proker";
+      tag = "Proker";
+    } else if (unitMatch) {
+      const f = store.fields.find((fi) => fi.id === unitMatch[1]);
+      const c = store.compartments.find((co) => co.id === unitMatch[1]);
+      label = f ? f.name : c ? c.name : "Workspace Unit";
+      tag = f ? "Bidang" : "Kompartemen";
+    } else if (pathname === "/organization/correspondence") {
+      label = "Persuratan & Ditmawa";
+      tag = "Surat";
+    } else if (pathname === "/organization/finance") {
+      label = "Keuangan & Buku Kas";
+      tag = "Keuangan";
+    } else if (pathname === "/organization/calendar") {
+      label = "Kalender Organisasi";
+      tag = "Kalender";
+    } else if (pathname === "/organization/events") {
+      label = "Agenda & Event";
+      tag = "Event";
+    } else if (pathname === "/organization/directory/companies") {
+      label = "Direktori Sponsor & Mitra";
+      tag = "Mitra";
+    } else if (pathname === "/organization/directory/cadres") {
+      label = "Database Kader";
+      tag = "Kader";
+    } else if (pathname === "/organization/documents") {
+      label = "Dokumen & LPJ";
+      tag = "Dokumen";
+    }
+
+    try {
+      const raw = localStorage.getItem(RECENT_STORAGE_KEY);
+      const parsed: RecentEntry[] = raw ? JSON.parse(raw) : [];
+      if (label) {
+        const next = [
+          { label, href: pathname, tag },
+          ...parsed.filter((item) => item.href !== pathname),
+        ].slice(0, 6);
+        localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(next));
+        setRecentPages(next);
+      } else {
+        setRecentPages(parsed);
+      }
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [pathname, isAdminArea, store.projects, store.fields, store.compartments]);
+
+  // Global Command Palette Shortcut
   useEffect(() => {
     if (!showGlobalSearch) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -90,7 +185,6 @@ export function DashboardTopbar({
         setPaletteOpen(true);
       }
     };
-
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [showGlobalSearch]);
@@ -100,7 +194,6 @@ export function DashboardTopbar({
   );
   const unreadNotifications = userNotifications.filter((n) => !n.read);
   const unreadNotificationsCount = unreadNotifications.length;
-
   const previewNotifications =
     unreadNotifications.length > 0
       ? unreadNotifications.slice(0, 4)
@@ -112,351 +205,819 @@ export function DashboardTopbar({
       if (target) target.read = true;
     });
     setNotifMenuOpen(false);
-    if (sourceRoute) {
-      router.push(sourceRoute);
-    }
+    if (sourceRoute) router.push(sourceRoute);
   };
 
   const handleMarkAllRead = () => {
     mutateStore((draft) => {
       draft.notifications.forEach((n) => {
-        if (!n.user_id || n.user_id === currentUser.id) {
-          n.read = true;
-        }
+        if (!n.user_id || n.user_id === currentUser.id) n.read = true;
       });
     });
   };
 
-  const orgEntryHref = permissions.isPureProjectManager
+  const isRouteActive = (href: string) => {
+    if (pathname === href) return true;
+    if (href === "/organization/dashboard") return pathname === "/organization/dashboard";
+    if (href === "/personal/dashboard") return pathname === "/personal/dashboard" || pathname === "/personal";
+    if (href === "/organization/finance") {
+      // For Bendum where Buku Kas, RAB, Pendapatan, Laporan are separate topbar links
+      if (permissions.orgRoleProfile === "bendum") {
+        return pathname === "/organization/finance" || pathname.startsWith("/organization/finance/transactions");
+      }
+      return pathname.startsWith("/organization/finance");
+    }
+    if (href.startsWith("/workspace/projects/")) {
+      return pathname.startsWith("/workspace/projects/");
+    }
+    if (href.startsWith("/workspace/")) {
+      return pathname === href || pathname.startsWith("/workspace/projects/");
+    }
+    return pathname.startsWith(href + "/");
+  };
+
+  const isNavItemActive = (item: TopNavItem) => {
+    if (item.href) return isRouteActive(item.href);
+    if (item.children) {
+      return item.children.some((ch) => isRouteActive(ch.href));
+    }
+    return false;
+  };
+
+  const fallbackRecent: RecentEntry[] = permissions.assignedWorkspaces.slice(0, 4).map((w) => ({
+    label: w.name,
+    href: w.href,
+    tag: w.type === "field" ? "Bidang" : w.type === "compartment" ? "Unit" : "Proker",
+  }));
+  const displayRecent = recentPages.length > 0 ? recentPages : fallbackRecent;
+
+  const userInitials = currentUser.name
+    .split(" ")
+    .slice(0, 2)
+    .map((w) => w.charAt(0).toUpperCase())
+    .join("");
+
+  const homeDashboardHref = permissions.isPureProjectManager
     ? permissions.primaryWorkspaceHref || "/workspace/projects/proj-business-expo"
-    : "/organization/dashboard";
+    : permissions.canAccessOrganization
+    ? "/organization/dashboard"
+    : "/personal/dashboard";
 
+  // ==================== ADMIN PANEL CeLOE-STYLE TOPBAR ====================
+  if (isAdminArea) {
+    const isCabinetCenter =
+      pathname === "/admin" ||
+      pathname === "/admin/cabinets" ||
+      pathname === "/admin/kabinet";
+    const cabMatch = pathname.match(/^\/admin\/cabinets\/([^/]+)/);
+    const activeCab =
+      (cabMatch && cabMatch[1] !== "form"
+        ? store.cabinets.find((c) => c.id === cabMatch[1])
+        : null) ||
+      store.cabinets.find((c) => c.status === "active") ||
+      store.cabinets[0];
+    const cabId = activeCab?.id || "cab-arthakarsa-2627";
+    const adminNavItems = buildAdminCabinetTopNav(cabId);
+
+    const isAdminRouteActive = (href: string) => {
+      if (pathname === href) return true;
+      if (href === `/admin/cabinets/${cabId}`) return pathname === href;
+      if (href === "/admin/cabinets") return false;
+      return pathname.startsWith(href + "/");
+    };
+
+    return (
+      <header className="bg-[#FFFDFB]/95 border-b border-[#E9E1DC] sticky top-0 z-30 backdrop-blur-xl shadow-[0_2px_20px_rgba(61,15,22,0.05)]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+          {/* Left: Hamburger (Mobile) + Brand/Cabinet Switcher + 6 Admin Links */}
+          <div className="flex items-center gap-3 lg:gap-5 min-w-0">
+            {!isCabinetCenter && (
+              <button
+                type="button"
+                onClick={onToggleMobileSidebar}
+                className="min-h-[40px] min-w-[40px] -ml-1.5 rounded-xl text-wine-950 hover:text-brand-burgundy hover:bg-[#FCF8F6] lg:hidden transition-colors flex items-center justify-center"
+                aria-label="Buka Menu Admin"
+              >
+                <Menu className="w-5 h-5" />
+              </button>
+            )}
+
+            <Link href="/admin/cabinets" className="flex items-center gap-2.5 shrink-0 group">
+              <div className="w-9 h-9 relative rounded-xl overflow-hidden border border-[#E8B577]/50 bg-brand-darkWine p-1 flex items-center justify-center shadow-sm">
+                <Shield className="w-4 h-4 text-[#F5D6A8]" />
+              </div>
+              <div className="flex flex-col">
+                <span className="font-serif font-bold text-sm text-brand-darkWine tracking-tight leading-none">
+                  HIPMI ADMIN
+                </span>
+                <span className="text-[10px] font-mono font-bold text-[#AF7D66] uppercase tracking-wider mt-0.5">
+                  {isCabinetCenter ? "Pusat Kabinet" : "Administrasi Kabinet"}
+                </span>
+              </div>
+            </Link>
+
+            {/* Cabinet Switcher Pill (Active when inside a cabinet) */}
+            {!isCabinetCenter && (
+              <div ref={cabRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCabMenuOpen((p) => !p);
+                    setOpenDropdownId(null);
+                  }}
+                  className="px-3 py-1.5 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-xs font-semibold text-wine-950 inline-flex items-center gap-1.5 max-w-[180px]"
+                >
+                  <span
+                    className={`w-2 h-2 rounded-full shrink-0 ${
+                      activeCab?.status === "active" ? "bg-emerald-500" : "bg-neutral-400"
+                    }`}
+                  />
+                  <span className="truncate">{activeCab?.name || "Kabinet"}</span>
+                  <ChevronDown className="w-3.5 h-3.5 text-neutral-light shrink-0" />
+                </button>
+
+                <AnimatePresence>
+                  {cabMenuOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                      transition={{ duration: 0.15 }}
+                      className="absolute left-0 top-full mt-2 w-64 p-2 rounded-2xl bg-[#FFFDFB] border border-[#E9E1DC] shadow-2xl z-50 space-y-1"
+                    >
+                      <span className="px-3 py-1 text-[10px] font-mono uppercase tracking-wider text-[#AF7D66] font-bold block">
+                        Pilih Kabinet
+                      </span>
+                      {store.cabinets.map((cab) => (
+                        <Link
+                          key={cab.id}
+                          href={`/admin/cabinets/${cab.id}`}
+                          onClick={() => setCabMenuOpen(false)}
+                          className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs transition-colors ${
+                            cab.id === cabId
+                              ? "bg-brand-burgundy/10 text-brand-burgundy font-semibold"
+                              : "text-wine-950 hover:bg-[#FCF8F6]"
+                          }`}
+                        >
+                          <span className="truncate">{cab.name}</span>
+                          <span
+                            className={`text-[9px] font-mono uppercase px-2 py-0.5 rounded-full shrink-0 ${
+                              cab.status === "active"
+                                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                : "bg-neutral-100 text-neutral-600"
+                            }`}
+                          >
+                            {cab.status === "active" ? "Aktif" : "Arsip"}
+                          </span>
+                        </Link>
+                      ))}
+                      <div className="border-t border-[#E9E1DC] pt-1 mt-1">
+                        <Link
+                          href="/admin/cabinets"
+                          onClick={() => setCabMenuOpen(false)}
+                          className="block px-3 py-2 rounded-xl text-xs font-semibold text-brand-burgundy hover:bg-[#FCF8F6]"
+                        >
+                          ← Semua Kabinet (Pusat Kabinet)
+                        </Link>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            )}
+
+            {/* Desktop 6 Admin Links (ONLY shown after selecting a cabinet per front_end.md!) */}
+            {!isCabinetCenter && (
+              <>
+                <span className="hidden lg:block h-6 w-px bg-[#E9E1DC]" aria-hidden="true" />
+                <nav
+                  ref={navRef}
+                  className="hidden lg:flex items-center gap-1 h-16"
+                  aria-label="Navigasi Admin Kabinet"
+                >
+                  {adminNavItems.map((item) => {
+                    const active = item.href
+                      ? isAdminRouteActive(item.href)
+                      : (item.children || []).some((ch) => isAdminRouteActive(ch.href));
+                    const isOpen = openDropdownId === item.id;
+
+                    if (item.children && item.children.length > 0) {
+                      return (
+                        <div key={item.id} className="relative h-full flex items-center">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenDropdownId((prev) => (prev === item.id ? null : item.id));
+                              setCabMenuOpen(false);
+                            }}
+                            className={`relative h-full px-3 text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap ${
+                              active || isOpen
+                                ? "text-brand-burgundy"
+                                : "text-neutral-dark hover:text-wine-950"
+                            }`}
+                          >
+                            <span>{item.label}</span>
+                            <ChevronDown
+                              className={`w-3.5 h-3.5 transition-transform ${
+                                isOpen ? "rotate-180 text-brand-burgundy" : "text-neutral-light"
+                              }`}
+                            />
+                            {active && (
+                              <span className="absolute left-3 right-3 bottom-0 h-[2.5px] rounded-t-full bg-brand-burgundy" />
+                            )}
+                          </button>
+                          <AnimatePresence>
+                            {isOpen && (
+                              <motion.div
+                                initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                                animate={{ opacity: 1, y: 0, scale: 1 }}
+                                exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                                transition={{ duration: 0.15 }}
+                                className="absolute right-0 top-full mt-1 w-72 p-2 rounded-2xl bg-[#FFFDFB] border border-[#E9E1DC] shadow-2xl z-50 space-y-0.5"
+                              >
+                                {item.children.map((ch) => (
+                                  <Link
+                                    key={ch.href}
+                                    href={ch.href}
+                                    onClick={() => setOpenDropdownId(null)}
+                                    className={`block px-3.5 py-2.5 rounded-xl transition-colors ${
+                                      isAdminRouteActive(ch.href)
+                                        ? "bg-brand-burgundy/8 text-brand-burgundy"
+                                        : "text-wine-950 hover:bg-[#FCF8F6]"
+                                    }`}
+                                  >
+                                    <span className="text-xs font-semibold block">{ch.label}</span>
+                                    {ch.description && (
+                                      <span className="text-[11px] text-neutral-dark block mt-0.5">
+                                        {ch.description}
+                                      </span>
+                                    )}
+                                  </Link>
+                                ))}
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <Link
+                        key={item.id}
+                        href={item.href || "/admin/cabinets"}
+                        onClick={() => setOpenDropdownId(null)}
+                        className={`relative h-full px-3 text-xs font-semibold inline-flex items-center transition-colors whitespace-nowrap ${
+                          active
+                            ? "text-brand-burgundy"
+                            : "text-neutral-dark hover:text-wine-950"
+                        }`}
+                      >
+                        <span>{item.label}</span>
+                        {active && (
+                          <span className="absolute left-3 right-3 bottom-0 h-[2.5px] rounded-t-full bg-brand-burgundy" />
+                        )}
+                      </Link>
+                    );
+                  })}
+                </nav>
+              </>
+            )}
+          </div>
+
+          {/* Right: Global Users Shortcut (on Cabinet Center) + Back to Dashboard */}
+          <div className="flex items-center gap-2 shrink-0">
+            {isCabinetCenter && (
+              <Link
+                href={`/admin/cabinets/${cabId}/users`}
+                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-xs font-semibold text-wine-950 hover:text-brand-burgundy transition-colors"
+              >
+                <User className="w-3.5 h-3.5 text-brand-burgundy" />
+                <span>Pengguna &amp; Kader Global</span>
+              </Link>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              className="hidden xl:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] text-xs text-neutral-dark hover:border-brand-burgundy/40 transition-colors"
+              aria-label="Pencarian Cepat"
+            >
+              <Search className="w-3.5 h-3.5" />
+              <kbd className="text-[10px] font-mono text-neutral-light">⌘K</kbd>
+            </button>
+
+            <Link
+              href={homeDashboardHref}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-xs transition-colors"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Dashboard</span>
+            </Link>
+          </div>
+        </div>
+
+        <CommandPalette isOpen={paletteOpen} onClose={() => setPaletteOpen(false)} />
+      </header>
+    );
+  }
+
+  // ==================== UNIFIED CeLOE LMS x HIPMI EDITORIAL TOPBAR (OPSI A) ====================
   return (
-    <header className="bg-[#FFFBF7]/90 border-b border-[#E9E1DC] px-4 sm:px-6 py-3 flex items-center justify-between sticky top-0 z-20 backdrop-blur-xl shadow-[0_2px_16px_rgba(61,15,22,0.04)]">
-      {/* Left: Hamburger & Clean Single Area Switcher */}
-      <div className="flex items-center gap-3">
-        {/* Mobile Hamburger Menu Toggle */}
-        <button
-          type="button"
-          onClick={onToggleMobileSidebar}
-          className="min-h-[42px] min-w-[42px] -ml-1 rounded-xl text-neutral-dark hover:text-brand-burgundy hover:bg-surface-ivory md:hidden transition-colors flex items-center justify-center active:scale-95"
-          aria-label="Buka Menu Navigasi"
-        >
-          <Menu className="w-5 h-5" />
-        </button>
-
-        {/* Single Clean Area Switcher (No duplicate workspace dropdown) */}
-        <div className="flex items-center p-1 rounded-xl bg-surface-ivory border border-wine-950/10 text-xs">
-          <Link
-            href="/personal/dashboard"
-            className={`px-3 py-1.5 rounded-lg font-medium transition-all flex items-center gap-1.5 ${
-              currentArea === "personal"
-                ? "bg-brand-burgundy text-white font-semibold shadow-sm"
-                : "text-neutral-dark hover:text-neutral-black"
-            }`}
+    <header className="bg-[#FFFDFB]/95 border-b border-[#E9E1DC] sticky top-0 z-30 backdrop-blur-xl shadow-[0_2px_20px_rgba(61,15,22,0.04)]">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+        {/* Left: Hamburger (Mobile) + Brand Logo + Direct Explicit Topbar Nav */}
+        <div className="flex items-center gap-3 lg:gap-6 min-w-0">
+          <button
+            type="button"
+            onClick={onToggleMobileSidebar}
+            className="min-h-[40px] min-w-[40px] -ml-1.5 rounded-xl text-wine-950 hover:text-brand-burgundy hover:bg-[#FCF8F6] lg:hidden transition-colors flex items-center justify-center active:scale-95"
+            aria-label="Buka Menu Navigasi"
           >
-            <User className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Pribadi</span>
+            <Menu className="w-5 h-5" />
+          </button>
+
+          {/* Brand Logo */}
+          <Link href={homeDashboardHref} className="flex items-center gap-2.5 shrink-0 group">
+            <div className="w-9 h-9 relative rounded-xl overflow-hidden border border-[#E8B577]/50 bg-white p-1 flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
+              <Image
+                src="/assets/assets_logo/logo_hipmi.png"
+                alt="HIPMI Telkom"
+                width={28}
+                height={28}
+                className="object-contain"
+              />
+            </div>
+            <div className="flex flex-col">
+              <span className="font-serif font-bold text-sm text-brand-darkWine tracking-tight leading-none">
+                HIPMI CENTRAL
+              </span>
+              <span className="text-[10px] font-medium text-[#AF7D66] leading-tight mt-0.5 truncate max-w-[140px]">
+                {permissions.roleBadgeTitle}
+              </span>
+            </div>
           </Link>
 
-          {permissions.canAccessOrganization && (
-            <Link
-              href={orgEntryHref}
-              className={`px-3 py-1.5 rounded-lg font-medium transition-all flex items-center gap-1.5 ${
-                currentArea === "organization" || currentArea === "workspace"
-                  ? "bg-brand-burgundy text-white font-semibold shadow-sm"
-                  : "text-neutral-dark hover:text-neutral-black"
-              }`}
-            >
-              {permissions.isPureProjectManager ? (
-                <>
-                  <FolderKanban className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Ruang Kerja</span>
-                </>
-              ) : (
-                <>
-                  <Building className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Organisasi</span>
-                </>
-              )}
-            </Link>
-          )}
+          {/* Divider */}
+          <span className="hidden lg:block h-6 w-px bg-[#E9E1DC]" aria-hidden="true" />
 
+          {/* Desktop 100% Stable Horizontal Navigation */}
+          <nav
+            ref={navRef}
+            className="hidden lg:flex items-center gap-1 h-16"
+            aria-label="Navigasi Utama"
+          >
+            {navItems.map((item) => {
+              const active = isNavItemActive(item);
+              const isOpen = openDropdownId === item.id;
+
+              if (item.children && item.children.length > 0) {
+                return (
+                  <div key={item.id} className="relative h-full flex items-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpenDropdownId((prev) => (prev === item.id ? null : item.id));
+                        setRecentMenuOpen(false);
+                        setNotifMenuOpen(false);
+                        setProfileMenuOpen(false);
+                      }}
+                      className={`relative h-full px-3.5 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+                        active || isOpen
+                          ? "text-brand-burgundy"
+                          : "text-neutral-dark hover:text-wine-950"
+                      }`}
+                    >
+                      <span>{item.label}</span>
+                      <ChevronDown
+                        className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                          isOpen ? "rotate-180 text-brand-burgundy" : "text-neutral-light"
+                        }`}
+                      />
+                      {active && (
+                        <motion.span
+                          layoutId="unified-topbar-underline"
+                          transition={{ type: "spring", stiffness: 450, damping: 36 }}
+                          className="absolute left-3 right-3 bottom-0 h-[2.5px] rounded-t-full bg-brand-burgundy"
+                        />
+                      )}
+                    </button>
+
+                    <AnimatePresence>
+                      {isOpen && (
+                        <motion.div
+                          initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                          transition={{ duration: 0.15, ease: "easeOut" }}
+                          className="absolute left-0 top-full mt-1 w-72 p-2 rounded-2xl bg-[#FFFDFB] border border-[#E9E1DC] shadow-[0_20px_50px_rgba(61,15,22,0.14)] z-50 space-y-0.5"
+                        >
+                          {item.children.map((child) => {
+                            const childActive = isRouteActive(child.href);
+                            return (
+                              <Link
+                                key={child.href + child.label}
+                                href={child.href}
+                                onClick={() => setOpenDropdownId(null)}
+                                className={`block px-3.5 py-2.5 rounded-xl transition-colors ${
+                                  childActive
+                                    ? "bg-brand-burgundy/8 text-brand-burgundy"
+                                    : "text-wine-950 hover:bg-[#FCF8F6]"
+                                }`}
+                              >
+                                <span className="text-xs font-semibold block leading-snug">
+                                  {child.label}
+                                </span>
+                                {child.description && (
+                                  <span className="text-[11px] text-neutral-dark block mt-0.5 leading-snug">
+                                    {child.description}
+                                  </span>
+                                )}
+                              </Link>
+                            );
+                          })}
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                );
+              }
+
+              return (
+                <Link
+                  key={item.id}
+                  href={item.href || "/"}
+                  onClick={() => setOpenDropdownId(null)}
+                  className={`relative h-full px-3.5 text-xs font-semibold inline-flex items-center transition-colors whitespace-nowrap ${
+                    active
+                      ? "text-brand-burgundy"
+                      : "text-neutral-dark hover:text-wine-950"
+                  }`}
+                >
+                  <span>{item.label}</span>
+                  {active && (
+                    <motion.span
+                      layoutId="unified-topbar-underline"
+                      transition={{ type: "spring", stiffness: 450, damping: 36 }}
+                      className="absolute left-3 right-3 bottom-0 h-[2.5px] rounded-t-full bg-brand-burgundy"
+                    />
+                  )}
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
+
+        {/* Right: Quick Search, Admin Shortcut (if system_admin), Recent Dropdown (CeLOE), Bell, Avatar */}
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
           {permissions.canAccessAdmin && (
             <Link
               href="/admin/cabinets"
-              className={`px-3 py-1.5 rounded-lg font-medium transition-all flex items-center gap-1.5 ${
-                currentArea === "admin"
-                  ? "bg-brand-burgundy text-white font-semibold shadow-sm"
-                  : "text-neutral-dark hover:text-neutral-black"
-              }`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-brand-darkWine hover:bg-brand-burgundy text-[#F5D6A8] text-xs font-semibold shadow-xs transition-colors"
+              title="Buka Admin Panel Sistem"
             >
               <Shield className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Pengelola</span>
+              <span className="hidden sm:inline">Admin</span>
             </Link>
           )}
-        </div>
-      </div>
 
-      {/* Center: Command Palette Trigger (Hidden in Personal Area) */}
-      {showGlobalSearch && (
-        <button
-          type="button"
-          onClick={() => setPaletteOpen(true)}
-          className="hidden lg:flex items-center justify-between gap-2 px-3.5 py-1.5 rounded-full bg-surface-ivory/80 border border-wine-950/10 text-xs text-neutral-dark hover:border-brand-burgundy/40 hover:bg-white hover:shadow-sm transition-all w-64 text-left group"
-          aria-label="Buka Pencarian Cepat"
-        >
-          <div className="flex items-center gap-2 min-w-0">
-            <Search className="w-3.5 h-3.5 text-neutral-dark/70 group-hover:text-brand-burgundy transition-colors shrink-0" />
-            <span className="text-xs text-neutral-dark/80 group-hover:text-wine-950 transition-colors truncate">
-              {permissions.isPureProjectManager
-                ? "Cari proker, mitra, agenda..."
-                : "Cari proker, surat, mitra..."}
-            </span>
-          </div>
-          <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-wine-950/5 border border-wine-950/10 text-neutral-dark font-semibold shrink-0">
-            ⌘K
-          </kbd>
-        </button>
-      )}
+          {showGlobalSearch && (
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              className="min-h-[38px] min-w-[38px] sm:px-3 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-neutral-dark hover:text-brand-burgundy transition-colors flex items-center justify-center gap-1.5"
+              title="Pencarian Cepat (⌘K)"
+              aria-label="Pencarian Cepat"
+            >
+              <Search className="w-3.5 h-3.5" />
+              <kbd className="hidden xl:inline text-[10px] font-mono text-neutral-light">⌘K</kbd>
+            </button>
+          )}
 
-      {/* Right: Notification Dropdown, Public Link & Profile Dropdown */}
-      <div className="flex items-center gap-1.5 sm:gap-2.5">
-        {showGlobalSearch && (
-          <button
-            type="button"
-            onClick={() => setPaletteOpen(true)}
-            className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-full hover:bg-surface-ivory text-neutral-dark hover:text-brand-burgundy lg:hidden transition-colors active:scale-95"
-            title="Pencarian Cepat (⌘K)"
-            aria-label="Buka Pencarian Cepat"
-          >
-            <Search className="w-4 h-4" />
-          </button>
-        )}
-
-        {/* Notification Bell with Recent Summary Dropdown */}
-        <div ref={notifRef} className="relative">
-          <button
-            type="button"
-            onClick={() => {
-              setNotifMenuOpen((prev) => !prev);
-              setProfileMenuOpen(false);
-            }}
-            className={`relative min-h-[42px] min-w-[42px] flex items-center justify-center rounded-full transition-colors active:scale-95 ${
-              notifMenuOpen
-                ? "bg-brand-burgundy/10 text-brand-burgundy"
-                : "hover:bg-surface-ivory text-neutral-dark hover:text-brand-burgundy"
-            }`}
-            title="Pemberitahuan"
-            aria-label="Buka Ringkasan Pemberitahuan"
-            aria-expanded={notifMenuOpen}
-          >
-            <Bell className="w-4 h-4" />
-            {unreadNotificationsCount > 0 && (
-              <span className="absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-brand-burgundy text-white font-mono text-[10px] font-bold flex items-center justify-center shadow">
-                {unreadNotificationsCount}
-              </span>
-            )}
-          </button>
-
-          <AnimatePresence>
-            {notifMenuOpen && (
-              <motion.div
-                initial={{ opacity: 0, y: -8, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -8, scale: 0.98 }}
-                transition={{ duration: 0.16, ease: "easeOut" }}
-                className="absolute right-0 top-full mt-2 w-[310px] sm:w-[360px] rounded-2xl bg-[#FFFDFB] border border-[#E9E1DC] shadow-[0_20px_54px_rgba(61,15,22,0.16)] overflow-hidden z-50"
+          {/* CeLOE-Style "Recent" Dropdown */}
+          {displayRecent.length > 0 && (
+            <div ref={recentRef} className="relative hidden sm:block">
+              <button
+                type="button"
+                onClick={() => {
+                  setRecentMenuOpen((prev) => !prev);
+                  setOpenDropdownId(null);
+                  setNotifMenuOpen(false);
+                  setProfileMenuOpen(false);
+                }}
+                className={`px-3 py-2 rounded-xl text-xs font-medium inline-flex items-center gap-1 transition-colors ${
+                  recentMenuOpen
+                    ? "bg-brand-burgundy/10 text-brand-burgundy"
+                    : "text-neutral-dark hover:text-wine-950 hover:bg-[#FCF8F6]"
+                }`}
               >
-                <div className="px-4 py-3 border-b border-[#E9E1DC] bg-[#FCF8F6] flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="font-serif text-sm font-bold text-wine-950">
-                      Notifikasi Terbaru
-                    </span>
-                    {unreadNotificationsCount > 0 && (
-                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy">
-                        {unreadNotificationsCount} baru
+                <Clock className="w-3.5 h-3.5" />
+                <span className="hidden md:inline">Recent</span>
+                <ChevronDown className="w-3 h-3 text-neutral-light" />
+              </button>
+
+              <AnimatePresence>
+                {recentMenuOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                    transition={{ duration: 0.15 }}
+                    className="absolute right-0 top-full mt-2 w-72 p-2 rounded-2xl bg-[#FFFDFB] border border-[#E9E1DC] shadow-[0_20px_50px_rgba(61,15,22,0.14)] z-50"
+                  >
+                    <div className="px-3 py-2 border-b border-[#E9E1DC] mb-1">
+                      <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#AF7D66]">
+                        Terakhir Dibuka
                       </span>
+                    </div>
+                    <div className="space-y-0.5">
+                      {displayRecent.map((rec) => (
+                        <Link
+                          key={rec.href}
+                          href={rec.href}
+                          onClick={() => setRecentMenuOpen(false)}
+                          className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl hover:bg-[#FCF8F6] transition-colors text-xs"
+                        >
+                          <span className="font-medium text-wine-950 truncate">{rec.label}</span>
+                          <span className="text-[9px] font-mono font-bold uppercase px-2 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy shrink-0">
+                            {rec.tag}
+                          </span>
+                        </Link>
+                      ))}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          )}
+
+          {/* Notification Bell Dropdown */}
+          <div ref={notifRef} className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setNotifMenuOpen((prev) => !prev);
+                setOpenDropdownId(null);
+                setRecentMenuOpen(false);
+                setProfileMenuOpen(false);
+              }}
+              className={`relative min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full transition-colors ${
+                notifMenuOpen
+                  ? "bg-brand-burgundy/10 text-brand-burgundy"
+                  : "hover:bg-[#FCF8F6] text-neutral-dark hover:text-brand-burgundy"
+              }`}
+              title="Notifikasi"
+              aria-label="Notifikasi"
+            >
+              <Bell className="w-4 h-4" />
+              {unreadNotificationsCount > 0 && (
+                <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-brand-burgundy text-white font-mono text-[9px] font-bold flex items-center justify-center shadow">
+                  {unreadNotificationsCount}
+                </span>
+              )}
+            </button>
+
+            <AnimatePresence>
+              {notifMenuOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                  transition={{ duration: 0.15 }}
+                  className="absolute right-0 top-full mt-2 w-[310px] sm:w-[360px] rounded-2xl bg-[#FFFDFB] border border-[#E9E1DC] shadow-[0_20px_54px_rgba(61,15,22,0.16)] overflow-hidden z-50"
+                >
+                  <div className="px-4 py-3 border-b border-[#E9E1DC] bg-[#FCF8F6] flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="font-serif text-sm font-bold text-wine-950">
+                        Notifikasi Terbaru
+                      </span>
+                      {unreadNotificationsCount > 0 && (
+                        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy">
+                          {unreadNotificationsCount} baru
+                        </span>
+                      )}
+                    </div>
+                    {unreadNotificationsCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleMarkAllRead}
+                        className="text-[11px] font-semibold text-brand-burgundy hover:underline inline-flex items-center gap-1"
+                      >
+                        <MailCheck className="w-3 h-3" />
+                        <span>Tandai dibaca</span>
+                      </button>
                     )}
                   </div>
 
-                  {unreadNotificationsCount > 0 && (
-                    <button
-                      type="button"
-                      onClick={handleMarkAllRead}
-                      className="text-[11px] font-semibold text-brand-burgundy hover:underline inline-flex items-center gap-1"
-                    >
-                      <MailCheck className="w-3 h-3" />
-                      <span>Tandai dibaca</span>
-                    </button>
-                  )}
-                </div>
-
-                <div className="max-h-[320px] overflow-y-auto divide-y divide-[#E9E1DC]/70">
-                  {previewNotifications.length > 0 ? (
-                    previewNotifications.map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => handleMarkSingleRead(item.id, item.source_route)}
-                        className={`w-full text-left px-4 py-3 hover:bg-[#FCF8F6] transition-colors flex items-start gap-3 ${
-                          !item.read ? "bg-brand-burgundy/[0.03]" : ""
-                        }`}
-                      >
-                        <div
-                          className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
-                            !item.read
-                              ? "bg-brand-burgundy text-white shadow-sm"
-                              : "bg-[#FCF8F6] text-neutral-light border border-[#E9E1DC]"
+                  <div className="max-h-[300px] overflow-y-auto divide-y divide-[#E9E1DC]/70">
+                    {previewNotifications.length > 0 ? (
+                      previewNotifications.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => handleMarkSingleRead(item.id, item.source_route)}
+                          className={`w-full text-left px-4 py-3 hover:bg-[#FCF8F6] transition-colors flex items-start gap-3 ${
+                            !item.read ? "bg-brand-burgundy/[0.03]" : ""
                           }`}
                         >
-                          <Bell className="w-3.5 h-3.5" />
-                        </div>
-
-                        <div className="min-w-0 flex-1 space-y-0.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-[9px] font-mono font-bold uppercase text-brand-burgundy">
-                              {item.category}
-                            </span>
-                            {!item.read && (
-                              <span className="w-1.5 h-1.5 rounded-full bg-brand-burgundy shrink-0" />
-                            )}
+                          <div
+                            className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
+                              !item.read
+                                ? "bg-brand-burgundy text-white shadow-sm"
+                                : "bg-[#FCF8F6] text-neutral-light border border-[#E9E1DC]"
+                            }`}
+                          >
+                            <Bell className="w-3.5 h-3.5" />
                           </div>
-                          <strong className="text-xs font-semibold text-wine-950 block line-clamp-1">
-                            {item.title}
-                          </strong>
-                          <p className="text-[11px] text-neutral-dark line-clamp-2 leading-snug">
-                            {item.message}
-                          </p>
-                          <span className="text-[10px] font-mono text-neutral-light block pt-0.5">
-                            {new Date(item.created_at).toLocaleString("id-ID", {
-                              day: "numeric",
-                              month: "short",
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
-                          </span>
-                        </div>
-                      </button>
-                    ))
-                  ) : (
-                    <div className="px-4 py-8 text-center space-y-2">
-                      <Inbox className="w-8 h-8 text-neutral-300 mx-auto" />
-                      <p className="text-xs text-neutral-dark">
-                        Belum ada notifikasi baru yang masuk.
-                      </p>
-                    </div>
-                  )}
-                </div>
-
-                <div className="p-2.5 border-t border-[#E9E1DC] bg-[#FCF8F6]">
-                  <Link
-                    href="/personal/notifikasi"
-                    onClick={() => setNotifMenuOpen(false)}
-                    className="w-full py-2 px-3 rounded-xl bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 hover:text-brand-burgundy text-wine-950 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors shadow-sm"
-                  >
-                    <span>Lihat Semua Notifikasi</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-
-        {/* Public Website Link */}
-        <Link
-          href="/"
-          target="_blank"
-          className="hidden sm:flex items-center gap-1 text-xs text-neutral-dark hover:text-brand-burgundy px-2.5 py-1.5 rounded-lg hover:bg-surface-ivory transition-colors"
-        >
-          <span>Web Publik</span>
-          <ExternalLink className="w-3 h-3" />
-        </Link>
-
-        {/* Profile Avatar Dropdown */}
-        <div ref={profileRef} className="relative">
-          <button
-            type="button"
-            onClick={() => {
-              setProfileMenuOpen((prev) => !prev);
-              setNotifMenuOpen(false);
-            }}
-            className="flex items-center gap-2 p-1 rounded-full hover:bg-surface-ivory transition-colors"
-            aria-label="Menu Profil"
-          >
-            <div className="w-7 h-7 rounded-full bg-brand-burgundy text-gold-300 font-bold text-xs flex items-center justify-center shadow-sm">
-              {currentUser.name.charAt(0)}
-            </div>
-            <ChevronDown className="w-3 h-3 text-neutral-light" />
-          </button>
-
-          <AnimatePresence>
-            {profileMenuOpen && (
-              <motion.div
-                initial={{ opacity: 0, y: -8, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -8, scale: 0.98 }}
-                transition={{ duration: 0.16, ease: "easeOut" }}
-                className="absolute right-0 top-full mt-2 w-64 p-2 rounded-2xl glass-dropdown shadow-2xl border border-[#E9E1DC] z-50"
-              >
-                <div className="p-3 border-b border-wine-950/10 mb-1">
-                  <p className="text-xs font-bold text-wine-950 truncate">{currentUser.name}</p>
-                  <p className="text-xs text-neutral-dark truncate">{currentUser.email}</p>
-                  <div className="flex items-center gap-2 mt-1.5">
-                    <span className="text-[10px] px-2 py-0.5 rounded bg-brand-burgundy text-gold-200 font-mono font-bold">
-                      {currentUser.demo_id}
-                    </span>
-                    <span className="text-xs text-neutral-dark">
-                      {formatRoleLabel(currentUser.base_role)}
-                    </span>
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <strong className="text-xs font-semibold text-wine-950 block line-clamp-1">
+                              {item.title}
+                            </strong>
+                            <p className="text-[11px] text-neutral-dark line-clamp-2 leading-snug">
+                              {item.message}
+                            </p>
+                          </div>
+                        </button>
+                      ))
+                    ) : (
+                      <div className="px-4 py-8 text-center space-y-2">
+                        <Inbox className="w-8 h-8 text-neutral-300 mx-auto" />
+                        <p className="text-xs text-neutral-dark">Belum ada notifikasi baru.</p>
+                      </div>
+                    )}
                   </div>
-                </div>
 
-                <Link
-                  href="/personal/profil"
-                  onClick={() => setProfileMenuOpen(false)}
-                  className="block px-3 py-2 rounded-xl text-xs text-neutral-black hover:bg-gold-50/80 hover:text-brand-burgundy transition-colors"
-                >
-                  Profil Akun
-                </Link>
-                <Link
-                  href="/personal/keamanan"
-                  onClick={() => setProfileMenuOpen(false)}
-                  className="block px-3 py-2 rounded-xl text-xs text-neutral-black hover:bg-gold-50/80 hover:text-brand-burgundy transition-colors"
-                >
-                  Pengaturan Akun
-                </Link>
-                <Link
-                  href="/__demo"
-                  onClick={() => setProfileMenuOpen(false)}
-                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs text-neutral-black hover:bg-gold-50/80 hover:text-brand-burgundy transition-colors"
-                >
-                  <Sparkles className="w-3.5 h-3.5 text-gold-600" />
-                  <span>Buka Demo Switcher</span>
-                </Link>
+                  <div className="p-2.5 border-t border-[#E9E1DC] bg-[#FCF8F6]">
+                    <Link
+                      href="/personal/notifikasi"
+                      onClick={() => setNotifMenuOpen(false)}
+                      className="w-full py-2 px-3 rounded-xl bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 hover:text-brand-burgundy text-wine-950 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      <span>Lihat Semua Notifikasi</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
 
-                <div className="border-t border-wine-950/10 my-1 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCurrentUserId("usr-demo-01");
-                      setProfileMenuOpen(false);
-                      router.push("/masuk");
-                    }}
-                    className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs text-red-700 hover:bg-red-50 transition-colors"
-                  >
-                    <LogOut className="w-3.5 h-3.5" />
-                    <span>Keluar Sesi</span>
-                  </button>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+          <span className="h-5 w-px bg-[#E9E1DC] hidden sm:block" aria-hidden="true" />
+
+          {/* CeLOE-Style Avatar Dropdown (Houses ALL Personal Features Smoothly!) */}
+          <div ref={profileRef} className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setProfileMenuOpen((prev) => !prev);
+                setOpenDropdownId(null);
+                setRecentMenuOpen(false);
+                setNotifMenuOpen(false);
+              }}
+              className="flex items-center gap-1.5 p-1 pr-2 rounded-full hover:bg-[#FCF8F6] border border-transparent hover:border-[#E9E1DC] transition-colors"
+              aria-label="Menu Akun & Personal"
+            >
+              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#5A1722] to-[#3D0F16] text-[#F5D6A8] font-bold text-xs flex items-center justify-center shadow-sm border border-[#E8B577]/40">
+                {userInitials}
+              </div>
+              <ChevronDown className="w-3.5 h-3.5 text-neutral-light" />
+            </button>
+
+            <AnimatePresence>
+              {profileMenuOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                  transition={{ duration: 0.15 }}
+                  className="absolute right-0 top-full mt-2 w-72 p-2 rounded-2xl bg-[#FFFDFB] border border-[#E9E1DC] shadow-[0_20px_54px_rgba(61,15,22,0.16)] z-50"
+                >
+                  {/* Identity & Active Role Scope */}
+                  <div className="p-3 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] mb-1.5 space-y-1">
+                    <p className="text-xs font-bold text-wine-950 truncate">{currentUser.name}</p>
+                    <p className="text-[11px] text-neutral-dark truncate">{currentUser.email}</p>
+                    <div className="pt-1 flex flex-wrap items-center gap-1.5">
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-brand-burgundy text-[#F5D6A8] font-semibold">
+                        {permissions.roleBadgeTitle}
+                      </span>
+                      <span className="text-[10px] font-mono text-neutral-light">
+                        {permissions.roleScopeSubtitle}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Personal Items (Exact CeLOE Screenshot 5 Flow) */}
+                  <div className="space-y-0.5 text-xs">
+                    <Link
+                      href="/personal/profil"
+                      onClick={() => setProfileMenuOpen(false)}
+                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-wine-950 hover:bg-[#FCF8F6] hover:text-brand-burgundy transition-colors"
+                    >
+                      <User className="w-4 h-4 text-neutral-light" />
+                      <span>Profil Saya</span>
+                    </Link>
+
+                    {permissions.canAccessKeanggotaan && (
+                      <Link
+                        href="/personal/keanggotaan"
+                        onClick={() => setProfileMenuOpen(false)}
+                        className="flex items-center justify-between px-3 py-2 rounded-xl text-wine-950 hover:bg-[#FCF8F6] hover:text-brand-burgundy transition-colors"
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <Award className="w-4 h-4 text-neutral-light" />
+                          <span>Keanggotaan &amp; e-KTA</span>
+                        </span>
+                        <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          Kader
+                        </span>
+                      </Link>
+                    )}
+
+                    <Link
+                      href="/personal/aktivitas"
+                      onClick={() => setProfileMenuOpen(false)}
+                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-wine-950 hover:bg-[#FCF8F6] hover:text-brand-burgundy transition-colors"
+                    >
+                      <Compass className="w-4 h-4 text-neutral-light" />
+                      <span>Aktivitas &amp; Tiket Saya</span>
+                    </Link>
+
+                    {(permissions.canAccessOrganization || permissions.isPureProjectManager) && (
+                      <Link
+                        href="/organization/calendar"
+                        onClick={() => setProfileMenuOpen(false)}
+                        className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-wine-950 hover:bg-[#FCF8F6] hover:text-brand-burgundy transition-colors"
+                      >
+                        <Calendar className="w-4 h-4 text-neutral-light" />
+                        <span>Kalender Organisasi</span>
+                      </Link>
+                    )}
+                  </div>
+
+                  <div className="border-t border-[#E9E1DC] my-1.5 pt-1.5 space-y-0.5 text-xs">
+                    <Link
+                      href="/personal/keamanan"
+                      onClick={() => setProfileMenuOpen(false)}
+                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-wine-950 hover:bg-[#FCF8F6] hover:text-brand-burgundy transition-colors"
+                    >
+                      <SlidersHorizontal className="w-4 h-4 text-neutral-light" />
+                      <span>Pengaturan Akun</span>
+                    </Link>
+
+                    {permissions.canAccessAdmin && (
+                      <Link
+                        href="/admin/cabinets"
+                        onClick={() => setProfileMenuOpen(false)}
+                        className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-brand-burgundy font-semibold hover:bg-brand-burgundy/8 transition-colors"
+                      >
+                        <Shield className="w-4 h-4" />
+                        <span>Admin Panel Sistem</span>
+                      </Link>
+                    )}
+
+                    <Link
+                      href="/"
+                      target="_blank"
+                      onClick={() => setProfileMenuOpen(false)}
+                      className="flex items-center justify-between px-3 py-2 rounded-xl text-neutral-dark hover:bg-[#FCF8F6] hover:text-wine-950 transition-colors"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <ExternalLink className="w-4 h-4 text-neutral-light" />
+                        <span>Portal Web Publik</span>
+                      </span>
+                    </Link>
+
+                    <Link
+                      href="/__demo"
+                      onClick={() => setProfileMenuOpen(false)}
+                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-neutral-dark hover:bg-[#FCF8F6] hover:text-brand-burgundy transition-colors"
+                    >
+                      <Sparkles className="w-4 h-4 text-[#AF7D66]" />
+                      <span>Ganti Akun Demo</span>
+                    </Link>
+                  </div>
+
+                  <div className="border-t border-[#E9E1DC] mt-1.5 pt-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCurrentUserId("usr-demo-01");
+                        setProfileMenuOpen(false);
+                        router.push("/masuk");
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-rose-700 hover:bg-rose-50 transition-colors"
+                    >
+                      <LogOut className="w-4 h-4" />
+                      <span>Keluar Sesi</span>
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
         </div>
       </div>
 
-      {/* Global Command Palette Modal (Only mounted outside Personal Area) */}
+      {/* Global Command Palette Modal */}
       {showGlobalSearch && (
         <CommandPalette isOpen={paletteOpen} onClose={() => setPaletteOpen(false)} />
       )}

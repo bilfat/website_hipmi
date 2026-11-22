@@ -44,7 +44,7 @@ export const HeroBottomBar: React.FC<HeroBottomBarProps> = ({
           {/* 1. Tahun Berdiri */}
           <div className="flex flex-col items-center sm:items-start lg:items-end text-center sm:text-left lg:text-right pr-0 sm:pr-4 lg:pr-5">
             <span className="font-serif font-black text-xl sm:text-2xl lg:text-2xl xl:text-3xl text-wine-950 leading-none">
-              2020
+              2006
             </span>
             <span className="font-mono text-[10px] sm:text-[11px] lg:text-[11px] xl:text-xs tracking-wider text-neutral-dark uppercase font-bold mt-1">
               TAHUN BERDIRI

@@ -1,36 +1,50 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMockStore } from "@/lib/mock/store";
 import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
 import { ProjectCardGrid } from "@/components/organization/project-card-grid";
 import { CreateProjectModal } from "@/components/organization/create-project-modal";
+import { LetterDetailModal } from "@/components/organization/letter-modals";
+import { FundRequestDetailModal } from "@/components/organization/finance-modals";
+import { EditorialModal } from "@/components/ui/editorial-modal";
 import {
-  Building,
+  CalendarEvent,
+  CorrespondenceRequest,
+  FundRequest,
+} from "@/types/domain";
+import {
   FolderKanban,
   Mail,
   Wallet,
   Calendar,
-  CalendarCheck,
   FileText,
-  ArrowRight,
   CheckCircle2,
   Clock,
-  Handshake,
-  Plus,
+  Search,
+  MapPin,
   Bell,
+  ArrowRight,
   Users,
-  Store,
-  Megaphone,
-  Newspaper,
-  MessageSquareHeart,
-  Award,
-  Layers,
-  AlertCircle,
-  BarChart3,
 } from "lucide-react";
+
+interface TimelineEntry {
+  id: string;
+  dateKey: string; // YYYY-MM-DD
+  timeLabel: string;
+  type: "letter" | "fund" | "lpj" | "calendar";
+  title: string;
+  subtitle: string;
+  badge?: string;
+  badgeTone?: string;
+  actionLabel: string;
+  href?: string;
+  letterRef?: CorrespondenceRequest;
+  fundRef?: FundRequest;
+  calendarRef?: CalendarEvent;
+}
 
 export default function OrganizationDashboardPage() {
   const router = useRouter();
@@ -38,10 +52,19 @@ export default function OrganizationDashboardPage() {
   const permissions = resolveUserPermissions(currentUser, store);
   const profile = permissions.orgRoleProfile;
 
+  // Modals
   const [createProjOpen, setCreateProjOpen] = useState(false);
+  const [selectedAnnouncement, setSelectedAnnouncement] = useState<CalendarEvent | null>(null);
+  const [selectedLetter, setSelectedLetter] = useState<CorrespondenceRequest | null>(null);
+  const [selectedFund, setSelectedFund] = useState<FundRequest | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
-  // Pure Project Manager goes straight to their Project Workspace (never sees Organization Dashboard)
+  // Timeline filters (CeLOE Timeline style)
+  const [timelineRange, setTimelineRange] = useState<"all" | "7d" | "30d">("all");
+  const [timelineSort, setTimelineSort] = useState<"asc" | "desc">("asc");
+  const [timelineSearch, setTimelineSearch] = useState("");
+
+  // Pure Project Manager goes straight to their Project Workspace
   useEffect(() => {
     if (permissions.isPureProjectManager && permissions.primaryWorkspaceHref) {
       router.replace(permissions.primaryWorkspaceHref);
@@ -49,98 +72,95 @@ export default function OrganizationDashboardPage() {
   }, [permissions.isPureProjectManager, permissions.primaryWorkspaceHref, router]);
 
   const activeCab = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
-
-  // Scope-filtered datasets
   const allCabProjects = store.projects.filter((p) => p.cabinet_id === activeCab?.id);
-  const scopedProjects =
-    profile === "kabid" && permissions.managedFieldId
-      ? allCabProjects.filter((p) => p.field_id === permissions.managedFieldId)
-      : profile === "kakom" && permissions.managedCompartmentId
-      ? allCabProjects.filter((p) => p.compartment_id === permissions.managedCompartmentId)
-      : profile === "staff" && permissions.managedCompartmentId
-      ? allCabProjects.filter((p) => p.compartment_id === permissions.managedCompartmentId)
-      : allCabProjects;
 
-  const activeProjects = scopedProjects.filter((p) => p.operational_status === "ongoing");
+  // Scope projects strictly by role
+  const scopedProjects = useMemo(() => {
+    if (profile === "kabid" && permissions.managedFieldId) {
+      return allCabProjects.filter((p) => p.field_id === permissions.managedFieldId);
+    }
+    if ((profile === "kakom" || profile === "staff") && permissions.managedCompartmentId) {
+      return allCabProjects.filter((p) => p.compartment_id === permissions.managedCompartmentId);
+    }
+    return allCabProjects;
+  }, [allCabProjects, profile, permissions.managedFieldId, permissions.managedCompartmentId]);
 
+  const scopedProjectIds = useMemo(
+    () => new Set(scopedProjects.map((p) => p.id)),
+    [scopedProjects]
+  );
+
+  // ==================== BLOK 1: PENGUMUMAN HARI INI (FROM KALENDER ORGANISASI 00.01 WIB) ====================
+  const calendarEvents = store.calendar_events || [];
+  const todayStr = new Date().toISOString().split("T")[0];
+
+  const todayCalendarEvents = useMemo(
+    () =>
+      calendarEvents
+        .filter((ev) => (ev.start_time || "").slice(0, 10) === todayStr)
+        .sort((a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime()),
+    [calendarEvents, todayStr]
+  );
+
+  const upcomingCalendarEvents = useMemo(
+    () =>
+      [...calendarEvents]
+        .sort((a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime())
+        .slice(0, 3),
+    [calendarEvents]
+  );
+
+  const isShowingToday = todayCalendarEvents.length > 0;
+  const announcementItems = isShowingToday
+    ? todayCalendarEvents
+    : upcomingCalendarEvents.slice(0, 2);
+
+  // ==================== KPI SUMMARY (4 Crisp Minimal Cards) ====================
   const pendingLetters = store.correspondence.filter(
     (c) => c.status === "submitted" || c.status === "in_review"
   );
-  const ditmawaLetters = store.correspondence.filter(
-    (c) => c.routing === "Untuk Ditmawa" && c.ditmawa_status && c.ditmawa_status !== "completed"
-  );
   const pendingFunds = store.fund_requests.filter(
-    (f) => f.status === "submitted" || f.status === "in_review"
+    (f) => f.status === "submitted" || f.status === "in_review" || f.status === "approved"
   );
-  const approvedUndisbursedFunds = store.fund_requests.filter((f) => f.status === "approved");
-
   const cashBalance = store.finance_transactions.reduce((acc, t) => {
     if (t.type === "income") return acc + t.amount;
     if (t.type === "expense") return acc - t.amount;
     return acc;
   }, 0);
+  const activeProjectsCount = scopedProjects.filter(
+    (p) => p.operational_status === "ongoing"
+  ).length;
 
-  const ticketRevenue = store.reservations
-    .filter((r) => r.payment_status === "approved" || r.payment_status === "paid")
-    .reduce((acc, r) => acc + (r.amount || 0), 0);
-
-  const publicEvents = store.events.filter((e) => e.visibility === "public");
-
-  // Today's Announcement Feed (starting 00.01 WIB per front_end.md CAL-01/ORG-01)
-  const calendarEvents = store.calendar_events || [];
-  const todayStr = new Date().toISOString().split("T")[0];
-  const todayCalendarEvents = calendarEvents.filter((ev) =>
-    ev.start_time.startsWith(todayStr)
-  );
-  const upcomingCalendarEvents = [...calendarEvents]
-    .sort((a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime())
-    .slice(0, 3);
-  const announcementItems =
-    todayCalendarEvents.length > 0 ? todayCalendarEvents : upcomingCalendarEvents.slice(0, 2);
-
-  // Scoped compartments for Kabid
-  const managedField = store.fields.find((f) => f.id === permissions.managedFieldId);
-  const fieldCompartments = managedField
-    ? store.compartments.filter((c) => c.field_id === managedField.id)
-    : [];
-
-  const managedComp = store.compartments.find((c) => c.id === permissions.managedCompartmentId);
-
-  // Role-specific KPI definitions (Always 4 crisp cards: 2-col mobile / 4-col desktop)
-  const getKpiCards = () => {
+  const kpiCards = useMemo(() => {
     if (profile === "sekum") {
       return [
         {
-          label: "Menunggu Review",
+          label: "Antrean Surat",
           value: pendingLetters.length,
-          sub: "Antrean surat masuk",
+          sub: "Menunggu ceklis & review",
           href: "/organization/correspondence",
           icon: Mail,
-          tone: "bg-amber-500/12 text-amber-700",
-        },
-        {
-          label: "Proses Ditmawa",
-          value: ditmawaLetters.length,
-          sub: "Pelacakan eksternal",
-          href: "/organization/correspondence/ditmawa",
-          icon: Clock,
-          tone: "bg-brand-burgundy/10 text-brand-burgundy",
         },
         {
           label: "Surat Terbit",
-          value: store.correspondence.filter((c) => c.status === "issued" || c.status === "completed").length,
+          value: store.correspondence.filter((c) => ["issued", "completed"].includes(c.status)).length,
           sub: "Nomor resmi aktif",
-          href: "/organization/correspondence/numbering",
+          href: "/organization/correspondence/requests",
           icon: CheckCircle2,
-          tone: "bg-emerald-500/12 text-emerald-700",
         },
         {
           label: "Dokumen & LPJ",
           value: store.documents.length + store.lpjs.length,
-          sub: "Arsip tersimpan",
+          sub: "Arsip kabinet",
           href: "/organization/documents",
           icon: FileText,
-          tone: "bg-[#E8B577]/25 text-[#8A5A2B]",
+        },
+        {
+          label: "Jadwal Kalender",
+          value: calendarEvents.length,
+          sub: "Agenda & rapat pleno",
+          href: "/organization/calendar",
+          icon: Calendar,
         },
       ];
     }
@@ -149,255 +169,281 @@ export default function OrganizationDashboardPage() {
       return [
         {
           label: "Saldo Kas Kabinet",
-          value: `Rp ${(cashBalance / 1_000_000).toFixed(1)} Jt`,
-          sub: "Saldo bersih terkini",
+          value: `Rp ${(cashBalance / 1_000_000).toFixed(1)} jt`,
+          sub: `Rp ${cashBalance.toLocaleString("id-ID")}`,
           href: "/organization/finance",
           icon: Wallet,
-          tone: "bg-emerald-500/12 text-emerald-700",
         },
         {
           label: "RAB Menunggu",
           value: pendingFunds.length,
-          sub: "Perlu review Bendum",
+          sub: "Perlu review / pencairan",
           href: "/organization/finance/requests",
-          icon: AlertCircle,
-          tone: "bg-amber-500/12 text-amber-700",
+          icon: Clock,
         },
         {
-          label: "Siap Dicairkan",
-          value: approvedUndisbursedFunds.length,
-          sub: "Disetujui belum transfer",
-          href: "/organization/finance/disbursements",
+          label: "Total Transaksi",
+          value: store.finance_transactions.length,
+          sub: "Tercatat beserta bukti",
+          href: "/organization/finance/transactions",
           icon: CheckCircle2,
-          tone: "bg-brand-burgundy/10 text-brand-burgundy",
         },
         {
-          label: "Pendapatan Tiket",
-          value: `Rp ${(ticketRevenue / 1_000_000).toFixed(1)} Jt`,
-          sub: "Tiket & medpart sah",
-          href: "/organization/finance/revenue",
-          icon: BarChart3,
-          tone: "bg-[#E8B577]/25 text-[#8A5A2B]",
-        },
-      ];
-    }
-
-    if (profile === "kabid") {
-      return [
-        {
-          label: "Kompartemen",
-          value: fieldCompartments.length,
-          sub: "Unit di bawah bidang",
-          href: `/workspace/${managedField?.id || "field-demo-01"}`,
-          icon: Layers,
-          tone: "bg-brand-burgundy/10 text-brand-burgundy",
-        },
-        {
-          label: "Proker Bidang",
-          value: scopedProjects.length,
-          sub: `${activeProjects.length} sedang berjalan`,
-          href: `/workspace/${managedField?.id || "field-demo-01"}`,
+          label: "Proker Aktif",
+          value: activeProjectsCount,
+          sub: `Dari ${scopedProjects.length} proker`,
+          href: "/organization/finance/reports",
           icon: FolderKanban,
-          tone: "bg-[#E8B577]/25 text-[#8A5A2B]",
-        },
-        {
-          label: "Persuratan",
-          value: store.correspondence.length,
-          sub: "Pantau status surat",
-          href: "/organization/correspondence",
-          icon: Mail,
-          tone: "bg-sky-500/12 text-sky-700",
-        },
-        {
-          label: "Direktori Mitra",
-          value: store.companies.length,
-          sub: "Referensi sponsor",
-          href: "/organization/directory/companies",
-          icon: Handshake,
-          tone: "bg-emerald-500/12 text-emerald-700",
         },
       ];
     }
 
-    if (profile === "kakom") {
-      return [
-        {
-          label: "Proker Kompartemen",
-          value: scopedProjects.length,
-          sub: `${activeProjects.length} sedang berjalan`,
-          href: `/workspace/${managedComp?.id || "comp-demo-01"}`,
-          icon: FolderKanban,
-          tone: "bg-brand-burgundy/10 text-brand-burgundy",
-        },
-        {
-          label: "Jadwal Kalender",
-          value: calendarEvents.length,
-          sub: "Pleno & agenda unit",
-          href: "/organization/calendar",
-          icon: Calendar,
-          tone: "bg-[#E8B577]/25 text-[#8A5A2B]",
-        },
-        {
-          label: "Pengajuan Surat",
-          value: store.correspondence.length,
-          sub: "Administrasi unit",
-          href: "/organization/correspondence",
-          icon: Mail,
-          tone: "bg-sky-500/12 text-sky-700",
-        },
-        {
-          label: "Sponsor & Mitra",
-          value: store.companies.length,
-          sub: "Referensi kerja sama",
-          href: "/organization/directory/companies",
-          icon: Handshake,
-          tone: "bg-emerald-500/12 text-emerald-700",
-        },
-      ];
-    }
-
-    if (profile === "staff") {
-      return [
-        {
-          label: "Proker Unit",
-          value: scopedProjects.length,
-          sub: "Kompartemen aktif",
-          href: managedComp ? `/workspace/${managedComp.id}` : "/organization/calendar",
-          icon: FolderKanban,
-          tone: "bg-brand-burgundy/10 text-brand-burgundy",
-        },
-        {
-          label: "Jadwal Terdekat",
-          value: calendarEvents.length,
-          sub: "Kalender organisasi",
-          href: "/organization/calendar",
-          icon: Calendar,
-          tone: "bg-[#E8B577]/25 text-[#8A5A2B]",
-        },
-        {
-          label: "Event Publik",
-          value: publicEvents.length,
-          sub: "Agenda aktif",
-          href: "/organization/events",
-          icon: CalendarCheck,
-          tone: "bg-sky-500/12 text-sky-700",
-        },
-        {
-          label: "Sponsor & Mitra",
-          value: store.companies.length,
-          sub: "Referensi kerja sama",
-          href: "/organization/directory/companies",
-          icon: Handshake,
-          tone: "bg-emerald-500/12 text-emerald-700",
-        },
-      ];
-    }
-
-    // Default: Top Management (Ketum, Waketum, Sekjen)
     return [
       {
-        label: "Proker Aktif",
-        value: activeProjects.length,
-        sub: `Dari ${allCabProjects.length} total proker`,
-        href: "/organization/structure",
+        label: "Proker Berjalan",
+        value: activeProjectsCount,
+        sub: `Dari ${scopedProjects.length} total proker`,
+        href: permissions.primaryWorkspaceHref || "/organization/structure",
         icon: FolderKanban,
-        tone: "bg-brand-burgundy/10 text-brand-burgundy",
       },
       {
-        label: "Menunggu Tindakan",
-        value: pendingLetters.length + pendingFunds.length,
-        sub: `${pendingLetters.length} surat • ${pendingFunds.length} RAB`,
-        href: "/organization/action-center",
-        icon: AlertCircle,
-        tone: "bg-amber-500/12 text-amber-700",
+        label: "Persuratan",
+        value: pendingLetters.length,
+        sub: "Surat dalam proses Sekum",
+        href: "/organization/correspondence",
+        icon: Mail,
       },
       {
-        label: "Saldo Kas Kabinet",
-        value: `Rp ${(cashBalance / 1_000_000).toFixed(1)} Jt`,
-        sub: "Pantau arus kas",
+        label: "Pengajuan RAB",
+        value: pendingFunds.length,
+        sub: "Dana menunggu proses",
         href: "/organization/finance",
         icon: Wallet,
-        tone: "bg-emerald-500/12 text-emerald-700",
       },
       {
-        label: "Event Publik",
-        value: publicEvents.length,
-        sub: `${store.users.filter((u) => u.cadre_status === "verified").length} kader aktif`,
-        href: "/organization/events",
-        icon: CalendarCheck,
-        tone: "bg-[#E8B577]/25 text-[#8A5A2B]",
+        label: "Kader Terverifikasi",
+        value: store.users.filter((u) => u.cadre_status === "verified").length,
+        sub: `${store.compartments.length} kompartemen aktif`,
+        href: "/organization/structure",
+        icon: Users,
       },
     ];
-  };
+  }, [
+    profile,
+    pendingLetters.length,
+    pendingFunds.length,
+    cashBalance,
+    activeProjectsCount,
+    scopedProjects.length,
+    store.correspondence,
+    store.documents.length,
+    store.lpjs.length,
+    store.finance_transactions.length,
+    store.users,
+    store.compartments.length,
+    calendarEvents.length,
+    permissions.primaryWorkspaceHref,
+  ]);
 
-  const kpiCards = getKpiCards();
+  // ==================== BLOK 3: TIMELINE TINDAKAN & JADWAL (CeLOE TIMELINE STYLE) ====================
+  const timelineEntries = useMemo(() => {
+    const items: TimelineEntry[] = [];
 
-  // Assigned Special Service Shortcuts for Staff
-  const staffServiceCards = [
-    permissions.canManageCadres && {
-      title: "Database Kader",
-      desc: "Kelola data kader resmi, verifikasi & penautan NIM.",
-      href: "/organization/directory/cadres",
-      icon: Users,
-    },
-    permissions.canManagePartnerships && {
-      title: "Pengelolaan Bisnis Kader",
-      desc: "Kurasi & publikasi usaha kader ke direktori publik.",
-      href: "/organization/directory/businesses",
-      icon: Store,
-    },
-    permissions.canManagePartnerships && {
-      title: "Database Sponsor & Mitra",
-      desc: "Kelola profil perusahaan, kontak PIC & riwayat kerja sama.",
-      href: "/organization/directory/companies",
-      icon: Handshake,
-    },
-    (permissions.canReviewMedpart || permissions.canPublishMedpart) && {
-      title: "Media Partner (Medpart)",
-      desc: "Atur paket medpart gratis/berbayar & review pengajuan.",
-      href: "/organization/cms/medpart",
-      icon: Megaphone,
-    },
-    (permissions.canCreateContent || permissions.canPublishContent) && {
-      title: "Berita & Artikel",
-      desc: "Tulis dan publikasikan berita ke portal publik HIPMI.",
-      href: "/organization/cms/articles",
-      icon: Newspaper,
-    },
-    (permissions.canCreateContent || permissions.canPublishContent) && {
-      title: "Kader Berprestasi",
-      desc: "Posting prestasi kader agar tampil di portal publik.",
-      href: "/organization/cms/achievements",
-      icon: Award,
-    },
-    permissions.canManageFeedback && {
-      title: "Kotak Suara",
-      desc: "Triage dan tindak lanjuti aspirasi masuk dari publik.",
-      href: "/organization/cms/feedback",
-      icon: MessageSquareHeart,
-    },
-    (permissions.canManageEvents || permissions.canVerifyTicketPayment || permissions.canScanAttendance) && {
-      title: "Agenda, Tiket & Presensi QR",
-      desc: "Verifikasi pembayaran tiket & operasikan scanner presensi.",
-      href: "/organization/events",
-      icon: CalendarCheck,
-    },
-    permissions.canReviewLPJ && {
-      title: "Review Dokumen & LPJ",
-      desc: "Periksa kelengkapan LPJ 7-bagian dari program kerja.",
-      href: "/organization/documents",
-      icon: FileText,
-    },
-  ].filter(Boolean) as {
-    title: string;
-    desc: string;
-    href: string;
-    icon: React.ComponentType<{ className?: string }>;
-  }[];
+    // 1. Letters requiring action or scoped to user's projects
+    store.correspondence.forEach((l) => {
+      const inScope =
+        profile === "top_management" ||
+        profile === "sekum" ||
+        (l.project_id && scopedProjectIds.has(l.project_id)) ||
+        l.submitter_user_id === currentUser.id;
+      if (!inScope) return;
+      if (!["submitted", "in_review", "revision", "revision_needed"].includes(l.status)) return;
+
+      const checked = (l.checklist || []).filter((c) => c.checked).length;
+      const total = (l.checklist || []).length;
+      const dt = l.updated_at || l.created_at;
+
+      items.push({
+        id: `tl-letter-${l.id}`,
+        dateKey: dt.slice(0, 10),
+        timeLabel: new Date(dt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }),
+        type: "letter",
+        title: l.title,
+        subtitle: `${l.unit_name} • ${l.routing} • Pengaju: ${l.submitter_name}`,
+        badge:
+          l.status === "revision" || l.status === "revision_needed"
+            ? "Perlu Revisi"
+            : `Ceklis ${checked}/${total}`,
+        badgeTone:
+          l.status === "revision" || l.status === "revision_needed"
+            ? "bg-rose-50 text-rose-700 border-rose-200"
+            : "bg-amber-50 text-amber-800 border-amber-200",
+        actionLabel: permissions.canReviewLetter ? "Ceklis & Review" : "Lihat Progres",
+        letterRef: l,
+      });
+    });
+
+    // 2. Fund Requests requiring review, disbursement, or receipt confirmation
+    store.fund_requests.forEach((f) => {
+      const inScope =
+        profile === "top_management" ||
+        profile === "bendum" ||
+        (f.project_id && scopedProjectIds.has(f.project_id)) ||
+        f.submitter_user_id === currentUser.id;
+      if (!inScope) return;
+      if (!["submitted", "in_review", "approved", "fully_disbursed", "revision"].includes(f.status)) {
+        return;
+      }
+
+      const dt = f.updated_at || f.created_at;
+      const needsConfirm = f.status === "fully_disbursed";
+      items.push({
+        id: `tl-fund-${f.id}`,
+        dateKey: dt.slice(0, 10),
+        timeLabel: new Date(dt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }),
+        type: "fund",
+        title: `${f.purpose} (Rp ${f.requested_amount.toLocaleString("id-ID")})`,
+        subtitle: `${f.unit_name} • Pengaju: ${f.submitter_name}`,
+        badge: needsConfirm
+          ? "Konfirmasi Terima"
+          : f.status === "approved"
+          ? "Siap Cairkan"
+          : f.status === "revision"
+          ? "Revisi RAB"
+          : "Review Bendum",
+        badgeTone: needsConfirm
+          ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+          : f.status === "revision"
+          ? "bg-rose-50 text-rose-700 border-rose-200"
+          : "bg-sky-50 text-sky-800 border-sky-200",
+        actionLabel: permissions.isBendum
+          ? "Review / Cairkan"
+          : needsConfirm
+          ? "Konfirmasi Terima"
+          : "Rincian RAB",
+        fundRef: f,
+      });
+    });
+
+    // 3. LPJs awaiting review
+    store.lpjs.forEach((lpj) => {
+      const inScope =
+        profile === "top_management" ||
+        permissions.canReviewLPJ ||
+        scopedProjectIds.has(lpj.project_id);
+      if (!inScope) return;
+      if (!["submitted", "in_review", "revision_needed"].includes(lpj.status)) return;
+
+      const dt = lpj.updated_at || lpj.created_at;
+      items.push({
+        id: `tl-lpj-${lpj.id}`,
+        dateKey: dt.slice(0, 10),
+        timeLabel: new Date(dt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }),
+        type: "lpj",
+        title: lpj.title,
+        subtitle: "Laporan Pertanggungjawaban 7-Bagian",
+        badge: lpj.status === "revision_needed" ? "Revisi LPJ" : "Review LPJ",
+        badgeTone: "bg-purple-50 text-purple-800 border-purple-200",
+        actionLabel: "Periksa LPJ",
+        href: `/organization/lpj/${lpj.id}`,
+      });
+    });
+
+    // 4. Calendar Pleno / Scheduled Activities
+    calendarEvents.forEach((ev) => {
+      const dt = ev.start_time || new Date().toISOString();
+      items.push({
+        id: `tl-cal-${ev.id}`,
+        dateKey: dt.slice(0, 10),
+        timeLabel: new Date(dt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }),
+        type: "calendar",
+        title: ev.title,
+        subtitle: `${ev.category} • ${ev.location || "Lokasi menyesuaikan"}`,
+        badge: ev.category,
+        badgeTone: "bg-[#FCF8F6] text-wine-950 border-[#E9E1DC]",
+        actionLabel: "Detail Jadwal",
+        calendarRef: ev,
+      });
+    });
+
+    // Apply search & time range filter
+    const nowMs = Date.now();
+    const filtered = items.filter((item) => {
+      if (timelineRange !== "all") {
+        const diffDays =
+          Math.abs(new Date(item.dateKey).getTime() - nowMs) / (1000 * 60 * 60 * 24);
+        if (timelineRange === "7d" && diffDays > 7) return false;
+        if (timelineRange === "30d" && diffDays > 30) return false;
+      }
+      if (timelineSearch.trim()) {
+        const q = timelineSearch.trim().toLowerCase();
+        if (
+          !item.title.toLowerCase().includes(q) &&
+          !item.subtitle.toLowerCase().includes(q)
+        ) {
+          return false;
+        }
+      }
+      return true;
+    });
+
+    // Sort by date
+    filtered.sort((a, b) => {
+      const diff = a.dateKey.localeCompare(b.dateKey);
+      return timelineSort === "asc" ? diff : -diff;
+    });
+
+    return filtered;
+  }, [
+    store.correspondence,
+    store.fund_requests,
+    store.lpjs,
+    calendarEvents,
+    profile,
+    scopedProjectIds,
+    currentUser.id,
+    permissions.canReviewLetter,
+    permissions.isBendum,
+    permissions.canReviewLPJ,
+    timelineRange,
+    timelineSort,
+    timelineSearch,
+  ]);
+
+  // Group timeline entries by dateKey (CeLOE Timeline grouped by Date headings!)
+  const groupedTimeline = useMemo(() => {
+    const map = new Map<string, TimelineEntry[]>();
+    timelineEntries.slice(0, 12).forEach((entry) => {
+      const arr = map.get(entry.dateKey) || [];
+      arr.push(entry);
+      map.set(entry.dateKey, arr);
+    });
+    return Array.from(map.entries());
+  }, [timelineEntries]);
 
   return (
-    <div className="space-y-6 sm:space-y-8 pb-12">
-      {/* Feedback Toast */}
+    <div className="space-y-8 pb-14">
+      {/* Compact Welcome Header + Cabinet Identity */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div className="space-y-1">
+          <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#AF7D66] font-bold">
+            {activeCab?.name || "Kabinet Arthakarsa"} ({activeCab?.period || "2026/2027"}) •{" "}
+            {permissions.roleScopeSubtitle}
+          </span>
+          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
+            Selamat Datang, {currentUser.name.split(" ")[0]}
+          </h1>
+        </div>
+
+        <Link
+          href="/organization/calendar"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-xs font-semibold text-wine-950 hover:text-brand-burgundy shadow-xs self-start sm:self-auto transition-colors"
+        >
+          <Calendar className="w-3.5 h-3.5 text-brand-burgundy" />
+          <span>Buka Kalender Organisasi</span>
+        </Link>
+      </div>
+
       {toastMsg && (
         <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
@@ -414,424 +460,397 @@ export default function OrganizationDashboardPage() {
         </div>
       )}
 
-      {/* Editorial Role-Adaptive Hero Card (Minimalist Aurora Glass matching Personal Dashboard) */}
-      <section className="p-5 sm:p-7 rounded-3xl bg-gradient-to-br from-[#3D0F16] via-[#5A1722] to-[#340C12] text-white shadow-[0_18px_46px_rgba(61,15,22,0.16)] border border-[#E8B577]/30 relative overflow-hidden">
-        <div
-          className="absolute -right-14 -top-14 w-56 h-56 rounded-full border border-[#E8B577]/20 pointer-events-none"
-          aria-hidden="true"
-        />
-        <div
-          className="absolute right-8 -bottom-20 w-64 h-64 rounded-full bg-[#E8B577]/12 blur-3xl pointer-events-none"
-          aria-hidden="true"
-        />
-
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase tracking-wider bg-[#E8B577]/20 text-[#F5D6A8] border border-[#E8B577]/35">
-                {permissions.roleBadgeTitle}
-              </span>
-              <span className="text-[10px] px-2.5 py-0.5 rounded-full font-medium bg-white/10 text-white/90 border border-white/15">
-                {activeCab?.name || "Kabinet Arthakarsa"} • {activeCab?.period || "2026/2027"}
-              </span>
-            </div>
-
-            <h1 className="font-serif text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight leading-snug">
-              {profile === "top_management"
-                ? "Dashboard Eksekutif Kabinet"
-                : profile === "sekum"
-                ? "Dashboard Administrasi & Persuratan"
-                : profile === "bendum"
-                ? "Dashboard Keuangan & Kas"
-                : profile === "kabid"
-                ? `Dashboard ${managedField?.name || "Bidang"}`
-                : profile === "kakom"
-                ? `Dashboard ${managedComp?.name || "Kompartemen"}`
-                : "Dashboard Tugas Organisasi"}
-            </h1>
-
-            <p className="text-xs text-white/75 max-w-xl leading-relaxed">
-              {permissions.roleScopeSubtitle} — Menampilkan ringkasan, jadwal hari ini, dan tindakan prioritas sesuai kewenangan jabatan Anda.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            {profile === "kakom" && (
-              <button
-                type="button"
-                onClick={() => setCreateProjOpen(true)}
-                className="px-4 py-2.5 rounded-full bg-[#E8B577] hover:bg-[#D4A76A] text-[#3D0F16] text-xs font-bold inline-flex items-center gap-1.5 shadow-md transition-colors"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Buat Proker Baru</span>
-              </button>
-            )}
-            {profile === "kabid" && managedField && (
-              <Link
-                href={`/workspace/${managedField.id}`}
-                className="px-4 py-2.5 rounded-full bg-[#E8B577] hover:bg-[#D4A76A] text-[#3D0F16] text-xs font-bold inline-flex items-center gap-1.5 shadow-md transition-colors"
-              >
-                <Layers className="w-3.5 h-3.5" />
-                <span>Buka Workspace Bidang</span>
-              </Link>
-            )}
-            {(profile === "top_management" || profile === "sekum" || profile === "bendum") && (
-              <Link
-                href="/organization/action-center"
-                className="px-4 py-2.5 rounded-full bg-[#E8B577] hover:bg-[#D4A76A] text-[#3D0F16] text-xs font-bold inline-flex items-center gap-1.5 shadow-md transition-colors"
-              >
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Pusat Tindakan</span>
-              </Link>
-            )}
-
-            <Link
-              href="/organization/calendar"
-              className="px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors"
-            >
-              <Calendar className="w-3.5 h-3.5" />
-              <span>Kalender Organisasi</span>
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* Automated Daily Announcement Banner (Reads Calendar starting 00.01 WIB per front_end.md) */}
-      <section className="p-4 sm:p-5 rounded-3xl bg-white/95 border border-[#E8B577]/45 shadow-[0_6px_22px_rgba(61,15,22,0.04)] flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-start gap-3.5 min-w-0">
-          <div className="w-10 h-10 rounded-2xl bg-[#E8B577]/20 text-[#8A5A2B] flex items-center justify-center shrink-0">
-            <Bell className="w-4 h-4" />
-          </div>
-          <div className="space-y-1 min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-brand-burgundy">
-                {todayCalendarEvents.length > 0
-                  ? "Pengumuman Agenda Hari Ini (Aktif sejak 00.01 WIB)"
-                  : "Agenda Kalender Terdekat"}
-              </span>
-              <span className="text-[10px] font-mono text-neutral-light">
-                • Sinkron otomatis dari Kalender Organisasi
-              </span>
-            </div>
-
-            {announcementItems.length > 0 ? (
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                {announcementItems.map((ev) => (
-                  <div key={ev.id} className="text-xs text-wine-950 flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-brand-burgundy shrink-0" />
-                    <strong className="font-semibold">{ev.title}</strong>
-                    <span className="text-[11px] text-neutral-dark font-mono">
-                      (
-                      {new Date(ev.start_time).toLocaleDateString("id-ID", {
-                        day: "numeric",
-                        month: "short",
-                      })}
-                      {" • "}
-                      {new Date(ev.start_time).toLocaleTimeString("id-ID", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}{" "}
-                      WIB)
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-neutral-dark">
-                Tidak ada jadwal rapat pleno atau kegiatan internal yang tercatat hari ini.
-              </p>
-            )}
-          </div>
-        </div>
-
-        <Link
-          href="/organization/calendar"
-          className="px-4 py-2 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-xs font-semibold text-wine-950 hover:text-brand-burgundy inline-flex items-center gap-1.5 shrink-0 self-start md:self-center transition-colors"
-        >
-          <span>Lihat Kalender</span>
-          <ArrowRight className="w-3.5 h-3.5" />
-        </Link>
-      </section>
-
-      {/* Auto-Layout 4 KPI Cards (Always 2-col mobile / 4-col desktop) */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      {/* 4 Compact Role KPI Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         {kpiCards.map((card) => {
           const Icon = card.icon;
           return (
             <Link
               key={card.label}
               href={card.href}
-              className="p-4 sm:p-5 rounded-2xl bg-white/95 border border-[#E9E1DC] shadow-[0_4px_16px_rgba(61,15,22,0.04)] hover:border-brand-burgundy/40 hover:shadow-md transition-all group flex flex-col justify-between"
+              className="group p-4 sm:p-5 rounded-2xl bg-white/95 border border-[#E9E1DC] hover:border-brand-burgundy/40 shadow-[0_2px_12px_rgba(61,15,22,0.03)] hover:shadow-md transition-all space-y-1.5"
             >
-              <div className="flex items-start justify-between gap-2 pb-2.5">
-                <span className="text-neutral-dark text-[11px] font-semibold leading-tight">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-neutral-light font-bold">
                   {card.label}
                 </span>
-                <div
-                  className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform ${card.tone}`}
-                >
-                  <Icon className="w-4 h-4" />
-                </div>
+                <Icon className="w-4 h-4 text-brand-burgundy/80 group-hover:scale-110 transition-transform" />
               </div>
-              <div>
-                <div className="font-serif text-xl sm:text-2xl lg:text-3xl font-bold text-wine-950 leading-none truncate">
-                  {card.value}
-                </div>
-                <span className="text-[11px] text-neutral-light mt-1.5 block truncate">
-                  {card.sub}
-                </span>
-              </div>
+              <strong className="font-serif text-xl sm:text-2xl font-bold text-wine-950 block truncate">
+                {card.value}
+              </strong>
+              <span className="text-[11px] text-neutral-dark block truncate">{card.sub}</span>
             </Link>
           );
         })}
-      </section>
+      </div>
 
-      {/* ROLE-ADAPTIVE PRIORITY BODY */}
-
-      {/* 1. SEKUM FOCUS: Letter Queue & Ditmawa Tracking */}
-      {profile === "sekum" && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-7 p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E9E1DC]">
-              <h2 className="font-serif text-base sm:text-lg font-bold text-wine-950 flex items-center gap-2">
-                <Mail className="w-4 h-4 text-brand-burgundy" />
-                <span>Antrean Review Persuratan ({pendingLetters.length})</span>
-              </h2>
-              <Link
-                href="/organization/correspondence"
-                className="text-xs font-semibold text-brand-burgundy hover:underline"
-              >
-                Buka Semua →
-              </Link>
-            </div>
-
-            {pendingLetters.length > 0 ? (
-              <div className="space-y-2.5">
-                {pendingLetters.slice(0, 4).map((letter) => (
-                  <Link
-                    key={letter.id}
-                    href={`/organization/correspondence/${letter.id}`}
-                    className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 flex items-center justify-between gap-3 transition-colors"
-                  >
-                    <div className="min-w-0 space-y-0.5">
-                      <span className="text-[10px] font-mono font-bold text-brand-burgundy uppercase">
-                        {letter.routing} • {letter.unit_name}
-                      </span>
-                      <strong className="font-serif text-sm text-wine-950 block truncate">
-                        {letter.title}
-                      </strong>
-                      <span className="text-[11px] text-neutral-dark">
-                        Pengaju: {letter.submitter_name}
-                      </span>
-                    </div>
-                    <span className="px-3 py-1.5 rounded-full bg-brand-burgundy text-white text-[11px] font-semibold shrink-0">
-                      Periksa
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-neutral-dark p-4 rounded-2xl bg-[#FCF8F6] text-center">
-                Seluruh pengajuan surat telah ditinjau.
-              </p>
-            )}
+      {/* ==================== BLOK 1: PENGUMUMAN HARI INI (OTOMATIS DARI KALENDER 00.01 WIB — CeLOE STYLE!) ==================== */}
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <h2 className="font-serif text-lg sm:text-xl font-bold text-wine-950 flex items-center gap-2">
+              <Bell className="w-4 h-4 text-brand-burgundy" />
+              <span>Pengumuman Kegiatan Hari Ini</span>
+            </h2>
+            <span className="text-[10px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy">
+              {isShowingToday
+                ? "Aktif 00.01 WIB • Kalender"
+                : "Jadwal Terdekat • Kalender"}
+            </span>
           </div>
-
-          <div className="lg:col-span-5 p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E9E1DC]">
-              <h2 className="font-serif text-base font-bold text-wine-950 flex items-center gap-2">
-                <Building className="w-4 h-4 text-[#AF7D66]" />
-                <span>Pelacakan Ditmawa</span>
-              </h2>
-              <Link
-                href="/organization/correspondence/ditmawa"
-                className="text-xs font-semibold text-brand-burgundy hover:underline"
-              >
-                Kelola →
-              </Link>
-            </div>
-            <div className="space-y-2.5">
-              {ditmawaLetters.slice(0, 3).map((l) => (
-                <div
-                  key={l.id}
-                  className="p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-1 text-xs"
-                >
-                  <strong className="font-serif text-wine-950 block truncate">{l.title}</strong>
-                  <span className="text-[11px] text-neutral-dark block">
-                    {l.unit_name} • Status Ditmawa:{" "}
-                    <strong className="text-brand-burgundy">{l.ditmawa_status}</strong>
-                  </span>
-                </div>
-              ))}
-              {ditmawaLetters.length === 0 && (
-                <p className="text-xs text-neutral-dark">Belum ada surat aktif di Ditmawa.</p>
-              )}
-            </div>
-          </div>
+          <Link
+            href="/organization/calendar"
+            className="text-xs font-semibold text-brand-burgundy hover:underline inline-flex items-center gap-1"
+          >
+            <span>Lihat semua di Kalender</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
         </div>
-      )}
 
-      {/* 2. BENDUM FOCUS: RAB Approval Queue & Unit Budget Summary */}
-      {profile === "bendum" && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-7 p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E9E1DC]">
-              <h2 className="font-serif text-base sm:text-lg font-bold text-wine-950 flex items-center gap-2">
-                <Wallet className="w-4 h-4 text-brand-burgundy" />
-                <span>Antrean Pengajuan Dana (RAB) ({pendingFunds.length})</span>
-              </h2>
-              <Link
-                href="/organization/finance/requests"
-                className="text-xs font-semibold text-brand-burgundy hover:underline"
-              >
-                Semua RAB →
-              </Link>
-            </div>
+        {announcementItems.length > 0 ? (
+          <div className="space-y-3">
+            {announcementItems.map((ev) => {
+              const dt = new Date(ev.start_time);
+              const dayNum = dt.toLocaleDateString("id-ID", { day: "numeric" });
+              const monthYear = dt.toLocaleDateString("id-ID", {
+                month: "long",
+                year: "numeric",
+              });
+              const timeStr = dt.toLocaleTimeString("id-ID", {
+                hour: "2-digit",
+                minute: "2-digit",
+              });
 
-            {pendingFunds.length > 0 ? (
-              <div className="space-y-2.5">
-                {pendingFunds.slice(0, 4).map((req) => (
-                  <Link
-                    key={req.id}
-                    href={`/organization/finance/requests/${req.id}`}
-                    className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 flex items-center justify-between gap-3 transition-colors"
-                  >
-                    <div className="min-w-0 space-y-0.5">
-                      <span className="text-[10px] font-mono font-bold text-brand-burgundy uppercase">
-                        {req.unit_name}
-                      </span>
-                      <strong className="font-serif text-sm text-wine-950 block truncate">
-                        {req.purpose}
-                      </strong>
-                      <span className="text-[11px] font-mono text-neutral-dark">
-                        Nominal: Rp {req.requested_amount.toLocaleString("id-ID")}
-                      </span>
-                    </div>
-                    <span className="px-3 py-1.5 rounded-full bg-brand-burgundy text-white text-[11px] font-semibold shrink-0">
-                      Review
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-neutral-dark p-4 rounded-2xl bg-[#FCF8F6] text-center">
-                Tidak ada pengajuan dana yang menunggu persetujuan saat ini.
-              </p>
-            )}
-          </div>
-
-          <div className="lg:col-span-5 p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E9E1DC]">
-              <h2 className="font-serif text-base font-bold text-wine-950 flex items-center gap-2">
-                <BarChart3 className="w-4 h-4 text-emerald-700" />
-                <span>Pencairan &amp; Transaksi Terbaru</span>
-              </h2>
-              <Link
-                href="/organization/finance"
-                className="text-xs font-semibold text-brand-burgundy hover:underline"
-              >
-                Buku Kas →
-              </Link>
-            </div>
-            <div className="space-y-2.5">
-              {store.finance_transactions.slice(0, 4).map((tx) => (
-                <div
-                  key={tx.id}
-                  className="p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] flex items-center justify-between gap-3 text-xs"
-                >
-                  <div className="min-w-0">
-                    <strong className="text-wine-950 block truncate">{tx.description}</strong>
-                    <span className="text-[10px] text-neutral-light">{tx.category}</span>
-                  </div>
-                  <span
-                    className={`font-mono font-bold shrink-0 ${
-                      tx.type === "income" ? "text-emerald-700" : "text-red-700"
-                    }`}
-                  >
-                    {tx.type === "income" ? "+" : "-"}Rp {(tx.amount / 1000).toLocaleString("id-ID")}k
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 3. STAFF FOCUS: Assigned Special Services Grid */}
-      {profile === "staff" && staffServiceCards.length > 0 && (
-        <section className="space-y-3">
-          <h2 className="font-serif text-lg font-bold text-wine-950">
-            Modul Layanan yang Ditugaskan kepada Anda
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {staffServiceCards.map((svc) => {
-              const Icon = svc.icon;
               return (
-                <Link
-                  key={svc.title}
-                  href={svc.href}
-                  className="p-5 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm hover:border-brand-burgundy/40 hover:shadow-md transition-all group space-y-3"
+                <div
+                  key={ev.id}
+                  className="p-4 sm:p-5 rounded-2xl bg-white border border-[#E9E1DC] shadow-[0_4px_18px_rgba(61,15,22,0.04)] hover:border-brand-burgundy/35 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
-                  <div className="w-10 h-10 rounded-2xl bg-brand-burgundy/10 text-brand-burgundy flex items-center justify-center group-hover:scale-105 transition-transform">
-                    <Icon className="w-5 h-5" />
+                  <div className="flex items-start sm:items-center gap-4 min-w-0">
+                    {/* CeLOE Signature Left Date Box */}
+                    <div className="w-24 sm:w-28 text-center py-2 px-2.5 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] shrink-0">
+                      <strong className="font-serif text-xl sm:text-2xl font-bold text-wine-950 block leading-none">
+                        {dayNum}
+                      </strong>
+                      <span className="text-[11px] font-semibold text-brand-burgundy block mt-1 leading-tight">
+                        {monthYear}
+                      </span>
+                      <span className="text-[10px] font-mono text-neutral-light block mt-0.5 uppercase">
+                        {timeStr} WIB
+                      </span>
+                    </div>
+
+                    {/* Announcement Content */}
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-brand-burgundy/10 text-brand-burgundy">
+                          {ev.category}
+                        </span>
+                        <span className="text-[11px] text-neutral-dark inline-flex items-center gap-1">
+                          <MapPin className="w-3 h-3 text-[#AF7D66]" />
+                          <span>{ev.location || "Lokasi menyusul"}</span>
+                        </span>
+                      </div>
+                      <h3 className="font-serif text-base sm:text-lg font-bold text-wine-950 leading-snug">
+                        {ev.title}
+                      </h3>
+                      <p className="text-xs text-neutral-dark line-clamp-2 leading-relaxed">
+                        {ev.description || "Kegiatan resmi terjadwal pada Kalender Organisasi HIPMI PT Telkom."}
+                      </p>
+                    </div>
                   </div>
-                  <div className="space-y-1">
-                    <strong className="font-serif text-base text-wine-950 block group-hover:text-brand-burgundy transition-colors">
-                      {svc.title}
-                    </strong>
-                    <p className="text-xs text-neutral-dark leading-relaxed">{svc.desc}</p>
-                  </div>
-                  <span className="text-xs font-semibold text-brand-burgundy inline-flex items-center gap-1">
-                    <span>Buka Modul</span>
-                    <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-                  </span>
-                </Link>
+
+                  {/* CeLOE Signature Right Outlined Action Button */}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedAnnouncement(ev)}
+                    className="px-4 py-2 rounded-xl border border-brand-burgundy/40 text-brand-burgundy hover:bg-brand-burgundy hover:text-white text-xs font-semibold transition-colors shrink-0 self-start sm:self-center"
+                  >
+                    Lihat Detail
+                  </button>
+                </div>
               );
             })}
           </div>
-        </section>
-      )}
+        ) : (
+          <div className="p-6 rounded-2xl bg-white border border-dashed border-[#E9E1DC] text-xs text-neutral-dark text-center">
+            Belum ada kegiatan yang dijadwalkan pada Kalender Organisasi.
+          </div>
+        )}
+      </section>
 
-      {/* 4. LMS-STYLE PROJECT CARD GRID (For Top Management, Kabid, Kakom, & Compartment Staff) */}
-      {(profile === "top_management" ||
-        profile === "kabid" ||
-        profile === "kakom" ||
-        (profile === "staff" && permissions.managedCompartmentId)) && (
-        <ProjectCardGrid
-          store={store}
-          projects={scopedProjects}
-          showFieldFilter={profile === "top_management"}
-          showCompartmentFilter={profile === "top_management" || profile === "kabid"}
-          canCreateProject={profile === "kakom"}
-          onCreateProject={() => setCreateProjOpen(true)}
-          title={
-            profile === "top_management"
-              ? "Monitoring Program Kerja Kabinet"
-              : profile === "kabid"
-              ? `Monitoring Program Kerja — ${managedField?.name || "Bidang"}`
-              : `Program Kerja — ${managedComp?.name || "Kompartemen"}`
-          }
-          subtitle={
-            profile === "kakom"
-              ? "Kelola proker kompartemen Anda, tunjuk Pengelola Proker, atau klik kartu untuk masuk ke Project 360."
-              : "Pantau progres naratif, tim, persuratan, keuangan, dan LPJ setiap program kerja."
-          }
-        />
-      )}
+      {/* ==================== BLOK 2: OVERVIEW PROGRAM KERJA (CeLOE COURSE OVERVIEW STYLE!) ==================== */}
+      <ProjectCardGrid
+        store={store}
+        projects={scopedProjects}
+        showFieldFilter={profile === "top_management" || profile === "sekum" || profile === "bendum"}
+        showCompartmentFilter={profile !== "kakom" && profile !== "staff"}
+        canCreateProject={permissions.isKakom}
+        onCreateProject={() => setCreateProjOpen(true)}
+        title={
+          profile === "kakom"
+            ? "Program Kerja Kompartemen Saya"
+            : profile === "kabid"
+            ? "Program Kerja Bidang Saya"
+            : "Overview Program Kerja Kabinet"
+        }
+        subtitle="Klik kartu program kerja untuk membuka ruang kerja Project 360 (7 tab: Progres, Roster, Event, Persuratan, Keuangan, LPJ, Riwayat)."
+      />
 
-      {/* Create Project Modal (Kakom Only) */}
-      {profile === "kakom" && (
-        <CreateProjectModal
-          isOpen={createProjOpen}
-          onClose={() => setCreateProjOpen(false)}
-          store={store}
-          currentUser={currentUser}
-          defaultCompartmentId={permissions.managedCompartmentId}
-          onCreated={(projName) =>
-            setToastMsg(`Draf program kerja "${projName}" berhasil dibuat!`)
-          }
-        />
-      )}
+      {/* ==================== BLOK 3: TIMELINE TINDAKAN & JADWAL MENDATANG (CeLOE TIMELINE STYLE!) ==================== */}
+      <section className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+          <div>
+            <h2 className="font-serif text-xl sm:text-2xl font-bold text-wine-950 tracking-tight">
+              Timeline Tindakan &amp; Jadwal
+            </h2>
+            <p className="text-xs text-neutral-dark">
+              Antrean persuratan, pengajuan RAB, LPJ, serta jadwal rapat organisasi dikelompokkan berdasarkan tanggal.
+            </p>
+          </div>
+          <Link
+            href="/organization/action-center"
+            className="text-xs font-semibold text-brand-burgundy hover:underline inline-flex items-center gap-1"
+          >
+            <span>Buka Action Center</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+
+        {/* Timeline Controls (Matches CeLOE Screenshot 2!) */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <select
+            value={timelineRange}
+            onChange={(e) => setTimelineRange(e.target.value as "all" | "7d" | "30d")}
+            className="px-3 py-2 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950 font-medium"
+          >
+            <option value="all">Semua Waktu</option>
+            <option value="7d">7 Hari Terdekat</option>
+            <option value="30d">30 Hari Terdekat</option>
+          </select>
+
+          <select
+            value={timelineSort}
+            onChange={(e) => setTimelineSort(e.target.value as "asc" | "desc")}
+            className="px-3 py-2 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950 font-medium"
+          >
+            <option value="asc">Urutkan: Tanggal Terdekat</option>
+            <option value="desc">Urutkan: Terbaru</option>
+          </select>
+
+          <div className="relative flex-1 min-w-[200px] max-w-sm">
+            <Search className="w-3.5 h-3.5 text-neutral-light absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={timelineSearch}
+              onChange={(e) => setTimelineSearch(e.target.value)}
+              placeholder="Cari surat, RAB, LPJ, atau rapat..."
+              className="w-full pl-8 pr-3 py-2 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950"
+            />
+          </div>
+        </div>
+
+        {/* Grouped Timeline Card */}
+        <div className="rounded-3xl bg-white border border-[#E9E1DC] shadow-[0_4px_20px_rgba(61,15,22,0.04)] divide-y divide-[#E9E1DC]">
+          {groupedTimeline.length > 0 ? (
+            groupedTimeline.map(([dateKey, entries]) => {
+              const formattedDate = new Date(dateKey + "T00:00:00").toLocaleDateString("id-ID", {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+              });
+
+              return (
+                <div key={dateKey} className="p-5 sm:p-6 space-y-4">
+                  <h3 className="font-serif text-sm sm:text-base font-bold text-wine-950">
+                    {formattedDate}
+                  </h3>
+
+                  <div className="space-y-3">
+                    {entries.map((entry) => {
+                      const Icon =
+                        entry.type === "letter"
+                          ? Mail
+                          : entry.type === "fund"
+                          ? Wallet
+                          : entry.type === "lpj"
+                          ? FileText
+                          : Calendar;
+
+                      const iconTone =
+                        entry.type === "letter"
+                          ? "bg-brand-burgundy/10 text-brand-burgundy"
+                          : entry.type === "fund"
+                          ? "bg-emerald-50 text-emerald-700"
+                          : entry.type === "lpj"
+                          ? "bg-purple-50 text-purple-700"
+                          : "bg-amber-50 text-amber-700";
+
+                      const handleClick = () => {
+                        if (entry.letterRef) setSelectedLetter(entry.letterRef);
+                        else if (entry.fundRef) setSelectedFund(entry.fundRef);
+                        else if (entry.calendarRef) setSelectedAnnouncement(entry.calendarRef);
+                        else if (entry.href) router.push(entry.href);
+                      };
+
+                      return (
+                        <div
+                          key={entry.id}
+                          className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#FCF8F6]/70 hover:bg-[#FCF8F6] border border-transparent hover:border-[#E9E1DC] transition-all text-xs"
+                        >
+                          <div className="flex items-start gap-3.5 min-w-0">
+                            <div
+                              className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${iconTone}`}
+                            >
+                              <Icon className="w-4 h-4" />
+                            </div>
+                            <div className="min-w-0 space-y-0.5">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <strong className="text-wine-950 font-semibold leading-snug">
+                                  {entry.title}
+                                </strong>
+                                {entry.badge && (
+                                  <span
+                                    className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                                      entry.badgeTone ||
+                                      "bg-white text-wine-950 border-[#E9E1DC]"
+                                    }`}
+                                  >
+                                    {entry.badge}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-[11px] text-neutral-dark truncate">
+                                {entry.subtitle}
+                              </p>
+                              <span className="text-[10px] font-mono text-neutral-light block">
+                                {entry.timeLabel} WIB
+                              </span>
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={handleClick}
+                            className="px-4 py-1.5 rounded-lg border border-brand-burgundy/35 bg-white text-brand-burgundy hover:bg-brand-burgundy hover:text-white font-semibold transition-colors shrink-0 self-start sm:self-center"
+                          >
+                            {entry.actionLabel}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })
+          ) : (
+            <div className="p-10 text-center text-xs text-neutral-dark">
+              Tidak ada tindakan atau jadwal yang sesuai filter timeline saat ini.
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* ==================== MODALS ==================== */}
+      <CreateProjectModal
+        isOpen={createProjOpen}
+        onClose={() => setCreateProjOpen(false)}
+        store={store}
+        currentUser={currentUser}
+        defaultCompartmentId={permissions.managedCompartmentId}
+        onCreated={(name) =>
+          setToastMsg(`Draf Program Kerja "${name}" berhasil dibuat dan muncul di Overview Proker.`)
+        }
+      />
+
+      <LetterDetailModal
+        letter={selectedLetter}
+        onClose={() => setSelectedLetter(null)}
+        store={store}
+        currentUser={currentUser}
+        canReviewLetter={permissions.canReviewLetter}
+        onUpdated={(msg) => setToastMsg(msg)}
+      />
+
+      <FundRequestDetailModal
+        request={selectedFund}
+        onClose={() => setSelectedFund(null)}
+        store={store}
+        currentUser={currentUser}
+        isBendum={permissions.isBendum}
+        canConfirmReceipt={
+          !!selectedFund &&
+          (selectedFund.submitter_user_id === currentUser.id || permissions.isKakom)
+        }
+        onUpdated={(msg) => setToastMsg(msg)}
+      />
+
+      {/* Calendar Announcement Detail Modal */}
+      <EditorialModal
+        isOpen={!!selectedAnnouncement}
+        onClose={() => setSelectedAnnouncement(null)}
+        badge={selectedAnnouncement?.category || "Kalender Organisasi"}
+        title={selectedAnnouncement?.title || "Detail Jadwal"}
+        subtitle="Sumber: Kalender Organisasi HIPMI PT Telkom (sinkron otomatis mulai 00.01 WIB)"
+        maxWidth="md"
+        footer={
+          <>
+            <Link
+              href="/organization/calendar"
+              onClick={() => setSelectedAnnouncement(null)}
+              className="px-4 py-2 rounded-full border border-[#E9E1DC] bg-white text-xs font-semibold text-wine-950"
+            >
+              Buka Kalender
+            </Link>
+            <button
+              type="button"
+              onClick={() => setSelectedAnnouncement(null)}
+              className="px-5 py-2 rounded-full bg-brand-burgundy text-white text-xs font-semibold"
+            >
+              Tutup
+            </button>
+          </>
+        }
+      >
+        {selectedAnnouncement && (
+          <div className="space-y-3 text-xs">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC]">
+                <span className="text-[10px] font-mono uppercase text-neutral-light block">
+                  Waktu Mulai
+                </span>
+                <strong className="text-wine-950">
+                  {new Date(selectedAnnouncement.start_time).toLocaleString("id-ID", {
+                    weekday: "short",
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}{" "}
+                  WIB
+                </strong>
+              </div>
+              <div className="p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC]">
+                <span className="text-[10px] font-mono uppercase text-neutral-light block">
+                  Lokasi
+                </span>
+                <strong className="text-wine-950">
+                  {selectedAnnouncement.location || "Menyesuaikan"}
+                </strong>
+              </div>
+            </div>
+            <div className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC]">
+              <strong className="text-wine-950 block mb-1">Keterangan Kegiatan</strong>
+              <p className="text-neutral-dark leading-relaxed">
+                {selectedAnnouncement.description || "Tidak ada catatan tambahan."}
+              </p>
+            </div>
+          </div>
+        )}
+      </EditorialModal>
     </div>
   );
 }

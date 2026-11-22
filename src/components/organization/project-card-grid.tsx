@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import Link from "next/link";
 import { MockStoreData, Project } from "@/types/domain";
 import { PROJECT_STATUS_LABELS } from "@/lib/personal/labels";
@@ -11,10 +11,12 @@ import {
   Users,
   Mail,
   Wallet,
-  FileText,
-  ArrowRight,
   AlertTriangle,
   Plus,
+  LayoutGrid,
+  List,
+  User as UserIcon,
+  ArrowRight,
 } from "lucide-react";
 
 interface ProjectCardGridProps {
@@ -28,6 +30,34 @@ interface ProjectCardGridProps {
   subtitle?: string;
 }
 
+type StatusTab = "all" | "ongoing" | "upcoming" | "completed" | "archived";
+type SortMode = "name" | "date" | "status";
+type ViewMode = "grid" | "list";
+
+// Curated Aurora Glass Editorial geometric banner palettes (HIPMI-harmonized)
+const COVER_PALETTES = [
+  {
+    bg: "linear-gradient(135deg, #5A1722 0%, #3D0F16 60%, #26080D 100%)",
+    pattern: "radial-gradient(circle at 82% 24%, rgba(232,181,119,0.34), transparent 46%), radial-gradient(circle at 18% 82%, rgba(255,255,255,0.08), transparent 42%)",
+  },
+  {
+    bg: "linear-gradient(135deg, #8B4A38 0%, #5A2822 55%, #3B1715 100%)",
+    pattern: "radial-gradient(circle at 22% 20%, rgba(245,214,168,0.32), transparent 45%), radial-gradient(circle at 85% 80%, rgba(255,255,255,0.08), transparent 44%)",
+  },
+  {
+    bg: "linear-gradient(135deg, #2E4A45 0%, #1E3330 60%, #132220 100%)",
+    pattern: "radial-gradient(circle at 78% 28%, rgba(232,181,119,0.28), transparent 45%), radial-gradient(circle at 15% 85%, rgba(255,255,255,0.09), transparent 40%)",
+  },
+  {
+    bg: "linear-gradient(135deg, #473355 0%, #31213D 60%, #1F1427 100%)",
+    pattern: "radial-gradient(circle at 80% 25%, rgba(232,181,119,0.30), transparent 45%), radial-gradient(circle at 20% 80%, rgba(255,255,255,0.08), transparent 42%)",
+  },
+  {
+    bg: "linear-gradient(135deg, #9C6B3B 0%, #6D4724 58%, #472C15 100%)",
+    pattern: "radial-gradient(circle at 20% 25%, rgba(255,244,224,0.28), transparent 45%), radial-gradient(circle at 82% 78%, rgba(61,15,22,0.22), transparent 45%)",
+  },
+];
+
 export function ProjectCardGrid({
   store,
   projects,
@@ -35,15 +65,16 @@ export function ProjectCardGrid({
   showCompartmentFilter = true,
   canCreateProject = false,
   onCreateProject,
-  title = "Daftar Program Kerja",
-  subtitle = "Klik kartu program kerja untuk membuka ruang kerja Project 360 dan memantau seluruh progres, surat, dana, serta LPJ.",
+  title = "Overview Program Kerja",
+  subtitle = "Klik kartu program kerja untuk membuka ruang kerja Project 360.",
 }: ProjectCardGridProps) {
+  const [statusTab, setStatusTab] = useState<StatusTab>("all");
   const [selectedField, setSelectedField] = useState("");
   const [selectedCompartment, setSelectedCompartment] = useState("");
-  const [selectedStatus, setSelectedStatus] = useState("");
+  const [sortMode, setSortMode] = useState<SortMode>("name");
+  const [viewMode, setViewMode] = useState<ViewMode>("grid");
   const [query, setQuery] = useState("");
 
-  // Available compartments scoped to the passed projects + selected field
   const relevantFieldIds = Array.from(new Set(projects.map((p) => p.field_id)));
   const fieldOptions = store.fields.filter((f) => relevantFieldIds.includes(f.id));
 
@@ -56,35 +87,82 @@ export function ProjectCardGrid({
   );
   const compOptions = store.compartments.filter((c) => relevantCompIds.includes(c.id));
 
-  const filteredProjects = projects.filter((p) => {
-    if (selectedField && p.field_id !== selectedField) return false;
-    if (selectedCompartment && p.compartment_id !== selectedCompartment) return false;
-    if (selectedStatus && p.operational_status !== selectedStatus) return false;
-    if (query.trim()) {
-      const q = query.trim().toLowerCase();
-      const compName = store.compartments.find((c) => c.id === p.compartment_id)?.name || "";
+  const filteredProjects = useMemo(() => {
+    const list = projects.filter((p) => {
+      if (selectedField && p.field_id !== selectedField) return false;
+      if (selectedCompartment && p.compartment_id !== selectedCompartment) return false;
+      if (statusTab === "ongoing" && p.operational_status !== "ongoing") return false;
       if (
-        !p.name.toLowerCase().includes(q) &&
-        !compName.toLowerCase().includes(q) &&
-        !(p.lead_name || "").toLowerCase().includes(q)
+        statusTab === "upcoming" &&
+        p.operational_status !== "draft" &&
+        p.operational_status !== "planned"
       ) {
         return false;
       }
-    }
-    return true;
-  });
+      if (statusTab === "completed" && p.operational_status !== "completed") return false;
+      if (statusTab === "archived" && p.operational_status !== "archived") return false;
+
+      if (query.trim()) {
+        const q = query.trim().toLowerCase();
+        const compName = store.compartments.find((c) => c.id === p.compartment_id)?.name || "";
+        if (
+          !p.name.toLowerCase().includes(q) &&
+          !compName.toLowerCase().includes(q) &&
+          !(p.lead_name || "").toLowerCase().includes(q)
+        ) {
+          return false;
+        }
+      }
+      return true;
+    });
+
+    return [...list].sort((a, b) => {
+      if (sortMode === "date") {
+        return (
+          new Date(a.main_event_date || "2099-12-31").getTime() -
+          new Date(b.main_event_date || "2099-12-31").getTime()
+        );
+      }
+      if (sortMode === "status") {
+        return a.operational_status.localeCompare(b.operational_status);
+      }
+      return a.name.localeCompare(b.name);
+    });
+  }, [projects, selectedField, selectedCompartment, statusTab, query, sortMode, store.compartments]);
+
+  const tabItems: { id: StatusTab; label: string; count: number }[] = [
+    { id: "all", label: "Semua", count: projects.length },
+    {
+      id: "ongoing",
+      label: "Berjalan",
+      count: projects.filter((p) => p.operational_status === "ongoing").length,
+    },
+    {
+      id: "upcoming",
+      label: "Akan Datang",
+      count: projects.filter(
+        (p) => p.operational_status === "draft" || p.operational_status === "planned"
+      ).length,
+    },
+    {
+      id: "completed",
+      label: "Selesai",
+      count: projects.filter((p) => p.operational_status === "completed").length,
+    },
+    {
+      id: "archived",
+      label: "Diarsipkan",
+      count: projects.filter((p) => p.operational_status === "archived").length,
+    },
+  ];
 
   return (
     <section className="space-y-4">
-      {/* Header Row */}
+      {/* Section Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div className="space-y-0.5">
-          <h2 className="font-serif text-lg sm:text-xl font-bold text-wine-950 flex items-center gap-2">
-            <FolderKanban className="w-4 h-4 text-brand-burgundy" />
-            <span>{title}</span>
-            <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy">
-              {filteredProjects.length}
-            </span>
+          <h2 className="font-serif text-xl sm:text-2xl font-bold text-wine-950 tracking-tight">
+            {title}
           </h2>
           <p className="text-xs text-neutral-dark">{subtitle}</p>
         </div>
@@ -101,54 +179,55 @@ export function ProjectCardGrid({
         )}
       </div>
 
-      {/* Filter Bar */}
-      <div className="p-4 rounded-2xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-3">
-        {/* Compartment Pill Switcher (ideal for Bidang with many compartments!) */}
-        {showCompartmentFilter && compOptions.length > 1 && (
-          <div className="flex flex-wrap items-center gap-1.5">
+      {/* CeLOE-Style Underline Status Tabs */}
+      <div className="border-b border-[#E9E1DC] flex items-center gap-5 overflow-x-auto">
+        {tabItems.map((tab) => {
+          const isActive = statusTab === tab.id;
+          return (
             <button
+              key={tab.id}
               type="button"
-              onClick={() => setSelectedCompartment("")}
-              className={`px-3 py-1.5 rounded-full text-[11px] font-semibold transition-colors border ${
-                selectedCompartment === ""
-                  ? "bg-brand-burgundy text-white border-brand-burgundy"
-                  : "bg-[#FCF8F6] text-neutral-dark border-[#E9E1DC] hover:border-brand-burgundy/40"
+              onClick={() => setStatusTab(tab.id)}
+              className={`relative pb-2.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+                isActive
+                  ? "text-brand-burgundy"
+                  : "text-neutral-dark hover:text-wine-950"
               }`}
             >
-              Semua Kompartemen ({projects.filter((p) => !selectedField || p.field_id === selectedField).length})
+              <span>
+                {tab.label}{" "}
+                <span className="font-mono text-[10px] opacity-70">({tab.count})</span>
+              </span>
+              {isActive && (
+                <span className="absolute left-0 right-0 bottom-0 h-[2px] rounded-full bg-brand-burgundy" />
+              )}
             </button>
-            {compOptions.map((c) => {
-              const count = projects.filter(
-                (p) => p.compartment_id === c.id && (!selectedField || p.field_id === selectedField)
-              ).length;
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => setSelectedCompartment(c.id)}
-                  className={`px-3 py-1.5 rounded-full text-[11px] font-semibold transition-colors border ${
-                    selectedCompartment === c.id
-                      ? "bg-brand-burgundy text-white border-brand-burgundy"
-                      : "bg-[#FCF8F6] text-neutral-dark border-[#E9E1DC] hover:border-brand-burgundy/40"
-                  }`}
-                >
-                  {c.name.replace("Kompartemen ", "")} ({count})
-                </button>
-              );
-            })}
-          </div>
-        )}
+          );
+        })}
+      </div>
 
-        {/* Search + Field/Status Dropdowns */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-          <div className="relative flex-1">
-            <Search className="w-3.5 h-3.5 text-neutral-light absolute left-3.5 top-1/2 -translate-y-1/2" />
+      {/* CeLOE-Style Compact Toolbar: Sort + Search + Unit Filters + Grid/List Toggle */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+          <select
+            value={sortMode}
+            onChange={(e) => setSortMode(e.target.value as SortMode)}
+            className="px-3 py-2 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950 font-medium focus:outline-none focus:ring-2 focus:ring-brand-burgundy/20"
+            aria-label="Urutkan program kerja"
+          >
+            <option value="name">Urutkan: Nama Proker</option>
+            <option value="date">Urutkan: Main Event Terdekat</option>
+            <option value="status">Urutkan: Status</option>
+          </select>
+
+          <div className="relative flex-1 min-w-[200px] max-w-xs">
+            <Search className="w-3.5 h-3.5 text-neutral-light absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Cari nama proker, kompartemen, atau pengelola..."
-              className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-burgundy/20 text-xs text-wine-950"
+              placeholder="Cari proker atau pengelola..."
+              className="w-full pl-8 pr-3 py-2 rounded-xl bg-white border border-[#E9E1DC] focus:outline-none focus:ring-2 focus:ring-brand-burgundy/20 text-xs text-wine-950"
             />
           </div>
 
@@ -159,7 +238,7 @@ export function ProjectCardGrid({
                 setSelectedField(e.target.value);
                 setSelectedCompartment("");
               }}
-              className="px-3 py-2 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] text-xs text-wine-950 focus:outline-none focus:ring-2 focus:ring-brand-burgundy/20"
+              className="px-3 py-2 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950"
             >
               <option value="">Semua Bidang</option>
               {fieldOptions.map((f) => (
@@ -170,151 +249,211 @@ export function ProjectCardGrid({
             </select>
           )}
 
-          <select
-            value={selectedStatus}
-            onChange={(e) => setSelectedStatus(e.target.value)}
-            className="px-3 py-2 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] text-xs text-wine-950 focus:outline-none focus:ring-2 focus:ring-brand-burgundy/20"
+          {showCompartmentFilter && compOptions.length > 1 && (
+            <select
+              value={selectedCompartment}
+              onChange={(e) => setSelectedCompartment(e.target.value)}
+              className="px-3 py-2 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950"
+            >
+              <option value="">Semua Kompartemen</option>
+              {compOptions.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name.replace("Kompartemen ", "")}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+
+        {/* Grid / List View Switcher */}
+        <div className="flex items-center p-1 rounded-xl bg-white border border-[#E9E1DC] shrink-0">
+          <button
+            type="button"
+            onClick={() => setViewMode("grid")}
+            className={`p-1.5 rounded-lg transition-colors ${
+              viewMode === "grid"
+                ? "bg-brand-burgundy text-white shadow-xs"
+                : "text-neutral-dark hover:text-wine-950"
+            }`}
+            title="Tampilan Kartu (Grid)"
+            aria-label="Tampilan Kartu"
           >
-            <option value="">Semua Status</option>
-            <option value="draft">Perencanaan Awal</option>
-            <option value="planned">Terjadwal</option>
-            <option value="ongoing">Sedang Berjalan</option>
-            <option value="completed">Selesai</option>
-            <option value="archived">Diarsipkan</option>
-          </select>
+            <LayoutGrid className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("list")}
+            className={`p-1.5 rounded-lg transition-colors ${
+              viewMode === "list"
+                ? "bg-brand-burgundy text-white shadow-xs"
+                : "text-neutral-dark hover:text-wine-950"
+            }`}
+            title="Tampilan Daftar (List)"
+            aria-label="Tampilan Daftar"
+          >
+            <List className="w-3.5 h-3.5" />
+          </button>
         </div>
       </div>
 
-      {/* LMS-Style Operational Project Cards Grid */}
+      {/* Cards (4-Col Grid) or Compact List */}
       {filteredProjects.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-          {filteredProjects.map((project) => {
-            const comp = store.compartments.find((c) => c.id === project.compartment_id);
-            const statusInfo =
-              PROJECT_STATUS_LABELS[project.operational_status] || PROJECT_STATUS_LABELS.ongoing;
+        viewMode === "grid" ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+            {filteredProjects.map((project, idx) => {
+              const comp = store.compartments.find((c) => c.id === project.compartment_id);
+              const statusInfo =
+                PROJECT_STATUS_LABELS[project.operational_status] || PROJECT_STATUS_LABELS.ongoing;
+              const palette = COVER_PALETTES[idx % COVER_PALETTES.length];
 
-            const rosterCount = store.roster.filter((r) => r.project_id === project.id).length;
-            const projLetters = store.correspondence.filter((c) => c.project_id === project.id);
-            const projFunds = store.fund_requests.filter((f) => f.project_id === project.id);
-            const projLpj = store.lpjs.find((l) => l.project_id === project.id);
+              const rosterCount = store.roster.filter((r) => r.project_id === project.id).length;
+              const projLetters = store.correspondence.filter((c) => c.project_id === project.id);
+              const projFunds = store.fund_requests.filter((f) => f.project_id === project.id);
+              const activeManagers = (project.managers || []).filter((m) => m.status === "active");
+              const managerName =
+                activeManagers.length > 0
+                  ? store.users.find((u) => u.id === activeManagers[0].user_id)?.name ||
+                    project.lead_name ||
+                    "Belum ditunjuk"
+                  : project.lead_name || "Belum ditunjuk";
 
-            const activeManagers = (project.managers || []).filter((m) => m.status === "active");
-            const managerName =
-              activeManagers.length > 0
-                ? store.users.find((u) => u.id === activeManagers[0].user_id)?.name ||
-                  project.lead_name ||
-                  "Belum ditunjuk"
-                : project.lead_name || "Belum ditunjuk";
+              const needsAttention =
+                activeManagers.length === 0 ||
+                projLetters.some((l) => l.status === "revision" || l.status === "revision_needed") ||
+                projFunds.some((f) => f.status === "revision");
 
-            const needsAttention =
-              activeManagers.length === 0 ||
-              projLetters.some((l) => l.status === "revision" || l.status === "revision_needed") ||
-              projFunds.some((f) => f.status === "revision") ||
-              (!project.logo_url && project.operational_status === "draft");
-
-            return (
-              <Link
-                key={project.id}
-                href={`/workspace/projects/${project.id}`}
-                className="group p-5 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-[0_4px_18px_rgba(61,15,22,0.04)] hover:border-brand-burgundy/45 hover:shadow-[0_12px_32px_rgba(61,15,22,0.09)] transition-all flex flex-col justify-between gap-4"
-              >
-                <div className="space-y-3">
-                  {/* Top Badges */}
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-md bg-brand-burgundy/10 text-brand-burgundy truncate max-w-[60%]">
-                      {comp?.name.replace("Kompartemen ", "") || "Unit"}
-                    </span>
-                    <span
-                      className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border shrink-0 ${statusInfo.tone}`}
+              return (
+                <Link
+                  key={project.id}
+                  href={`/workspace/projects/${project.id}`}
+                  className="group rounded-2xl bg-white border border-[#E9E1DC] shadow-[0_4px_16px_rgba(61,15,22,0.04)] hover:border-brand-burgundy/45 hover:shadow-[0_14px_34px_rgba(61,15,22,0.10)] transition-all overflow-hidden flex flex-col justify-between"
+                >
+                  <div>
+                    {/* Editorial Geometric Cover Banner (CeLOE Card Cover Style) */}
+                    <div
+                      className="h-28 relative p-3 flex flex-col justify-between overflow-hidden"
+                      style={{ backgroundImage: `${palette.pattern}, ${palette.bg}` }}
                     >
-                      {statusInfo.label}
-                    </span>
+                      <div className="flex items-start justify-between gap-2">
+                        <span
+                          className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border backdrop-blur-md bg-white/90 ${statusInfo.tone}`}
+                        >
+                          {statusInfo.label}
+                        </span>
+                        {needsAttention && (
+                          <span
+                            title="Perlu perhatian (Manager belum ditunjuk / revisi)"
+                            className="w-6 h-6 rounded-full bg-amber-400/95 text-wine-950 flex items-center justify-center shadow-sm"
+                          >
+                            <AlertTriangle className="w-3.5 h-3.5" />
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Subtle Period / Compartment Tag overlapping bottom-left (just like 2627/1 in CeLOE!) */}
+                      <div className="flex items-end justify-between gap-2">
+                        <span className="text-[10px] font-mono font-bold uppercase px-2.5 py-1 rounded-lg bg-white/95 text-brand-burgundy shadow-sm truncate max-w-[80%]">
+                          {comp?.name.replace("Kompartemen ", "") || "Unit"} • 26/27
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Card Body */}
+                    <div className="p-4 space-y-2.5">
+                      <h3 className="font-serif text-sm sm:text-[15px] font-bold text-wine-950 leading-snug group-hover:text-brand-burgundy transition-colors line-clamp-2 min-h-[2.5rem]">
+                        {project.name}
+                      </h3>
+
+                      <div className="flex items-center gap-1.5 text-[11px] text-neutral-dark">
+                        <UserIcon className="w-3.5 h-3.5 text-[#AF7D66] shrink-0" />
+                        <span className="truncate font-medium">{managerName}</span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-mono text-neutral-light pt-1">
+                        <span className="inline-flex items-center gap-1">
+                          <Users className="w-3 h-3" /> {rosterCount} Tim
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Mail className="w-3 h-3" /> {projLetters.length} Surat
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Wallet className="w-3 h-3" /> {projFunds.length} RAB
+                        </span>
+                      </div>
+                    </div>
                   </div>
 
-                  {/* Title & Purpose */}
-                  <div className="space-y-1">
-                    <h3 className="font-serif text-base sm:text-lg font-bold text-wine-950 leading-snug group-hover:text-brand-burgundy transition-colors line-clamp-2">
-                      {project.name}
-                    </h3>
-                    <p className="text-[11px] text-neutral-dark line-clamp-2 leading-relaxed">
-                      {project.purpose || project.description}
-                    </p>
-                  </div>
-
-                  {/* Meta Info */}
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-neutral-dark">
-                    <span className="inline-flex items-center gap-1 font-mono">
-                      <Calendar className="w-3 h-3 text-brand-burgundy shrink-0" />
+                  {/* Card Footer (CeLOE "View Course" crisp outlined button) */}
+                  <div className="px-4 pb-4 pt-2 border-t border-[#E9E1DC]/70 flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-mono text-neutral-light inline-flex items-center gap-1 truncate">
+                      <Calendar className="w-3 h-3 text-brand-burgundy/70 shrink-0" />
                       {project.main_event_date
                         ? new Date(project.main_event_date).toLocaleDateString("id-ID", {
                             day: "numeric",
                             month: "short",
-                            year: "numeric",
                           })
-                        : "Belum ditentukan"}
+                        : "TBD"}
                     </span>
-                    <span className="text-neutral-light">•</span>
-                    <span className="truncate">
-                      PIC: <strong className="text-wine-950">{managerName}</strong>
+                    <span className="px-3 py-1.5 rounded-lg border border-brand-burgundy/40 text-brand-burgundy group-hover:bg-brand-burgundy group-hover:text-white text-[11px] font-semibold transition-colors shrink-0">
+                      Buka Proker
                     </span>
                   </div>
+                </Link>
+              );
+            })}
+          </div>
+        ) : (
+          /* List View */
+          <div className="space-y-2.5">
+            {filteredProjects.map((project) => {
+              const comp = store.compartments.find((c) => c.id === project.compartment_id);
+              const statusInfo =
+                PROJECT_STATUS_LABELS[project.operational_status] || PROJECT_STATUS_LABELS.ongoing;
+              const rosterCount = store.roster.filter((r) => r.project_id === project.id).length;
+              const projLetters = store.correspondence.filter((c) => c.project_id === project.id);
+              const projFunds = store.fund_requests.filter((f) => f.project_id === project.id);
 
-                  {/* Attention Signal if needed */}
-                  {needsAttention && (
-                    <div className="px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200/80 text-[10px] text-amber-900 flex items-center gap-1.5 font-medium">
-                      <AlertTriangle className="w-3 h-3 text-amber-700 shrink-0" />
-                      <span className="truncate">
-                        {activeManagers.length === 0
-                          ? "Pengelola Proker belum ditunjuk"
-                          : !project.logo_url && project.operational_status === "draft"
-                          ? "Menunggu logo proker sebelum aktif"
-                          : "Ada surat atau dana perlu revisi"}
+              return (
+                <Link
+                  key={project.id}
+                  href={`/workspace/projects/${project.id}`}
+                  className="group p-4 rounded-2xl bg-white border border-[#E9E1DC] hover:border-brand-burgundy/45 shadow-xs transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-brand-burgundy/10 text-brand-burgundy">
+                        {comp?.name.replace("Kompartemen ", "") || "Unit"}
+                      </span>
+                      <span className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${statusInfo.tone}`}>
+                        {statusInfo.label}
+                      </span>
+                      <span className="text-[10px] font-mono text-neutral-light">
+                        {rosterCount} Tim • {projLetters.length} Surat • {projFunds.length} RAB
                       </span>
                     </div>
-                  )}
-                </div>
-
-                {/* Operational Health Strip + Action Footer */}
-                <div className="pt-3 border-t border-[#E9E1DC] space-y-2.5">
-                  <div className="grid grid-cols-4 gap-1.5 text-center text-[10px]">
-                    <div className="p-1.5 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC]">
-                      <Users className="w-3 h-3 text-brand-burgundy mx-auto mb-0.5" />
-                      <strong className="text-wine-950 block font-mono">{rosterCount}</strong>
-                      <span className="text-[9px] text-neutral-light">Tim</span>
-                    </div>
-                    <div className="p-1.5 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC]">
-                      <Mail className="w-3 h-3 text-[#AF7D66] mx-auto mb-0.5" />
-                      <strong className="text-wine-950 block font-mono">{projLetters.length}</strong>
-                      <span className="text-[9px] text-neutral-light">Surat</span>
-                    </div>
-                    <div className="p-1.5 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC]">
-                      <Wallet className="w-3 h-3 text-emerald-700 mx-auto mb-0.5" />
-                      <strong className="text-wine-950 block font-mono">{projFunds.length}</strong>
-                      <span className="text-[9px] text-neutral-light">RAB</span>
-                    </div>
-                    <div className="p-1.5 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC]">
-                      <FileText className="w-3 h-3 text-wine-950 mx-auto mb-0.5" />
-                      <strong className="text-wine-950 block font-mono">
-                        {projLpj?.status === "approved" ? "Sah" : projLpj ? "Ada" : "-"}
-                      </strong>
-                      <span className="text-[9px] text-neutral-light">LPJ</span>
-                    </div>
+                    <strong className="font-serif text-base text-wine-950 group-hover:text-brand-burgundy transition-colors block truncate">
+                      {project.name}
+                    </strong>
+                    <span className="text-[11px] text-neutral-dark">
+                      PIC: {project.lead_name || "Belum ditunjuk"} • Main Event:{" "}
+                      {project.main_event_date || "Belum ditentukan"}
+                    </span>
                   </div>
 
-                  <div className="flex items-center justify-between text-xs font-semibold text-brand-burgundy">
-                    <span>Buka Ruang Kerja Proker</span>
-                    <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-                  </div>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
+                  <span className="px-4 py-2 rounded-lg border border-brand-burgundy/40 text-brand-burgundy group-hover:bg-brand-burgundy group-hover:text-white font-semibold inline-flex items-center gap-1.5 shrink-0 self-start sm:self-center transition-colors">
+                    <span>Buka Proker</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        )
       ) : (
-        <div className="p-10 rounded-3xl bg-white/95 border border-dashed border-[#E9E1DC] text-center space-y-2.5">
+        <div className="p-10 rounded-3xl bg-white/95 border border-dashed border-[#E9E1DC] text-center space-y-2">
           <FolderKanban className="w-9 h-9 text-neutral-300 mx-auto" />
           <p className="text-xs text-neutral-dark">
-            Belum ada program kerja yang cocok dengan filter saat ini.
+            Belum ada program kerja yang cocok dengan tab atau pencarian ini.
           </p>
         </div>
       )}

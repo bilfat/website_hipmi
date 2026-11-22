@@ -16,6 +16,10 @@ import {
   CheckCircle2,
   Eye,
   GraduationCap,
+  FolderKanban,
+  CalendarCheck,
+  Store,
+  Award,
 } from "lucide-react";
 
 const CADRE_STATUS_MAP: Record<string, { label: string; tone: string }> = {
@@ -60,6 +64,54 @@ export default function CadreDirectoryPage() {
     }
     return true;
   });
+
+  const getTrackRecord = (u: User) => {
+    const prokerCount = store.roster.filter(
+      (r) => r.user_id === u.id || (u.nim && r.nim === u.nim)
+    ).length;
+    const eventCount = store.tickets.filter(
+      (t) => (u.nim && t.participant_nim === u.nim) || t.participant_email === u.email
+    ).length;
+    const businessCount = store.businesses.filter((b) => b.owner_user_id === u.id).length;
+    const achievementCount = store.achievements.filter(
+      (a) =>
+        a.linked_cadre_ids.includes(u.id) ||
+        a.cadre_names.some((cn) => cn.toLowerCase().includes((u.name || "").toLowerCase()))
+    ).length;
+    return { prokerCount, eventCount, businessCount, achievementCount };
+  };
+
+  const handleQuickPromoteToCadre = (u: User) => {
+    const generatedKta =
+      u.member_id ||
+      `HIPMI-PT-${u.batch_year || "2024"}-${Math.floor(1000 + Math.random() * 9000)}`;
+    mutateStore((draft) => {
+      const target = draft.users.find((usr) => usr.id === u.id);
+      if (target) {
+        target.cadre_status = "verified";
+        target.member_id = generatedKta;
+        if (target.base_role === "mahasiswa") {
+          target.base_role = "kader";
+        }
+      }
+      addAuditEvent(
+        currentUser.id,
+        currentUser.name,
+        "VERIFY_MAHASISWA_TO_CADRE",
+        "User",
+        u.id,
+        u.cadre_status,
+        `verified (${generatedKta})`
+      );
+      addActivityHistory(
+        currentUser.name,
+        "memverifikasi akun menjadi Kader Terverifikasi",
+        `${u.name} (${generatedKta})`,
+        "Database Kader"
+      );
+    });
+    setFeedback(`${u.name} resmi diverifikasi sebagai Kader HIPMI dengan e-KTA ${generatedKta}.`);
+  };
 
   const openCreateModal = () => {
     setEditingId(null);
@@ -250,12 +302,13 @@ export default function CadreDirectoryPage() {
         {users.length > 0 ? (
           users.map((u) => {
             const st = CADRE_STATUS_MAP[u.cadre_status] || CADRE_STATUS_MAP.not_verified;
+            const tr = getTrackRecord(u);
             return (
               <div
                 key={u.id}
-                className="p-4 sm:p-5 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm hover:border-brand-burgundy/35 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs"
+                className="p-4 sm:p-5 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm hover:border-brand-burgundy/35 transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-4 text-xs"
               >
-                <div className="space-y-1.5 min-w-0">
+                <div className="space-y-2 min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${st.tone}`}>
                       {st.label}
@@ -279,9 +332,39 @@ export default function CadreDirectoryPage() {
                       {u.cadre_level || "Anggota"}
                     </span>
                   </span>
+
+                  {/* Rekam Jejak Ringkas (Sinkron dengan Admin Panel) */}
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] text-[10px] font-semibold text-wine-950">
+                      <FolderKanban className="w-3 h-3 text-brand-burgundy" />
+                      <span>{tr.prokerCount} Proker</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] text-[10px] font-semibold text-wine-950">
+                      <CalendarCheck className="w-3 h-3 text-amber-700" />
+                      <span>{tr.eventCount} Kegiatan</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] text-[10px] font-semibold text-wine-950">
+                      <Store className="w-3 h-3 text-emerald-700" />
+                      <span>{tr.businessCount} Bisnis</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] text-[10px] font-semibold text-wine-950">
+                      <Award className="w-3 h-3 text-[#AF7D66]" />
+                      <span>{tr.achievementCount} Prestasi</span>
+                    </span>
+                  </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-center">
+                <div className="flex flex-wrap items-center gap-2 shrink-0 self-start lg:self-center">
+                  {canManage && u.cadre_status !== "verified" && (
+                    <button
+                      type="button"
+                      onClick={() => handleQuickPromoteToCadre(u)}
+                      className="px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-emerald-800 font-semibold inline-flex items-center gap-1"
+                    >
+                      <UserCheck className="w-3 h-3" />
+                      <span>Jadikan Kader + e-KTA</span>
+                    </button>
+                  )}
                   {canManage && (
                     <>
                       <button
@@ -308,7 +391,7 @@ export default function CadreDirectoryPage() {
                     href={`/organization/directory/cadres/${u.id}`}
                     className="px-3.5 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white font-semibold inline-flex items-center gap-1 shadow-sm"
                   >
-                    <span>Profil 7-Tab</span>
+                    <span>Rekam Jejak</span>
                     <ChevronRight className="w-3.5 h-3.5" />
                   </Link>
                 </div>

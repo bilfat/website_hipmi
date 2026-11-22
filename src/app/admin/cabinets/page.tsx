@@ -1,48 +1,223 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { useMockStore } from "@/lib/mock/store";
+import { useMockStore, mutateStore, addAuditEvent } from "@/lib/mock/store";
+import { EditorialModal } from "@/components/ui/editorial-modal";
+import { Cabinet } from "@/types/domain";
 import {
-  Building,
   Plus,
   ArrowRight,
-  Shield,
-  Layers,
-  FolderKanban,
+  Edit3,
+  Users,
   CheckCircle2,
-  Archive,
-  Sparkles,
-  Users
+  Search,
+  Building,
+  FolderKanban,
+  Layers,
 } from "lucide-react";
 
 export default function CabinetCenterPage() {
-  const { store } = useMockStore();
+  const { store, currentUser } = useMockStore();
+
+  const [statusTab, setStatusTab] = useState<"all" | "active" | "archived">("all");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingCab, setEditingCab] = useState<Cabinet | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  // Modal Form states
+  const [name, setName] = useState("");
+  const [periodStart, setPeriodStart] = useState("2026-09-01");
+  const [periodEnd, setPeriodEnd] = useState("2027-08-31");
+  const [vision, setVision] = useState("");
+  const [philosophy, setPhilosophy] = useState("");
+  const [missionText, setMissionText] = useState("");
+  const [status, setStatus] = useState<"active" | "archived">("active");
+
+  const filteredCabinets = store.cabinets.filter((c) => {
+    if (statusTab !== "all" && c.status !== statusTab) return false;
+    if (searchTerm.trim()) {
+      const q = searchTerm.trim().toLowerCase();
+      if (
+        !c.name.toLowerCase().includes(q) &&
+        !(c.period || "").toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+    }
+    return true;
+  });
+
+  const activeCabId =
+    store.cabinets.find((c) => c.status === "active")?.id ||
+    store.cabinets[0]?.id ||
+    "cab-arthakarsa-2627";
+
+  const openCreateModal = () => {
+    setEditingCab(null);
+    setName("");
+    setPeriodStart("2027-09-01");
+    setPeriodEnd("2028-08-31");
+    setVision("");
+    setPhilosophy("");
+    setMissionText("");
+    setStatus("active");
+    setModalOpen(true);
+  };
+
+  const openEditModal = (cab: Cabinet) => {
+    setEditingCab(cab);
+    setName(cab.name);
+    setPeriodStart(cab.period_start);
+    setPeriodEnd(cab.period_end);
+    setVision(cab.vision);
+    setPhilosophy(cab.philosophy);
+    setMissionText((cab.mission || []).join("\n"));
+    setStatus(cab.status);
+    setModalOpen(true);
+  };
+
+  const handleSaveCabinet = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+
+    const periodLabel = `${periodStart.slice(0, 4)}/${periodEnd.slice(0, 4)}`;
+    const missions = missionText
+      .split("\n")
+      .map((m) => m.trim())
+      .filter(Boolean);
+
+    mutateStore((draft) => {
+      if (editingCab) {
+        const target = draft.cabinets.find((c) => c.id === editingCab.id);
+        if (target) {
+          target.name = name.trim();
+          target.period = periodLabel;
+          target.period_start = periodStart;
+          target.period_end = periodEnd;
+          target.vision = vision.trim() || target.vision;
+          target.philosophy = philosophy.trim() || target.philosophy;
+          target.mission = missions.length > 0 ? missions : target.mission;
+          target.status = status;
+        }
+        addAuditEvent(currentUser.id, currentUser.name, "UPDATE_CABINET", "Cabinet", editingCab.id, undefined, name.trim());
+      } else {
+        const newId = `cab-${name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${Date.now().toString().slice(-3)}`;
+        draft.cabinets.unshift({
+          id: newId,
+          name: name.trim(),
+          period: periodLabel,
+          logo: "/assets/assets_logo/logo_hipmi.png",
+          philosophy: philosophy.trim() || "Kolaborasi dan akselerasi wirausaha muda kampus.",
+          vision: vision.trim() || "Mewujudkan ekosistem wirausaha mahasiswa Telkom University yang unggul.",
+          mission: missions.length > 0 ? missions : ["Membangun kaderisasi wirausaha berkelanjutan"],
+          period_start: periodStart,
+          period_end: periodEnd,
+          status,
+        });
+        addAuditEvent(currentUser.id, currentUser.name, "CREATE_CABINET", "Cabinet", newId, undefined, name.trim());
+      }
+    });
+
+    setModalOpen(false);
+    setFeedback(
+      editingCab
+        ? `Identitas Kabinet "${name.trim()}" berhasil diperbarui.`
+        : `Kabinet baru "${name.trim()}" (${periodLabel}) berhasil dibuat.`
+    );
+  };
 
   return (
-    <div className="space-y-8 max-w-5xl mx-auto pb-16">
-      {/* Header Section */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-7 pb-14">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="font-serif text-3xl sm:text-4xl font-bold text-wine-950">
-            Pusat Kabinet
+          <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#AF7D66] font-bold">
+            Administrasi Sistem • Pusat Kabinet
+          </span>
+          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
+            Pilih Kabinet Kepengurusan
           </h1>
-          <p className="text-xs sm:text-sm text-neutral-dark">
-            Pusat administrasi periode kepengurusan HIPMI PT Universitas Telkom. Pilih kabinet kerja untuk mengelola struktur, peran, dan modul organisasi.
+          <p className="text-xs text-neutral-dark max-w-2xl">
+            Pilih salah satu kabinet untuk mengatur struktur bidang &amp; kompartemen, penempatan pengurus, distribusi 7 layanan khusus, dan audit sistem.
           </p>
         </div>
 
-        <Link
-          href="/admin/cabinets/form?mode=create"
-          className="px-6 py-3 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs sm:text-sm font-semibold shadow-lg transition-all flex items-center gap-2 shrink-0 self-start sm:self-center"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Tambah Kabinet Baru</span>
-        </Link>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <Link
+            href={`/admin/cabinets/${activeCabId}/users`}
+            className="px-4 py-2.5 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs"
+          >
+            <Users className="w-3.5 h-3.5 text-brand-burgundy" />
+            <span>Pengguna &amp; Kader Global ({store.users.length})</span>
+          </Link>
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm inline-flex items-center gap-1.5"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Buat Kabinet Baru</span>
+          </button>
+        </div>
       </div>
 
-      {/* Cabinets Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {store.cabinets.map((cab) => {
+      {feedback && (
+        <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{feedback}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            className="text-[11px] font-semibold text-emerald-700 hover:underline"
+          >
+            Tutup
+          </button>
+        </div>
+      )}
+
+      {/* CeLOE-Style Filter Tabs + Search */}
+      <div className="space-y-3">
+        <div className="border-b border-[#E9E1DC] flex items-center gap-5">
+          {[
+            { id: "all", label: `Semua Kabinet (${store.cabinets.length})` },
+            { id: "active", label: `Aktif (${store.cabinets.filter((c) => c.status === "active").length})` },
+            { id: "archived", label: `Arsip (${store.cabinets.filter((c) => c.status === "archived").length})` },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setStatusTab(tab.id as "all" | "active" | "archived")}
+              className={`relative pb-2.5 text-xs font-semibold transition-colors ${
+                statusTab === tab.id ? "text-brand-burgundy" : "text-neutral-dark hover:text-wine-950"
+              }`}
+            >
+              {tab.label}
+              {statusTab === tab.id && (
+                <span className="absolute left-0 right-0 bottom-0 h-[2px] rounded-full bg-brand-burgundy" />
+              )}
+            </button>
+          ))}
+        </div>
+
+        <div className="relative max-w-sm">
+          <Search className="w-3.5 h-3.5 text-neutral-light absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Cari nama kabinet atau periode..."
+            className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950"
+          />
+        </div>
+      </div>
+
+      {/* Cabinet Cards Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        {filteredCabinets.map((cab) => {
           const isActive = cab.status === "active";
           const fieldsCount = store.fields.filter((f) => f.cabinet_id === cab.id).length;
           const compCount = store.compartments.filter((c) => c.cabinet_id === cab.id).length;
@@ -51,81 +226,81 @@ export default function CabinetCenterPage() {
           return (
             <div
               key={cab.id}
-              className={`p-6 sm:p-8 rounded-3xl border transition-all flex flex-col justify-between space-y-6 ${
-                isActive
-                  ? "bg-surface-card border-brand-burgundy/50 shadow-xl ring-2 ring-brand-burgundy/20"
-                  : "bg-surface-card/70 border-wine-950/10 shadow-md opacity-80"
-              }`}
+              className="rounded-3xl bg-white border border-[#E9E1DC] shadow-[0_6px_24px_rgba(61,15,22,0.05)] hover:border-brand-burgundy/45 transition-all overflow-hidden flex flex-col justify-between"
             >
-              <div className="space-y-4">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex items-center gap-3.5">
-                    <div className="w-14 h-14 rounded-2xl bg-brand-darkWine text-gold-300 font-serif text-2xl font-bold flex items-center justify-center border border-gold-400/30 shadow-md">
-                      {cab.name.charAt(0)}
-                    </div>
-                    <div>
-                      <h2 className="font-serif text-xl sm:text-2xl font-bold text-wine-950">
-                        Kabinet {cab.name}
-                      </h2>
-                      <span className="text-xs font-mono text-neutral-light">
-                        Periode: {cab.period_start} — {cab.period_end}
-                      </span>
-                    </div>
+              <div>
+                {/* Editorial Cover Header */}
+                <div
+                  className="h-28 p-4 flex flex-col justify-between relative"
+                  style={{
+                    backgroundImage: isActive
+                      ? "radial-gradient(circle at 82% 24%, rgba(232,181,119,0.34), transparent 48%), linear-gradient(135deg, #5A1722 0%, #3D0F16 60%, #26080D 100%)"
+                      : "radial-gradient(circle at 80% 25%, rgba(232,181,119,0.18), transparent 48%), linear-gradient(135deg, #4B4345 0%, #312B2D 100%)",
+                  }}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <span
+                      className={`text-[10px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full ${
+                        isActive
+                          ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                          : "bg-white/90 text-neutral-700"
+                      }`}
+                    >
+                      {isActive ? "Kabinet Aktif" : "Arsip (Read-Only)"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(cab)}
+                      className="p-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white transition-colors"
+                      title="Edit Identitas Kabinet"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                    </button>
                   </div>
 
-                  <span
-                    className={`text-[10px] font-mono font-bold uppercase px-2.5 py-1 rounded-full ${
-                      isActive
-                        ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
-                        : "bg-neutral-200 text-neutral-700"
-                    }`}
-                  >
-                    {isActive ? "Kabinet Aktif" : "Arsip"}
-                  </span>
+                  <div>
+                    <span className="text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-lg bg-white/95 text-brand-burgundy">
+                      Periode {cab.period || `${cab.period_start.slice(0, 4)}/${cab.period_end.slice(0, 4)}`}
+                    </span>
+                  </div>
                 </div>
 
-                <p className="text-xs text-neutral-dark leading-relaxed">
-                  {cab.vision || "Mewujudkan HIPMI PT Telkom University sebagai episentrum lahirnya wirausahawan muda yang berdaya saing nasional dan global."}
-                </p>
+                {/* Body */}
+                <div className="p-5 space-y-3 text-xs">
+                  <div>
+                    <h2 className="font-serif text-lg font-bold text-wine-950">{cab.name}</h2>
+                    <p className="text-neutral-dark line-clamp-2 mt-1 leading-relaxed">
+                      {cab.vision}
+                    </p>
+                  </div>
 
-                {/* Metrics Pill Grid */}
-                <div className="grid grid-cols-3 gap-2 pt-2 border-t border-wine-950/10 text-center text-xs">
-                  <div className="p-2.5 rounded-xl bg-surface-ivory">
-                    <span className="text-[10px] text-neutral-light uppercase font-mono block">
-                      Bidang
-                    </span>
-                    <strong className="text-wine-950 font-serif text-base">{fieldsCount}</strong>
-                  </div>
-                  <div className="p-2.5 rounded-xl bg-surface-ivory">
-                    <span className="text-[10px] text-neutral-light uppercase font-mono block">
-                      Kompartemen
-                    </span>
-                    <strong className="text-wine-950 font-serif text-base">{compCount}</strong>
-                  </div>
-                  <div className="p-2.5 rounded-xl bg-surface-ivory">
-                    <span className="text-[10px] text-neutral-light uppercase font-mono block">
-                      Program Kerja
-                    </span>
-                    <strong className="text-wine-950 font-serif text-base">{prokerCount}</strong>
+                  <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#E9E1DC] text-center">
+                    <div className="p-2 rounded-xl bg-[#FCF8F6]">
+                      <Building className="w-3.5 h-3.5 text-brand-burgundy mx-auto mb-0.5" />
+                      <strong className="font-mono text-sm text-wine-950 block">{fieldsCount}</strong>
+                      <span className="text-[10px] text-neutral-light">Bidang</span>
+                    </div>
+                    <div className="p-2 rounded-xl bg-[#FCF8F6]">
+                      <Layers className="w-3.5 h-3.5 text-[#AF7D66] mx-auto mb-0.5" />
+                      <strong className="font-mono text-sm text-wine-950 block">{compCount}</strong>
+                      <span className="text-[10px] text-neutral-light">Komp.</span>
+                    </div>
+                    <div className="p-2 rounded-xl bg-[#FCF8F6]">
+                      <FolderKanban className="w-3.5 h-3.5 text-emerald-700 mx-auto mb-0.5" />
+                      <strong className="font-mono text-sm text-wine-950 block">{prokerCount}</strong>
+                      <span className="text-[10px] text-neutral-light">Proker</span>
+                    </div>
                   </div>
                 </div>
               </div>
 
-              {/* Action Buttons */}
-              <div className="pt-4 border-t border-wine-950/10 flex items-center justify-between gap-3">
-                <Link
-                  href={`/admin/cabinets/${cab.id}/archive`}
-                  className="px-4 py-2 rounded-full border border-wine-950/20 text-xs font-semibold text-wine-950 hover:bg-wine-950/5 transition-colors flex items-center gap-1.5"
-                >
-                  <Archive className="w-3.5 h-3.5" />
-                  <span>Arsip & Rincian</span>
-                </Link>
-
+              {/* Action Footer */}
+              <div className="px-5 pb-5 pt-2">
                 <Link
                   href={`/admin/cabinets/${cab.id}`}
-                  className="px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-md transition-all flex items-center gap-1.5"
+                  className="w-full py-2.5 px-4 rounded-xl bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm transition-colors"
                 >
-                  <span>Buka Dasbor</span>
+                  <span>{isActive ? "Kelola Kabinet" : "Buka Arsip Kabinet"}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
@@ -133,6 +308,107 @@ export default function CabinetCenterPage() {
           );
         })}
       </div>
+
+      {/* Modal Buat / Edit Kabinet */}
+      <EditorialModal
+        isOpen={modalOpen}
+        onClose={() => setModalOpen(false)}
+        badge="Manajemen Kabinet"
+        title={editingCab ? "Edit Identitas Kabinet" : "Buat Kabinet Kepengurusan Baru"}
+        subtitle="Atur nama kabinet, periode kepengurusan, filosofi, visi, dan misi yang akan tampil pada sistem."
+        maxWidth="lg"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setModalOpen(false)}
+              className="px-4 py-2 rounded-full border border-[#E9E1DC] bg-white text-xs font-semibold text-wine-950"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              form="cabinet-crud-form"
+              className="px-6 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm"
+            >
+              {editingCab ? "Simpan Perubahan" : "Buat Kabinet"}
+            </button>
+          </>
+        }
+      >
+        <form id="cabinet-crud-form" onSubmit={handleSaveCabinet} className="space-y-3.5 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="sm:col-span-2 space-y-1">
+              <label className="font-semibold text-wine-950">
+                Nama Kabinet <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Contoh: Kabinet Nawasena"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm text-wine-950"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="font-semibold text-wine-950">Tanggal Mulai Periode</label>
+              <input
+                type="date"
+                required
+                value={periodStart}
+                onChange={(e) => setPeriodStart(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="font-semibold text-wine-950">Tanggal Selesai Periode</label>
+              <input
+                type="date"
+                required
+                value={periodEnd}
+                onChange={(e) => setPeriodEnd(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <label className="font-semibold text-wine-950">Visi Kabinet</label>
+            <textarea
+              rows={2}
+              value={vision}
+              onChange={(e) => setVision(e.target.value)}
+              placeholder="Tuliskan visi utama kabinet..."
+              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950 resize-none"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label className="font-semibold text-wine-950">Filosofi Kabinet</label>
+            <input
+              type="text"
+              value={philosophy}
+              onChange={(e) => setPhilosophy(e.target.value)}
+              placeholder="Makna nama & semangat kolaborasi kabinet..."
+              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label className="font-semibold text-wine-950">Misi Kabinet (1 baris per poin)</label>
+            <textarea
+              rows={3}
+              value={missionText}
+              onChange={(e) => setMissionText(e.target.value)}
+              placeholder={"Mendorong inkubasi bisnis kader\nMemperluas jejaring sponsor & mitra nasional"}
+              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950 resize-none"
+            />
+          </div>
+        </form>
+      </EditorialModal>
     </div>
   );
 }

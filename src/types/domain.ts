@@ -642,6 +642,31 @@ export interface MedpartPackageConfig {
   active: boolean;
 }
 
+export type SpecialServiceKey =
+  | "cadres"
+  | "achievements"
+  | "medpart"
+  | "articles"
+  | "feedback"
+  | "businesses"
+  | "companies";
+
+export interface CabinetServiceAssignment {
+  cabinet_id: string;
+  service_owners: Record<SpecialServiceKey, string>; // compartment_id
+  lpj_reviewer_scope: "top_management" | "sekum" | "both";
+  updated_at?: string;
+}
+
+export interface MasterPositionItem {
+  id: string;
+  cabinet_id: string;
+  title: string;
+  base_role: BaseRole;
+  level: "BPH" | "Bidang" | "Kompartemen" | "Staff";
+  description: string;
+}
+
 // Full Store Structure
 export interface MockStoreData {
   schema_version: string;
@@ -655,6 +680,8 @@ export interface MockStoreData {
   tasks: ProjectTask[];
   roster: RosterMember[];
   pleno_notes?: PlenoNote[];
+  cabinet_service_assignments?: CabinetServiceAssignment[];
+  master_positions?: MasterPositionItem[];
   calendar_events?: CalendarEvent[];
   events: AppEvent[];
   ticket_types: EventTicketType[];
