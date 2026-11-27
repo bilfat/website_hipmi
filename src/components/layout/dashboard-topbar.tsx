@@ -286,46 +286,75 @@ export function DashboardTopbar({
       return pathname.startsWith(href + "/");
     };
 
+    const getCompactAdminLabel = (item: TopNavItem) => {
+      if (item.id === "adm-structure") {
+        return (
+          <>
+            <span>Struktur</span>
+            <span className="hidden xl:inline"> &amp; Jabatan</span>
+          </>
+        );
+      }
+      if (item.id === "adm-users") {
+        return (
+          <>
+            <span>Pengguna</span>
+            <span className="hidden xl:inline"> &amp; Kader</span>
+          </>
+        );
+      }
+      if (item.id === "adm-system") {
+        return (
+          <>
+            <span className="hidden xl:inline">Arsip &amp; </span>
+            <span>Sistem</span>
+          </>
+        );
+      }
+      return <span>{item.label}</span>;
+    };
+
     return (
       <header className="bg-[#FFFDFB]/95 border-b border-[#E9E1DC] sticky top-0 z-30 backdrop-blur-xl shadow-[0_2px_20px_rgba(61,15,22,0.05)]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
           {/* Left: Hamburger (Mobile) + Brand/Cabinet Switcher + 6 Admin Links */}
-          <div className="flex items-center gap-3 lg:gap-5 min-w-0">
+          <div className="flex items-center gap-2.5 xl:gap-3.5 min-w-0 flex-1">
             {!isCabinetCenter && (
               <button
                 type="button"
                 onClick={onToggleMobileSidebar}
-                className="min-h-[40px] min-w-[40px] -ml-1.5 rounded-xl text-wine-950 hover:text-brand-burgundy hover:bg-[#FCF8F6] lg:hidden transition-colors flex items-center justify-center"
+                className="min-h-[40px] min-w-[40px] -ml-1.5 rounded-xl text-wine-950 hover:text-brand-burgundy hover:bg-[#FCF8F6] lg:hidden transition-colors flex items-center justify-center shrink-0"
                 aria-label="Buka Menu Admin"
               >
                 <Menu className="w-5 h-5" />
               </button>
             )}
 
-            <Link href="/admin/cabinets" className="flex items-center gap-2.5 shrink-0 group">
+            <Link href="/admin/cabinets" className="flex items-center gap-2 shrink-0 group">
               <div className="w-9 h-9 relative rounded-xl overflow-hidden border border-[#E8B577]/50 bg-brand-darkWine p-1 flex items-center justify-center shadow-sm">
                 <Shield className="w-4 h-4 text-[#F5D6A8]" />
               </div>
               <div className="flex flex-col">
-                <span className="font-serif font-bold text-sm text-brand-darkWine tracking-tight leading-none">
+                <span className="font-serif font-bold text-sm text-brand-darkWine tracking-tight leading-none whitespace-nowrap">
                   HIPMI ADMIN
                 </span>
-                <span className="text-[10px] font-mono font-bold text-[#AF7D66] uppercase tracking-wider mt-0.5">
-                  {isCabinetCenter ? "Pusat Kabinet" : "Administrasi Kabinet"}
+                <span className="text-[10px] font-mono font-bold text-[#AF7D66] uppercase tracking-wider mt-0.5 whitespace-nowrap">
+                  {isCabinetCenter ? "Pusat Kabinet" : "Panel Admin"}
                 </span>
               </div>
             </Link>
 
             {/* Cabinet Switcher Pill (Active when inside a cabinet) */}
             {!isCabinetCenter && (
-              <div ref={cabRef} className="relative">
+              <div ref={cabRef} className="relative shrink-0">
                 <button
                   type="button"
                   onClick={() => {
                     setCabMenuOpen((p) => !p);
                     setOpenDropdownId(null);
                   }}
-                  className="px-3 py-1.5 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-xs font-semibold text-wine-950 inline-flex items-center gap-1.5 max-w-[180px]"
+                  title={activeCab?.name || "Pilih Kabinet"}
+                  className="px-2.5 py-1.5 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-xs font-semibold text-wine-950 inline-flex items-center gap-1.5 max-w-[140px] xl:max-w-[165px]"
                 >
                   <span
                     className={`w-2 h-2 rounded-full shrink-0 ${
@@ -389,10 +418,10 @@ export function DashboardTopbar({
             {/* Desktop 6 Admin Links (ONLY shown after selecting a cabinet per front_end.md!) */}
             {!isCabinetCenter && (
               <>
-                <span className="hidden lg:block h-6 w-px bg-[#E9E1DC]" aria-hidden="true" />
+                <span className="hidden lg:block h-5 w-px bg-[#E9E1DC] shrink-0" aria-hidden="true" />
                 <nav
                   ref={navRef}
-                  className="hidden lg:flex items-center gap-1 h-16"
+                  className="hidden lg:flex items-center gap-0.5 xl:gap-1 h-16 shrink-0"
                   aria-label="Navigasi Admin Kabinet"
                 >
                   {adminNavItems.map((item) => {
@@ -410,20 +439,20 @@ export function DashboardTopbar({
                               setOpenDropdownId((prev) => (prev === item.id ? null : item.id));
                               setCabMenuOpen(false);
                             }}
-                            className={`relative h-full px-3 text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap ${
+                            className={`relative h-full px-2 xl:px-2.5 text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap ${
                               active || isOpen
                                 ? "text-brand-burgundy"
                                 : "text-neutral-dark hover:text-wine-950"
                             }`}
                           >
-                            <span>{item.label}</span>
+                            {getCompactAdminLabel(item)}
                             <ChevronDown
-                              className={`w-3.5 h-3.5 transition-transform ${
+                              className={`w-3.5 h-3.5 shrink-0 transition-transform ${
                                 isOpen ? "rotate-180 text-brand-burgundy" : "text-neutral-light"
                               }`}
                             />
                             {active && (
-                              <span className="absolute left-3 right-3 bottom-0 h-[2.5px] rounded-t-full bg-brand-burgundy" />
+                              <span className="absolute left-2 right-2 bottom-0 h-[2.5px] rounded-t-full bg-brand-burgundy" />
                             )}
                           </button>
                           <AnimatePresence>
@@ -466,15 +495,15 @@ export function DashboardTopbar({
                         key={item.id}
                         href={item.href || "/admin/cabinets"}
                         onClick={() => setOpenDropdownId(null)}
-                        className={`relative h-full px-3 text-xs font-semibold inline-flex items-center transition-colors whitespace-nowrap ${
+                        className={`relative h-full px-2 xl:px-2.5 text-xs font-semibold inline-flex items-center transition-colors whitespace-nowrap ${
                           active
                             ? "text-brand-burgundy"
                             : "text-neutral-dark hover:text-wine-950"
                         }`}
                       >
-                        <span>{item.label}</span>
+                        {getCompactAdminLabel(item)}
                         {active && (
-                          <span className="absolute left-3 right-3 bottom-0 h-[2.5px] rounded-t-full bg-brand-burgundy" />
+                          <span className="absolute left-2 right-2 bottom-0 h-[2.5px] rounded-t-full bg-brand-burgundy" />
                         )}
                       </Link>
                     );
@@ -484,12 +513,12 @@ export function DashboardTopbar({
             )}
           </div>
 
-          {/* Right: Global Users Shortcut (on Cabinet Center) + Back to Dashboard */}
+          {/* Right: Global Users Shortcut (on Cabinet Center) + Quick Search + Back to Dashboard */}
           <div className="flex items-center gap-2 shrink-0">
             {isCabinetCenter && (
               <Link
                 href={`/admin/cabinets/${cabId}/users`}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-xs font-semibold text-wine-950 hover:text-brand-burgundy transition-colors"
+                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-xs font-semibold text-wine-950 hover:text-brand-burgundy transition-colors whitespace-nowrap"
               >
                 <User className="w-3.5 h-3.5 text-brand-burgundy" />
                 <span>Pengguna &amp; Kader Global</span>
@@ -499,16 +528,17 @@ export function DashboardTopbar({
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
-              className="hidden xl:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] text-xs text-neutral-dark hover:border-brand-burgundy/40 transition-colors"
+              className="hidden lg:inline-flex items-center justify-center gap-1.5 h-9 w-9 2xl:w-auto 2xl:px-3 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] text-xs text-neutral-dark hover:text-brand-burgundy hover:border-brand-burgundy/40 transition-colors shrink-0"
+              title="Pencarian Cepat (⌘K)"
               aria-label="Pencarian Cepat"
             >
               <Search className="w-3.5 h-3.5" />
-              <kbd className="text-[10px] font-mono text-neutral-light">⌘K</kbd>
+              <kbd className="hidden 2xl:inline text-[10px] font-mono text-neutral-light">⌘K</kbd>
             </button>
 
             <Link
               href={homeDashboardHref}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-xs transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap shrink-0"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Dashboard</span>
