@@ -112,7 +112,7 @@ export default function MedpartManagementPage() {
   };
 
   const handleMedpartDecision = (
-    nextStatus: "approved" | "published" | "revision" | "rejected"
+    nextStatus: "approved" | "published" | "revision_needed" | "rejected"
   ) => {
     if (!liveSelected) return;
     mutateStore((draft) => {
@@ -325,7 +325,7 @@ export default function MedpartManagementPage() {
               </button>
               <button
                 type="button"
-                onClick={() => handleMedpartDecision("revision")}
+                onClick={() => handleMedpartDecision("revision_needed")}
                 className="px-3.5 py-2 rounded-full border border-amber-200 bg-amber-50 text-amber-800 text-xs font-semibold"
               >
                 Revisi

@@ -201,17 +201,19 @@ export default function Project360Page({
     (u) => u.account_status === "active" && u.cadre_status === "verified"
   );
 
-  // Closure 3-requirement check (front_end.md WRK-10)
+  // Closure 3-requirement check (Canonical Decision #3 — unified with WRK-10)
   const isLpjApproved = projectLpj?.status === "approved";
   const allLettersDone =
     projectLetters.length === 0 ||
     projectLetters.every((l) =>
-      ["issued", "completed", "archived"].includes(l.status)
+      ["issued", "completed", "rejected", "archived"].includes(l.status)
     );
   const allFundsSettled =
     projectFunds.length === 0 ||
     projectFunds.every((f) => ["settled", "rejected"].includes(f.status));
   const canCloseProject = isLpjApproved && allLettersDone && allFundsSettled;
+  const projectTasks = store.tasks.filter((t) => t.project_id === project?.id);
+  const openTasksCount = projectTasks.filter((t) => t.status !== "Done").length;
 
   const statusInfo =
     PROJECT_STATUS_LABELS[project?.operational_status || "ongoing"] ||
@@ -490,6 +492,9 @@ export default function Project360Page({
       const target = draft.projects.find((p) => p.id === project.id);
       if (target) {
         target.operational_status = "archived";
+        (target.managers || []).forEach((m) => {
+          if (m.status === "active") m.status = "ended";
+        });
       }
       addAuditEvent(
         currentUser.id,
@@ -1555,7 +1560,7 @@ export default function Project360Page({
                 <option value="draft">Perencanaan Awal (Draf)</option>
                 <option value="planned">Terjadwal</option>
                 <option value="ongoing">Sedang Berjalan (Wajib Logo)</option>
-                <option value="completed">Selesai</option>
+                <option value="post_event">Pasca Acara (Penyusunan LPJ)</option>
               </select>
             </div>
 
@@ -1890,6 +1895,15 @@ export default function Project360Page({
               </div>
             ))}
           </div>
+
+          {openTasksCount > 0 && (
+            <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 flex items-start gap-2 text-[11px] text-amber-950">
+              <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+              <span>
+                <strong>Peringatan Lunak:</strong> Masih terdapat {openTasksCount} item Task Board yang belum Done (tidak memblokir penutupan jika 3 syarat wajib di atas terpenuhi).
+              </span>
+            </div>
+          )}
 
           <div className="p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] flex items-start gap-2 text-[11px] text-neutral-dark">
             <Info className="w-4 h-4 text-brand-burgundy shrink-0 mt-0.5" />

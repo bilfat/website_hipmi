@@ -15,11 +15,11 @@ const FUND_STATUS_MAP: Record<string, { label: string; tone: string }> = {
   draft: { label: "Draf", tone: "bg-neutral-100 text-neutral-700 border-neutral-200" },
   submitted: { label: "Menunggu Review", tone: "bg-amber-50 text-amber-800 border-amber-200" },
   in_review: { label: "Diperiksa Bendum", tone: "bg-amber-50 text-amber-800 border-amber-200" },
-  revision: { label: "Perlu Revisi", tone: "bg-rose-50 text-rose-700 border-rose-200" },
+  revision_needed: { label: "Perlu Revisi", tone: "bg-rose-50 text-rose-700 border-rose-200" },
   approved: { label: "Disetujui (Siap Cair)", tone: "bg-sky-50 text-sky-800 border-sky-200" },
   partially_disbursed: { label: "Cair Sebagian", tone: "bg-sky-50 text-sky-800 border-sky-200" },
-  fully_disbursed: { label: "Sudah Ditransfer", tone: "bg-emerald-50 text-emerald-800 border-emerald-200" },
-  settled: { label: "Settled (Diterima)", tone: "bg-emerald-100 text-emerald-900 border-emerald-300" },
+  fully_disbursed: { label: "Sudah Diterima (Menunggu Settled)", tone: "bg-emerald-50 text-emerald-800 border-emerald-200" },
+  settled: { label: "Tuntas (Settled)", tone: "bg-emerald-100 text-emerald-900 border-emerald-300" },
   rejected: { label: "Ditolak", tone: "bg-red-50 text-red-700 border-red-200" },
 };
 

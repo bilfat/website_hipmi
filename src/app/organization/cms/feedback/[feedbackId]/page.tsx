@@ -28,7 +28,7 @@ export default function FeedbackDetailTriagePage({
     (f) => f.id === feedbackId || f.receipt_code === feedbackId
   );
 
-  const [status, setStatus] = useState(feedback?.status || "Baru");
+  const [status, setStatus] = useState(feedback?.status || "submitted");
   const [routedUnit, setRoutedUnit] = useState(feedback?.routed_to_unit || "Bidang 1: Kaderisasi & Organisasi");
   const [followupNotes, setFollowupNotes] = useState(feedback?.followup_notes || "");
   const [notice, setNotice] = useState<string | null>(null);
@@ -109,9 +109,9 @@ export default function FeedbackDetailTriagePage({
               </span>
               <span
                 className={`px-2.5 py-0.5 rounded text-xs font-bold uppercase ${
-                  status === "Selesai"
+                  status === "closed"
                     ? "bg-emerald-100 text-emerald-800"
-                    : status === "Dalam Tindak Lanjut"
+                    : status === "in_progress" || status === "routed_to_unit"
                     ? "bg-blue-100 text-blue-800"
                     : "bg-amber-100 text-amber-800"
                 }`}
@@ -159,12 +159,14 @@ export default function FeedbackDetailTriagePage({
                 <label className="font-bold text-wine-900">Status Tindak Lanjut *</label>
                 <select
                   value={status}
-                  onChange={(e) => setStatus(e.target.value as any)}
+                  onChange={(e) => setStatus(e.target.value as typeof status)}
                   className="w-full p-2.5 rounded-lg border border-wine-200 bg-white text-wine-900 font-medium"
                 >
-                  <option value="Baru">Baru (Belum Ditindaklanjuti)</option>
-                  <option value="Dalam Tindak Lanjut">Dalam Tindak Lanjut (Sedang Diproses)</option>
-                  <option value="Selesai">Selesai (Aspirasi Terjawab/Tuntas)</option>
+                  <option value="submitted">Masuk / Baru (submitted)</option>
+                  <option value="under_review">Sedang Ditelaah (under_review)</option>
+                  <option value="routed_to_unit">Diteruskan ke Unit (routed_to_unit)</option>
+                  <option value="in_progress">Dalam Tindak Lanjut (in_progress)</option>
+                  <option value="closed">Selesai / Ditutup (closed)</option>
                 </select>
               </div>
 

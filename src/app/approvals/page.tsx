@@ -41,7 +41,7 @@ export default function UniversalApprovalCenterPage() {
 
   // 4. Pending Medparts
   const pendingMedparts = store.medpart_submissions.filter(
-    (m) => m.status === "pending" || m.status === "payment_verified"
+    (m) => m.status === "submitted" || m.status === "payment_verified" || m.status === "pending_review"
   );
 
   // 5. Pending Cadre Verifications

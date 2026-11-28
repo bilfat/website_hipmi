@@ -97,11 +97,11 @@ export default function PublicArticlesPage() {
 
         {/* ==================== 2. FEATURED ARTICLE SPOTLIGHT (HEADLINE) ==================== */}
         {featuredArticle && !searchQuery && selectedCategory === "all" && (
-          <section className="relative overflow-hidden rounded-3xl bg-surface-card border border-wine-950/15 shadow-xl hover:shadow-2xl transition-all duration-500">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center p-6 sm:p-8 lg:p-10">
+          <section className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-surface-card border border-wine-950/15 shadow-lg sm:shadow-xl hover:shadow-2xl transition-all duration-500">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 lg:gap-8 items-center p-4 sm:p-8 lg:p-10">
               
-              {/* Left Column: Big Cover Photo (16:10 / 16:9) */}
-              <div className="lg:col-span-7 relative group overflow-hidden rounded-2xl aspect-[16/10] sm:aspect-[16/9] bg-neutral-900 border border-wine-950/10 shadow-md">
+              {/* Left Column: Cover Photo */}
+              <div className="lg:col-span-7 relative group overflow-hidden rounded-xl sm:rounded-2xl aspect-[16/9] bg-neutral-900 border border-wine-950/10 shadow-md">
                 <Image
                   src={getArticleVisual(featuredArticle.id).image}
                   alt={featuredArticle.title}
@@ -112,14 +112,14 @@ export default function PublicArticlesPage() {
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-wine-950/80 via-transparent to-transparent" />
 
-                <div className="absolute top-4 left-4">
-                  <span className="px-3 py-1 rounded-full bg-gold-400 text-wine-950 text-xs font-mono font-bold uppercase shadow-sm">
-                    ★ Berita Utama (Headline)
+                <div className="absolute top-3 left-3 sm:top-4 sm:left-4">
+                  <span className="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-gold-400 text-wine-950 text-[10px] sm:text-xs font-mono font-bold uppercase shadow-sm">
+                    ★ Berita Utama
                   </span>
                 </div>
 
-                <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between text-xs text-white/90 font-mono">
-                  <span className="px-2.5 py-0.5 rounded-lg bg-black/50 backdrop-blur-sm border border-white/20 text-gold-300">
+                <div className="absolute bottom-3 left-3 right-3 sm:bottom-4 sm:left-4 sm:right-4 flex items-center justify-between text-[11px] sm:text-xs text-white/90 font-mono">
+                  <span className="px-2 sm:px-2.5 py-0.5 rounded-lg bg-black/50 backdrop-blur-sm border border-white/20 text-gold-300">
                     {featuredArticle.category}
                   </span>
                   <span>{getArticleVisual(featuredArticle.id).readTime}</span>
@@ -127,8 +127,8 @@ export default function PublicArticlesPage() {
               </div>
 
               {/* Right Column: Editorial Text */}
-              <div className="lg:col-span-5 space-y-4">
-                <div className="flex items-center gap-2 text-xs text-neutral-light font-mono">
+              <div className="lg:col-span-5 space-y-2.5 sm:space-y-4">
+                <div className="flex items-center gap-2 text-[11px] sm:text-xs text-neutral-light font-mono">
                   <Calendar className="w-3.5 h-3.5 text-brand-burgundy" />
                   <span>
                     {new Date(featuredArticle.created_at).toLocaleDateString("id-ID", {
@@ -140,26 +140,26 @@ export default function PublicArticlesPage() {
                 </div>
 
                 <Link href={`/aktivitas/berita/${featuredArticle.id}`} className="block group">
-                  <h2 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 group-hover:text-brand-burgundy transition-colors leading-tight">
+                  <h2 className="font-serif text-lg sm:text-2xl lg:text-3xl font-bold text-wine-950 group-hover:text-brand-burgundy transition-colors leading-tight line-clamp-2 sm:line-clamp-none">
                     {featuredArticle.title}
                   </h2>
                 </Link>
 
-                <p className="text-xs sm:text-sm text-neutral-dark leading-relaxed font-sans line-clamp-3">
+                <p className="text-xs sm:text-sm text-neutral-dark leading-relaxed font-sans line-clamp-2 sm:line-clamp-3">
                   {featuredArticle.excerpt}
                 </p>
 
-                <div className="pt-3 border-t border-wine-950/10 flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-xs text-neutral-dark">
-                    <div className="w-6 h-6 rounded-full bg-brand-burgundy text-gold-200 text-[10px] font-serif font-bold flex items-center justify-center">
+                <div className="pt-2.5 sm:pt-3 border-t border-wine-950/10 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs text-neutral-dark min-w-0">
+                    <div className="w-6 h-6 rounded-full bg-brand-burgundy text-gold-200 text-[10px] font-serif font-bold flex items-center justify-center shrink-0">
                       {featuredArticle.author_name.charAt(0)}
                     </div>
-                    <span>{featuredArticle.author_name}</span>
+                    <span className="truncate">{featuredArticle.author_name}</span>
                   </div>
 
                   <Link
                     href={`/aktivitas/berita/${featuredArticle.id}`}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow transition-all"
+                    className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow transition-all shrink-0"
                   >
                     <span>Baca Warta</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -228,7 +228,7 @@ export default function PublicArticlesPage() {
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6 lg:gap-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-6 lg:gap-8">
             {otherArticles.map((art) => {
               const visual = getArticleVisual(art.id);
               const pubDate = new Date(art.created_at);
@@ -236,71 +236,76 @@ export default function PublicArticlesPage() {
               return (
                 <div
                   key={art.id}
-                  className="group relative flex flex-col justify-between overflow-hidden rounded-2xl sm:rounded-3xl bg-surface-card border border-wine-950/10 shadow-sm hover:shadow-2xl hover:border-gold-400/60 transition-all duration-300 transform hover:-translate-y-1"
+                  className="group relative flex flex-row sm:flex-col justify-between overflow-hidden rounded-2xl sm:rounded-3xl bg-surface-card border border-wine-950/10 shadow-xs sm:shadow-sm hover:shadow-2xl hover:border-gold-400/60 transition-all duration-300 sm:transform sm:hover:-translate-y-1"
                 >
-                  {/* COMPACT THUMBNAIL (16:9 Aspect Ratio) */}
-                  <div className="relative aspect-[16/9] w-full overflow-hidden bg-neutral-900">
+                  {/* THUMBNAIL (Compact left thumbnail on mobile, full 16:9 top cover on sm+) */}
+                  <div className="relative w-28 min-h-[112px] sm:w-full sm:min-h-0 sm:aspect-[16/9] shrink-0 overflow-hidden bg-neutral-900">
                     <Image
                       src={visual.image}
                       alt={art.title}
                       fill
                       className="object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
-                      sizes="(max-width: 768px) 50vw, 33vw"
+                      sizes="(max-width: 640px) 112px, (max-width: 1024px) 50vw, 33vw"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-wine-950/80 via-transparent to-transparent" />
 
-                    {/* Category Overlay Tag */}
-                    <div className="absolute top-2 left-2 sm:top-3 sm:left-3">
-                      <span className="px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[8px] sm:text-[10px] font-mono font-bold uppercase bg-black/60 backdrop-blur-md text-gold-300 border border-gold-400/30 truncate max-w-[120px] inline-block">
+                    {/* Category Overlay Tag (sm+ on image; inline on mobile) */}
+                    <div className="hidden sm:block absolute top-3 left-3">
+                      <span className="px-2.5 py-1 rounded-full text-[10px] font-mono font-bold uppercase bg-black/60 backdrop-blur-md text-gold-300 border border-gold-400/30 truncate max-w-[160px] inline-block">
                         {art.category}
                       </span>
                     </div>
 
                     {/* Read Time Overlay */}
-                    <div className="absolute bottom-2 right-2 sm:bottom-3 sm:right-3">
-                      <span className="text-[8px] sm:text-[10px] font-mono text-white/80 bg-black/40 px-1.5 sm:px-2 py-0.5 rounded backdrop-blur-sm">
+                    <div className="absolute bottom-1.5 right-1.5 sm:bottom-3 sm:right-3">
+                      <span className="text-[9px] sm:text-[10px] font-mono text-white/90 bg-black/55 px-1.5 sm:px-2 py-0.5 rounded backdrop-blur-sm">
                         {visual.readTime}
                       </span>
                     </div>
                   </div>
 
                   {/* CARD BODY */}
-                  <div className="p-3 sm:p-5 space-y-2 sm:space-y-3 flex-1 flex flex-col justify-between">
-                    <div className="space-y-1.5 sm:space-y-2">
-                      <div className="flex items-center gap-1 sm:gap-1.5 text-[9px] sm:text-[11px] text-neutral-light font-mono">
-                        <Calendar className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-brand-burgundy" />
-                        <span>
-                          {pubDate.toLocaleDateString("id-ID", {
-                            day: "numeric",
-                            month: "short",
-                            year: "numeric",
-                          })}
+                  <div className="p-3 sm:p-5 space-y-1.5 sm:space-y-3 flex-1 min-w-0 flex flex-col justify-between">
+                    <div className="space-y-1 sm:space-y-2">
+                      <div className="flex items-center justify-between gap-2 text-[10px] sm:text-[11px] text-neutral-light font-mono">
+                        <span className="sm:hidden px-2 py-0.5 rounded-full bg-gold-50 text-brand-burgundy border border-gold-300 text-[9px] font-bold uppercase truncate">
+                          {art.category}
+                        </span>
+                        <span className="flex items-center gap-1 shrink-0">
+                          <Calendar className="w-3 h-3 text-brand-burgundy" />
+                          <span>
+                            {pubDate.toLocaleDateString("id-ID", {
+                              day: "numeric",
+                              month: "short",
+                              year: "numeric",
+                            })}
+                          </span>
                         </span>
                       </div>
 
                       <Link href={`/aktivitas/berita/${art.id}`} className="block">
-                        <h3 className="font-serif font-bold text-xs sm:text-base text-wine-950 group-hover:text-brand-burgundy transition-colors line-clamp-2 leading-snug">
+                        <h3 className="font-serif font-bold text-sm sm:text-base text-wine-950 group-hover:text-brand-burgundy transition-colors line-clamp-2 leading-snug">
                           {art.title}
                         </h3>
                       </Link>
 
-                      <p className="text-[10px] sm:text-xs text-neutral-dark line-clamp-2 leading-relaxed font-sans hidden sm:block">
+                      <p className="hidden sm:block text-xs text-neutral-dark line-clamp-2 leading-relaxed font-sans">
                         {art.excerpt}
                       </p>
                     </div>
 
                     {/* CARD FOOTER */}
-                    <div className="pt-2 sm:pt-3 border-t border-wine-950/10 flex items-center justify-between">
-                      <div className="flex items-center gap-1 sm:gap-1.5 text-[9px] sm:text-xs text-neutral-dark">
-                        <div className="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-gold-100 text-brand-burgundy font-serif font-bold text-[8px] sm:text-[10px] flex items-center justify-center shrink-0">
+                    <div className="pt-2 sm:pt-3 border-t border-wine-950/10 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs text-neutral-dark min-w-0">
+                        <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-gold-100 text-brand-burgundy font-serif font-bold text-[9px] sm:text-[10px] flex items-center justify-center shrink-0">
                           {art.author_name.charAt(0)}
                         </div>
-                        <span className="text-[9px] sm:text-[11px] truncate max-w-[70px] sm:max-w-[120px]">{art.author_name}</span>
+                        <span className="text-[11px] sm:text-xs truncate">{art.author_name}</span>
                       </div>
 
                       <Link
                         href={`/aktivitas/berita/${art.id}`}
-                        className="inline-flex items-center gap-0.5 sm:gap-1 text-[10px] sm:text-xs font-semibold text-brand-burgundy hover:text-brand-darkWine group/btn shrink-0"
+                        className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-brand-burgundy hover:text-brand-darkWine group/btn shrink-0 py-1 px-1.5"
                       >
                         <span>Baca</span>
                         <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 group-hover/btn:translate-x-1 transition-transform" />

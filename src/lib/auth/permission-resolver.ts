@@ -1,4 +1,4 @@
-import { User, MockStoreData, SpecialServiceKey } from "@/types/domain";
+import { User, MockStoreData, SpecialServiceKey, CabinetAssignment } from "@/types/domain";
 import { formatRoleLabel } from "@/lib/personal/labels";
 import {
   getCabinetServiceAssignment,
@@ -28,7 +28,9 @@ export interface ResolvedPermissions {
   primaryWorkspaceHref: string | null;
   managedFieldId: string | null;
   managedCompartmentId: string | null;
+  managedCompartmentIds: string[];
   managedProjectIds: string[];
+  activeAssignments: CabinetAssignment[];
   isSekum: boolean;
   isBendum: boolean;
   isKakom: boolean;
@@ -71,29 +73,62 @@ export interface ResolvedPermissions {
 export function resolveUserPermissions(user: User, store: MockStoreData): ResolvedPermissions {
   const isAccountActive = user.account_status === "active";
   const isVerifiedCadre = user.cadre_status === "verified";
-  const role = user.base_role;
-  const perms = user.additional_permissions || [];
+  const activeCabinet = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
 
-  const isSystemAdmin = role === "system_admin" || perms.includes("system:superadmin");
+  // Canonical active structural assignments from cabinet_assignments (multi-assignment ready)
+  const activeAssignments = (store.cabinet_assignments || []).filter(
+    (a) =>
+      a.user_id === user.id &&
+      a.status === "active" &&
+      (!activeCabinet || a.cabinet_id === activeCabinet.id)
+  );
+
+  const activeRoles = new Set<string>(activeAssignments.map((a) => a.base_role));
+  if (activeAssignments.length === 0) {
+    activeRoles.add(user.base_role);
+  }
+  const role = activeAssignments[0]?.base_role || user.base_role;
+
+  // Explicit System Config #1: is_system_admin (Segregation of Duties — never auto-granted by structural role)
+  const isSystemAdmin =
+    user.is_system_admin === true ||
+    user.base_role === "system_admin" ||
+    (user.additional_permissions || []).includes("system:superadmin");
+
   const isTopManagement =
-    ["ketum", "waketum", "sekjen"].includes(role) || perms.includes("org:monitor_full");
-  const isSekum = role === "sekum" || perms.includes("correspondence:review");
-  const isBendum = role === "bendum" || perms.includes("finance:review");
-  const isKabid = role === "kabid" || perms.includes("field:manage");
-  const isKakom = role === "kakom" || perms.includes("manager:assign");
+    activeRoles.has("ketum") || activeRoles.has("waketum") || activeRoles.has("sekjen");
+  const isSekum = activeRoles.has("sekum");
+  const isBendum = activeRoles.has("bendum");
+  const isKabid = activeRoles.has("kabid");
+  const isKakom = activeRoles.has("kakom");
+  const isStaff = activeRoles.has("staff");
 
   // Assigned Workspaces
   const assignedWorkspaces: ResolvedPermissions["assignedWorkspaces"] = [];
+  const addedWorkspaceKeys = new Set<string>();
+  const pushWorkspace = (item: ResolvedPermissions["assignedWorkspaces"][number]) => {
+    const k = `${item.type}:${item.id}`;
+    if (addedWorkspaceKeys.has(k)) return;
+    addedWorkspaceKeys.add(k);
+    assignedWorkspaces.push(item);
+  };
+
   let managedFieldId: string | null = null;
   let managedCompartmentId: string | null = null;
+  const managedCompartmentIds: string[] = [];
   const managedProjectIds: string[] = [];
 
   // 1. Fields (Kabid)
   if (isKabid) {
-    const fields = store.fields.filter((f) => f.leader_user_id === user.id);
+    const fieldIdsFromAssignments = activeAssignments
+      .filter((a) => a.base_role === "kabid" && a.field_id)
+      .map((a) => a.field_id as string);
+    const fields = store.fields.filter(
+      (f) => f.leader_user_id === user.id || fieldIdsFromAssignments.includes(f.id)
+    );
     fields.forEach((f) => {
       if (!managedFieldId) managedFieldId = f.id;
-      assignedWorkspaces.push({
+      pushWorkspace({
         type: "field",
         id: f.id,
         name: f.name,
@@ -103,12 +138,30 @@ export function resolveUserPermissions(user: User, store: MockStoreData): Resolv
     });
   }
 
-  // 2. Compartments (Kakom or Staff assigned to compartment)
-  if (isKakom) {
-    const comps = store.compartments.filter((c) => c.leader_user_id === user.id);
-    comps.forEach((c) => {
+  // 2. Compartments (Kakom or Staff assigned via cabinet_assignments)
+  const compAssignments = activeAssignments.filter(
+    (a) => (a.base_role === "kakom" || a.base_role === "staff") && a.compartment_id
+  );
+  compAssignments.forEach((asg) => {
+    const comp = store.compartments.find((c) => c.id === asg.compartment_id);
+    if (!comp) return;
+    if (!managedCompartmentId) managedCompartmentId = comp.id;
+    if (!managedCompartmentIds.includes(comp.id)) managedCompartmentIds.push(comp.id);
+    pushWorkspace({
+      type: "compartment",
+      id: comp.id,
+      name: comp.name,
+      roleTitle: asg.base_role === "kakom" ? "Kepala Kompartemen" : "Staff Kompartemen",
+      href: `/workspace/${comp.id}`,
+    });
+  });
+
+  if (isKakom && managedCompartmentIds.length === 0) {
+    const ledComps = store.compartments.filter((c) => c.leader_user_id === user.id);
+    ledComps.forEach((c) => {
       if (!managedCompartmentId) managedCompartmentId = c.id;
-      assignedWorkspaces.push({
+      if (!managedCompartmentIds.includes(c.id)) managedCompartmentIds.push(c.id);
+      pushWorkspace({
         type: "compartment",
         id: c.id,
         name: c.name,
@@ -116,37 +169,15 @@ export function resolveUserPermissions(user: User, store: MockStoreData): Resolv
         href: `/workspace/${c.id}`,
       });
     });
-  } else if (role === "staff" && user.id !== "usr-demo-04") {
-    // Staff demo accounts linked to compartment
-    const ledComp = store.compartments.find((c) => c.leader_user_id === user.id);
-    if (ledComp) {
-      managedCompartmentId = ledComp.id;
-      assignedWorkspaces.push({
-        type: "compartment",
-        id: ledComp.id,
-        name: ledComp.name,
-        roleTitle: "Staff Kompartemen",
-        href: `/workspace/${ledComp.id}`,
-      });
-    } else if (["usr-demo-05", "usr-demo-06", "usr-demo-07", "usr-demo-26"].includes(user.id)) {
-      managedCompartmentId = "comp-demo-01";
-      assignedWorkspaces.push({
-        type: "compartment",
-        id: "comp-demo-01",
-        name: "Kompartemen Kaderisasi",
-        roleTitle: "Staff Kompartemen",
-        href: "/workspace/comp-demo-01",
-      });
-    }
   }
 
-  // 3. Projects (Project Managers)
+  // 3. Projects (Project Managers — assigned by Kakom in project_managers)
   const managedProjects = store.projects.filter((p) =>
     (p.managers || []).some((m) => m.user_id === user.id && m.status === "active")
   );
   managedProjects.forEach((p) => {
     managedProjectIds.push(p.id);
-    assignedWorkspaces.push({
+    pushWorkspace({
       type: "project",
       id: p.id,
       name: p.name,
@@ -155,7 +186,7 @@ export function resolveUserPermissions(user: User, store: MockStoreData): Resolv
     });
   });
 
-  // Live Admin-configured 7 Special Service Assignments (All-in-One per package!)
+  // Pure All-in-One 7 Special Service Assignments (Decision #5: strictly by active Compartment ownership!)
   const cabinetServiceCfg = getCabinetServiceAssignment(store);
   const serviceOwnerLabels = {} as Record<SpecialServiceKey, string>;
   const assignedSpecialServices: SpecialServiceKey[] = [];
@@ -164,67 +195,43 @@ export function resolveUserPermissions(user: User, store: MockStoreData): Resolv
     const ownerCompId = cabinetServiceCfg.service_owners[svc.key];
     const ownerComp = store.compartments.find((c) => c.id === ownerCompId);
     serviceOwnerLabels[svc.key] = ownerComp ? ownerComp.name : "Belum ditetapkan";
-    if (managedCompartmentId && ownerCompId === managedCompartmentId) {
+    if (managedCompartmentIds.includes(ownerCompId)) {
       assignedSpecialServices.push(svc.key);
     }
   });
 
   const ownsService = (key: SpecialServiceKey) => assignedSpecialServices.includes(key);
 
-  // Service-specific permissions (All-in-One bundling when compartment owns the package + legacy additional_permissions fallback)
-  const canManageEvents = perms.includes("event:manage") || isTopManagement || isKakom;
-  const canVerifyTicketPayment = perms.includes("payment:verify") || perms.includes("ticket:deliver");
-  const canScanAttendance = perms.includes("attendance:scan") || perms.includes("attendance:manual");
-  const canReviewMedpart = ownsService("medpart") || perms.includes("medpart:review");
-  const canPublishMedpart = ownsService("medpart") || perms.includes("medpart:publish_manual") || perms.includes("medpart:review");
-  const canCreateContent =
-    ownsService("articles") ||
-    ownsService("achievements") ||
-    perms.includes("content_creator") ||
-    perms.includes("publisher");
-  const canPublishContent =
-    ownsService("articles") ||
-    ownsService("achievements") ||
-    perms.includes("publisher") ||
-    perms.includes("content_creator");
-  const canManageCadres = ownsService("cadres") || perms.includes("cadre:manage") || isSystemAdmin;
-  const canVerifyCadres = ownsService("cadres") || perms.includes("cadre:verify") || isSystemAdmin;
-  const canManagePartnerships = ownsService("companies") || perms.includes("partnership:manage");
-  const canManageBusinesses = ownsService("businesses") || perms.includes("partnership:manage");
-  const canManageFeedback =
-    ownsService("feedback") || perms.includes("feedback:triage") || perms.includes("feedback:close");
+  // Operational Event & Attendance Permissions (tied to Structural Unit / Project Manager role)
+  const hasManagedProjects = managedProjectIds.length > 0;
+  const canManageEvents = isKakom || hasManagedProjects || isTopManagement;
+  const canVerifyTicketPayment = isKakom || hasManagedProjects;
+  const canScanAttendance = isKakom || hasManagedProjects || isStaff;
+
+  // 7 Special Services — Pure All-in-One (zero per-user granular permission overrides!)
+  const canManageCadres = ownsService("cadres") || isSystemAdmin;
+  const canVerifyCadres = ownsService("cadres") || isSystemAdmin;
+  const canReviewMedpart = ownsService("medpart");
+  const canPublishMedpart = ownsService("medpart");
+  const canCreateContent = ownsService("articles") || ownsService("achievements");
+  const canPublishContent = ownsService("articles") || ownsService("achievements");
+  const canManageBusinesses = ownsService("businesses");
+  const canManagePartnerships = ownsService("companies");
+  const canManageFeedback = ownsService("feedback");
+
+  // Explicit System Config #2: lpj_reviewer_scope (Bendum is ALWAYS Read-Only on LPJ!)
   const canReviewLPJ =
-    perms.includes("lpj:review") ||
-    (cabinetServiceCfg.lpj_reviewer_scope === "top_management" && isTopManagement) ||
-    (cabinetServiceCfg.lpj_reviewer_scope === "sekum" && isSekum) ||
-    (cabinetServiceCfg.lpj_reviewer_scope === "both" && (isTopManagement || isSekum));
-
-  const hasSpecialServicePerm =
-    canVerifyTicketPayment ||
-    canScanAttendance ||
-    canReviewMedpart ||
-    canPublishMedpart ||
-    canCreateContent ||
-    canPublishContent ||
-    canManageCadres ||
-    canManagePartnerships ||
-    canManageFeedback ||
-    perms.includes("lpj:review") ||
-    perms.includes("correspondence:create") ||
-    perms.includes("finance:create");
-
-  // Pure Project Manager: manages project(s) ONLY, no structural/BPH/compartment/service-staff role
-  const isPureProjectManager =
-    isAccountActive &&
-    !isTopManagement &&
-    !isSekum &&
     !isBendum &&
-    !isKabid &&
-    !isKakom &&
-    !isSystemAdmin &&
-    !managedCompartmentId &&
-    !hasSpecialServicePerm &&
-    (managedProjectIds.length > 0 || user.id === "usr-demo-04");
+    ((cabinetServiceCfg.lpj_reviewer_scope === "top_management" && isTopManagement) ||
+      (cabinetServiceCfg.lpj_reviewer_scope === "sekum" && isSekum) ||
+      (cabinetServiceCfg.lpj_reviewer_scope === "both" && (isTopManagement || isSekum)));
+
+  // Pure Project Manager: manages project(s) ONLY, no structural cabinet assignment
+  const hasStructuralAssignment =
+    isTopManagement || isSekum || isBendum || isKabid || isKakom || (isStaff && managedCompartmentIds.length > 0);
+
+  const isPureProjectManager =
+    isAccountActive && !hasStructuralAssignment && !isSystemAdmin && hasManagedProjects;
 
   const hasWorkspace = assignedWorkspaces.length > 0;
 
@@ -232,19 +239,12 @@ export function resolveUserPermissions(user: User, store: MockStoreData): Resolv
   const canAccessKeanggotaan = isAccountActive && isVerifiedCadre;
 
   const canAccessOrganization =
-    isAccountActive &&
-    (isTopManagement ||
-      isSekum ||
-      isBendum ||
-      isKabid ||
-      isKakom ||
-      role === "staff" ||
-      hasWorkspace);
+    isAccountActive && (hasStructuralAssignment || hasManagedProjects);
 
   const canAccessWorkspace = isAccountActive && hasWorkspace;
   const canAccessAdmin = isAccountActive && isSystemAdmin;
 
-  // Determine unified Role Profile & Specific Sidebar Badge
+  // Unified Role Profile & Sidebar Badge
   let orgRoleProfile: OrgRoleProfile = "none";
   let roleBadgeTitle = formatRoleLabel(role);
   let roleScopeSubtitle = "Personal Area";
@@ -276,18 +276,11 @@ export function resolveUserPermissions(user: User, store: MockStoreData): Resolv
     const projObj = store.projects.find((p) => p.id === managedProjectIds[0]);
     roleBadgeTitle = "Pengelola Proker";
     roleScopeSubtitle = projObj ? projObj.name : "Workspace Proker";
-  } else if (role === "staff" && canAccessOrganization) {
+  } else if (isStaff && canAccessOrganization) {
     orgRoleProfile = "staff";
     const compObj = store.compartments.find((c) => c.id === managedCompartmentId);
-    roleBadgeTitle = "Staff Organisasi";
-    if (canManageCadres) roleScopeSubtitle = "Layanan Database Kader";
-    else if (canManagePartnerships) roleScopeSubtitle = "Layanan Bisnis & Mitra";
-    else if (canReviewMedpart) roleScopeSubtitle = "Layanan Media Partner";
-    else if (canCreateContent || canPublishContent) roleScopeSubtitle = "Layanan Berita & Prestasi";
-    else if (canManageFeedback) roleScopeSubtitle = "Layanan Kotak Suara";
-    else if (canVerifyTicketPayment || canScanAttendance) roleScopeSubtitle = "Layanan Event & Presensi";
-    else if (perms.includes("lpj:review")) roleScopeSubtitle = "Reviewer LPJ Organisasi";
-    else roleScopeSubtitle = compObj ? compObj.name : "Operasional Unit";
+    roleBadgeTitle = "Staff Kompartemen";
+    roleScopeSubtitle = compObj ? compObj.name : "Operasional Unit";
   }
 
   // Primary Workspace entry link
@@ -296,13 +289,13 @@ export function resolveUserPermissions(user: User, store: MockStoreData): Resolv
     primaryWorkspaceHref = `/workspace/projects/${managedProjectIds[0]}`;
   } else if (isKabid && managedFieldId) {
     primaryWorkspaceHref = `/workspace/${managedFieldId}`;
-  } else if (isKakom && managedCompartmentId) {
+  } else if ((isKakom || isStaff) && managedCompartmentId) {
     primaryWorkspaceHref = `/workspace/${managedCompartmentId}`;
   } else if (assignedWorkspaces[0]) {
     primaryWorkspaceHref = assignedWorkspaces[0].href;
   }
 
-  // Special Rule: Sponsor & Mitra Directory is accessible for reference to ALL org roles + Project Managers!
+  // Sponsor & Mitra Directory is open Read-Only reference for ALL org roles + Project Managers
   const canReadSponsors = canAccessOrganization || isPureProjectManager;
 
   const allowedAreas: ("personal" | "organization" | "workspace" | "admin")[] = [];
@@ -324,30 +317,22 @@ export function resolveUserPermissions(user: User, store: MockStoreData): Resolv
     primaryWorkspaceHref,
     managedFieldId,
     managedCompartmentId,
+    managedCompartmentIds,
     managedProjectIds,
+    activeAssignments,
     isSekum,
     isBendum,
     isKakom,
     isKabid,
     isTopManagement,
     isSystemAdmin,
-    canManageLetters: isSekum || perms.includes("correspondence:review"),
-    canCreateLetter:
-      isSekum ||
-      perms.includes("correspondence:create") ||
-      isKakom ||
-      isKabid ||
-      managedProjectIds.length > 0,
-    canReviewLetter: isSekum || perms.includes("correspondence:review"),
-    canManageFinance: isBendum || perms.includes("finance:monitor"),
-    canCreateFundRequest:
-      isBendum ||
-      perms.includes("fund_request:create") ||
-      perms.includes("finance:create") ||
-      isKakom ||
-      managedProjectIds.length > 0,
-    canApproveFundRequest: isBendum || perms.includes("finance:approve"),
-    canDisburseFund: isBendum || perms.includes("finance:disburse"),
+    canManageLetters: isSekum,
+    canCreateLetter: isSekum || isKakom || isKabid || isStaff || hasManagedProjects,
+    canReviewLetter: isSekum,
+    canManageFinance: isBendum,
+    canCreateFundRequest: isBendum || isKakom || isStaff || hasManagedProjects,
+    canApproveFundRequest: isBendum,
+    canDisburseFund: isBendum,
     canManageEvents,
     canVerifyTicketPayment,
     canScanAttendance,

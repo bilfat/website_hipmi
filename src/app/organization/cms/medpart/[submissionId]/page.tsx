@@ -29,7 +29,7 @@ export default function MedpartVerificationDetailPage({
     (m) => m.id === submissionId || m.tracking_code === submissionId
   );
 
-  const [status, setStatus] = useState(submission?.status || "pending");
+  const [status, setStatus] = useState(submission?.status || "submitted");
   const [reviewerNotes, setReviewerNotes] = useState(submission?.reviewer_notes || "");
   const [notice, setNotice] = useState<string | null>(null);
 

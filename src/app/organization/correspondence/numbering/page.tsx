@@ -118,7 +118,7 @@ export default function CorrespondenceNumberingPage() {
               <Sparkles className="w-4 h-4 text-brand-burgundy" />
               Surat Disetujui Menunggu Penomoran ({approvedLetters.length})
             </h3>
-            <span className="text-xs text-wine-500">Kewenangan Khusus Sekretariat Jenderal</span>
+            <span className="text-xs text-wine-500">Kewenangan Khusus Sekretaris Umum (Sekum)</span>
           </div>
 
           {approvedLetters.length === 0 ? (

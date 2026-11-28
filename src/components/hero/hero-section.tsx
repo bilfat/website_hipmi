@@ -48,7 +48,7 @@ export const HeroSection: React.FC = () => {
 
   return (
     <section
-      className="relative w-full min-h-[640px] sm:min-h-[700px] lg:h-[100dvh] lg:min-h-[620px] lg:max-h-[860px] xl:max-h-[900px] bg-gradient-to-b from-[#FFFFFF] via-[#FCF8F6] to-[#F8EFF1] overflow-hidden flex flex-col justify-between pt-12 sm:pt-14 lg:pt-14 pb-0 select-none"
+      className="relative w-full min-h-0 lg:h-[100dvh] lg:min-h-[620px] lg:max-h-[860px] xl:max-h-[900px] bg-gradient-to-b from-[#FFFFFF] via-[#FCF8F6] to-[#F8EFF1] overflow-hidden flex flex-col justify-between pt-20 sm:pt-24 lg:pt-14 pb-0 select-none"
       aria-label="Hero ARTHAKARSA Editorial"
     >
       {/* LAYER 1: Background Atmosphere Glows */}
@@ -74,9 +74,9 @@ export const HeroSection: React.FC = () => {
       </div>
 
       {/* LAYER 3: Giant Backdrop Typography "ARTHAKARSA"
-          Positioned higher up and enlarged boldly across upper background */}
+          On mobile sits softly behind the leader portrait stage (lower half); on desktop spans upper backdrop */}
       <div
-        className="absolute inset-0 flex items-center justify-center pointer-events-none z-10 overflow-hidden -translate-y-20 sm:-translate-y-28 lg:-translate-y-32 xl:-translate-y-36"
+        className="absolute inset-0 flex items-end lg:items-center justify-center pointer-events-none z-10 overflow-hidden pb-52 sm:pb-56 lg:pb-0 lg:-translate-y-32 xl:-translate-y-36"
         aria-hidden="true"
       >
         <motion.div
@@ -91,10 +91,10 @@ export const HeroSection: React.FC = () => {
           }}
         >
           <span
-            className="block font-ui font-black text-[15vw] sm:text-[14.5vw] md:text-[14vw] lg:text-[160px] xl:text-[195px] 2xl:text-[230px] leading-none tracking-[0.05em] sm:tracking-[0.08em] md:tracking-[0.10em] uppercase select-none"
+            className="block font-ui font-black text-[13.5vw] sm:text-[13vw] md:text-[13vw] lg:text-[160px] xl:text-[195px] 2xl:text-[230px] leading-none tracking-[0.04em] sm:tracking-[0.08em] md:tracking-[0.10em] uppercase select-none"
             style={{
               background:
-                "linear-gradient(180deg, rgba(90, 23, 34, 0.32) 0%, rgba(221, 165, 173, 0.20) 65%, rgba(90, 23, 34, 0.05) 100%)",
+                "linear-gradient(180deg, rgba(90, 23, 34, 0.28) 0%, rgba(221, 165, 173, 0.18) 65%, rgba(90, 23, 34, 0.04) 100%)",
               WebkitBackgroundClip: "text",
               WebkitTextFillColor: "transparent",
             }}
@@ -107,8 +107,10 @@ export const HeroSection: React.FC = () => {
       {/* LAYER 4: Floating Official ARTHAKARSA Logos */}
       <HeroFloatingLogos isReducedMotion={isReducedMotion} />
 
-      {/* LAYER 5: 3-Column Content Frame (Silhouettes Anchored Flush to Bottom Bar) */}
-      <div className="relative z-30 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 flex-1 flex flex-col justify-end">
+      {/* LAYER 5: Responsive Content Frame
+          Mobile (< lg): Text Intro & Tagline FIRST at top -> Leader Photos & Identity Cards BELOW anchored to Bottom Bar
+          Desktop (lg+): 3-Column Editorial Stage (Intro Left | Leaders Center | Message Right) */}
+      <div className="relative z-30 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 flex-1 flex flex-col justify-between lg:justify-end">
         <AnimatePresence mode="wait">
           <motion.div
             key={slide.id}
@@ -116,10 +118,10 @@ export const HeroSection: React.FC = () => {
             animate={{ opacity: 1 }}
             exit={isReducedMotion ? undefined : { opacity: 0 }}
             transition={{ duration: 0.97, ease: editorialEase }}
-            className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-6 items-end w-full"
+            className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 lg:gap-6 items-end w-full pt-2 sm:pt-4 lg:pt-0"
           >
-            {/* Left Column: HIPMI Introduction (Unmoved horizontal position, self-centered vertically) */}
-            <div className="lg:col-span-3 order-2 lg:order-1 flex justify-center lg:justify-start lg:self-center pb-4 lg:pb-8">
+            {/* 1. Left Column (Mobile TOP - Order 1): HIPMI Introduction */}
+            <div className="lg:col-span-3 order-1 lg:order-1 flex justify-center lg:justify-start lg:self-center pb-1 lg:pb-8">
               <HeroIntro
                 badge={slide.introBadge}
                 title={slide.introTitle}
@@ -130,22 +132,22 @@ export const HeroSection: React.FC = () => {
               />
             </div>
 
-            {/* Center Column: Dual Leader Portraits & Minimalist Identity Cards (Anchored to Bottom Bar) */}
-            <div className="lg:col-span-6 order-1 lg:order-2 flex flex-col items-center justify-end relative self-end">
+            {/* 2. Right Column (Mobile SECOND above photos - Order 2, Desktop Right - Order 3): Editorial Tagline */}
+            <div className="lg:col-span-3 order-2 lg:order-3 flex justify-center lg:justify-end lg:self-center pb-2 lg:pb-8">
+              <HeroMessage
+                lines={slide.messageLines}
+                isReducedMotion={isReducedMotion}
+              />
+            </div>
+
+            {/* 3. Center Column (Mobile BOTTOM - Order 3, Desktop Center - Order 2): Dual Leader Portraits & Identity Cards */}
+            <div className="lg:col-span-6 order-3 lg:order-2 flex flex-col items-center justify-end relative self-end w-full pt-2 lg:pt-0">
               <HeroSilhouette
                 leaders={slide.leaders}
                 isReducedMotion={isReducedMotion}
               />
               <HeroIdentityCards
                 leaders={slide.leaders}
-                isReducedMotion={isReducedMotion}
-              />
-            </div>
-
-            {/* Right Column: Organization Editorial Message (Unmoved horizontal position, self-centered vertically) */}
-            <div className="lg:col-span-3 order-3 flex justify-center lg:justify-end lg:self-center pb-4 lg:pb-8">
-              <HeroMessage
-                lines={slide.messageLines}
                 isReducedMotion={isReducedMotion}
               />
             </div>

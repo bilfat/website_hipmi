@@ -526,7 +526,7 @@ export function FundRequestDetailModal({
     setErrorMsg("");
   }, [liveRequest?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleBendumDecision = (action: "approve" | "disburse" | "revision") => {
+  const handleBendumDecision = (action: "approve" | "disburse" | "revision" | "settle") => {
     if (!liveRequest) return;
     setErrorMsg("");
 
@@ -545,7 +545,7 @@ export function FundRequestDetailModal({
           target.approved_amount = target.requested_amount;
           target.reviewer_notes = reviewNote.trim() || "Disetujui oleh Bendahara Umum.";
         } else if (action === "disburse") {
-          target.status = "fully_disbursed";
+          target.status = "partially_disbursed";
           target.approved_amount = target.approved_amount || target.requested_amount;
           target.tranches.push({
             tranche_number: target.tranches.length + 1,
@@ -568,8 +568,12 @@ export function FundRequestDetailModal({
             reference_id: target.id,
             proof_file_name: transferProofName,
           });
+        } else if (action === "settle") {
+          target.status = "settled";
+          target.reviewer_notes =
+            reviewNote.trim() || target.reviewer_notes || "Rekonsiliasi & pertanggungjawaban dana tuntas.";
         } else {
-          target.status = "revision";
+          target.status = "revision_needed";
           target.reviewer_notes = reviewNote.trim() || "Mohon perbaiki rincian RAB.";
         }
         target.updated_at = new Date().toISOString();
@@ -586,6 +590,8 @@ export function FundRequestDetailModal({
     onUpdated?.(
       action === "disburse"
         ? `Dana dicairkan dengan bukti transfer (${transferProofName}). Menunggu konfirmasi penerimaan oleh unit.`
+        : action === "settle"
+        ? "Pengajuan dana resmi ditandai Tuntas (settled) oleh Bendahara Umum."
         : action === "approve"
         ? "Pengajuan RAB disetujui dan siap masuk tahap pencairan."
         : "Catatan revisi RAB dikirim ke pengaju."
@@ -598,13 +604,17 @@ export function FundRequestDetailModal({
     mutateStore((draft) => {
       const target = draft.fund_requests.find((f) => f.id === liveRequest.id);
       if (target) {
-        target.status = "settled";
         target.tranches.forEach((tr) => {
           if (tr.disbursement_status === "transferred") {
             tr.disbursement_status = "confirmed";
             tr.confirmed_at = new Date().toISOString();
           }
         });
+        const allConfirmed =
+          target.tranches.length > 0 &&
+          target.tranches.every((tr) => tr.disbursement_status === "confirmed");
+        target.status = allConfirmed ? "fully_disbursed" : "partially_disbursed";
+        target.updated_at = new Date().toISOString();
       }
       addActivityHistory(
         currentUser.name,
@@ -613,9 +623,14 @@ export function FundRequestDetailModal({
         "Keuangan"
       );
     });
-    onUpdated?.("Penerimaan dana telah dikonfirmasi oleh unit (Status: Settled).");
+    onUpdated?.(
+      "Penerimaan dana telah dikonfirmasi oleh unit (Status: fully_disbursed — menunggu verifikasi Tuntas/settled dari Bendum)."
+    );
     onClose();
   };
+
+  const hasTransferredTranche =
+    !!liveRequest && liveRequest.tranches.some((tr) => tr.disbursement_status === "transferred");
 
   return (
     <EditorialModal
@@ -628,15 +643,18 @@ export function FundRequestDetailModal({
       footer={
         liveRequest && isBendum ? (
           <>
-            <button
-              type="button"
-              onClick={() => handleBendumDecision("revision")}
-              className="px-4 py-2 rounded-full border border-rose-200 bg-rose-50 text-rose-700 text-xs font-semibold inline-flex items-center gap-1"
-            >
-              <AlertCircle className="w-3.5 h-3.5" />
-              <span>Revisi</span>
-            </button>
+            {liveRequest.status !== "fully_disbursed" && liveRequest.status !== "settled" && (
+              <button
+                type="button"
+                onClick={() => handleBendumDecision("revision")}
+                className="px-4 py-2 rounded-full border border-rose-200 bg-rose-50 text-rose-700 text-xs font-semibold inline-flex items-center gap-1"
+              >
+                <AlertCircle className="w-3.5 h-3.5" />
+                <span>Revisi</span>
+              </button>
+            )}
             {liveRequest.status !== "approved" &&
+              liveRequest.status !== "partially_disbursed" &&
               liveRequest.status !== "fully_disbursed" &&
               liveRequest.status !== "settled" && (
                 <button
@@ -656,8 +674,18 @@ export function FundRequestDetailModal({
                 Cairkan Dana + Bukti
               </button>
             )}
+            {liveRequest.status === "fully_disbursed" && (
+              <button
+                type="button"
+                onClick={() => handleBendumDecision("settle")}
+                className="px-5 py-2 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>Tandai Tuntas (settled)</span>
+              </button>
+            )}
           </>
-        ) : liveRequest && canConfirmReceipt && liveRequest.status === "fully_disbursed" ? (
+        ) : liveRequest && canConfirmReceipt && hasTransferredTranche ? (
           <>
             <button
               type="button"

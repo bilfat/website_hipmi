@@ -14,13 +14,10 @@ import {
 } from "lucide-react";
 
 const STATUS_MAP: Record<string, { label: string; tone: string }> = {
-  Baru: { label: "Masuk (Baru)", tone: "bg-amber-50 text-amber-800 border-amber-200" },
   submitted: { label: "Masuk (Baru)", tone: "bg-amber-50 text-amber-800 border-amber-200" },
   under_review: { label: "Sedang Ditelaah", tone: "bg-sky-50 text-sky-800 border-sky-200" },
   routed_to_unit: { label: "Diteruskan ke Unit", tone: "bg-purple-50 text-purple-800 border-purple-200" },
-  "Dalam Tindak Lanjut": { label: "Dalam Tindak Lanjut", tone: "bg-brand-burgundy/10 text-brand-burgundy border-brand-burgundy/25" },
   in_progress: { label: "Dalam Tindak Lanjut", tone: "bg-brand-burgundy/10 text-brand-burgundy border-brand-burgundy/25" },
-  Selesai: { label: "Selesai / Ditutup", tone: "bg-emerald-50 text-emerald-800 border-emerald-200" },
   closed: { label: "Selesai / Ditutup", tone: "bg-emerald-50 text-emerald-800 border-emerald-200" },
 };
 

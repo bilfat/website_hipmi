@@ -120,10 +120,199 @@ export const CabinetOrgChart: React.FC = () => {
         </div>
 
         {/* ORGANIZATIONAL CHART CONTAINER */}
-        <div className="space-y-2">
-          <div className="flex items-center gap-1.5 text-[11px] text-brand-burgundy font-medium sm:hidden px-1">
-            <span>↔ Geser horizontal untuk menjelajahi bagan</span>
+        {/* 1. MOBILE VERTICAL HIERARCHY VIEW (< md): No awkward 940px horizontal scroll on phones */}
+        <div className="block md:hidden space-y-5">
+          {/* Tier 1: Presidium */}
+          <button
+            type="button"
+            onClick={() =>
+              setSelectedNode({
+                title: "Presidium Utama Mandataris Muscab",
+                role: "Ketua Umum & Wakil Ketua Umum",
+                leader: "Reysa Tridesta Caesyar & Muhammad Riksa Biantara",
+                description:
+                  "Pucuk pimpinan tertinggi yang memegang mandat kepemimpinan, perumus haluan strategis, dan pengarah keselarasan kerja seluruh elemen organisasi HIPMI PT Telkom University.",
+                type: "presidium",
+              })
+            }
+            className="w-full text-left rounded-2xl bg-gradient-to-r from-brand-darkWine via-brand-burgundy to-wine-900 text-white p-4 shadow-md border-2 border-gold-400 space-y-3"
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-white/20 pb-2.5">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gold-500/30 text-gold-200 text-[10px] font-mono font-bold uppercase tracking-wider border border-gold-400/40">
+                <Crown className="w-3 h-3 text-gold-300" />
+                Presidium Utama
+              </span>
+              <span className="text-[10px] font-mono text-gold-200/90 font-semibold">2026/2027</span>
+            </div>
+            <div className="grid grid-cols-1 xs:grid-cols-2 gap-3">
+              <div>
+                <p className="text-[10px] uppercase font-mono tracking-wider text-gold-300 font-semibold">Ketua Umum</p>
+                <h4 className="font-serif text-sm font-bold text-white leading-snug">Reysa Tridesta Caesyar</h4>
+                <p className="text-[11px] text-white/75">D4 SIKC</p>
+              </div>
+              <div className="pt-2 xs:pt-0 border-t xs:border-t-0 xs:border-l border-white/15 xs:pl-3">
+                <p className="text-[10px] uppercase font-mono tracking-wider text-gold-300 font-semibold">Wakil Ketua Umum</p>
+                <h4 className="font-serif text-sm font-bold text-white leading-snug">Muhammad Riksa Biantara</h4>
+                <p className="text-[11px] text-white/75">S1 Adbis</p>
+              </div>
+            </div>
+          </button>
+
+          {/* Tier 2: BPH Inti */}
+          <div className="space-y-2 pl-3 border-l-2 border-gold-400/70">
+            <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-gold-700 block">
+              Badan Pengurus Harian (BPH Inti)
+            </span>
+            <div className="grid grid-cols-1 gap-2.5">
+              {[
+                {
+                  badge: "BPH 01",
+                  title: "Sekretariat Jenderal",
+                  role: "Sekretaris Jenderal",
+                  leader: "Rizky Pratama",
+                  prodi: "FKB • S1 Administrasi Bisnis",
+                  description:
+                    "Pengendali tata kelola birokrasi, regulasi internal, kepatuhan AD/ART, dan pengawas tertib administrasi seluruh kegiatan kepengurusan.",
+                },
+                {
+                  badge: "BPH 02",
+                  title: "Sekretariat Umum",
+                  role: "Sekretaris Umum",
+                  leader: "Nabila Azzahra",
+                  prodi: "FKB • S1 Ilmu Komunikasi",
+                  description:
+                    "Otoritas manajemen arsip legalitas, penomoran surat resmi kampus, notulensi rapat pleno, dan koordinasi birokrasi dengan Ditmawa Telkom University.",
+                },
+                {
+                  badge: "BPH 03",
+                  title: "Kebendaharaan Umum",
+                  role: "Bendahara Umum",
+                  leader: "Dimas Aditya",
+                  prodi: "FEB • S1 Akuntansi",
+                  description:
+                    "Pengendali arus kas organisasi, perumus anggaran belanja kabinet, verifikator pencairan dana proker, dan penanggung jawab transparansi LPJ keuangan.",
+                },
+              ].map((bph) => (
+                <button
+                  key={bph.badge}
+                  type="button"
+                  onClick={() =>
+                    setSelectedNode({
+                      title: bph.title,
+                      role: bph.role,
+                      leader: bph.leader,
+                      description: bph.description,
+                      type: "bph",
+                    })
+                  }
+                  className="w-full text-left p-3.5 rounded-2xl bg-white border border-gold-300/70 hover:border-brand-burgundy shadow-xs flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 mb-0.5">
+                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-gold-100 text-brand-burgundy">
+                        {bph.badge}
+                      </span>
+                      <span className="text-xs font-semibold text-brand-burgundy truncate">{bph.role}</span>
+                    </div>
+                    <h4 className="font-serif text-sm font-bold text-wine-950">{bph.leader}</h4>
+                    <p className="text-[11px] text-neutral-dark">{bph.prodi}</p>
+                  </div>
+                  <ArrowRight className="w-4 h-4 text-gold-600 shrink-0" />
+                </button>
+              ))}
+            </div>
           </div>
+
+          {/* Tier 3 & 4: 4 Bidang & 8 Kompartemen */}
+          <div className="space-y-3 pl-3 border-l-2 border-brand-burgundy/40">
+            <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-brand-burgundy block">
+              4 Bidang Utama &amp; 8 Kompartemen
+            </span>
+            {fields
+              .filter((f) => activeFilter === "all" || activeFilter === f.code)
+              .map((field) => {
+                const compList = compartments.filter((c) => c.field_id === field.id);
+                const iconSrc = fieldAssetMap[field.code] || "/assets/assets_logo/logo_hipmi.png";
+                return (
+                  <div
+                    key={field.id}
+                    className="rounded-2xl bg-white border border-gold-400/50 shadow-sm overflow-hidden"
+                  >
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedNode({
+                          title: field.name,
+                          role: "Kepala Bidang",
+                          leader: field.leader_name,
+                          code: field.code,
+                          description: field.description,
+                          href: `/organisasi/bidang/${field.id}`,
+                          type: "bidang",
+                        })
+                      }
+                      className="w-full text-left p-4 flex items-center gap-3 hover:bg-surface-ivory/60 transition-colors"
+                    >
+                      <div className="w-11 h-11 relative rounded-xl bg-surface-ivory p-1.5 border border-gold-300/40 flex items-center justify-center shrink-0">
+                        <Image src={iconSrc} alt={field.name} width={32} height={32} className="object-contain" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <span className="px-2 py-0.5 rounded bg-gold-100 text-brand-burgundy font-mono text-[10px] font-bold">
+                          {field.code}
+                        </span>
+                        <h4 className="font-serif font-bold text-sm text-wine-950 mt-0.5 leading-snug">
+                          {field.name.replace(/Bidang \d+: /, "")}
+                        </h4>
+                        <p className="text-[11px] font-medium text-brand-burgundy">
+                          Kabid: {field.leader_name}
+                        </p>
+                      </div>
+                      <ArrowRight className="w-4 h-4 text-gold-600 shrink-0" />
+                    </button>
+
+                    <div className="px-3.5 pb-3.5 pt-2 bg-surface-ivory/60 border-t border-wine-950/10 space-y-2">
+                      {compList.map((comp) => (
+                        <button
+                          key={comp.id}
+                          type="button"
+                          onClick={() =>
+                            setSelectedNode({
+                              title: comp.name,
+                              role: "Kepala Kompartemen",
+                              leader: comp.leader_name,
+                              code: comp.code,
+                              description: comp.description,
+                              href: `/organisasi/kompartemen/${comp.id}`,
+                              type: "kompartemen",
+                            })
+                          }
+                          className="w-full text-left p-3 rounded-xl bg-white border border-gold-400/35 hover:border-brand-burgundy flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-gold-200/80 text-wine-950 font-bold">
+                                {comp.code}
+                              </span>
+                              <span className="font-serif text-xs font-bold text-wine-950 truncate">
+                                {comp.name.replace("Kompartemen ", "")}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-neutral-dark mt-0.5 truncate">
+                              Kakom: {comp.leader_name}
+                            </p>
+                          </div>
+                          <ArrowRight className="w-3.5 h-3.5 text-neutral-light shrink-0" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+          </div>
+        </div>
+
+        {/* 2. TABLET & DESKTOP HORIZONTAL TREE VIEW (md+) */}
+        <div className="hidden md:block space-y-2">
           <div className="relative w-full overflow-x-auto pb-8 pt-4">
             <div className="min-w-[940px] flex flex-col items-center">
             
@@ -137,14 +326,14 @@ export const CabinetOrgChart: React.FC = () => {
                   setSelectedNode({
                     title: "Presidium Utama Mandataris Muscab",
                     role: "Ketua Umum & Wakil Ketua Umum",
-                    leader: "Muhammad Fathur & Sarah Andini",
+                    leader: "Reysa Tridesta Caesyar & Muhammad Riksa Biantara",
                     description:
                       "Pucuk pimpinan tertinggi yang memegang mandat kepemimpinan, perumus haluan strategis, dan pengarah keselarasan kerja seluruh elemen organisasi HIPMI PT Telkom University.",
                     type: "presidium",
                   })
                 }
               >
-                <div className="w-[420px] rounded-3xl bg-gradient-to-r from-brand-darkWine via-brand-burgundy to-wine-900 text-white p-5 shadow-[0_12px_32px_rgba(90,23,34,0.25)] border-2 border-gold-400 relative overflow-hidden group-hover:scale-102 transition-transform duration-300">
+                <div className="w-[460px] rounded-3xl bg-gradient-to-r from-brand-darkWine via-brand-burgundy to-wine-900 text-white p-5 shadow-[0_12px_32px_rgba(90,23,34,0.25)] border-2 border-gold-400 relative overflow-hidden group-hover:scale-102 transition-transform duration-300">
                   <div className="absolute -top-10 -right-10 w-28 h-28 bg-gold-400/20 rounded-full blur-xl pointer-events-none" />
                   <div className="flex items-center justify-between border-b border-white/20 pb-3 mb-3">
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gold-500/30 text-gold-200 text-[10px] font-mono font-bold uppercase tracking-wider border border-gold-400/40">
@@ -161,19 +350,19 @@ export const CabinetOrgChart: React.FC = () => {
                       <p className="text-[10px] uppercase font-mono tracking-widest text-gold-300 font-semibold">
                         Ketua Umum
                       </p>
-                      <h4 className="font-serif text-base font-bold text-white truncate">
-                        Muhammad Fathur
+                      <h4 className="font-serif text-sm font-bold text-white leading-snug">
+                        Reysa Tridesta Caesyar
                       </h4>
-                      <p className="text-[10px] text-white/70">FEB • S1 Manajemen Bisnis</p>
+                      <p className="text-[10px] text-white/75 mt-0.5">D4 SIKC</p>
                     </div>
                     <div className="pl-1">
                       <p className="text-[10px] uppercase font-mono tracking-widest text-gold-300 font-semibold">
                         Wakil Ketua Umum
                       </p>
-                      <h4 className="font-serif text-base font-bold text-white truncate">
-                        Sarah Andini
+                      <h4 className="font-serif text-sm font-bold text-white leading-snug">
+                        Muhammad Riksa Biantara
                       </h4>
-                      <p className="text-[10px] text-white/70">FRI • S1 Teknik Industri</p>
+                      <p className="text-[10px] text-white/75 mt-0.5">S1 Adbis</p>
                     </div>
                   </div>
                 </div>

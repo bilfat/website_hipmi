@@ -30,7 +30,7 @@ interface ProjectCardGridProps {
   subtitle?: string;
 }
 
-type StatusTab = "all" | "ongoing" | "upcoming" | "completed" | "archived";
+type StatusTab = "all" | "ongoing" | "upcoming" | "post_event" | "archived";
 type SortMode = "name" | "date" | "status";
 type ViewMode = "grid" | "list";
 
@@ -99,7 +99,7 @@ export function ProjectCardGrid({
       ) {
         return false;
       }
-      if (statusTab === "completed" && p.operational_status !== "completed") return false;
+      if (statusTab === "post_event" && p.operational_status !== "post_event") return false;
       if (statusTab === "archived" && p.operational_status !== "archived") return false;
 
       if (query.trim()) {
@@ -145,9 +145,9 @@ export function ProjectCardGrid({
       ).length,
     },
     {
-      id: "completed",
-      label: "Selesai",
-      count: projects.filter((p) => p.operational_status === "completed").length,
+      id: "post_event",
+      label: "Pasca Acara",
+      count: projects.filter((p) => p.operational_status === "post_event").length,
     },
     {
       id: "archived",
@@ -319,8 +319,8 @@ export function ProjectCardGrid({
 
               const needsAttention =
                 activeManagers.length === 0 ||
-                projLetters.some((l) => l.status === "revision" || l.status === "revision_needed") ||
-                projFunds.some((f) => f.status === "revision");
+                projLetters.some((l) => l.status === "revision_needed") ||
+                projFunds.some((f) => f.status === "revision_needed");
 
               return (
                 <Link

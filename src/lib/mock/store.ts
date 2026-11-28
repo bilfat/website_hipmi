@@ -24,7 +24,7 @@ import {
 } from "@/types/domain";
 import { createInitialStoreData } from "./seed";
 
-export const STORE_STORAGE_KEY = "hipmi-central-demo:v1.1:mock-store";
+export const STORE_STORAGE_KEY = "hipmi-central-demo:v1.2:mock-store";
 export const STORE_UPDATE_EVENT = "hipmi-central-store-update";
 
 // In-memory cache for SSR & rapid client reads
@@ -48,7 +48,7 @@ export function getStore(): MockStoreData {
     }
     const parsed = JSON.parse(raw) as MockStoreData;
     // Schema version check
-    if (parsed.schema_version !== "1.1") {
+    if (parsed.schema_version !== "1.2") {
       const initial = createInitialStoreData();
       saveStore(initial);
       memoryStore = initial;

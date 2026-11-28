@@ -257,7 +257,7 @@ export default function OrganizationDashboardPage() {
         (l.project_id && scopedProjectIds.has(l.project_id)) ||
         l.submitter_user_id === currentUser.id;
       if (!inScope) return;
-      if (!["submitted", "in_review", "revision", "revision_needed"].includes(l.status)) return;
+      if (!["submitted", "in_review", "revision_needed"].includes(l.status)) return;
 
       const checked = (l.checklist || []).filter((c) => c.checked).length;
       const total = (l.checklist || []).length;
@@ -271,11 +271,11 @@ export default function OrganizationDashboardPage() {
         title: l.title,
         subtitle: `${l.unit_name} • ${l.routing} • Pengaju: ${l.submitter_name}`,
         badge:
-          l.status === "revision" || l.status === "revision_needed"
+          l.status === "revision_needed"
             ? "Perlu Revisi"
             : `Ceklis ${checked}/${total}`,
         badgeTone:
-          l.status === "revision" || l.status === "revision_needed"
+          l.status === "revision_needed"
             ? "bg-rose-50 text-rose-700 border-rose-200"
             : "bg-amber-50 text-amber-800 border-amber-200",
         actionLabel: permissions.canReviewLetter ? "Ceklis & Review" : "Lihat Progres",
@@ -291,12 +291,13 @@ export default function OrganizationDashboardPage() {
         (f.project_id && scopedProjectIds.has(f.project_id)) ||
         f.submitter_user_id === currentUser.id;
       if (!inScope) return;
-      if (!["submitted", "in_review", "approved", "fully_disbursed", "revision"].includes(f.status)) {
+      if (!["submitted", "in_review", "approved", "partially_disbursed", "fully_disbursed", "revision_needed"].includes(f.status)) {
         return;
       }
 
       const dt = f.updated_at || f.created_at;
-      const needsConfirm = f.status === "fully_disbursed";
+      const needsConfirm = f.status === "partially_disbursed";
+      const needsSettle = f.status === "fully_disbursed";
       items.push({
         id: `tl-fund-${f.id}`,
         dateKey: dt.slice(0, 10),
@@ -304,20 +305,24 @@ export default function OrganizationDashboardPage() {
         type: "fund",
         title: `${f.purpose} (Rp ${f.requested_amount.toLocaleString("id-ID")})`,
         subtitle: `${f.unit_name} • Pengaju: ${f.submitter_name}`,
-        badge: needsConfirm
+        badge: needsSettle
+          ? "Menunggu Settled"
+          : needsConfirm
           ? "Konfirmasi Terima"
           : f.status === "approved"
           ? "Siap Cairkan"
-          : f.status === "revision"
+          : f.status === "revision_needed"
           ? "Revisi RAB"
           : "Review Bendum",
-        badgeTone: needsConfirm
+        badgeTone: needsSettle || needsConfirm
           ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-          : f.status === "revision"
+          : f.status === "revision_needed"
           ? "bg-rose-50 text-rose-700 border-rose-200"
           : "bg-sky-50 text-sky-800 border-sky-200",
         actionLabel: permissions.isBendum
-          ? "Review / Cairkan"
+          ? needsSettle
+            ? "Tandai Settled"
+            : "Review / Cairkan"
           : needsConfirm
           ? "Konfirmasi Terima"
           : "Rincian RAB",

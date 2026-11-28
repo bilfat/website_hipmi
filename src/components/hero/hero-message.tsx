@@ -30,17 +30,20 @@ export const HeroMessage: React.FC<HeroMessageProps> = ({
       <div className="w-12 h-1 bg-gradient-to-r from-gold-400 to-brand-burgundy rounded-full mb-2.5 hidden lg:block" />
 
       {/* Editorial Title */}
-      <h3 className="font-display text-lg sm:text-xl lg:text-xl xl:text-2xl font-extrabold text-brand-burgundy tracking-tight leading-snug uppercase">
-        {lines.map((line, idx) => (
-          <span key={idx} className="block">
-            {line}
-          </span>
-        ))}
-      </h3>
+      <p className="font-display text-sm sm:text-base lg:text-xl xl:text-2xl font-extrabold text-brand-burgundy tracking-tight leading-snug uppercase">
+        <span className="lg:hidden">{lines.join(" ")}</span>
+        <span className="hidden lg:block">
+          {lines.map((line, idx) => (
+            <span key={idx} className="block">
+              {line}
+            </span>
+          ))}
+        </span>
+      </p>
 
       {/* Supporting subtle label */}
-      <div className="mt-2.5 flex items-center gap-2 text-gold-800 text-[11px] sm:text-xs font-ui font-medium tracking-wide">
-        <span className="w-1.5 h-1.5 rounded-full bg-gold-500 inline-block" />
+      <div className="mt-1.5 lg:mt-2.5 flex items-center gap-2 text-gold-800 text-[11px] sm:text-xs font-ui font-semibold tracking-wide">
+        <span className="w-1.5 h-1.5 rounded-full bg-gold-500 inline-block" aria-hidden="true" />
         <span>KABINET ARTHAKARSA</span>
       </div>
     </motion.div>

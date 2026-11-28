@@ -48,19 +48,25 @@ export const PROJECT_STATUS_LABELS: Record<string, { label: string; tone: string
   draft: { label: "Perencanaan Awal", tone: "bg-neutral-100 text-neutral-700 border-neutral-200" },
   planned: { label: "Terjadwal", tone: "bg-sky-50 text-sky-800 border-sky-200" },
   ongoing: { label: "Sedang Berjalan", tone: "bg-amber-50 text-amber-800 border-amber-200" },
-  completed: { label: "Selesai", tone: "bg-emerald-50 text-emerald-800 border-emerald-200" },
+  post_event: { label: "Pasca Acara (LPJ)", tone: "bg-purple-50 text-purple-800 border-purple-200" },
   cancelled: { label: "Dibatalkan", tone: "bg-red-50 text-red-700 border-red-200" },
-  archived: { label: "Diarsipkan", tone: "bg-neutral-100 text-neutral-600 border-neutral-200" },
+  archived: { label: "Diarsipkan", tone: "bg-emerald-50 text-emerald-800 border-emerald-200" },
 };
 
 export const BUSINESS_REVIEW_LABELS: Record<string, { label: string; tone: string }> = {
   draft: { label: "Draf", tone: "bg-neutral-100 text-neutral-700 border-neutral-200" },
-  review: { label: "Menunggu Kurasi", tone: "bg-amber-50 text-amber-800 border-amber-200" },
   in_review: { label: "Sedang Dikurasi", tone: "bg-amber-50 text-amber-800 border-amber-200" },
-  revision: { label: "Perlu Revisi", tone: "bg-orange-50 text-orange-800 border-orange-200" },
   revision_needed: { label: "Perlu Revisi", tone: "bg-orange-50 text-orange-800 border-orange-200" },
   approved: { label: "Lolos Kurasi", tone: "bg-emerald-50 text-emerald-800 border-emerald-200" },
   rejected: { label: "Ditolak", tone: "bg-red-50 text-red-700 border-red-200" },
+};
+
+export const FEEDBACK_STATUS_LABELS: Record<string, { label: string; tone: string }> = {
+  submitted: { label: "Masuk (Baru)", tone: "bg-amber-50 text-amber-800 border-amber-200" },
+  under_review: { label: "Sedang Ditelaah", tone: "bg-sky-50 text-sky-800 border-sky-200" },
+  routed_to_unit: { label: "Diteruskan ke Unit", tone: "bg-purple-50 text-purple-800 border-purple-200" },
+  in_progress: { label: "Dalam Tindak Lanjut", tone: "bg-brand-burgundy/10 text-brand-burgundy border-brand-burgundy/25" },
+  closed: { label: "Selesai / Ditutup", tone: "bg-emerald-50 text-emerald-800 border-emerald-200" },
 };
 
 export function formatRoleLabel(role: BaseRole | string): string {

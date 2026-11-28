@@ -60,8 +60,10 @@ export default function RegistrationStatusPage({
 
   const isConfirmed =
     reservation.registration_status === "issued" ||
+    reservation.registration_status === "confirmed" ||
     reservation.registration_status === "approved" ||
-    reservation.payment_status === "approved";
+    reservation.payment_status === "paid" ||
+    reservation.payment_status === "not_required";
   const isPendingVerification =
     reservation.registration_status === "pending_verification" ||
     reservation.payment_status === "pending_verification";
@@ -81,7 +83,7 @@ export default function RegistrationStatusPage({
     mutateStore((draft) => {
       const res = draft.reservations.find((r) => r.id === reservation.id);
       if (res) {
-        res.payment_status = "approved";
+        res.payment_status = "paid";
         res.registration_status = "issued";
       }
 

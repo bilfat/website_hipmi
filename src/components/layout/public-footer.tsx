@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { 
@@ -11,7 +11,8 @@ import {
   ShieldCheck,
   Sparkles,
   ArrowUp,
-  Clock
+  Clock,
+  ChevronDown
 } from "lucide-react";
 
 // ==================== OFFICIAL SOCIAL MEDIA ICONS (SVG) ====================
@@ -116,6 +117,12 @@ const SOCIAL_MEDIA = [
 ];
 
 export function PublicFooter() {
+  const [openSection, setOpenSection] = useState<string | null>(null);
+
+  const toggleSection = (key: string) => {
+    setOpenSection((prev) => (prev === key ? null : key));
+  };
+
   const scrollToTop = () => {
     if (typeof window !== "undefined") {
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -123,7 +130,7 @@ export function PublicFooter() {
   };
 
   return (
-    <footer className="relative bg-brand-burgundy text-white rounded-t-[32px] sm:rounded-t-[44px] lg:rounded-t-[52px] border-t-2 border-gold-400/40 shadow-[0_-16px_40px_rgba(45,10,15,0.16)] overflow-hidden">
+    <footer className="relative bg-brand-burgundy text-white rounded-t-[28px] sm:rounded-t-[44px] lg:rounded-t-[52px] border-t-2 border-gold-400/40 shadow-[0_-16px_40px_rgba(45,10,15,0.16)] overflow-hidden">
       {/* Top Center Gold Accent Glow Bar */}
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-44 sm:w-72 h-1 bg-gradient-to-r from-transparent via-gold-400/90 to-transparent rounded-full shadow-[0_0_16px_rgba(232,181,119,0.8)]" />
 
@@ -132,20 +139,20 @@ export function PublicFooter() {
       <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-gold-400/10 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute bottom-0 left-0 w-[450px] h-[450px] bg-wine-950/60 rounded-full blur-3xl pointer-events-none" />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 sm:pt-16 pb-12 relative z-10 space-y-10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-16 pb-8 sm:pb-12 relative z-10 space-y-6 sm:space-y-10">
         
         {/* ==================== 1. PRE-FOOTER: SOCIAL MEDIA & CHANNELS HUB ==================== */}
-        <div className="pb-8 border-b border-gold-400/20">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 mb-6">
-            <div className="space-y-1.5">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gold-400/15 border border-gold-400/35 text-gold-300 text-[11px] font-mono font-semibold tracking-wider uppercase">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+        <div className="pb-5 sm:pb-8 border-b border-gold-400/20">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-6 mb-4 sm:mb-6">
+            <div className="space-y-1">
+              <div className="hidden sm:inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gold-400/15 border border-gold-400/35 text-gold-300 text-[11px] font-mono font-semibold tracking-wider uppercase">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
                 <span>Kanal Resmi &amp; Jejaring Media</span>
               </div>
-              <h3 className="font-serif text-lg sm:text-xl font-bold text-white tracking-wide">
+              <h3 className="font-serif text-base sm:text-xl font-bold text-white tracking-wide">
                 Terhubung dengan <span className="text-gold-200">HIPMI PT Telkom University</span>
               </h3>
-              <p className="text-xs text-white/75 font-sans">
+              <p className="hidden sm:block text-xs text-white/80 font-sans leading-relaxed">
                 Ikuti perkembangan warta, agenda seminar, info kaderisasi, serta kolaborasi bisnis terkini.
               </p>
             </div>
@@ -157,18 +164,37 @@ export function PublicFooter() {
             </div>
           </div>
 
-          {/* 5 Social Media Cards Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3">
+          {/* Mobile Compact Social Pills (< sm) */}
+          <div className="flex flex-wrap gap-2 sm:hidden">
             {SOCIAL_MEDIA.map((item) => (
               <a
                 key={item.name}
                 href={item.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={`group flex items-center gap-3 p-2.5 sm:p-3 rounded-2xl bg-wine-950/70 border border-gold-400/30 ${item.cardHover} transition-all duration-300 hover:-translate-y-1 shadow-sm hover:shadow-lg last:col-span-2 sm:last:col-span-1`}
+                className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-wine-950/75 border border-gold-400/30 text-xs font-semibold text-gold-100 active:scale-95 transition-transform"
                 title={`${item.name} HIPMI PT Telkom (${item.handle})`}
               >
-                <div className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl ${item.badgeBg} flex items-center justify-center text-white shrink-0 shadow-sm group-hover:scale-105 transition-transform`}>
+                <span className={`w-6 h-6 rounded-lg ${item.badgeBg} flex items-center justify-center text-white shrink-0`}>
+                  <item.icon className="w-3.5 h-3.5" />
+                </span>
+                <span>{item.name}</span>
+              </a>
+            ))}
+          </div>
+
+          {/* Tablet & Desktop 5 Social Media Cards Grid (sm+) — Untouched */}
+          <div className="hidden sm:grid sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            {SOCIAL_MEDIA.map((item) => (
+              <a
+                key={item.name}
+                href={item.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`group flex items-center gap-3 p-3 rounded-2xl bg-wine-950/70 border border-gold-400/30 ${item.cardHover} transition-all duration-300 hover:-translate-y-1 shadow-sm hover:shadow-lg`}
+                title={`${item.name} HIPMI PT Telkom (${item.handle})`}
+              >
+                <div className={`w-9 h-9 rounded-xl ${item.badgeBg} flex items-center justify-center text-white shrink-0 shadow-sm group-hover:scale-105 transition-transform`}>
                   <item.icon className="w-4 h-4" />
                 </div>
                 <div className="min-w-0 flex-1">
@@ -188,12 +214,12 @@ export function PublicFooter() {
         </div>
 
         {/* ==================== 2. MAIN NAVIGATION & DIRECTORY GRID ==================== */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-8 pb-10 border-b border-gold-400/20">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4 sm:gap-8 pb-6 sm:pb-10 border-b border-gold-400/20">
           
           {/* Col 1 (Span 4): Brand Identity & Secretariat */}
-          <div className="lg:col-span-4 space-y-4">
+          <div className="lg:col-span-4 space-y-3 sm:space-y-4">
             <div className="flex items-center gap-3">
-              <div className="w-12 h-12 relative rounded-2xl overflow-hidden shadow-lg border border-gold-400/60 bg-white p-1.5 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 sm:w-12 sm:h-12 relative rounded-xl sm:rounded-2xl overflow-hidden shadow-lg border border-gold-400/60 bg-white p-1.5 flex items-center justify-center shrink-0">
                 <Image
                   src="/assets/assets_logo/logo_hipmi.png"
                   alt="Logo HIPMI Telkom"
@@ -203,7 +229,7 @@ export function PublicFooter() {
                 />
               </div>
               <div>
-                <h3 className="font-serif font-bold text-lg text-gold-200 tracking-wider">
+                <h3 className="font-serif font-bold text-base sm:text-lg text-gold-200 tracking-wider">
                   HIPMI CENTRAL
                 </h3>
                 <p className="text-[10px] sm:text-[11px] text-white/80 font-medium tracking-widest uppercase">
@@ -212,151 +238,189 @@ export function PublicFooter() {
               </div>
             </div>
 
-            <p className="text-xs text-white/85 leading-relaxed pr-2 text-pretty">
+            <p className="hidden sm:block text-xs text-white/85 leading-relaxed pr-2 text-pretty">
               Episentrum pembinaan kader pengusaha muda Telkom University. Mengintegrasikan layanan publik, tata kelola organisasi, direktori program kerja, dan etalase karya bisnis kader.
             </p>
 
-            <div className="pt-2 space-y-2.5 text-xs text-white/90">
-              <div className="flex items-start gap-2.5">
-                <MapPin className="w-4 h-4 text-gold-300 shrink-0 mt-0.5" />
-                <span className="leading-snug">Gedung Student Center Lt. 2, Telkom University, Jl. Telekomunikasi No. 1, Terusan Buahbatu, Bandung 40257</span>
+            <div className="pt-1 sm:pt-2 space-y-2 sm:space-y-2.5 text-xs text-white/90">
+              <div className="flex items-start gap-2">
+                <MapPin className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gold-300 shrink-0 mt-0.5" />
+                <span className="leading-snug text-[11px] sm:text-xs">Gedung Student Center Lt. 2, Telkom University, Bandung 40257</span>
               </div>
-              <div className="flex items-center gap-2.5">
-                <Mail className="w-4 h-4 text-gold-300 shrink-0" />
-                <span className="font-mono text-gold-100">sekretariat@hipmi-telu.org</span>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 sm:block sm:space-y-2.5">
+                <div className="flex items-center gap-2">
+                  <Mail className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gold-300 shrink-0" />
+                  <span className="font-mono text-[11px] sm:text-xs text-gold-100">sekretariat@hipmi-telu.org</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Phone className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gold-300 shrink-0" />
+                  <span className="font-mono text-[11px] sm:text-xs text-gold-100">0812-0000-0026</span>
+                </div>
               </div>
-              <div className="flex items-center gap-2.5">
-                <Phone className="w-4 h-4 text-gold-300 shrink-0" />
-                <span className="font-mono text-gold-100">0812-0000-0026 (Sekretariat Resmi)</span>
-              </div>
-              <div className="flex items-center gap-2.5 text-[11px] text-white/70">
+              <div className="hidden sm:flex items-center gap-2.5 text-[11px] text-white/70">
                 <Clock className="w-3.5 h-3.5 text-gold-400 shrink-0" />
                 <span>Pelayanan: Senin – Jumat (09.00 – 17.00 WIB)</span>
               </div>
             </div>
           </div>
 
-          {/* Col 2 (Span 2): Struktur & Profil */}
-          <div className="lg:col-span-2 space-y-3">
-            <h4 className="font-serif font-bold text-sm text-gold-200 tracking-wide pb-1.5 border-b border-gold-400/25">
-              Struktur &amp; Profil
-            </h4>
-            <ul className="space-y-2.5 text-xs text-white/85">
+          {/* Col 2 (Span 2): Struktur & Profil (Accordion on mobile, always open on md+) */}
+          <div className="lg:col-span-2 space-y-2 sm:space-y-3 border-t border-gold-400/15 pt-3 md:border-t-0 md:pt-0">
+            <button
+              type="button"
+              onClick={() => toggleSection("struktur")}
+              aria-expanded={openSection === "struktur"}
+              className="w-full flex items-center justify-between md:pointer-events-none text-left pb-1 md:pb-1.5 md:border-b md:border-gold-400/25"
+            >
+              <h4 className="font-serif font-bold text-sm text-gold-200 tracking-wide">
+                Struktur &amp; Profil
+              </h4>
+              <ChevronDown
+                className={`w-4 h-4 text-gold-300 md:hidden transition-transform duration-200 ${
+                  openSection === "struktur" ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+            <ul className={`${openSection === "struktur" ? "block" : "hidden"} md:block space-y-2 text-xs text-white/85 pt-1 md:pt-0`}>
               <li>
-                <Link href="/" className="hover:text-gold-200 transition-colors inline-block">
+                <Link href="/" className="hover:text-gold-200 transition-colors inline-block py-0.5">
                   Beranda Utama
                 </Link>
               </li>
               <li>
-                <Link href="/tentang-kami" className="hover:text-gold-200 transition-colors inline-block">
+                <Link href="/tentang-kami" className="hover:text-gold-200 transition-colors inline-block py-0.5">
                   Tentang Kami &amp; Sejarah
                 </Link>
               </li>
               <li>
-                <Link href="/organisasi/kabinet" className="hover:text-gold-200 transition-colors inline-block">
+                <Link href="/organisasi/kabinet" className="hover:text-gold-200 transition-colors inline-block py-0.5">
                   Kabinet ARTHAKARSA
                 </Link>
               </li>
               <li>
-                <Link href="/organisasi/bidang" className="hover:text-gold-200 transition-colors inline-block">
+                <Link href="/organisasi/bidang" className="hover:text-gold-200 transition-colors inline-block py-0.5">
                   4 Bidang Kepengurusan
                 </Link>
               </li>
               <li>
-                <Link href="/organisasi/kompartemen" className="hover:text-gold-200 transition-colors inline-block">
+                <Link href="/organisasi/kompartemen" className="hover:text-gold-200 transition-colors inline-block py-0.5">
                   8 Kompartemen Kerja
                 </Link>
               </li>
               <li>
-                <Link href="/organisasi/program-kerja" className="hover:text-gold-200 transition-colors inline-block">
+                <Link href="/organisasi/program-kerja" className="hover:text-gold-200 transition-colors inline-block py-0.5">
                   Direktori Program Kerja
                 </Link>
               </li>
             </ul>
           </div>
 
-          {/* Col 3 (Span 3): Layanan Publik & Interaksi */}
-          <div className="lg:col-span-3 space-y-3">
-            <h4 className="font-serif font-bold text-sm text-gold-200 tracking-wide pb-1.5 border-b border-gold-400/25">
-              Layanan &amp; Interaksi
-            </h4>
-            <ul className="space-y-2 text-xs text-white/85">
+          {/* Col 3 (Span 3): Layanan Publik & Interaksi (Accordion on mobile, always open on md+) */}
+          <div className="lg:col-span-3 space-y-2 sm:space-y-3 border-t border-gold-400/15 pt-3 md:border-t-0 md:pt-0">
+            <button
+              type="button"
+              onClick={() => toggleSection("layanan")}
+              aria-expanded={openSection === "layanan"}
+              className="w-full flex items-center justify-between md:pointer-events-none text-left pb-1 md:pb-1.5 md:border-b md:border-gold-400/25"
+            >
+              <h4 className="font-serif font-bold text-sm text-gold-200 tracking-wide">
+                Layanan &amp; Interaksi
+              </h4>
+              <ChevronDown
+                className={`w-4 h-4 text-gold-300 md:hidden transition-transform duration-200 ${
+                  openSection === "layanan" ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+            <ul className={`${openSection === "layanan" ? "block" : "hidden"} md:block space-y-2 text-xs text-white/85 pt-1 md:pt-0`}>
               <li>
-                <Link href="/aktivitas/agenda" className="hover:text-gold-200 transition-colors inline-block">
+                <Link href="/aktivitas/agenda" className="hover:text-gold-200 transition-colors inline-block py-0.5">
                   Agenda &amp; Beli E-Tiket
                 </Link>
               </li>
               <li>
-                <Link href="/aktivitas/agenda/cek-tiket" className="hover:text-gold-200 transition-colors inline-block">
+                <Link href="/aktivitas/agenda/cek-tiket" className="hover:text-gold-200 transition-colors inline-block py-0.5">
                   Cek Status E-Tiket (NIM)
                 </Link>
               </li>
               <li>
-                <Link href="/aktivitas/berita" className="hover:text-gold-200 transition-colors inline-block">
+                <Link href="/aktivitas/berita" className="hover:text-gold-200 transition-colors inline-block py-0.5">
                   Portal Berita &amp; Artikel
                 </Link>
               </li>
               <li>
-                <Link href="/aktivitas/media-partner" className="hover:text-gold-200 transition-colors inline-block">
+                <Link href="/aktivitas/media-partner" className="hover:text-gold-200 transition-colors inline-block py-0.5">
                   Layanan Media Partner
                 </Link>
               </li>
               <li>
-                <Link href="/aktivitas/media-partner/cek-status" className="hover:text-gold-200 transition-colors inline-block">
+                <Link href="/aktivitas/media-partner/cek-status" className="hover:text-gold-200 transition-colors inline-block py-0.5">
                   Cek Status Pengajuan Medpart
                 </Link>
               </li>
               <li>
-                <Link href="/karya-kader/bisnis" className="hover:text-gold-200 transition-colors inline-block">
+                <Link href="/karya-kader/bisnis" className="hover:text-gold-200 transition-colors inline-block py-0.5">
                   Etalase Bisnis Kader
                 </Link>
               </li>
               <li>
-                <Link href="/karya-kader/prestasi" className="hover:text-gold-200 transition-colors inline-block">
+                <Link href="/karya-kader/prestasi" className="hover:text-gold-200 transition-colors inline-block py-0.5">
                   Galeri Prestasi Kader
                 </Link>
               </li>
               <li>
-                <Link href="/kotak-suara" className="hover:text-gold-200 transition-colors inline-block">
+                <Link href="/kotak-suara" className="hover:text-gold-200 transition-colors inline-block py-0.5">
                   Kotak Suara Aspirasi
                 </Link>
               </li>
             </ul>
           </div>
 
-          {/* Col 4 (Span 3): Area Akun & Demo */}
-          <div className="lg:col-span-3 space-y-3">
-            <h4 className="font-serif font-bold text-sm text-gold-200 tracking-wide pb-1.5 border-b border-gold-400/25">
-              Area Akun &amp; Demo
-            </h4>
-            <ul className="space-y-2.5 text-xs text-white/85">
+          {/* Col 4 (Span 3): Area Akun & Demo (Accordion on mobile, always open on md+) */}
+          <div className="lg:col-span-3 space-y-2 sm:space-y-3 border-t border-gold-400/15 pt-3 md:border-t-0 md:pt-0">
+            <button
+              type="button"
+              onClick={() => toggleSection("akun")}
+              aria-expanded={openSection === "akun"}
+              className="w-full flex items-center justify-between md:pointer-events-none text-left pb-1 md:pb-1.5 md:border-b md:border-gold-400/25"
+            >
+              <h4 className="font-serif font-bold text-sm text-gold-200 tracking-wide">
+                Area Akun &amp; Demo
+              </h4>
+              <ChevronDown
+                className={`w-4 h-4 text-gold-300 md:hidden transition-transform duration-200 ${
+                  openSection === "akun" ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+            <ul className={`${openSection === "akun" ? "block" : "hidden"} md:block space-y-2 text-xs text-white/85 pt-1 md:pt-0`}>
               <li>
-                <Link href="/masuk" className="hover:text-gold-200 transition-colors flex items-center gap-1">
+                <Link href="/masuk" className="hover:text-gold-200 transition-colors inline-flex items-center gap-1 py-0.5">
                   <span>Masuk Akun Anggota</span>
                   <ArrowUpRight className="w-3 h-3 text-gold-300" />
                 </Link>
               </li>
               <li>
-                <Link href="/daftar" className="hover:text-gold-200 transition-colors">
+                <Link href="/daftar" className="hover:text-gold-200 transition-colors inline-block py-0.5">
                   Daftar Akun Baru
                 </Link>
               </li>
               <li>
-                <Link href="/personal/dashboard" className="hover:text-gold-200 transition-colors">
+                <Link href="/personal/dashboard" className="hover:text-gold-200 transition-colors inline-block py-0.5">
                   Dasbor Anggota Pribadi
                 </Link>
               </li>
               <li>
-                <Link href="/organization/dashboard" className="hover:text-gold-200 transition-colors">
+                <Link href="/organization/dashboard" className="hover:text-gold-200 transition-colors inline-block py-0.5">
                   Area Tata Kelola Organisasi
                 </Link>
               </li>
               <li>
-                <Link href="/admin/cabinets" className="hover:text-gold-200 transition-colors">
+                <Link href="/admin/cabinets" className="hover:text-gold-200 transition-colors inline-block py-0.5">
                   Pusat Kabinet (Pengelola Sistem)
                 </Link>
               </li>
-              <li className="pt-2">
+              <li className="pt-1.5">
                 <Link
                   href="/__demo"
                   className="px-3.5 py-2 rounded-xl bg-gold-400/20 text-gold-200 hover:bg-gold-400/30 border border-gold-400/50 inline-flex items-center gap-1.5 font-medium transition-colors text-xs shadow-sm"

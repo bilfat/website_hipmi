@@ -21,7 +21,7 @@ import {
 
 const GOVERNANCE_MATRIX = [
   {
-    capability: "Kelola Kabinet, Struktur, Master Jabatan & Penempatan",
+    capability: "Kelola Kabinet, Struktur, Master Jabatan & Penempatan BPH/Kabid/Kakom",
     admin: true,
     topMgmt: false,
     sekum: false,
@@ -37,7 +37,7 @@ const GOVERNANCE_MATRIX = [
     kakom: false,
   },
   {
-    capability: "Koreksi NIM & Kelola Hak Akses Admin Sistem",
+    capability: "Koreksi NIM & Kelola Hak Akses Admin Sistem (is_system_admin)",
     admin: true,
     topMgmt: false,
     sekum: false,
@@ -53,7 +53,7 @@ const GOVERNANCE_MATRIX = [
     kakom: false,
   },
   {
-    capability: "Persetujuan Pengajuan Dana, Pencairan & Kas",
+    capability: "Persetujuan Pengajuan Dana, Pencairan, Settlement & Kas",
     admin: false,
     topMgmt: false,
     sekum: false,
@@ -61,7 +61,7 @@ const GOVERNANCE_MATRIX = [
     kakom: false,
   },
   {
-    capability: "Tunjuk Project Manager & Tutup Program Kerja",
+    capability: "Tunjuk Staff Kompartemen, Project Manager & Tutup Program Kerja",
     admin: false,
     topMgmt: false,
     sekum: false,
@@ -103,6 +103,7 @@ export default function AdminAccessPermissionsPage({
 
   const systemAdmins = store.users.filter(
     (u) =>
+      u.is_system_admin === true ||
       u.base_role === "system_admin" ||
       u.additional_permissions?.includes("system:superadmin")
   );
@@ -118,6 +119,7 @@ export default function AdminAccessPermissionsPage({
     mutateStore((draft) => {
       const target = draft.users.find((u) => u.id === selectedUser.id);
       if (target) {
+        target.is_system_admin = true;
         if (!target.additional_permissions) target.additional_permissions = [];
         if (!target.additional_permissions.includes("system:superadmin")) {
           target.additional_permissions.push("system:superadmin");
@@ -129,8 +131,8 @@ export default function AdminAccessPermissionsPage({
         "GRANT_SYSTEM_ADMIN",
         "User",
         selectedUser.id,
-        "non_admin",
-        "system:superadmin"
+        "is_system_admin: false",
+        "is_system_admin: true"
       );
       addActivityHistory(
         currentUser.name,
@@ -153,6 +155,7 @@ export default function AdminAccessPermissionsPage({
     mutateStore((draft) => {
       const target = draft.users.find((u) => u.id === revokeTarget.id);
       if (target) {
+        target.is_system_admin = false;
         target.additional_permissions = (target.additional_permissions || []).filter(
           (p) => p !== "system:superadmin"
         );
@@ -166,8 +169,8 @@ export default function AdminAccessPermissionsPage({
         "REVOKE_SYSTEM_ADMIN",
         "User",
         revokeTarget.id,
-        "system:superadmin",
-        "revoked"
+        "is_system_admin: true",
+        "is_system_admin: false"
       );
       addActivityHistory(
         currentUser.name,

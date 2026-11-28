@@ -40,23 +40,26 @@ interface PresidiumMember {
   tag: string;
   faculty: string;
   program: string;
+  photo: string;
+  isFullBodyPhoto?: boolean;
   quote: string;
   duties: string[];
   achievements: string[];
   contactEmail: string;
   linkedinUrl: string;
-  flipSilhouette?: boolean;
 }
 
 const PRESIDIUM_DATA: PresidiumMember[] = [
   {
     id: "ketum",
-    name: "Muhammad Fathur",
+    name: "Reysa Tridesta Caesyar",
     role: "Ketua Umum",
     subRole: "Presidium Utama Mandataris Muscab",
     tag: "PRESIDIUM 01",
-    faculty: "Fakultas Ekonomi dan Bisnis",
-    program: "S1 Manajemen Bisnis Telekomunikasi & Informatika",
+    faculty: "Fakultas Ilmu Terapan",
+    program: "D4 Sistem Informasi Kota Cerdas (SIKC)",
+    photo: "/assets/eca.png",
+    isFullBodyPhoto: true,
     quote:
       "Menjadikan HIPMI PT Telkom University sebagai rahim lahirnya pengusaha muda berdaya saing global, berkarakter luhur, dan berakar kuat pada nilai kemanfaatan nyata bagi bangsa.",
     duties: [
@@ -71,16 +74,17 @@ const PRESIDIUM_DATA: PresidiumMember[] = [
     ],
     contactEmail: "ketum.arthakarsa@hipmitelkom.org",
     linkedinUrl: "https://linkedin.com",
-    flipSilhouette: false
   },
   {
     id: "waketum",
-    name: "Sarah Andini",
+    name: "Muhammad Riksa Biantara",
     role: "Wakil Ketua Umum",
     subRole: "Pengarah Operasional Internal & Sinergi Bidang",
     tag: "PRESIDIUM 02",
-    faculty: "Fakultas Rekayasa Industri",
-    program: "S1 Teknik Industri",
+    faculty: "Fakultas Komunikasi dan Bisnis",
+    program: "S1 Administrasi Bisnis (Adbis)",
+    photo: "/assets/riksa.png",
+    isFullBodyPhoto: false,
     quote:
       "Mengorkestrasi tata kelola internal secara adaptif, menjaga sinergi 4 pilar bidang, dan memastikan setiap karya kader berdaya guna secara berkelanjutan.",
     duties: [
@@ -95,7 +99,6 @@ const PRESIDIUM_DATA: PresidiumMember[] = [
     ],
     contactEmail: "waketum.arthakarsa@hipmitelkom.org",
     linkedinUrl: "https://linkedin.com",
-    flipSilhouette: true
   }
 ];
 
@@ -141,10 +144,10 @@ export const CabinetPresidiumSpotlight: React.FC = () => {
               }`}
             />
 
-            <div className="p-6 sm:p-8 space-y-6">
+            <div className="p-5 sm:p-8 space-y-5 sm:space-y-6">
               {/* Top Row: Tag & Faculty */}
-              <div className="flex items-center justify-between gap-2 border-b border-wine-950/10 pb-4">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold-100/90 text-brand-burgundy font-mono text-[11px] font-bold tracking-wider border border-gold-300">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-wine-950/10 pb-3.5">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold-100/90 text-brand-burgundy font-mono text-[11px] font-bold tracking-wider border border-gold-300 shrink-0">
                   <ShieldCheck className="w-3.5 h-3.5 text-brand-burgundy" />
                   {leader.tag}
                 </span>
@@ -154,25 +157,26 @@ export const CabinetPresidiumSpotlight: React.FC = () => {
                 </span>
               </div>
 
-              {/* Middle Row: Silhouette & Typography */}
-              <div className="grid grid-cols-1 sm:grid-cols-12 gap-6 items-center">
-                {/* Silhouette Figure Frame */}
+              {/* Middle Row: Real Portrait & Typography */}
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-5 sm:gap-6 items-center">
+                {/* Leader Portrait Frame */}
                 <div className="sm:col-span-5 flex justify-center">
-                  <div className="relative w-40 h-48 sm:w-44 sm:h-52 rounded-2xl bg-gradient-to-b from-surface-warm-white via-surface-ivory to-surface-blush-mist border border-gold-400/50 p-3 shadow-inner flex items-end justify-center overflow-hidden group-hover:scale-102 transition-transform duration-300">
+                  <div className="relative w-44 h-52 sm:w-44 sm:h-52 rounded-2xl bg-gradient-to-b from-surface-warm-white via-surface-ivory to-surface-blush-mist border border-gold-400/50 pt-2 px-2 shadow-inner flex items-end justify-center overflow-hidden group-hover:scale-102 transition-transform duration-300">
                     {/* Subtle Backdrop Ring */}
                     <div className="absolute inset-2 rounded-xl border border-gold-300/30 pointer-events-none" />
 
-                    {/* Silhouette Image */}
-                    <div
-                      className={`relative w-full h-full filter contrast-125 drop-shadow-[0_10px_16px_rgba(90,23,34,0.3)] transition-transform duration-500 group-hover:scale-105 ${
-                        leader.flipSilhouette ? "scale-x-[-1]" : ""
-                      }`}
-                    >
+                    {/* Real Photo */}
+                    <div className="relative w-full h-full drop-shadow-[0_10px_16px_rgba(90,23,34,0.22)] transition-transform duration-500 group-hover:scale-105">
                       <Image
-                        src="/assets/siluet.png"
-                        alt={`Siluet Resmi ${leader.role} ARTHAKARSA`}
+                        src={leader.photo}
+                        alt={`Foto Resmi ${leader.name} - ${leader.role} ARTHAKARSA`}
                         fill
-                        className="object-contain object-bottom"
+                        sizes="180px"
+                        className={
+                          leader.isFullBodyPhoto
+                            ? "object-cover object-top scale-[1.12] origin-top"
+                            : "object-contain object-bottom"
+                        }
                       />
                     </div>
 
@@ -230,30 +234,32 @@ export const CabinetPresidiumSpotlight: React.FC = () => {
             </div>
 
             {/* Bottom Action Footer */}
-            <div className="px-6 py-4 bg-surface-warm-white border-t border-wine-950/10 flex items-center justify-between">
+            <div className="px-5 sm:px-6 py-3.5 sm:py-4 bg-surface-warm-white border-t border-wine-950/10 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <a
                   href={`mailto:${leader.contactEmail}`}
+                  aria-label={`Kirim Email ke ${leader.name}`}
                   title="Kirim Email"
-                  className="w-8 h-8 rounded-full bg-white hover:bg-gold-50 border border-gold-300/60 text-brand-burgundy flex items-center justify-center transition-colors shadow-sm"
+                  className="min-h-[40px] min-w-[40px] rounded-full bg-white hover:bg-gold-50 border border-gold-300/60 text-brand-burgundy flex items-center justify-center transition-colors shadow-sm"
                 >
-                  <Mail className="w-3.5 h-3.5" />
+                  <Mail className="w-4 h-4" />
                 </a>
                 <a
                   href={leader.linkedinUrl}
                   target="_blank"
                   rel="noopener noreferrer"
+                  aria-label={`Profil LinkedIn ${leader.name}`}
                   title="Profil LinkedIn"
-                  className="w-8 h-8 rounded-full bg-white hover:bg-gold-50 border border-gold-300/60 text-brand-burgundy flex items-center justify-center transition-colors shadow-sm"
+                  className="min-h-[40px] min-w-[40px] rounded-full bg-white hover:bg-gold-50 border border-gold-300/60 text-brand-burgundy flex items-center justify-center transition-colors shadow-sm"
                 >
-                  <LinkedinIcon className="w-3.5 h-3.5" />
+                  <LinkedinIcon className="w-4 h-4" />
                 </a>
               </div>
 
               <button
                 type="button"
                 onClick={() => setSelectedLeader(leader)}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-burgundy hover:text-brand-darkWine px-3.5 py-1.5 rounded-full bg-gold-100/70 hover:bg-gold-200/80 border border-gold-300 transition-colors shadow-sm"
+                className="min-h-[40px] inline-flex items-center gap-1.5 text-xs font-semibold text-brand-burgundy hover:text-brand-darkWine px-4 py-2 rounded-full bg-gold-100/70 hover:bg-gold-200/80 border border-gold-300 transition-colors shadow-sm"
               >
                 <span>Lihat Profil Lengkap</span>
                 <ChevronRight className="w-3.5 h-3.5" />
@@ -337,11 +343,11 @@ export const CabinetPresidiumSpotlight: React.FC = () => {
                 </div>
 
                 {/* Contact CTA */}
-                <div className="pt-2 flex items-center justify-between border-t border-wine-950/10">
-                  <span className="text-xs text-neutral-dark font-mono">{selectedLeader.contactEmail}</span>
+                <div className="pt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-t border-wine-950/10">
+                  <span className="text-xs text-neutral-dark font-mono break-all">{selectedLeader.contactEmail}</span>
                   <a
                     href={`mailto:${selectedLeader.contactEmail}`}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow transition-colors"
+                    className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow transition-colors shrink-0"
                   >
                     <span>Kirim Pesan Resmi</span>
                     <ExternalLink className="w-3.5 h-3.5" />

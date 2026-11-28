@@ -30,7 +30,7 @@ export default function EventPaymentsVerificationPage({
   const reservations = store.reservations.filter((r) => r.event_id === eventId);
 
   const pendingPayments = reservations.filter(
-    (r) => r.payment_status === "pending_verification" || r.payment_status === "pending"
+    (r) => r.payment_status === "pending_verification"
   );
   const approvedPayments = reservations.filter((r) => r.payment_status === "paid");
 

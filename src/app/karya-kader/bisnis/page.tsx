@@ -187,7 +187,7 @@ export default function CadreBusinessesPage() {
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6 lg:gap-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6 lg:gap-8">
             {filteredBusinesses.map((biz) => (
               <div
                 key={biz.id}
@@ -200,54 +200,54 @@ export default function CadreBusinessesPage() {
                     alt={biz.name}
                     fill
                     className="object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
-                    sizes="(max-width: 768px) 50vw, 33vw"
+                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-wine-950/80 via-transparent to-transparent" />
 
                   {/* Sector Category Overlay Tag */}
-                  <div className="absolute top-2 left-2 sm:top-3 sm:left-3">
-                    <span className="px-1.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-black/60 backdrop-blur-md text-gold-300 border border-gold-400/30 text-[8px] sm:text-[10px] font-mono font-bold uppercase truncate max-w-[130px] inline-block">
+                  <div className="absolute top-3 left-3">
+                    <span className="px-3 py-1 rounded-full bg-black/60 backdrop-blur-md text-gold-300 border border-gold-400/30 text-[10px] font-mono font-bold uppercase truncate max-w-[200px] inline-block">
                       {biz.category}
                     </span>
                   </div>
 
                   {/* Owner Overlay Tag */}
-                  <div className="absolute bottom-2 left-2 right-2 sm:bottom-3 sm:left-3 sm:right-3 flex items-center justify-between text-xs text-white/95">
-                    <span className="font-serif font-semibold text-[10px] sm:text-xs text-white drop-shadow truncate max-w-[95px] sm:max-w-none">
+                  <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-xs text-white/95">
+                    <span className="font-serif font-semibold text-xs text-white drop-shadow truncate">
                       {biz.owner_name}
                     </span>
-                    <span className="text-[8px] sm:text-[10px] font-mono text-gold-200 bg-black/40 px-1.5 sm:px-2 py-0.5 rounded backdrop-blur-sm shrink-0">
+                    <span className="text-[10px] font-mono text-gold-200 bg-black/45 px-2 py-0.5 rounded backdrop-blur-sm shrink-0">
                       Kader
                     </span>
                   </div>
                 </div>
 
                 {/* Card Body */}
-                <div className="p-3 sm:p-6 space-y-2.5 sm:space-y-4 flex-1 flex flex-col justify-between">
-                  <div className="space-y-1.5 sm:space-y-2.5">
-                    <div className="flex items-center gap-1 sm:gap-1.5 text-[10px] sm:text-xs text-neutral-light">
-                      <User className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-brand-burgundy shrink-0" />
+                <div className="p-4 sm:p-6 space-y-3.5 sm:space-y-4 flex-1 flex flex-col justify-between">
+                  <div className="space-y-2.5">
+                    <div className="flex items-center gap-1.5 text-xs text-neutral-light">
+                      <User className="w-3.5 h-3.5 text-brand-burgundy shrink-0" />
                       <span className="truncate">{biz.faculty}</span>
                     </div>
 
-                    <h2 className="font-serif font-bold text-xs sm:text-xl text-wine-950 group-hover:text-brand-burgundy transition-colors leading-snug line-clamp-1 sm:line-clamp-2">
+                    <h2 className="font-serif font-bold text-lg sm:text-xl text-wine-950 group-hover:text-brand-burgundy transition-colors leading-snug line-clamp-2">
                       {biz.name}
                     </h2>
 
-                    <p className="text-[10px] sm:text-xs text-neutral-dark line-clamp-2 leading-relaxed font-sans">
+                    <p className="text-xs text-neutral-dark line-clamp-2 leading-relaxed font-sans">
                       {biz.description}
                     </p>
 
                     {/* Product Chips */}
-                    <div className="space-y-1 sm:space-y-1.5 pt-1.5 sm:pt-2 border-t border-wine-950/10">
-                      <span className="text-[8px] sm:text-[10px] font-mono uppercase tracking-wider text-neutral-light block">
+                    <div className="space-y-1.5 pt-2 border-t border-wine-950/10">
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-neutral-light block">
                         Produk Unggulan:
                       </span>
-                      <div className="flex flex-wrap gap-1 sm:gap-1.5">
+                      <div className="flex flex-wrap gap-1.5">
                         {biz.products.slice(0, 2).map((prod, idx) => (
                           <span
                             key={idx}
-                            className="px-1.5 sm:px-2.5 py-0.5 rounded-md sm:rounded-lg bg-surface-ivory text-neutral-black text-[9px] sm:text-[11px] font-medium border border-wine-950/10 truncate max-w-[120px]"
+                            className="px-2.5 py-0.5 rounded-lg bg-surface-ivory text-neutral-black text-[11px] font-medium border border-wine-950/10 truncate max-w-[160px]"
                           >
                             {prod}
                           </span>
@@ -257,19 +257,19 @@ export default function CadreBusinessesPage() {
                   </div>
 
                   {/* Card Footer: Modal Trigger Button */}
-                  <div className="pt-2.5 sm:pt-4 border-t border-wine-950/10 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-1.5 sm:gap-2">
+                  <div className="pt-3.5 border-t border-wine-950/10 flex items-center justify-between gap-2">
                     <Link
                       href={`/karya-kader/bisnis/${biz.id}`}
-                      className="text-[10px] sm:text-xs font-semibold text-neutral-dark hover:text-brand-burgundy transition-colors text-center sm:text-left py-0.5"
+                      className="min-h-[40px] inline-flex items-center text-xs font-semibold text-neutral-dark hover:text-brand-burgundy transition-colors px-2"
                     >
                       Detail
                     </Link>
 
                     <button
                       onClick={() => setActiveModalBiz(biz)}
-                      className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-5 py-1.5 sm:py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-[10px] sm:text-xs font-semibold shadow-sm hover:shadow transition-all"
+                      className="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-4 sm:px-5 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm hover:shadow transition-all"
                     >
-                      <ShoppingBag className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                      <ShoppingBag className="w-3.5 h-3.5" />
                       <span>Profil Usaha</span>
                     </button>
                   </div>
@@ -298,12 +298,12 @@ export default function CadreBusinessesPage() {
                 initial={{ opacity: 0, scale: 0.95, y: 20 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                className="relative w-full max-w-2xl overflow-hidden rounded-3xl bg-surface-card border border-wine-950/20 shadow-2xl z-10 my-8"
+                className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl bg-surface-card border border-wine-950/20 shadow-2xl z-10 my-4 sm:my-8"
               >
                 {/* Close Button */}
                 <button
                   onClick={() => setActiveModalBiz(null)}
-                  className="absolute top-4 right-4 z-20 p-2 rounded-full bg-black/50 hover:bg-black/70 text-white backdrop-blur-md transition-colors"
+                  className="absolute top-3 right-3 z-20 min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-black/55 hover:bg-black/75 text-white backdrop-blur-md transition-colors"
                   aria-label="Tutup modal"
                 >
                   <X className="w-4 h-4" />

@@ -196,7 +196,7 @@ export default function CompartmentsListPage() {
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
             {filteredCompartments.map((comp) => {
               const parentField = store.fields.find((f) => f.id === comp.field_id);
               const projects = store.projects.filter((p) => p.compartment_id === comp.id);
@@ -291,7 +291,7 @@ export default function CompartmentsListPage() {
                               <span className={`text-[8px] sm:text-[9px] px-1 sm:px-1.5 py-0.2 rounded font-mono font-bold shrink-0 ml-1 uppercase ${
                                 p.operational_status === "ongoing"
                                   ? "bg-emerald-100 text-emerald-800"
-                                  : p.operational_status === "completed"
+                                  : p.operational_status === "post_event" || p.operational_status === "archived"
                                   ? "bg-blue-100 text-blue-800"
                                   : "bg-surface-card text-neutral-dark border"
                               }`}>

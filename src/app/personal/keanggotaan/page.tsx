@@ -89,17 +89,20 @@ function KeanggotaanContent() {
     (sp: { id: string; name: string }) => sp.id === currentUser.study_program_id
   );
   const userRosters = store.roster.filter((r) => r.user_id === currentUser.id);
+  const myAssignments = (store.cabinet_assignments || []).filter(
+    (a) => a.user_id === currentUser.id
+  );
   const myBusinesses = store.businesses.filter((b) => b.owner_user_id === currentUser.id);
   const activeCabinet = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
   const cadreLevel = getCadreLevel(currentUser.base_role, currentUser.cadre_status);
-  const hasStructuralRole = isStructuralRole(currentUser.base_role);
-  const ktaNumber = `HIPMI-TU-${currentUser.nim || "2026"}-042`;
+  const hasStructuralRole = isStructuralRole(currentUser.base_role) || myAssignments.length > 0;
+  const ktaNumber = currentUser.member_id || `HIPMI-TU-${currentUser.nim || "2026"}-042`;
 
   const handleRequestReview = (businessId: string) => {
     mutateStore((draft) => {
       const b = draft.businesses.find((item) => item.id === businessId);
       if (b) {
-        b.review_status = "review";
+        b.review_status = "in_review";
         addActivityHistory(
           currentUser.name,
           "mengajukan kurasi bisnis kader",
@@ -426,7 +429,56 @@ function KeanggotaanContent() {
               </span>
             </div>
 
-            {hasStructuralRole ? (
+            {myAssignments.length > 0 ? (
+              <div className="space-y-3">
+                {myAssignments.map((asg) => {
+                  const cab = store.cabinets.find((c) => c.id === asg.cabinet_id);
+                  const comp = asg.compartment_id
+                    ? store.compartments.find((c) => c.id === asg.compartment_id)
+                    : null;
+                  const fld = asg.field_id
+                    ? store.fields.find((f) => f.id === asg.field_id)
+                    : null;
+                  return (
+                    <div
+                      key={asg.id}
+                      className="p-5 rounded-2xl bg-[#FCF8F6] border border-[#E8B577]/40 space-y-2.5"
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="space-y-1">
+                          <span
+                            className={`inline-block text-[10px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full border ${
+                              asg.status === "active"
+                                ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                                : "bg-neutral-100 text-neutral-600 border-neutral-200"
+                            }`}
+                          >
+                            {asg.status === "active" ? "Masa Bakti Aktif" : "Demisioner / Arsip"} •{" "}
+                            {cab?.name || asg.cabinet_id}
+                          </span>
+                          <h3 className="font-serif text-xl font-bold text-wine-950">
+                            {asg.position_title || formatRoleLabel(asg.base_role)}
+                          </h3>
+                          <p className="text-xs text-neutral-dark">
+                            {comp ? comp.name : fld ? fld.name : "Tingkat Kabinet / BPH"} — HIPMI PT Universitas Telkom
+                          </p>
+                        </div>
+                        {asg.sk_number && (
+                          <div className="text-left sm:text-right shrink-0">
+                            <span className="text-[10px] font-mono uppercase text-neutral-light block">
+                              Nomor Surat Keputusan
+                            </span>
+                            <strong className="text-xs font-mono text-wine-950">
+                              {asg.sk_number}
+                            </strong>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : hasStructuralRole ? (
               <div className="p-5 rounded-2xl bg-[#FCF8F6] border border-[#E8B577]/40 space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="space-y-1">
@@ -555,7 +607,6 @@ function KeanggotaanContent() {
                 const isPublished = biz.publication_status === "published";
                 const canRequestReview =
                   biz.review_status === "draft" ||
-                  biz.review_status === "revision" ||
                   biz.review_status === "revision_needed";
 
                 return (

@@ -37,10 +37,10 @@ export default function MediaPartnerLandingPage() {
               Dukung publikasi kegiatan organisasi, kompetisi nasional, seminar, maupun produk inovasi Anda melalui kanal resmi HIPMI PT Universitas Telkom yang menjangkau ribuan mahasiswa dan jejaring pengusaha muda.
             </p>
 
-            <div className="flex flex-wrap items-center gap-3 pt-2">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
               <Link
                 href="/aktivitas/media-partner/ajukan"
-                className="px-6 py-3 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs sm:text-sm font-semibold shadow-md hover:shadow-lg transition-all flex items-center gap-2"
+                className="min-h-[44px] px-6 py-3 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs sm:text-sm font-semibold shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2"
               >
                 <Send className="w-4 h-4" />
                 <span>Ajukan Kerjasama Sekarang</span>
@@ -48,7 +48,7 @@ export default function MediaPartnerLandingPage() {
 
               <Link
                 href="/aktivitas/media-partner/cek-status"
-                className="px-6 py-3 rounded-full bg-surface-card hover:bg-gold-50 text-wine-950 border border-gold-400 text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 shadow-2xs"
+                className="min-h-[44px] px-6 py-3 rounded-full bg-surface-card hover:bg-gold-50 text-wine-950 border border-gold-400 text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-2 shadow-2xs"
               >
                 <Search className="w-4 h-4 text-brand-burgundy" />
                 <span>Cek Status via Kode Tracking</span>
@@ -144,7 +144,7 @@ export default function MediaPartnerLandingPage() {
             </div>
 
             {/* Paket 2: Premium Komersial (Highlight Terpopuler) */}
-            <div className="relative p-6 sm:p-8 rounded-3xl bg-surface-card border-2 border-gold-400 shadow-xl ring-2 ring-gold-400/20 flex flex-col justify-between space-y-6 transform md:-translate-y-2">
+            <div className="relative mt-3 md:mt-0 p-6 sm:p-8 rounded-3xl bg-surface-card border-2 border-gold-400 shadow-xl ring-2 ring-gold-400/20 flex flex-col justify-between space-y-6 transform md:-translate-y-2">
               <div className="absolute -top-3.5 left-1/2 -translate-x-1/2">
                 <span className="px-4 py-1 rounded-full bg-gold-400 text-wine-950 text-[11px] font-mono font-bold uppercase shadow-sm">
                   ★ Paling Populer

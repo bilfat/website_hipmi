@@ -67,10 +67,14 @@ export default function FinanceMultiUnitPage() {
 
   const ticketAndMedpartRevenue =
     store.reservations
-      .filter((r) => r.payment_status === "approved" || r.payment_status === "paid")
+      .filter((r) => r.payment_status === "paid")
       .reduce((acc, r) => acc + (r.amount || 0), 0) +
     (store.medpart_submissions || [])
-      .filter((m) => m.package_type === "Berbayar" && m.status !== "rejected")
+      .filter(
+        (m) =>
+          m.package_type === "Berbayar" &&
+          ["payment_verified", "approved", "published"].includes(m.status)
+      )
       .reduce((acc, m) => acc + (m.amount || 0), 0);
 
   const filteredRequests = fundRequests.filter((f) => {

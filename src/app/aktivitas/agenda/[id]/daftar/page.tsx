@@ -110,7 +110,7 @@ function TicketRegistrationContent({
     const reservationId = `res-${Date.now()}`;
     const expiresAt = new Date(Date.now() + 180 * 1000).toISOString(); // 180 seconds countdown
 
-    const paymentStatus: PaymentStatus = isPaid ? "unpaid" : "approved";
+    const paymentStatus: PaymentStatus = isPaid ? "unpaid" : "not_required";
     const regStatus: RegistrationStatus = isPaid ? "reserved" : "issued";
 
     const newReservation: TicketReservation = {

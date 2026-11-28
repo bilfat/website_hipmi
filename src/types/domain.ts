@@ -22,7 +22,7 @@ export type CadreStatus = "not_verified" | "candidate" | "pending_verification" 
 
 export type WorkspaceType = "field" | "compartment" | "project";
 
-export type ProjectOperationalStatus = "draft" | "planned" | "ongoing" | "completed" | "cancelled" | "archived";
+export type ProjectOperationalStatus = "draft" | "planned" | "ongoing" | "post_event" | "cancelled" | "archived";
 export type ProjectPublicationStatus = "unpublished" | "draft" | "review" | "published";
 
 export type TaskStatus = "To Do" | "In Progress" | "Blocked" | "Done";
@@ -31,13 +31,13 @@ export type CorrespondenceType = "Surat Umum" | "Untuk Ditmawa";
 export type CorrespondenceStatus = 
   | "draft" 
   | "submitted" 
-  | "in_review" 
-  | "revision" 
-  | "revision_needed" 
-  | "approved" 
-  | "issued" 
-  | "completed" 
-  | "reopened" 
+  | "in_review"
+  | "revision_needed"
+  | "approved"
+  | "issued"
+  | "completed"
+  | "rejected"
+  | "reopened"
   | "archived";
 
 export type DitmawaDispatchStatus = 
@@ -55,13 +55,12 @@ export type DitmawaDispatchStatus =
 export type FundRequestStatus = 
   | "draft" 
   | "submitted" 
-  | "in_review" 
-  | "revision" 
-  | "approved" 
-  | "partially_disbursed" 
-  | "disbursed_partial" 
-  | "fully_disbursed" 
-  | "settled" 
+  | "in_review"
+  | "revision_needed"
+  | "approved"
+  | "partially_disbursed"
+  | "fully_disbursed"
+  | "settled"
   | "rejected";
 
 export type DisbursementStatus = 
@@ -77,10 +76,8 @@ export type TicketCategory = "gratis" | "berbayar";
 
 export type TicketTypeStatus = 
   | "scheduled" 
-  | "open" 
-  | "active" 
-  | "closed" 
-  | "soldout" 
+  | "open"
+  | "closed"
   | "sold_out"
   | "draft";
 
@@ -99,59 +96,50 @@ export type RegistrationStatus =
 
 export type PaymentStatus = 
   | "not_required" 
-  | "unpaid" 
-  | "pending" 
-  | "pending_verification" 
-  | "approved" 
-  | "paid" 
-  | "rejected" 
-  | "failed" 
+  | "unpaid"
+  | "pending_verification"
+  | "paid"
+  | "rejected"
+  | "failed"
   | "expired";
 
-export type LPJStatus = 
-  | "draft" 
-  | "submitted" 
-  | "in_review" 
-  | "revision" 
-  | "revision_needed" 
-  | "approved" 
-  | "rejected" 
+export type LPJStatus =
+  | "draft"
+  | "submitted"
+  | "in_review"
+  | "revision_needed"
+  | "approved"
+  | "rejected"
   | "archived";
 
-export type BusinessReviewStatus = 
-  | "draft" 
-  | "review" 
-  | "in_review" 
-  | "revision" 
-  | "revision_needed" 
-  | "approved" 
+export type BusinessReviewStatus =
+  | "draft"
+  | "in_review"
+  | "revision_needed"
+  | "approved"
   | "rejected";
 
-export type BusinessPublicationStatus = 
-  | "unpublished" 
-  | "draft" 
-  | "published" 
+export type BusinessPublicationStatus =
+  | "unpublished"
+  | "draft"
+  | "published"
   | "archived";
 
-export type MedpartStatus = 
-  | "submitted" 
-  | "pending" 
-  | "payment_pending" 
-  | "payment_verified" 
-  | "pending_review" 
-  | "revision" 
-  | "approved" 
-  | "rejected" 
+export type MedpartStatus =
+  | "submitted"
+  | "payment_pending"
+  | "payment_verified"
+  | "pending_review"
+  | "revision_needed"
+  | "approved"
+  | "rejected"
   | "published";
 
-export type FeedbackStatus = 
-  | "Baru" 
-  | "submitted" 
-  | "under_review" 
-  | "routed_to_unit" 
-  | "Dalam Tindak Lanjut" 
-  | "in_progress" 
-  | "Selesai" 
+export type FeedbackStatus =
+  | "submitted"
+  | "under_review"
+  | "routed_to_unit"
+  | "in_progress"
   | "closed";
 
 // ----------------------------------------------------------------------------
@@ -176,6 +164,7 @@ export interface User {
   account_status: AccountStatus;
   cadre_status: CadreStatus;
   base_role: BaseRole;
+  is_system_admin?: boolean;
   additional_permissions: string[];
   created_at: string;
 }
@@ -667,6 +656,34 @@ export interface MasterPositionItem {
   description: string;
 }
 
+export interface CabinetAssignment {
+  id: string;
+  user_id: string;
+  cabinet_id: string;
+  master_position_id: string;
+  base_role: BaseRole;
+  position_title: string;
+  field_id?: string | null;
+  compartment_id?: string | null;
+  assigned_by: string;
+  sk_number?: string;
+  status: "active" | "ended";
+  started_at: string;
+  ended_at?: string | null;
+}
+
+export interface CadreRegistryEntry {
+  id: string;
+  nim: string;
+  name: string;
+  study_program?: string;
+  batch_year?: string;
+  cohort_label?: string; // e.g. "DPO 2026"
+  member_id?: string;
+  imported_by: string;
+  imported_at: string;
+}
+
 // Full Store Structure
 export interface MockStoreData {
   schema_version: string;
@@ -682,6 +699,8 @@ export interface MockStoreData {
   pleno_notes?: PlenoNote[];
   cabinet_service_assignments?: CabinetServiceAssignment[];
   master_positions?: MasterPositionItem[];
+  cabinet_assignments?: CabinetAssignment[];
+  cadre_registry?: CadreRegistryEntry[];
   calendar_events?: CalendarEvent[];
   events: AppEvent[];
   ticket_types: EventTicketType[];

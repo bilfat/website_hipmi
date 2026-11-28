@@ -257,7 +257,7 @@ export function buildUnifiedTopNav(permissions: ResolvedPermissions): TopNavItem
 
   items.push({ id: "kalender", label: "Kalender", href: "/organization/calendar" });
 
-  // Collect exact assigned services (from Admin's 7 Services assignment + legacy permissions)
+  // Collect exact assigned services strictly from Admin's Pure All-in-One 7 Services assignment
   const assignedServices: TopNavSubItem[] = [];
   const addedHrefs = new Set<string>();
   const pushService = (label: string, href: string, description?: string) => {
@@ -268,26 +268,18 @@ export function buildUnifiedTopNav(permissions: ResolvedPermissions): TopNavItem
 
   SPECIAL_SERVICES_CATALOG.forEach((svc) => {
     if (permissions.assignedSpecialServices.includes(svc.key) && svc.key !== "companies") {
-      pushService(svc.shortLabel, svc.href, "Paket layanan penuh ditugaskan Admin");
+      pushService(svc.shortLabel, svc.href, "Paket layanan penuh All-in-One unit Anda");
     }
   });
 
-  if (permissions.canManageCadres) pushService("Database Kader", "/organization/directory/cadres");
-  if (permissions.canManageBusinesses) pushService("Bisnis Kader", "/organization/directory/businesses");
-  if (permissions.canReviewMedpart || permissions.canPublishMedpart) {
-    pushService("Media Partner", "/organization/cms/medpart");
+  if (permissions.managedProjectIds.length > 0) {
+    pushService("Proker Dikelola", `/workspace/projects/${permissions.managedProjectIds[0]}`, "Workspace Project 360");
   }
-  if (permissions.canCreateContent || permissions.canPublishContent) {
-    pushService("Berita & Artikel", "/organization/cms/articles");
-    pushService("Kader Berprestasi", "/organization/cms/achievements");
+  if (permissions.canManageEvents || permissions.canVerifyTicketPayment) {
+    pushService("Agenda & Event", "/organization/events", "Pengelolaan event & tiket");
   }
-  if (permissions.canManageFeedback) pushService("Kotak Suara", "/organization/cms/feedback");
-  if (permissions.canManageEvents || permissions.canVerifyTicketPayment || permissions.canScanAttendance) {
-    pushService("Agenda & Event", "/organization/events");
-  }
-  if (permissions.canCreateLetter) pushService("Persuratan", "/organization/correspondence");
-  if (permissions.canCreateFundRequest) pushService("Keuangan", "/organization/finance");
-  if (permissions.canReviewLPJ) pushService("Review LPJ", "/organization/lpj");
+  if (permissions.canCreateLetter) pushService("Persuratan", "/organization/correspondence", "Pengajuan & tracking surat");
+  if (permissions.canCreateFundRequest) pushService("Keuangan", "/organization/finance", "Pengajuan RAB & kas unit");
 
   if (assignedServices.length <= 2) {
     assignedServices.forEach((svc) => {

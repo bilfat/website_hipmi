@@ -54,8 +54,8 @@ export default function OrganizationActionCenterPage() {
     ? (store.reservations || []).filter((r) => r.payment_status === "pending_verification")
     : [];
   const pendingBusinesses =
-    permissions.isTopManagement || permissions.canManagePartnerships
-      ? (store.businesses || []).filter((b) => b.review_status === "review")
+    permissions.isTopManagement || permissions.canManageBusinesses
+      ? (store.businesses || []).filter((b) => b.review_status === "in_review")
       : [];
   const pendingMedparts =
     permissions.isTopManagement || permissions.canReviewMedpart

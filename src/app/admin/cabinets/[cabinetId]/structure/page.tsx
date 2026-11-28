@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useState } from "react";
+import { use, useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { useMockStore, mutateStore, addAuditEvent } from "@/lib/mock/store";
 import { formatRoleLabel } from "@/lib/personal/labels";
@@ -17,6 +17,7 @@ import {
   Trash2,
   CheckCircle2,
   Lock,
+  Info,
 } from "lucide-react";
 
 type StructureTab = "units" | "positions" | "placement";
@@ -53,6 +54,14 @@ export default function AdminStructurePage({
   const [activeTab, setActiveTab] = useState<StructureTab>("units");
   const [feedback, setFeedback] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const param = new URLSearchParams(window.location.search).get("tab");
+    if (param === "units" || param === "positions" || param === "placement") {
+      setActiveTab(param);
+    }
+  }, []);
+
   // Modal: Bidang CRUD
   const [fieldModalOpen, setFieldModalOpen] = useState(false);
   const [editingField, setEditingField] = useState<Field | null>(null);
@@ -75,10 +84,10 @@ export default function AdminStructurePage({
   const [posLevel, setPosLevel] = useState<MasterPositionItem["level"]>("Staff");
   const [posDesc, setPosDesc] = useState("");
 
-  // Modal: Penempatan Pengurus (Search by NIM!)
+  // Modal: Penempatan Pengurus Pimpinan & Kepala Unit (Admin Sistem: BPH, Kabid, Kakom)
   const [placementModalOpen, setPlacementModalOpen] = useState(false);
   const [selectedCandidate, setSelectedCandidate] = useState<User | null>(null);
-  const [assignRole, setAssignRole] = useState<BaseRole>("staff");
+  const [assignRole, setAssignRole] = useState<BaseRole>("kakom");
   const [assignFieldId, setAssignFieldId] = useState(fields[0]?.id || "");
   const [assignCompId, setAssignCompId] = useState(compartments[0]?.id || "");
 
@@ -221,38 +230,95 @@ export default function AdminStructurePage({
     setFeedback(`Master jabatan "${posTitle.trim()}" berhasil ditambahkan.`);
   };
 
-  // ==================== HANDLER: PENEMPATAN PENGURUS (NIM LOOKUP) ====================
+  // ==================== HANDLER: PENEMPATAN PENGURUS (PIMPINAN & KEPALA UNIT VIA cabinet_assignments) ====================
   const handleSavePlacement = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedCandidate) return;
 
+    const now = new Date().toISOString();
+    const matchedPos = positions.find((p) => p.base_role === assignRole);
+
     mutateStore((draft) => {
+      if (!draft.cabinet_assignments) draft.cabinet_assignments = [];
+
+      // End previous active leadership assignment of this user in this cabinet
+      draft.cabinet_assignments.forEach((asg) => {
+        if (
+          asg.user_id === selectedCandidate.id &&
+          asg.cabinet_id === cabinet.id &&
+          asg.status === "active"
+        ) {
+          asg.status = "ended";
+          asg.ended_at = now;
+        }
+      });
+
       const targetUser = draft.users.find((u) => u.id === selectedCandidate.id);
       if (targetUser) {
         targetUser.base_role = assignRole;
       }
 
-      if (assignRole === "kabid" && assignFieldId) {
-        const targetField = draft.fields.find((f) => f.id === assignFieldId);
-        if (targetField) {
-          targetField.leader_user_id = selectedCandidate.id;
-          targetField.leader_name = selectedCandidate.name;
+      // Clear old field/compartment leadership if demoted or reassigned
+      draft.fields.forEach((f) => {
+        if (f.cabinet_id === cabinet.id && f.leader_user_id === selectedCandidate.id) {
+          f.leader_user_id = "";
+          f.leader_name = "Belum Ditentukan";
         }
-      }
+      });
+      draft.compartments.forEach((c) => {
+        if (c.cabinet_id === cabinet.id && c.leader_user_id === selectedCandidate.id) {
+          c.leader_user_id = "";
+          c.leader_name = "Belum Ditentukan";
+        }
+      });
 
-      if (assignRole === "kakom" && assignCompId) {
-        const targetComp = draft.compartments.find((c) => c.id === assignCompId);
-        if (targetComp) {
-          targetComp.leader_user_id = selectedCandidate.id;
-          targetComp.leader_name = selectedCandidate.name;
+      if (assignRole !== "kader" && assignRole !== "mahasiswa") {
+        let resolvedFieldId: string | null = null;
+        let resolvedCompId: string | null = null;
+        let positionTitle = matchedPos?.title || formatRoleLabel(assignRole);
+
+        if (assignRole === "kabid" && assignFieldId) {
+          const targetField = draft.fields.find((f) => f.id === assignFieldId);
+          if (targetField) {
+            targetField.leader_user_id = selectedCandidate.id;
+            targetField.leader_name = selectedCandidate.name;
+            resolvedFieldId = targetField.id;
+            positionTitle = `Kepala ${targetField.name}`;
+          }
         }
+
+        if (assignRole === "kakom" && assignCompId) {
+          const targetComp = draft.compartments.find((c) => c.id === assignCompId);
+          if (targetComp) {
+            targetComp.leader_user_id = selectedCandidate.id;
+            targetComp.leader_name = selectedCandidate.name;
+            resolvedCompId = targetComp.id;
+            resolvedFieldId = targetComp.field_id;
+            positionTitle = `Kepala ${targetComp.name}`;
+          }
+        }
+
+        draft.cabinet_assignments.unshift({
+          id: `asg-${Date.now()}`,
+          user_id: selectedCandidate.id,
+          cabinet_id: cabinet.id,
+          master_position_id: matchedPos?.id || `pos-${assignRole}`,
+          base_role: assignRole,
+          position_title: positionTitle,
+          field_id: resolvedFieldId,
+          compartment_id: resolvedCompId,
+          assigned_by: currentUser.id,
+          sk_number: `SK-BPC/${Math.floor(100 + Math.random() * 900)}/ARTHA/2026`,
+          status: "active",
+          started_at: now,
+        });
       }
 
       addAuditEvent(
         currentUser.id,
         currentUser.name,
         "ASSIGN_STRUCTURAL_POSITION",
-        "User",
+        "CabinetAssignment",
         selectedCandidate.id,
         selectedCandidate.base_role,
         `${selectedCandidate.name} -> ${formatRoleLabel(assignRole)}`
@@ -262,13 +328,17 @@ export default function AdminStructurePage({
     setPlacementModalOpen(false);
     setSelectedCandidate(null);
     setFeedback(
-      `${selectedCandidate.name} (NIM: ${selectedCandidate.nim || "-"}) resmi ditempatkan sebagai ${formatRoleLabel(assignRole)}.`
+      `${selectedCandidate.name} (NIM: ${selectedCandidate.nim || "-"}) resmi diperbarui pada cabinet_assignments sebagai ${formatRoleLabel(assignRole)}.`
     );
   };
 
-  const structuralUsers = store.users.filter(
-    (u) => !["mahasiswa", "kader"].includes(u.base_role)
+  const activeCabinetAssignments = (store.cabinet_assignments || []).filter(
+    (a) => a.cabinet_id === cabinet.id && a.status === "active"
   );
+  const leadershipAssignments = activeCabinetAssignments.filter((a) =>
+    ["ketum", "waketum", "sekjen", "sekum", "bendum", "kabid", "kakom"].includes(a.base_role)
+  );
+  const staffAssignmentsCount = activeCabinetAssignments.filter((a) => a.base_role === "staff").length;
 
   return (
     <div className="space-y-6 pb-14">
@@ -363,7 +433,7 @@ export default function AdminStructurePage({
         {[
           { id: "units" as const, label: `1. Bidang & Kompartemen (${fields.length}/${compartments.length})`, icon: Building },
           { id: "positions" as const, label: `2. Master Jabatan (${positions.length})`, icon: Briefcase },
-          { id: "placement" as const, label: `3. Penempatan Pengurus (${structuralUsers.length})`, icon: UserCheck },
+          { id: "placement" as const, label: `3. Penempatan Pimpinan & Unit (${leadershipAssignments.length})`, icon: UserCheck },
         ].map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
@@ -518,50 +588,64 @@ export default function AdminStructurePage({
         </div>
       )}
 
-      {/* TAB 3: PENEMPATAN PENGURUS */}
+      {/* TAB 3: PENEMPATAN PENGURUS PIMPINAN & KEPALA UNIT (cabinet_assignments) */}
       {activeTab === "placement" && (
-        <div className="space-y-3">
-          {structuralUsers.map((u) => {
-            const ledField = fields.find((f) => f.leader_user_id === u.id);
-            const ledComp = compartments.find((c) => c.leader_user_id === u.id);
-            return (
-              <div
-                key={u.id}
-                className="p-4 sm:p-5 rounded-3xl bg-white border border-[#E9E1DC] shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-              >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-brand-burgundy text-[#F5D6A8] font-bold flex items-center justify-center shrink-0">
-                    {u.name.charAt(0)}
-                  </div>
-                  <div className="min-w-0 space-y-0.5">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <strong className="font-serif text-sm text-wine-950">{u.name}</strong>
-                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy">
-                        {formatRoleLabel(u.base_role)}
+        <div className="space-y-4">
+          <div className="p-4 rounded-2xl bg-amber-50/85 border border-amber-200 text-xs text-amber-950 flex items-start gap-2.5">
+            <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+            <span>
+              <strong>Kewenangan Penunjukan Berjenjang:</strong> Admin Sistem menempatkan jabatan <strong>BPH (Ketum, Waketum, Sekjen, Sekum, Bendum), Kepala Bidang, dan Kepala Kompartemen</strong>. Penunjukan &amp; pencabutan <strong>Staff Kompartemen</strong> ({staffAssignmentsCount} staff aktif saat ini) dilakukan oleh masing-masing <strong>Kepala Kompartemen</strong> di Workspace Kompartemen.
+            </span>
+          </div>
+
+          <div className="space-y-3">
+            {leadershipAssignments.map((asg) => {
+              const u = store.users.find((usr) => usr.id === asg.user_id);
+              if (!u) return null;
+              const ledField = fields.find((f) => f.id === asg.field_id);
+              const ledComp = compartments.find((c) => c.id === asg.compartment_id);
+              return (
+                <div
+                  key={asg.id}
+                  className="p-4 sm:p-5 rounded-3xl bg-white border border-[#E9E1DC] shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-brand-burgundy text-[#F5D6A8] font-bold flex items-center justify-center shrink-0">
+                      {u.name.charAt(0)}
+                    </div>
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <strong className="font-serif text-sm text-wine-950">{u.name}</strong>
+                        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy">
+                          {asg.position_title || formatRoleLabel(asg.base_role)}
+                        </span>
+                      </div>
+                      <span className="text-[11px] font-mono text-neutral-dark block">
+                        NIM: {u.nim || "-"} • {ledComp ? ledComp.name : ledField ? ledField.name : "Tingkat Kabinet / BPH"}
+                        {asg.sk_number ? ` • ${asg.sk_number}` : ""}
                       </span>
                     </div>
-                    <span className="text-[11px] font-mono text-neutral-dark block">
-                      NIM: {u.nim || "-"} • {ledField ? ledField.name : ledComp ? ledComp.name : "Tingkat Kabinet / BPH"}
-                    </span>
                   </div>
-                </div>
 
-                {!isArchived && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedCandidate(u);
-                      setAssignRole(u.base_role);
-                      setPlacementModalOpen(true);
-                    }}
-                    className="px-4 py-1.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 font-semibold self-start sm:self-center shrink-0"
-                  >
-                    Ubah Jabatan
-                  </button>
-                )}
-              </div>
-            );
-          })}
+                  {!isArchived && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedCandidate(u);
+                        setAssignRole(asg.base_role);
+                        if (asg.field_id) setAssignFieldId(asg.field_id);
+                        if (asg.compartment_id) setAssignCompId(asg.compartment_id);
+                        setPlacementModalOpen(true);
+                      }}
+                      className="px-4 py-1.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 font-semibold self-start sm:self-center shrink-0"
+                    >
+                      Ubah / Lepas Jabatan
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
 
@@ -729,7 +813,7 @@ export default function AdminStructurePage({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[#E9E1DC]">
             <div className="space-y-1">
-              <label className="font-semibold text-wine-950">2. Jabatan Struktural</label>
+              <label className="font-semibold text-wine-950">2. Jabatan Pimpinan / Kepala Unit</label>
               <select
                 value={assignRole}
                 onChange={(e) => setAssignRole(e.target.value as BaseRole)}
@@ -742,9 +826,11 @@ export default function AdminStructurePage({
                 <option value="bendum">Bendahara Umum</option>
                 <option value="kabid">Kepala Bidang</option>
                 <option value="kakom">Kepala Kompartemen</option>
-                <option value="staff">Staff Organisasi</option>
                 <option value="kader">Kader Biasa (Lepas Jabatan)</option>
               </select>
+              <p className="text-[10px] text-neutral-light">
+                Penunjukan Staff Kompartemen dilakukan oleh Kakom unit terkait di Workspace Kompartemen.
+              </p>
             </div>
 
             {assignRole === "kabid" && (
@@ -758,7 +844,7 @@ export default function AdminStructurePage({
               </div>
             )}
 
-            {(assignRole === "kakom" || assignRole === "staff") && (
+            {assignRole === "kakom" && (
               <div className="space-y-1">
                 <label className="font-semibold text-wine-950">Pilih Kompartemen</label>
                 <select value={assignCompId} onChange={(e) => setAssignCompId(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs">

@@ -292,7 +292,7 @@ export default function TicketTypesManagementPage({
                       <td className="py-3.5 px-4">
                         <span
                           className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                            tier.status === "active"
+                            tier.status === "open"
                               ? "bg-emerald-100 text-emerald-800"
                               : tier.status === "sold_out"
                               ? "bg-rose-100 text-rose-800"

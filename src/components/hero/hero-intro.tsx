@@ -26,7 +26,7 @@ export const HeroIntro: React.FC<HeroIntroProps> = ({
   const editorialEase = [0.22, 0.8, 0.3, 1] as const;
 
   return (
-    <div className="relative z-30 flex flex-col items-center lg:items-start text-center lg:text-left max-w-sm sm:max-w-md lg:max-w-[320px]">
+    <div className="relative z-30 flex flex-col items-center lg:items-start text-center lg:text-left max-w-md lg:max-w-[320px] px-1 sm:px-0">
       {/* Intro Content */}
       <motion.div
         className="w-full flex flex-col items-center lg:items-start"
@@ -39,23 +39,23 @@ export const HeroIntro: React.FC<HeroIntroProps> = ({
         }}
       >
         {/* Badge */}
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-burgundy/10 border border-brand-burgundy/20 text-brand-burgundy text-[10px] sm:text-[11px] font-medium tracking-wider uppercase mb-2">
-          <Sparkles className="w-3.5 h-3.5 text-gold-500" />
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-burgundy/10 border border-brand-burgundy/20 text-brand-burgundy text-[10px] sm:text-[11px] font-semibold tracking-wider uppercase mb-2.5">
+          <Sparkles className="w-3.5 h-3.5 text-gold-600 shrink-0" aria-hidden="true" />
           <span>{badge}</span>
         </div>
 
-        {/* Title */}
-        <h2 className="font-display text-xl sm:text-2xl lg:text-2xl xl:text-[26px] font-extrabold text-neutral-black leading-[1.2] tracking-tight mb-2">
+        {/* Title (Main H1) */}
+        <h1 className="font-display text-2xl sm:text-3xl lg:text-2xl xl:text-[26px] font-extrabold text-neutral-black leading-[1.18] tracking-tight mb-2.5">
           {title}
-        </h2>
+        </h1>
 
         {/* Description */}
-        <p className="font-ui text-xs sm:text-xs lg:text-[13px] text-neutral-muted leading-relaxed mb-4 font-normal line-clamp-3 lg:line-clamp-none">
+        <p className="font-ui text-xs sm:text-sm lg:text-[13px] text-neutral-dark leading-relaxed mb-5 font-normal">
           {description}
         </p>
       </motion.div>
 
-      {/* Main CTA Button */}
+      {/* Main CTA Button (>= 44px mobile tap target) */}
       <motion.div
         initial={isReducedMotion ? undefined : { opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
@@ -67,10 +67,10 @@ export const HeroIntro: React.FC<HeroIntroProps> = ({
       >
         <Link
           href={ctaHref}
-          className="inline-flex items-center gap-2 px-5 py-2.5 sm:px-6 sm:py-2.5 rounded-full bg-brand-burgundy hover:bg-wine-950 text-white font-ui text-xs font-semibold shadow-sm hover:shadow-md transition-all duration-200 group focus-visible:ring-2 focus-visible:ring-gold-400 focus-visible:outline-none"
+          className="min-h-[44px] inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full bg-brand-burgundy hover:bg-wine-950 text-white font-ui text-xs sm:text-sm font-semibold shadow-sm hover:shadow-md transition-all duration-200 group focus-visible:ring-2 focus-visible:ring-gold-400 focus-visible:outline-none"
         >
           <span>{ctaText}</span>
-          <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" />
+          <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
         </Link>
       </motion.div>
     </div>

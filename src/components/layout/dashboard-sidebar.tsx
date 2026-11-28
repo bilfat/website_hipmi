@@ -546,7 +546,7 @@ export function DashboardSidebar({
             { label: "Pusat Kabinet", href: "/admin/cabinets", icon: Building },
             { label: "Dasbor Kabinet", href: `/admin/cabinets/${cabId}`, icon: LayoutDashboard },
             { label: "Struktur Organisasi", href: `/admin/cabinets/${cabId}/structure`, icon: FolderKanban },
-            { label: "Master Jabatan", href: `/admin/cabinets/${cabId}/positions`, icon: Briefcase },
+            { label: "Master Jabatan", href: `/admin/cabinets/${cabId}/structure?tab=positions`, icon: Briefcase },
           ],
         },
         {

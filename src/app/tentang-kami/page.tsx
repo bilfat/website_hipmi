@@ -103,26 +103,26 @@ export default function AboutPage() {
 
   return (
     <PublicShell>
-      <div className="space-y-16 sm:space-y-24 pb-24">
+      <div className="space-y-12 sm:space-y-20 pb-16 sm:pb-24">
         
         {/* ========================================================
             1. HERO EDITORIAL: "Pengusaha Pejuang, Pejuang Pengusaha"
            ======================================================== */}
-        <section className="relative overflow-hidden pt-6 pb-16 sm:py-20 border-b border-wine-950/10">
+        <section className="relative overflow-hidden pt-4 pb-12 sm:py-20 border-b border-wine-950/10">
           <DecorativeLines variant="contour" className="inset-0 w-full h-full opacity-35 pointer-events-none" />
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[650px] h-[350px] bg-gradient-to-r from-gold-300/15 via-rose-300/10 to-brand-burgundy/10 rounded-full blur-3xl pointer-events-none" />
 
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-            <div className="max-w-4xl mx-auto text-center space-y-6">
+            <div className="max-w-4xl mx-auto text-center space-y-5 sm:space-y-6">
               
               {/* Badge */}
               <motion.div
                 initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.5 }}
-                className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-gold-100/90 text-brand-burgundy border border-gold-300 text-xs font-semibold uppercase tracking-wider shadow-sm"
+                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-gold-100/90 text-brand-burgundy border border-gold-300 text-[11px] sm:text-xs font-semibold uppercase tracking-wider shadow-sm"
               >
-                <Sparkles className="w-3.5 h-3.5 text-gold-600" />
+                <Sparkles className="w-3.5 h-3.5 text-gold-600 shrink-0" />
                 <span>Mengenal HIPMI PT Universitas Telkom</span>
               </motion.div>
 
@@ -137,7 +137,7 @@ export default function AboutPage() {
                   Pengusaha Pejuang, <br />
                   <span className="text-brand-burgundy italic">Pejuang Pengusaha</span>
                 </h1>
-                <p className="font-ui text-sm sm:text-base text-neutral-dark max-w-2xl mx-auto leading-relaxed font-normal">
+                <p className="font-ui text-xs sm:text-base text-neutral-dark max-w-2xl mx-auto leading-relaxed font-normal">
                   Wadah resmi berhimpun dan bertumbuhnya mahasiswa wirausaha di lingkungan Universitas Telkom, bernaung di bawah Himpunan Pengusaha Muda Indonesia (HIPMI).
                 </p>
               </motion.div>
@@ -149,10 +149,10 @@ export default function AboutPage() {
                 transition={{ duration: 0.6, delay: 0.2 }}
                 className="pt-2 flex justify-center"
               >
-                <div className="inline-flex items-center gap-6 sm:gap-10 p-4 sm:p-6 rounded-3xl bg-white/90 backdrop-blur-md border-2 border-gold-400/50 shadow-xl">
+                <div className="w-full max-w-md sm:w-auto inline-flex items-center justify-center gap-4 sm:gap-10 p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-white/90 backdrop-blur-md border-2 border-gold-400/50 shadow-xl">
                   {/* Logo HIPMI */}
-                  <div className="flex flex-col items-center gap-2">
-                    <div className="w-16 h-16 sm:w-20 sm:h-20 relative rounded-2xl bg-surface-ivory p-2.5 border border-gold-400/40 flex items-center justify-center shadow-inner hover:scale-105 transition-transform">
+                  <div className="flex flex-col items-center gap-2 flex-1 sm:flex-none">
+                    <div className="w-14 h-14 sm:w-20 sm:h-20 relative rounded-2xl bg-surface-ivory p-2.5 border border-gold-400/40 flex items-center justify-center shadow-inner hover:scale-105 transition-transform">
                       <Image
                         src="/assets/assets_logo/logo_hipmi.png"
                         alt="Logo Resmi HIPMI"
@@ -161,21 +161,21 @@ export default function AboutPage() {
                         priority
                       />
                     </div>
-                    <span className="font-serif font-bold text-[11px] sm:text-xs text-wine-950 tracking-wider">
-                      HIPMI PT UNVERSITAS TELKOM
+                    <span className="font-serif font-bold text-[10px] sm:text-xs text-wine-950 tracking-wider leading-tight">
+                      HIPMI PT TELKOM
                     </span>
                   </div>
 
                   {/* Divider Symbol */}
-                  <div className="flex flex-col items-center gap-1 text-gold-600">
-                    <div className="w-0.5 h-8 bg-gradient-to-b from-transparent via-gold-400 to-transparent" />
+                  <div className="flex flex-col items-center gap-1 text-gold-600 shrink-0">
+                    <div className="w-0.5 h-6 sm:h-8 bg-gradient-to-b from-transparent via-gold-400 to-transparent" />
                     <span className="text-xs font-mono font-bold">✕</span>
-                    <div className="w-0.5 h-8 bg-gradient-to-b from-transparent via-gold-400 to-transparent" />
+                    <div className="w-0.5 h-6 sm:h-8 bg-gradient-to-b from-transparent via-gold-400 to-transparent" />
                   </div>
 
                   {/* Logo ARTHAKARSA */}
-                  <div className="flex flex-col items-center gap-2">
-                    <div className="w-16 h-16 sm:w-20 sm:h-20 relative rounded-2xl bg-gradient-to-b from-brand-darkWine to-brand-burgundy p-2.5 border border-gold-400/40 flex items-center justify-center shadow-inner hover:scale-105 transition-transform">
+                  <div className="flex flex-col items-center gap-2 flex-1 sm:flex-none">
+                    <div className="w-14 h-14 sm:w-20 sm:h-20 relative rounded-2xl bg-gradient-to-b from-brand-darkWine to-brand-burgundy p-2.5 border border-gold-400/40 flex items-center justify-center shadow-inner hover:scale-105 transition-transform">
                       <Image
                         src="/assets/assets_logo/logo_ARTHAKARSA.PNG"
                         alt="Logo Kabinet ARTHAKARSA"
@@ -184,8 +184,8 @@ export default function AboutPage() {
                         priority
                       />
                     </div>
-                    <span className="font-serif font-bold text-[11px] sm:text-xs text-brand-burgundy tracking-wider">
-                      KABINET ARTHAKARSA
+                    <span className="font-serif font-bold text-[10px] sm:text-xs text-brand-burgundy tracking-wider leading-tight">
+                      ARTHAKARSA
                     </span>
                   </div>
                 </div>
@@ -243,16 +243,16 @@ export default function AboutPage() {
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 gap-4 pt-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4 pt-2">
                 <div className="p-4 rounded-2xl bg-surface-ivory border border-gold-300/60 space-y-1">
                   <p className="font-mono text-xs font-bold text-gold-700">10 JUNI 1972</p>
                   <p className="font-serif text-base font-bold text-wine-950">Kelahiran HIPMI</p>
-                  <p className="text-[11px] text-neutral-dark">Diresmikan di Jakarta oleh para tokoh pelopor wirausaha muda nasional.</p>
+                  <p className="text-xs text-neutral-dark leading-relaxed">Diresmikan di Jakarta oleh para tokoh pelopor wirausaha muda nasional.</p>
                 </div>
                 <div className="p-4 rounded-2xl bg-surface-ivory border border-gold-300/60 space-y-1">
-                  <p className="font-mono text-xs font-bold text-gold-700">BADAN OTONOM</p>
+                  <p className="font-mono text-xs font-bold text-gold-700">SEJAK 2006</p>
                   <p className="font-serif text-base font-bold text-wine-950">HIPMI PT Tel-U</p>
-                  <p className="text-[11px] text-neutral-dark">Afiliasi resmi BPC Kabupaten Bandung &amp; mitra Rektorat Telkom University.</p>
+                  <p className="text-xs text-neutral-dark leading-relaxed">Afiliasi resmi BPC Kabupaten Bandung &amp; mitra Rektorat Telkom University.</p>
                 </div>
               </div>
             </div>

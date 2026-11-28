@@ -68,6 +68,12 @@ export default function RegisterPage() {
       return;
     }
 
+    // Decision #7: Auto-check official cadre_registry by NIM (no student self-upload DPO form)
+    const normalizedNim = nim.trim().toLowerCase();
+    const matchedCadreEntry = (store.cadre_registry || []).find(
+      (entry) => entry.nim.trim().toLowerCase() === normalizedNim
+    );
+
     // Create new registered user
     const newUserId = `usr-reg-${Date.now()}`;
     const newDemoId = `REG-${Math.floor(1000 + Math.random() * 9000)}`;
@@ -82,7 +88,7 @@ export default function RegisterPage() {
       faculty_id: facultyId,
       study_program_id: studyProgramId,
       account_status: "verification_pending",
-      cadre_status: "not_verified",
+      cadre_status: matchedCadreEntry ? "pending_verification" : "not_verified",
       base_role: "mahasiswa",
       additional_permissions: [],
       created_at: new Date().toISOString()
@@ -91,7 +97,9 @@ export default function RegisterPage() {
     store.users.push(newUser);
     addActivityHistory(
       newUser.name,
-      "mendaftarkan akun mahasiswa baru",
+      matchedCadreEntry
+        ? "mendaftar akun (NIM cocok Database Kader — menunggu konfirmasi PSDM)"
+        : "mendaftarkan akun mahasiswa baru",
       newUser.email,
       "Autentikasi"
     );

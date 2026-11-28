@@ -29,6 +29,8 @@ interface CabinetRosterItem {
   nim: string;
   email: string;
   avatarUrl?: string;
+  realPhoto?: string;
+  isFullBodyPhoto?: boolean;
   isVerified: boolean;
   tier: "Presidium" | "BPH" | "Kabid" | "Kakom" | "Staff";
   bio: string;
@@ -38,30 +40,32 @@ const ROSTER_MEMBERS: CabinetRosterItem[] = [
   // Presidium
   {
     id: "m-01",
-    name: "Muhammad Fathur",
+    name: "Reysa Tridesta Caesyar",
     role: "Ketua Umum",
     department: "Presidium Utama",
     departmentKey: "presidium",
-    faculty: "Fakultas Ekonomi dan Bisnis",
-    program: "S1 Manajemen Bisnis",
+    faculty: "Fakultas Ilmu Terapan",
+    program: "D4 SIKC",
     nim: "DEMO-2026-010",
-    email: "demo.ketum@example.test",
-    avatarUrl: "/assets/demo/avatars/usr-10.jpg",
+    email: "ketum.arthakarsa@hipmitelkom.org",
+    realPhoto: "/assets/eca.png",
+    isFullBodyPhoto: true,
     isVerified: true,
     tier: "Presidium",
     bio: "Pimpinan mandataris tertinggi organisasi dan penanggung jawab visi ARTHAKARSA.",
   },
   {
     id: "m-02",
-    name: "Sarah Andini",
+    name: "Muhammad Riksa Biantara",
     role: "Wakil Ketua Umum",
     department: "Presidium Operasional",
     departmentKey: "presidium",
-    faculty: "Fakultas Rekayasa Industri",
-    program: "S1 Teknik Industri",
+    faculty: "Fakultas Komunikasi dan Bisnis",
+    program: "S1 Adbis",
     nim: "DEMO-2026-011",
-    email: "demo.waketum@example.test",
-    avatarUrl: "/assets/demo/avatars/usr-11.jpg",
+    email: "waketum.arthakarsa@hipmitelkom.org",
+    realPhoto: "/assets/riksa.png",
+    isFullBodyPhoto: false,
     isVerified: true,
     tier: "Presidium",
     bio: "Pengarah operasional 4 pilar bidang dan pembina 8 kompartemen kerja.",
@@ -410,9 +414,9 @@ export const CabinetMembersDirectory: React.FC = () => {
       </div>
 
       {/* Control Bar: Tabs & Search */}
-      <div className="space-y-4 max-w-6xl mx-auto mb-8">
+      <div className="space-y-4 max-w-6xl mx-auto mb-6 sm:mb-8">
         {/* Search Input & Counter */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white p-4 rounded-3xl border border-gold-400/40 shadow-sm">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-3.5 sm:p-4 rounded-2xl border border-gold-400/40 shadow-sm">
           <div className="relative w-full sm:w-80">
             <Search className="w-4 h-4 text-neutral-light absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
@@ -420,12 +424,13 @@ export const CabinetMembersDirectory: React.FC = () => {
               placeholder="Cari nama, jabatan, atau fakultas..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 text-xs rounded-full bg-surface-ivory border border-gold-300/60 focus:outline-none focus:border-brand-burgundy text-wine-950 placeholder:text-neutral-light"
+              className="w-full pl-10 pr-9 py-2.5 text-xs rounded-xl sm:rounded-full bg-surface-ivory border border-gold-300/60 focus:outline-none focus:border-brand-burgundy text-wine-950 placeholder:text-neutral-light"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
+                aria-label="Hapus pencarian"
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-dark hover:text-brand-burgundy"
               >
                 <X className="w-3.5 h-3.5" />
@@ -433,13 +438,13 @@ export const CabinetMembersDirectory: React.FC = () => {
             )}
           </div>
 
-          <div className="text-xs font-mono text-neutral-dark font-medium self-end sm:self-center">
+          <div className="text-[11px] sm:text-xs font-mono text-neutral-dark font-medium self-end sm:self-center">
             Menampilkan <span className="font-bold text-brand-burgundy">{filteredMembers.length}</span> dari {ROSTER_MEMBERS.length} Fungsionaris
           </div>
         </div>
 
         {/* Department Filter Tabs */}
-        <div className="flex flex-wrap items-center justify-center gap-2">
+        <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
           {DEPARTMENT_TABS.map((tab) => {
             const isActive = selectedDept === tab.key;
             return (
@@ -447,7 +452,7 @@ export const CabinetMembersDirectory: React.FC = () => {
                 key={tab.key}
                 type="button"
                 onClick={() => setSelectedDept(tab.key)}
-                className={`px-4 py-2 rounded-full text-xs font-semibold transition-all ${
+                className={`px-3.5 sm:px-4 py-2 rounded-full text-[11px] sm:text-xs font-semibold transition-all ${
                   isActive
                     ? "bg-brand-burgundy text-white shadow-md"
                     : "bg-white text-wine-950 hover:bg-gold-50 border border-gold-300/70"
@@ -460,75 +465,93 @@ export const CabinetMembersDirectory: React.FC = () => {
         </div>
       </div>
 
-      {/* Roster Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 max-w-6xl mx-auto">
+      {/* Roster Portrait Cards Grid: 2 Columns on Mobile -> 3 Tablet -> 4 Desktop */}
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5 max-w-6xl mx-auto">
         {filteredMembers.map((member) => (
-          <motion.div
+          <motion.button
             key={member.id}
+            type="button"
             layout
             initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.96 }}
             transition={{ duration: 0.25 }}
-            className="p-5 rounded-3xl bg-white border border-gold-400/40 hover:border-gold-400 shadow-sm hover:shadow-lg transition-all duration-300 flex flex-col justify-between group cursor-pointer"
+            className="p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl bg-white border border-gold-400/40 hover:border-gold-400 shadow-sm hover:shadow-lg transition-all duration-300 flex flex-col justify-between text-center group cursor-pointer w-full"
             onClick={() => setSelectedMember(member)}
           >
-            <div className="space-y-4">
-              {/* Header: Department Tag & Tier */}
+            <div className="space-y-3 w-full">
+              {/* Top Row: Tier Badge + Verified Mark */}
               <div className="flex items-center justify-between gap-1">
-                <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-gold-100 text-brand-burgundy border border-gold-300">
+                <span className="text-[9px] sm:text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-md bg-gold-100 text-brand-burgundy border border-gold-300 truncate">
                   {member.tier}
                 </span>
                 {member.isVerified && (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-mono text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                  <span
+                    className="inline-flex items-center gap-1 text-[10px] font-mono text-emerald-700 bg-emerald-50 p-1 sm:px-2 sm:py-0.5 rounded-full border border-emerald-200 shrink-0"
+                    title="Kader Terverifikasi"
+                  >
                     <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                    <span>Terverifikasi</span>
+                    <span className="hidden sm:inline">Terverifikasi</span>
                   </span>
                 )}
               </div>
 
-              {/* Avatar & Name */}
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-surface-warm-white via-surface-ivory to-surface-blush border border-gold-400/50 flex items-center justify-center shrink-0 shadow-sm overflow-hidden text-brand-burgundy font-serif font-bold text-base">
-                  {member.name
-                    .split(" ")
-                    .map((n) => n[0])
-                    .slice(0, 2)
-                    .join("")}
+              {/* Vertical Portrait Avatar / Real Photo */}
+              <div className="flex flex-col items-center space-y-2.5 pt-1">
+                <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-surface-warm-white via-surface-ivory to-surface-blush border-2 border-gold-400/50 flex items-center justify-center shrink-0 shadow-sm overflow-hidden text-brand-burgundy font-serif font-bold text-lg sm:text-xl group-hover:scale-105 transition-transform">
+                  {member.realPhoto ? (
+                    <Image
+                      src={member.realPhoto}
+                      alt={member.name}
+                      fill
+                      sizes="80px"
+                      className={
+                        member.isFullBodyPhoto
+                          ? "object-cover object-top scale-[1.15] origin-top"
+                          : "object-cover object-top"
+                      }
+                    />
+                  ) : (
+                    <span>
+                      {member.name
+                        .split(" ")
+                        .map((n) => n[0])
+                        .slice(0, 2)
+                        .join("")}
+                    </span>
+                  )}
                 </div>
-                <div className="min-w-0">
-                  <h4 className="font-serif font-bold text-sm text-wine-950 group-hover:text-brand-burgundy transition-colors truncate">
+
+                <div className="w-full min-w-0 space-y-0.5">
+                  <h4 className="font-serif font-bold text-xs sm:text-sm text-wine-950 group-hover:text-brand-burgundy transition-colors line-clamp-2 leading-snug">
                     {member.name}
                   </h4>
-                  <p className="text-xs font-semibold text-brand-burgundy truncate">
+                  <p className="text-[11px] sm:text-xs font-semibold text-brand-burgundy line-clamp-1">
                     {member.role}
                   </p>
                 </div>
               </div>
 
-              {/* Details: Faculty & Unit */}
-              <div className="space-y-1.5 pt-2 border-t border-wine-950/10 text-[11px] font-ui text-neutral-dark">
+              {/* Vertical Details: Unit & Study Program */}
+              <div className="space-y-1 pt-2.5 border-t border-wine-950/10 text-[10px] sm:text-[11px] font-ui text-neutral-dark">
                 <p className="truncate font-medium text-wine-950">
                   {member.department}
                 </p>
-                <div className="flex items-center gap-1.5 text-neutral-muted truncate">
-                  <GraduationCap className="w-3.5 h-3.5 text-gold-600 shrink-0" />
+                <div className="flex items-center justify-center gap-1 text-neutral-muted">
+                  <GraduationCap className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-gold-600 shrink-0" />
                   <span className="truncate">{member.program}</span>
                 </div>
               </div>
             </div>
 
-            {/* Bottom: Contact Pill */}
-            <div className="pt-3 mt-3 border-t border-wine-950/10 flex items-center justify-between text-[11px]">
-              <span className="font-mono text-neutral-light truncate text-[10px]">
-                {member.nim}
-              </span>
-              <span className="text-brand-burgundy font-semibold group-hover:underline inline-flex items-center gap-1">
-                <span>Rincian</span>
-                <span className="text-xs">→</span>
+            {/* Bottom Action Bar */}
+            <div className="pt-3 mt-3 border-t border-wine-950/10 w-full">
+              <span className="w-full py-1.5 px-2 rounded-xl bg-surface-ivory group-hover:bg-gold-100/80 text-brand-burgundy text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors">
+                <span>Lihat Rincian</span>
+                <span aria-hidden="true">→</span>
               </span>
             </div>
-          </motion.div>
+          </motion.button>
         ))}
       </div>
 

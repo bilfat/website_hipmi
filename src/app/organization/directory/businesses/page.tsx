@@ -174,7 +174,7 @@ export default function CadreBusinessesManagementPage() {
           className="px-3.5 py-2 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] text-xs text-wine-950"
         >
           <option value="all">Semua Status Kurasi</option>
-          <option value="review">Menunggu Kurasi</option>
+          <option value="in_review">Sedang Dikurasi</option>
           <option value="approved">Lolos Kurasi</option>
           <option value="revision_needed">Perlu Revisi</option>
           <option value="draft">Draf</option>

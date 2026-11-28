@@ -256,17 +256,41 @@ export default function AdminUserTrackRecordPage({
           </div>
         )}
 
-        {activeTab === "jabatan" && (
-          <div className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] flex items-center justify-between">
-            <div>
-              <strong className="font-serif text-sm text-wine-950 block">{formatRoleLabel(user.base_role)}</strong>
-              <span className="text-[11px] text-neutral-dark">Kabinet Arthakarsa (2026/2027)</span>
+        {activeTab === "jabatan" && (() => {
+          const userAssignments = (store.cabinet_assignments || []).filter((a) => a.user_id === user.id);
+          return userAssignments.length > 0 ? (
+            <div className="space-y-2.5">
+              {userAssignments.map((asg) => {
+                const cab = store.cabinets.find((c) => c.id === asg.cabinet_id);
+                const comp = asg.compartment_id ? store.compartments.find((c) => c.id === asg.compartment_id) : null;
+                const fld = asg.field_id ? store.fields.find((f) => f.id === asg.field_id) : null;
+                return (
+                  <div key={asg.id} className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] flex items-center justify-between gap-3">
+                    <div>
+                      <strong className="font-serif text-sm text-wine-950 block">{asg.position_title || formatRoleLabel(asg.base_role)}</strong>
+                      <span className="text-[11px] text-neutral-dark">
+                        {cab?.name || asg.cabinet_id}
+                        {comp ? ` • ${comp.name}` : fld ? ` • ${fld.name}` : ""}
+                        {asg.sk_number ? ` • ${asg.sk_number}` : ""}
+                      </span>
+                    </div>
+                    <span className={`px-2.5 py-1 rounded-full border text-[10px] font-bold uppercase ${
+                      asg.status === "active"
+                        ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                        : "bg-neutral-100 border-neutral-200 text-neutral-600"
+                    }`}>
+                      {asg.status === "active" ? "Aktif" : "Demisioner / Berakhir"}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
-            <span className="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-bold uppercase">
-              Aktif
-            </span>
-          </div>
-        )}
+          ) : (
+            <div className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] text-neutral-dark">
+              Belum ada riwayat penugasan struktural pada tabel cabinet_assignments.
+            </div>
+          );
+        })()}
 
         {activeTab === "proker" && (
           <div className="space-y-2.5">

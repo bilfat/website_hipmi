@@ -133,20 +133,28 @@ export function getCabinetServiceAssignment(
     (a) => a.cabinet_id === resolvedCabId
   );
 
-  // Resolve safe fallback compartment IDs from store.compartments
+  // Resolve safe fallback compartment IDs from store.compartments matching realistic unit names
   const comps = store.compartments.filter((c) => c.cabinet_id === resolvedCabId);
-  const comp0 = comps[0]?.id || store.compartments[0]?.id || "comp-demo-01";
-  const comp1 = comps[1]?.id || store.compartments[1]?.id || comp0;
-  const comp2 = comps[2]?.id || store.compartments[2]?.id || comp0;
+  const findComp = (keyword: string, fallbackIdx: number) =>
+    comps.find((c) => c.name.toLowerCase().includes(keyword))?.id ||
+    comps[fallbackIdx]?.id ||
+    comps[0]?.id ||
+    store.compartments[0]?.id ||
+    "comp-demo-01";
+
+  const compKaderisasi = findComp("kaderisasi", 0);
+  const compMedia = findComp("media", 6);
+  const compBisnis = findComp("bisnis", 2);
+  const compKemitraan = findComp("kemitraan", 5);
 
   const defaultOwners: Record<SpecialServiceKey, string> = {
-    cadres: comp0,
-    feedback: comp0,
-    achievements: comp1,
-    medpart: comp1,
-    articles: comp1,
-    businesses: comp2,
-    companies: comp2,
+    cadres: compKaderisasi,
+    feedback: compKaderisasi,
+    achievements: compMedia,
+    medpart: compMedia,
+    articles: compMedia,
+    businesses: compBisnis,
+    companies: compKemitraan,
   };
 
   if (existing) {

@@ -26,7 +26,10 @@ import {
   FeedbackItem,
   AppNotification,
   ActivityHistory,
-  AuditEvent
+  AuditEvent,
+  MasterPositionItem,
+  CabinetAssignment,
+  CadreRegistryEntry
 } from "@/types/domain";
 
 export const DEMO_PASSWORD = "HIPMI-Demo-2026!";
@@ -514,6 +517,7 @@ export const seedUsers: User[] = [
     account_status: "active",
     cadre_status: "verified",
     base_role: "system_admin",
+    is_system_admin: true,
     additional_permissions: ["system:superadmin"],
     created_at: "2026-06-01T00:00:00Z"
   },
@@ -903,7 +907,7 @@ export const seedProjects: Project[] = [
     target_date: "2026-11-05",
     hide_main_event_date_public: false,
     location: "Amphitheater Telkom University",
-    operational_status: "completed",
+    operational_status: "post_event",
     publication_status: "published",
     managers: [
       {
@@ -1723,7 +1727,7 @@ export const seedTicketTypes: EventTicketType[] = [
     quota_sold: 10,
     sales_start: "2026-11-01T00:00:00Z",
     sales_end: "2026-11-10T23:59:59Z",
-    status: "soldout"
+    status: "sold_out"
   }
 ];
 
@@ -1745,7 +1749,7 @@ export const seedReservations: TicketReservation[] = [
     reservation_expires_at: "2026-11-10T10:03:00Z",
     proof_file_name: "bukti_tf_raka.jpg",
     proof_submitted_at: "2026-11-10T10:02:15Z",
-    payment_status: "approved",
+    payment_status: "paid",
     registration_status: "issued",
     created_at: "2026-11-10T10:00:00Z"
   },
@@ -1797,7 +1801,7 @@ export const seedReservations: TicketReservation[] = [
     reservation_expires_at: "2026-11-08T11:03:00Z",
     proof_file_name: "bukti_tf_andi.jpg",
     proof_submitted_at: "2026-11-08T11:02:00Z",
-    payment_status: "approved",
+    payment_status: "paid",
     registration_status: "checked_in",
     created_at: "2026-11-08T11:00:00Z"
   },
@@ -1849,7 +1853,7 @@ export const seedReservations: TicketReservation[] = [
     reservation_expires_at: "2026-11-15T09:03:00Z",
     proof_file_name: "tf_hani.png",
     proof_submitted_at: "2026-11-15T09:02:20Z",
-    payment_status: "approved",
+    payment_status: "paid",
     registration_status: "issued",
     created_at: "2026-11-15T09:00:00Z"
   },
@@ -1901,7 +1905,7 @@ export const seedReservations: TicketReservation[] = [
     reservation_expires_at: "2026-11-11T13:03:00Z",
     proof_file_name: "guntur_tf.jpg",
     proof_submitted_at: "2026-11-11T13:02:12Z",
-    payment_status: "approved",
+    payment_status: "paid",
     registration_status: "checked_in",
     created_at: "2026-11-11T13:00:00Z"
   },
@@ -1919,7 +1923,7 @@ export const seedReservations: TicketReservation[] = [
     reservation_expires_at: "2026-11-13T15:03:00Z",
     proof_file_name: "mega_bukti.jpg",
     proof_submitted_at: "2026-11-13T15:02:00Z",
-    payment_status: "approved",
+    payment_status: "paid",
     registration_status: "issued",
     created_at: "2026-11-13T15:00:00Z"
   },
@@ -1969,7 +1973,7 @@ export const seedReservations: TicketReservation[] = [
     reservation_expires_at: "2026-11-14T11:03:00Z",
     proof_file_name: "vino_tf.jpg",
     proof_submitted_at: "2026-11-14T11:02:40Z",
-    payment_status: "approved",
+    payment_status: "paid",
     registration_status: "issued",
     created_at: "2026-11-14T11:00:00Z"
   },
@@ -1987,7 +1991,7 @@ export const seedReservations: TicketReservation[] = [
     reservation_expires_at: "2026-11-16T14:03:00Z",
     proof_file_name: "zahra_tf.jpg",
     proof_submitted_at: "2026-11-16T14:02:00Z",
-    payment_status: "approved",
+    payment_status: "paid",
     registration_status: "issued",
     created_at: "2026-11-16T14:00:00Z"
   },
@@ -2039,7 +2043,7 @@ export const seedReservations: TicketReservation[] = [
     reservation_expires_at: "2026-11-16T17:03:00Z",
     proof_file_name: "vip_darmawan.jpg",
     proof_submitted_at: "2026-11-16T17:01:50Z",
-    payment_status: "approved",
+    payment_status: "paid",
     registration_status: "issued",
     created_at: "2026-11-16T17:00:00Z"
   }
@@ -2222,7 +2226,7 @@ export const seedCorrespondence: CorrespondenceRequest[] = [
     routing: "Untuk Ditmawa",
     description: "Memerlukan penyesuaian format lampiran tabel nama panitia sesuai template terbaru Ditmawa.",
     document_url: "/assets/demo/docs/pengantar-ditmawa.pdf",
-    status: "revision",
+    status: "revision_needed",
     checklist: [
       { item: "Format formulir Ditmawa v3", checked: true },
       { item: "NIM dan program studi tervalidasi", checked: true },
@@ -2389,7 +2393,7 @@ export const seedFundRequests: FundRequest[] = [
       { description: "Upgrade Add-on Zoom 500 Peserta", amount: 250000 }
     ],
     proposal_url: "/assets/demo/docs/rab-workshop.pdf",
-    status: "revision",
+    status: "revision_needed",
     reviewer_notes: "Mohon lampirkan CV pemateri dan nomor rekening bank atas nama bersangkutan secara lengkap.",
     tranches: [
       {
@@ -2434,7 +2438,7 @@ export const seedFundRequests: FundRequest[] = [
       { description: "Termin 2: Pelunasan Pasca Gladi Bersih", amount: 1500000 }
     ],
     proposal_url: "/assets/demo/docs/rab-stage-lighting.pdf",
-    status: "disbursed_partial",
+    status: "partially_disbursed",
     tranches: [
       {
         tranche_number: 1,
@@ -2722,7 +2726,7 @@ export const seedLPJs: LPJItem[] = [
     section_5_finance: "Penerimaan sponsorship Rp10.000.000, pengeluaran termin 1 panggung Rp1.500.000.",
     section_6_documentation: "Lampiran foto rapat koordinasi dan bukti transfer termin 1 terlampir.",
     section_7_evaluation: "Perlu perbaikan format laporan bukti nota konsumsi yang belum bernomor urut.",
-    status: "revision",
+    status: "revision_needed",
     reviewer_user_id: "usr-demo-24",
     reviewer_notes: "Kuitansi nota konsumsi rapat pada lampiran 5.2 buram dan belum ada tanda tangan penerima dana. Mohon direvisi.",
     created_at: "2026-11-10T14:00:00Z",
@@ -2799,7 +2803,7 @@ export const seedBusinesses: CadreBusiness[] = [
       { platform: "Instagram", url: "https://instagram.com/karyadigital.demo" },
       { platform: "Website", url: "https://karyadigital.demo" }
     ],
-    review_status: "review",
+    review_status: "in_review",
     publication_status: "unpublished",
     created_at: "2026-11-08T11:00:00Z"
   },
@@ -2814,7 +2818,7 @@ export const seedBusinesses: CadreBusiness[] = [
     products_services: ["Keripik Pisang Cokelat Lumer", "Keripik Singkong Pedas Daun Jeruk"],
     contact_public: "081299990003",
     social_links: [{ platform: "Instagram", url: "https://instagram.com/snackcorner.demo" }],
-    review_status: "revision",
+    review_status: "revision_needed",
     publication_status: "unpublished",
     reviewer_notes: "Foto logo brand resolusi rendah. Mohon sertakan nomor legalitas P-IRT atau sertifikat halal bila ada.",
     created_at: "2026-11-05T09:00:00Z"
@@ -3171,7 +3175,7 @@ export const seedMedpartSubmissions: MedpartSubmission[] = [
     amount: 0,
     requested_publish_date: "2026-11-20",
     poster_url: "/assets/demo/medpart/music-night.jpg",
-    status: "revision",
+    status: "revision_needed",
     reviewer_notes: "Logo HIPMI pada poster promosi terbalik dan menggunakan logo kabinet lama. Harap perbaiki.",
     created_at: "2026-11-13T16:00:00Z"
   },
@@ -3515,11 +3519,62 @@ export const seedAuditEvents: AuditEvent[] = [
 ];
 
 // ----------------------------------------------------------------------------
+// 22. Master Positions, Cabinet Assignments & Official Cadre Registry (v1.2)
+// ----------------------------------------------------------------------------
+export const seedMasterPositions: MasterPositionItem[] = [
+  { id: "pos-ketum", cabinet_id: "cab-arthakarsa-2627", title: "Ketua Umum", base_role: "ketum", level: "BPH", description: "Pimpinan tertinggi kabinet (monitoring penuh seluruh organisasi)." },
+  { id: "pos-waketum", cabinet_id: "cab-arthakarsa-2627", title: "Wakil Ketua Umum", base_role: "waketum", level: "BPH", description: "Pendamping Ketua Umum dengan cakupan monitoring eksekutif setara." },
+  { id: "pos-sekjen", cabinet_id: "cab-arthakarsa-2627", title: "Sekretaris Jenderal", base_role: "sekjen", level: "BPH", description: "Koordinator lintas bidang dengan cakupan monitoring penuh." },
+  { id: "pos-sekum", cabinet_id: "cab-arthakarsa-2627", title: "Sekretaris Umum", base_role: "sekum", level: "BPH", description: "Pengelola pusat persuratan, ceklis kelengkapan surat, penomoran otomatis & Ditmawa." },
+  { id: "pos-bendum", cabinet_id: "cab-arthakarsa-2627", title: "Bendahara Umum", base_role: "bendum", level: "BPH", description: "Pengelola buku kas, review RAB, pencairan termin wajib bukti, settlement & laporan fiskal." },
+  { id: "pos-kabid", cabinet_id: "cab-arthakarsa-2627", title: "Kepala Bidang", base_role: "kabid", level: "Bidang", description: "Pemantau seluruh kompartemen & program kerja di bawah 1 Bidang." },
+  { id: "pos-kakom", cabinet_id: "cab-arthakarsa-2627", title: "Kepala Kompartemen", base_role: "kakom", level: "Kompartemen", description: "Pemilik unit: menunjuk Staff Kompartemen, membuat Proker, menunjuk Manager Proker & menutup Proker." },
+  { id: "pos-staff", cabinet_id: "cab-arthakarsa-2627", title: "Staff Kompartemen", base_role: "staff", level: "Staff", description: "Pelaksana operasional kompartemen yang ditunjuk Kakom; otomatis mewarisi hak penuh Paket Layanan Khusus unitnya." }
+];
+
+export const seedCabinetAssignments: CabinetAssignment[] = [
+  // Historical (Ended) Cabinet Assignments — Kabinet 2025/2026
+  { id: "asg-hist-01", user_id: "usr-demo-02", cabinet_id: "cab-demo-2526", master_position_id: "pos-staff", base_role: "staff", position_title: "Staff Kompartemen Kaderisasi", compartment_id: "comp-demo-01", assigned_by: "usr-demo-25", sk_number: "SK-BPC/012/PERINTIS/2025", status: "ended", started_at: "2025-07-01T08:00:00Z", ended_at: "2026-06-30T23:59:59Z" },
+  { id: "asg-hist-02", user_id: "usr-demo-08", cabinet_id: "cab-demo-2526", master_position_id: "pos-staff", base_role: "staff", position_title: "Staff Kompartemen Kaderisasi", compartment_id: "comp-demo-01", assigned_by: "usr-demo-25", sk_number: "SK-BPC/014/PERINTIS/2025", status: "ended", started_at: "2025-07-01T08:00:00Z", ended_at: "2026-06-30T23:59:59Z" },
+
+  // Active BPH, Kabid & Kakom Assignments (Assigned by Admin Sistem)
+  { id: "asg-act-ketum", user_id: "usr-demo-10", cabinet_id: "cab-arthakarsa-2627", master_position_id: "pos-ketum", base_role: "ketum", position_title: "Ketua Umum", assigned_by: "usr-demo-25", sk_number: "SK-BPC/001/ARTHA/2026", status: "active", started_at: "2026-07-01T08:00:00Z" },
+  { id: "asg-act-waketum", user_id: "usr-demo-11", cabinet_id: "cab-arthakarsa-2627", master_position_id: "pos-waketum", base_role: "waketum", position_title: "Wakil Ketua Umum", assigned_by: "usr-demo-25", sk_number: "SK-BPC/002/ARTHA/2026", status: "active", started_at: "2026-07-01T08:00:00Z" },
+  { id: "asg-act-sekjen", user_id: "usr-demo-12", cabinet_id: "cab-arthakarsa-2627", master_position_id: "pos-sekjen", base_role: "sekjen", position_title: "Sekretaris Jenderal", assigned_by: "usr-demo-25", sk_number: "SK-BPC/003/ARTHA/2026", status: "active", started_at: "2026-07-01T08:00:00Z" },
+  { id: "asg-act-sekum", user_id: "usr-demo-13", cabinet_id: "cab-arthakarsa-2627", master_position_id: "pos-sekum", base_role: "sekum", position_title: "Sekretaris Umum", assigned_by: "usr-demo-25", sk_number: "SK-BPC/004/ARTHA/2026", status: "active", started_at: "2026-07-01T08:00:00Z" },
+  { id: "asg-act-bendum", user_id: "usr-demo-14", cabinet_id: "cab-arthakarsa-2627", master_position_id: "pos-bendum", base_role: "bendum", position_title: "Bendahara Umum", assigned_by: "usr-demo-25", sk_number: "SK-BPC/005/ARTHA/2026", status: "active", started_at: "2026-07-01T08:00:00Z" },
+  { id: "asg-act-kabid-01", user_id: "usr-demo-09", cabinet_id: "cab-arthakarsa-2627", master_position_id: "pos-kabid", base_role: "kabid", position_title: "Kepala Bidang 1", field_id: "field-demo-01", assigned_by: "usr-demo-25", sk_number: "SK-BPC/006/ARTHA/2026", status: "active", started_at: "2026-07-10T10:00:00Z" },
+  { id: "asg-act-kakom-01", user_id: "usr-demo-08", cabinet_id: "cab-arthakarsa-2627", master_position_id: "pos-kakom", base_role: "kakom", position_title: "Kepala Kompartemen Kaderisasi", field_id: "field-demo-01", compartment_id: "comp-demo-01", assigned_by: "usr-demo-25", sk_number: "SK-BPC/007/ARTHA/2026", status: "active", started_at: "2026-07-15T10:00:00Z" },
+
+  // Active Staff Kompartemen Assignments (Assigned by Kakom)
+  { id: "asg-stf-05", user_id: "usr-demo-05", cabinet_id: "cab-arthakarsa-2627", master_position_id: "pos-staff", base_role: "staff", position_title: "Staff Kompartemen Kaderisasi", field_id: "field-demo-01", compartment_id: "comp-demo-01", assigned_by: "usr-demo-08", status: "active", started_at: "2026-08-20T08:30:00Z" },
+  { id: "asg-stf-06", user_id: "usr-demo-06", cabinet_id: "cab-arthakarsa-2627", master_position_id: "pos-staff", base_role: "staff", position_title: "Staff Kompartemen Kaderisasi", field_id: "field-demo-01", compartment_id: "comp-demo-01", assigned_by: "usr-demo-08", status: "active", started_at: "2026-08-20T09:00:00Z" },
+  { id: "asg-stf-07", user_id: "usr-demo-07", cabinet_id: "cab-arthakarsa-2627", master_position_id: "pos-staff", base_role: "staff", position_title: "Staff Kompartemen Kaderisasi", field_id: "field-demo-01", compartment_id: "comp-demo-01", assigned_by: "usr-demo-08", status: "active", started_at: "2026-08-20T09:30:00Z" },
+  { id: "asg-stf-21", user_id: "usr-demo-21", cabinet_id: "cab-arthakarsa-2627", master_position_id: "pos-staff", base_role: "staff", position_title: "Staff Kompartemen Kaderisasi", field_id: "field-demo-01", compartment_id: "comp-demo-01", assigned_by: "usr-demo-08", status: "active", started_at: "2026-08-12T11:00:00Z" },
+  { id: "asg-stf-23", user_id: "usr-demo-23", cabinet_id: "cab-arthakarsa-2627", master_position_id: "pos-staff", base_role: "staff", position_title: "Staff Kompartemen Kaderisasi", field_id: "field-demo-01", compartment_id: "comp-demo-01", assigned_by: "usr-demo-08", status: "active", started_at: "2026-08-15T16:00:00Z" },
+  { id: "asg-stf-26", user_id: "usr-demo-26", cabinet_id: "cab-arthakarsa-2627", master_position_id: "pos-staff", base_role: "staff", position_title: "Staff Kompartemen Kaderisasi", field_id: "field-demo-01", compartment_id: "comp-demo-01", assigned_by: "usr-demo-08", status: "active", started_at: "2026-08-01T10:00:00Z" },
+  { id: "asg-stf-15", user_id: "usr-demo-15", cabinet_id: "cab-arthakarsa-2627", master_position_id: "pos-staff", base_role: "staff", position_title: "Staff Inkubasi Bisnis", field_id: "field-demo-02", compartment_id: "comp-demo-03", assigned_by: "usr-demo-08", status: "active", started_at: "2026-08-01T12:00:00Z" },
+  { id: "asg-stf-16", user_id: "usr-demo-16", cabinet_id: "cab-arthakarsa-2627", master_position_id: "pos-staff", base_role: "staff", position_title: "Staff Inkubasi Bisnis", field_id: "field-demo-02", compartment_id: "comp-demo-03", assigned_by: "usr-demo-08", status: "active", started_at: "2026-08-01T12:30:00Z" },
+  { id: "asg-stf-22", user_id: "usr-demo-22", cabinet_id: "cab-arthakarsa-2627", master_position_id: "pos-staff", base_role: "staff", position_title: "Staff Kemitraan Strategis", field_id: "field-demo-03", compartment_id: "comp-demo-06", assigned_by: "usr-demo-25", status: "active", started_at: "2026-08-12T11:30:00Z" },
+  { id: "asg-stf-17", user_id: "usr-demo-17", cabinet_id: "cab-arthakarsa-2627", master_position_id: "pos-staff", base_role: "staff", position_title: "Staff Media & Publikasi", field_id: "field-demo-04", compartment_id: "comp-demo-07", assigned_by: "usr-demo-25", status: "active", started_at: "2026-08-05T13:00:00Z" },
+  { id: "asg-stf-18", user_id: "usr-demo-18", cabinet_id: "cab-arthakarsa-2627", master_position_id: "pos-staff", base_role: "staff", position_title: "Staff Media & Publikasi", field_id: "field-demo-04", compartment_id: "comp-demo-07", assigned_by: "usr-demo-17", status: "active", started_at: "2026-08-10T14:00:00Z" },
+  { id: "asg-stf-19", user_id: "usr-demo-19", cabinet_id: "cab-arthakarsa-2627", master_position_id: "pos-staff", base_role: "staff", position_title: "Staff Media & Publikasi", field_id: "field-demo-04", compartment_id: "comp-demo-07", assigned_by: "usr-demo-17", status: "active", started_at: "2026-08-10T14:30:00Z" },
+  { id: "asg-stf-20", user_id: "usr-demo-20", cabinet_id: "cab-arthakarsa-2627", master_position_id: "pos-staff", base_role: "staff", position_title: "Staff Media & Publikasi", field_id: "field-demo-04", compartment_id: "comp-demo-07", assigned_by: "usr-demo-17", status: "active", started_at: "2026-08-10T15:00:00Z" },
+  { id: "asg-stf-24", user_id: "usr-demo-24", cabinet_id: "cab-arthakarsa-2627", master_position_id: "pos-staff", base_role: "staff", position_title: "Staff Riset & Tata Kelola", field_id: "field-demo-01", compartment_id: "comp-demo-02", assigned_by: "usr-demo-08", status: "active", started_at: "2026-08-15T16:30:00Z" }
+];
+
+export const seedCadreRegistry: CadreRegistryEntry[] = [
+  { id: "creg-01", nim: "DEMO-2026-002", name: "Nabila Putri", study_program: "S1 Manajemen Bisnis", batch_year: "2024", cohort_label: "DPO 2025", member_id: "HIPMI-PT-2024-0002", imported_by: "usr-demo-21", imported_at: "2026-08-15T09:00:00Z" },
+  { id: "creg-02", nim: "DEMO-2026-003", name: "Dimas Wicaksono", study_program: "D3 Sistem Informasi", batch_year: "2024", cohort_label: "DPO 2026", imported_by: "usr-demo-21", imported_at: "2026-09-12T10:00:00Z" },
+  { id: "creg-03", nim: "1301220999", name: "Calon Kader Lulus DPO 2026", study_program: "S1 Informatika", batch_year: "2024", cohort_label: "DPO 2026", imported_by: "usr-demo-21", imported_at: "2026-10-01T10:00:00Z" }
+];
+
+// ----------------------------------------------------------------------------
 // Master Seed State Initializer
 // ----------------------------------------------------------------------------
 export function createInitialStoreData(): MockStoreData {
   return {
-    schema_version: "1.1",
+    schema_version: "1.2",
     current_user_id: "usr-demo-01", // Default to DEMO-01 (Mahasiswa Biasa)
     users: seedUsers,
     faculties: seedFaculties,
@@ -3529,6 +3584,9 @@ export function createInitialStoreData(): MockStoreData {
     projects: seedProjects,
     roster: seedRoster,
     tasks: seedTasks,
+    master_positions: seedMasterPositions,
+    cabinet_assignments: seedCabinetAssignments,
+    cadre_registry: seedCadreRegistry,
     calendar_events: seedCalendarEvents,
     events: seedEvents,
     ticket_types: seedTicketTypes,

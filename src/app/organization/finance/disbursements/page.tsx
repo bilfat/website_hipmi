@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useMockStore, addAuditEvent, addActivityHistory } from "@/lib/mock/store";
+import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
 import { DisbursementStatus } from "@/types/domain";
 import {
   DollarSign,
@@ -20,12 +21,14 @@ import {
 
 export default function FinanceDisbursementsPage() {
   const { store, updateStore, currentUser } = useMockStore();
+  const permissions = resolveUserPermissions(currentUser, store);
 
   const approvedRequests = store.fund_requests.filter(
     (r) =>
       r.status === "approved" ||
       r.status === "partially_disbursed" ||
-      r.status === "fully_disbursed"
+      r.status === "fully_disbursed" ||
+      r.status === "settled"
   );
 
   const [actionNotice, setActionNotice] = useState<string | null>(null);
@@ -120,6 +123,42 @@ export default function FinanceDisbursementsPage() {
     setTimeout(() => setActionNotice(null), 4000);
   };
 
+  // Decision #6: Explicit Bendum-only action to mark fully_disbursed -> settled
+  const handleMarkSettled = (requestId: string) => {
+    const request = store.fund_requests.find((r) => r.id === requestId);
+    if (!request || !permissions.isBendum) return;
+
+    const updatedRequests = store.fund_requests.map((r) =>
+      r.id === requestId
+        ? {
+            ...r,
+            status: "settled" as const,
+            updated_at: new Date().toISOString(),
+          }
+        : r
+    );
+
+    addActivityHistory(
+      currentUser.name,
+      "menandai pengajuan dana tuntas (settled)",
+      request.purpose,
+      "Keuangan"
+    );
+    addAuditEvent(
+      currentUser.id,
+      currentUser.name,
+      "BENDUM_MARK_FUND_SETTLED",
+      "FundRequest",
+      request.id,
+      request.status,
+      "settled"
+    );
+
+    updateStore({ fund_requests: updatedRequests });
+    setActionNotice(`Pengajuan dana "${request.purpose}" resmi ditandai Tuntas (settled) oleh Bendum!`);
+    setTimeout(() => setActionNotice(null), 4000);
+  };
+
   return (
     <OrganizationShell>
       <div className="space-y-6">
@@ -192,11 +231,23 @@ export default function FinanceDisbursementsPage() {
                     </h3>
                   </div>
 
-                  <div className="text-right">
-                    <span className="text-xs text-wine-500">Total Anggaran Disetujui:</span>
-                    <p className="font-mono font-bold text-base text-brand-burgundy">
-                      Rp {(req.approved_amount || req.requested_amount).toLocaleString("id-ID")}
-                    </p>
+                  <div className="text-right space-y-2">
+                    <div>
+                      <span className="text-xs text-wine-500">Total Anggaran Disetujui:</span>
+                      <p className="font-mono font-bold text-base text-brand-burgundy">
+                        Rp {(req.approved_amount || req.requested_amount).toLocaleString("id-ID")}
+                      </p>
+                    </div>
+                    {permissions.isBendum && req.status === "fully_disbursed" && (
+                      <button
+                        type="button"
+                        onClick={() => handleMarkSettled(req.id)}
+                        className="px-3.5 py-1.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Tandai Tuntas (settled)</span>
+                      </button>
+                    )}
                   </div>
                 </div>
 

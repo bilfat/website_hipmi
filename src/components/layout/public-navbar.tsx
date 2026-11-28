@@ -30,6 +30,7 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
 
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileSubmenu, setMobileSubmenu] = useState<string | null>(null);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const dropdownTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -55,25 +56,39 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
     }, 200);
   };
 
-  // Close dropdown on route change
+  // Close dropdown on route change & Escape key
   useEffect(() => {
     setActiveDropdown(null);
     setMobileMenuOpen(false);
+    setMobileSubmenu(null);
     setUserMenuOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setActiveDropdown(null);
+        setMobileMenuOpen(false);
+        setMobileSubmenu(null);
+        setUserMenuOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   const isFloating = !isSeamlessAtTop || isScrolled;
 
   return (
     <div
-      className={`fixed left-0 right-0 z-50 transition-all duration-300 ease-out flex justify-center pointer-events-none ${isFloating ? "top-3 sm:top-4 px-2 sm:px-4" : "top-0 px-0"
+      className={`fixed left-0 right-0 z-50 transition-all duration-300 ease-out flex justify-center pointer-events-none ${isFloating ? "top-2.5 sm:top-4 px-2.5 sm:px-4" : "top-0 px-0"
         }`}
     >
       <nav
         aria-label="Navigasi Utama"
         className={`w-full transition-all duration-300 ease-out pointer-events-auto ${isFloating
-            ? "max-w-[1520px] glass-navbar rounded-full px-5 sm:px-8 py-3.5 sm:py-4 shadow-xl border border-white/60"
-            : "w-full max-w-[1520px] mx-auto px-5 sm:px-8 lg:px-12 py-3 sm:py-3.5 lg:py-4 bg-transparent border-b border-brand-burgundy/10 shadow-none rounded-none"
+            ? "max-w-[1520px] glass-navbar rounded-full px-4 sm:px-8 py-2.5 sm:py-4 shadow-xl border border-white/60"
+            : "w-full max-w-[1520px] mx-auto px-4 sm:px-8 lg:px-12 py-3 sm:py-3.5 lg:py-4 bg-transparent border-b border-brand-burgundy/10 shadow-none rounded-none"
           }`}
       >
         <div className="flex items-center justify-between w-full gap-2 sm:gap-4">
@@ -519,184 +534,281 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
             )}
           </div>
 
-          {/* Mobile Hamburger Button */}
-          <div className="flex lg:hidden items-center gap-2">
+          {/* Mobile Action & Labeled Menu Button (>= 44px touch targets) */}
+          <div className="flex lg:hidden items-center gap-2 shrink-0">
             <Link
               href="/aktivitas/agenda/cek-tiket"
-              className="p-2 rounded-full bg-gold-50 border border-gold-400/40 text-brand-burgundy"
+              aria-label="Cek Tiket Acara"
+              className="min-h-[44px] min-w-[44px] px-2.5 rounded-full bg-gold-50 hover:bg-gold-100 border border-gold-400/50 text-brand-burgundy inline-flex items-center justify-center gap-1.5 transition-colors active:scale-95"
             >
-              <Ticket className="w-4 h-4" />
+              <Ticket className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span className="hidden xs:inline text-xs font-semibold">Tiket</span>
             </Link>
             <button
+              type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 rounded-full hover:bg-wine-950/10 text-wine-950 transition-colors"
+              aria-expanded={mobileMenuOpen}
+              aria-label={mobileMenuOpen ? "Tutup Menu Navigasi" : "Buka Menu Navigasi"}
+              className="min-h-[44px] px-3.5 rounded-full bg-brand-burgundy/8 hover:bg-brand-burgundy/15 border border-brand-burgundy/20 text-wine-950 inline-flex items-center justify-center gap-1.5 text-xs font-semibold transition-colors active:scale-95"
             >
-              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              {mobileMenuOpen ? (
+                <>
+                  <X className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Tutup</span>
+                </>
+              ) : (
+                <>
+                  <Menu className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Menu</span>
+                </>
+              )}
             </button>
           </div>
         </div>
 
-        {/* Mobile Menu Dropdown Drawer */}
+        {/* Mobile Menu Dropdown Drawer: 6 Main Menus + Accordion Submenus with Official Assets */}
         {mobileMenuOpen && (
-          <div className="lg:hidden mt-2 p-4 rounded-3xl glass-dropdown shadow-2xl border border-white/70 space-y-3 animate-in fade-in slide-in-from-top-2 duration-150 max-h-[80vh] overflow-y-auto">
+          <div className="lg:hidden mt-2.5 p-3.5 rounded-3xl bg-[#FFFDFB]/98 backdrop-blur-xl shadow-2xl border border-gold-400/40 space-y-2.5 animate-in fade-in slide-in-from-top-2 duration-150 max-h-[calc(100dvh-5.5rem)] overflow-y-auto">
             {/* User profile row */}
-            <div className="p-3 rounded-2xl bg-white/70 border border-gold-500/20 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-full bg-brand-burgundy text-gold-300 font-bold text-xs flex items-center justify-center">
+            <div className="p-2.5 rounded-2xl bg-surface-ivory border border-gold-500/20 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-full bg-brand-burgundy text-gold-300 font-bold text-xs flex items-center justify-center shrink-0">
                   {currentUser.name.charAt(0)}
                 </div>
-                <div>
-                  <p className="text-xs font-bold text-wine-950">{currentUser.name}</p>
-                  <p className="text-[10px] text-neutral-dark font-mono">{currentUser.demo_id} • {currentUser.base_role}</p>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-wine-950 truncate">{currentUser.name}</p>
+                  <p className="text-[10px] text-neutral-dark font-mono truncate">{currentUser.demo_id} • {currentUser.base_role}</p>
                 </div>
               </div>
               <Link
                 href="/personal/dashboard"
-                className="px-2.5 py-1 rounded-xl bg-brand-burgundy text-white text-[11px] font-medium"
+                onClick={() => setMobileMenuOpen(false)}
+                className="min-h-[38px] px-3 rounded-xl bg-brand-burgundy text-white text-xs font-semibold inline-flex items-center shrink-0"
               >
                 Dasbor
               </Link>
             </div>
 
-            {/* Links list with active indicators matching desktop */}
-            <div className="space-y-2.5 text-xs">
-              {/* Menu Utama */}
-              <div className="space-y-1">
-                {[
-                  { title: "Beranda Utama", href: "/", isExact: true },
-                  { title: "Tentang Kami & Sejarah", href: "/tentang-kami" },
-                ].map((item) => {
-                  const isActive = item.isExact ? pathname === item.href : pathname.startsWith(item.href);
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={() => setMobileMenuOpen(false)}
-                      className={`flex items-center justify-between px-3 py-2 rounded-xl transition-all ${
-                        isActive
+            {/* 6 Main Menu Items with Nested Accordion Dropdowns & Assets */}
+            <div className="space-y-1 text-sm">
+              {/* 1. Beranda */}
+              <Link
+                href="/"
+                onClick={() => setMobileMenuOpen(false)}
+                className={`min-h-[44px] flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all ${
+                  pathname === "/"
+                    ? "bg-brand-burgundy text-white font-semibold shadow-sm"
+                    : "text-neutral-black hover:bg-gold-50/80 hover:text-brand-burgundy font-medium"
+                }`}
+              >
+                <span>Beranda</span>
+                {pathname === "/" && <span className="w-1.5 h-1.5 rounded-full bg-gold-300 shrink-0" />}
+              </Link>
+
+              {/* 2. Tentang Kami */}
+              <Link
+                href="/tentang-kami"
+                onClick={() => setMobileMenuOpen(false)}
+                className={`min-h-[44px] flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all ${
+                  pathname.startsWith("/tentang-kami")
+                    ? "bg-brand-burgundy text-white font-semibold shadow-sm"
+                    : "text-neutral-black hover:bg-gold-50/80 hover:text-brand-burgundy font-medium"
+                }`}
+              >
+                <span>Tentang Kami</span>
+                {pathname.startsWith("/tentang-kami") && <span className="w-1.5 h-1.5 rounded-full bg-gold-300 shrink-0" />}
+              </Link>
+
+              {/* 3, 4, 5. Accordion Sub-Menus with Official Assets (Organisasi, Aktivitas, Karya Kader) */}
+              {[
+                {
+                  id: "organisasi",
+                  label: "Organisasi",
+                  prefix: "/organisasi",
+                  items: [
+                    {
+                      title: "Kabinet Aktif",
+                      desc: "Filosofi lambang, struktur & arsip",
+                      href: "/organisasi/kabinet",
+                      img: "/assets/assest_navbar_dropdown/01-kabinet.png",
+                    },
+                    {
+                      title: "Bidang Organisasi",
+                      desc: "4 pilar bidang pembinaan",
+                      href: "/organisasi/bidang",
+                      img: "/assets/assest_navbar_dropdown/02-bidang.png",
+                    },
+                    {
+                      title: "Kompartemen",
+                      desc: "8 unit spesialis pelaksana",
+                      href: "/organisasi/kompartemen",
+                      img: "/assets/assest_navbar_dropdown/01-kompartemen.png",
+                    },
+                    {
+                      title: "Program Kerja",
+                      desc: "Direktori agenda proker",
+                      href: "/organisasi/program-kerja",
+                      img: "/assets/assest_navbar_dropdown/02-program-kerja.png",
+                    },
+                  ],
+                },
+                {
+                  id: "aktivitas",
+                  label: "Aktivitas",
+                  prefix: "/aktivitas",
+                  items: [
+                    {
+                      title: "Agenda & Tiket",
+                      desc: "Event, workshop & e-tiket",
+                      href: "/aktivitas/agenda",
+                      img: "/assets/assest_navbar_dropdown/05-agenda-tiket.png",
+                    },
+                    {
+                      title: "Berita & Artikel",
+                      desc: "Kabar ormawa & edukasi bisnis",
+                      href: "/aktivitas/berita",
+                      img: "/assets/assest_navbar_dropdown/06-berita.png",
+                    },
+                    {
+                      title: "Mitra Media",
+                      desc: "Kerjasama publikasi & promosi acara",
+                      href: "/aktivitas/media-partner",
+                      img: "/assets/assest_navbar_dropdown/07-media-partner.png",
+                    },
+                  ],
+                },
+                {
+                  id: "karya",
+                  label: "Karya Kader",
+                  prefix: "/karya-kader",
+                  items: [
+                    {
+                      title: "Bisnis Kader",
+                      desc: "Produk & jasa wirausaha",
+                      href: "/karya-kader/bisnis",
+                      img: "/assets/assest_navbar_dropdown/03-bisnis-kader.png",
+                    },
+                    {
+                      title: "Prestasi Kader",
+                      desc: "Rekam jejak juara & karya",
+                      href: "/karya-kader/prestasi",
+                      img: "/assets/assest_navbar_dropdown/04-prestasi-kader.png",
+                    },
+                  ],
+                },
+              ].map((group) => {
+                const isGroupActive = pathname.startsWith(group.prefix);
+                const isExpanded = mobileSubmenu === group.id;
+
+                return (
+                  <div key={group.id} className="rounded-xl overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setMobileSubmenu(isExpanded ? null : group.id)}
+                      aria-expanded={isExpanded}
+                      className={`w-full min-h-[44px] flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all ${
+                        isGroupActive
                           ? "bg-brand-burgundy text-white font-semibold shadow-sm"
+                          : isExpanded
+                          ? "bg-gold-50/90 text-brand-burgundy font-semibold"
                           : "text-neutral-black hover:bg-gold-50/80 hover:text-brand-burgundy font-medium"
                       }`}
                     >
-                      <span>{item.title}</span>
-                      {isActive && <span className="w-1.5 h-1.5 rounded-full bg-gold-300 shrink-0" />}
-                    </Link>
-                  );
-                })}
-              </div>
+                      <span>{group.label}</span>
+                      <ChevronDown
+                        className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
+                          isExpanded ? "rotate-180" : ""
+                        }`}
+                        aria-hidden="true"
+                      />
+                    </button>
 
-              {/* Struktur Organisasi */}
-              <div className="space-y-1 pt-1 border-t border-wine-950/10">
-                <div className="px-3 pt-1 pb-0.5 text-[10px] font-mono font-bold tracking-wider uppercase text-gold-700">
-                  STRUKTUR ORGANISASI
-                </div>
-                {[
-                  { title: "Kabinet ARTHAKARSA", href: "/organisasi/kabinet" },
-                  { title: "4 Bidang Kepengurusan", href: "/organisasi/bidang" },
-                  { title: "8 Kompartemen Kerja", href: "/organisasi/kompartemen" },
-                  { title: "Direktori Program Kerja", href: "/organisasi/program-kerja" },
-                ].map((item) => {
-                  const isActive = pathname.startsWith(item.href);
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={() => setMobileMenuOpen(false)}
-                      className={`flex items-center justify-between px-3 py-2 rounded-xl transition-all ${
-                        isActive
-                          ? "bg-brand-burgundy text-white font-semibold shadow-sm"
-                          : "text-neutral-black hover:bg-gold-50/80 hover:text-brand-burgundy font-medium"
-                      }`}
-                    >
-                      <span>{item.title}</span>
-                      {isActive && <span className="w-1.5 h-1.5 rounded-full bg-gold-300 shrink-0" />}
-                    </Link>
-                  );
-                })}
-              </div>
+                    {isExpanded && (
+                      <div className="mt-1.5 ml-2 pl-2.5 border-l-2 border-gold-300/70 space-y-1.5 pb-1 animate-in fade-in slide-in-from-top-1 duration-150">
+                        {group.items.map((item) => {
+                          const isItemActive = pathname.startsWith(item.href);
+                          return (
+                            <Link
+                              key={item.href}
+                              href={item.href}
+                              onClick={() => setMobileMenuOpen(false)}
+                              className={`min-h-[48px] p-2 rounded-xl transition-all flex items-center gap-3 ${
+                                isItemActive
+                                  ? "bg-brand-burgundy/10 border border-brand-burgundy/30"
+                                  : "bg-white hover:bg-gold-50/80 border border-gold-400/20"
+                              }`}
+                            >
+                              <div
+                                className={`w-9 h-9 relative shrink-0 rounded-lg overflow-hidden flex items-center justify-center ${
+                                  isItemActive
+                                    ? "bg-brand-burgundy/15 border border-brand-burgundy/25"
+                                    : "bg-surface-ivory"
+                                }`}
+                              >
+                                <Image
+                                  src={item.img}
+                                  alt={item.title}
+                                  width={28}
+                                  height={28}
+                                  className="object-contain"
+                                />
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center justify-between gap-1">
+                                  <span
+                                    className={`text-xs truncate ${
+                                      isItemActive
+                                        ? "font-bold text-brand-burgundy"
+                                        : "font-semibold text-wine-950"
+                                    }`}
+                                  >
+                                    {item.title}
+                                  </span>
+                                  {isItemActive && (
+                                    <span className="w-1.5 h-1.5 rounded-full bg-brand-burgundy shrink-0" />
+                                  )}
+                                </div>
+                                <span className="text-[11px] text-neutral-dark truncate block">
+                                  {item.desc}
+                                </span>
+                              </div>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
 
-              {/* Aktivitas & Publikasi */}
-              <div className="space-y-1 pt-1 border-t border-wine-950/10">
-                <div className="px-3 pt-1 pb-0.5 text-[10px] font-mono font-bold tracking-wider uppercase text-gold-700">
-                  AKTIVITAS &amp; PUBLIKASI
-                </div>
-                {[
-                  { title: "Agenda & Tiket Acara", href: "/aktivitas/agenda" },
-                  { title: "Berita & Artikel", href: "/aktivitas/berita" },
-                  { title: "Layanan Media Partner", href: "/aktivitas/media-partner" },
-                ].map((item) => {
-                  const isActive = pathname.startsWith(item.href);
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={() => setMobileMenuOpen(false)}
-                      className={`flex items-center justify-between px-3 py-2 rounded-xl transition-all ${
-                        isActive
-                          ? "bg-brand-burgundy text-white font-semibold shadow-sm"
-                          : "text-neutral-black hover:bg-gold-50/80 hover:text-brand-burgundy font-medium"
-                      }`}
-                    >
-                      <span>{item.title}</span>
-                      {isActive && <span className="w-1.5 h-1.5 rounded-full bg-gold-300 shrink-0" />}
-                    </Link>
-                  );
-                })}
-              </div>
-
-              {/* Karya Kader */}
-              <div className="space-y-1 pt-1 border-t border-wine-950/10">
-                <div className="px-3 pt-1 pb-0.5 text-[10px] font-mono font-bold tracking-wider uppercase text-gold-700">
-                  KARYA KADER
-                </div>
-                {[
-                  { title: "Etalase Bisnis Kader", href: "/karya-kader/bisnis" },
-                  { title: "Galeri Prestasi Kader", href: "/karya-kader/prestasi" },
-                ].map((item) => {
-                  const isActive = pathname.startsWith(item.href);
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={() => setMobileMenuOpen(false)}
-                      className={`flex items-center justify-between px-3 py-2 rounded-xl transition-all ${
-                        isActive
-                          ? "bg-brand-burgundy text-white font-semibold shadow-sm"
-                          : "text-neutral-black hover:bg-gold-50/80 hover:text-brand-burgundy font-medium"
-                      }`}
-                    >
-                      <span>{item.title}</span>
-                      {isActive && <span className="w-1.5 h-1.5 rounded-full bg-gold-300 shrink-0" />}
-                    </Link>
-                  );
-                })}
-              </div>
-
-              {/* Layanan & Aspirasi */}
-              <div className="space-y-1 pt-1 border-t border-wine-950/10">
-                <div className="px-3 pt-1 pb-0.5 text-[10px] font-mono font-bold tracking-wider uppercase text-gold-700">
-                  LAYANAN &amp; ASPIRASI
-                </div>
-                <Link
-                  href="/kotak-suara"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={`flex items-center justify-between px-3 py-2 rounded-xl transition-all ${
-                    pathname === "/kotak-suara"
-                      ? "bg-brand-burgundy text-white font-semibold shadow-sm"
-                      : "text-neutral-black hover:bg-gold-50/80 hover:text-brand-burgundy font-medium"
-                  }`}
-                >
-                  <span>Kotak Suara Aspirasi</span>
-                  {pathname === "/kotak-suara" && <span className="w-1.5 h-1.5 rounded-full bg-gold-300 shrink-0" />}
-                </Link>
-              </div>
+              {/* 6. Kotak Suara */}
+              <Link
+                href="/kotak-suara"
+                onClick={() => setMobileMenuOpen(false)}
+                className={`min-h-[44px] flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all ${
+                  pathname === "/kotak-suara"
+                    ? "bg-brand-burgundy text-white font-semibold shadow-sm"
+                    : "text-neutral-black hover:bg-gold-50/80 hover:text-brand-burgundy font-medium"
+                }`}
+              >
+                <span>Kotak Suara</span>
+                {pathname === "/kotak-suara" && <span className="w-1.5 h-1.5 rounded-full bg-gold-300 shrink-0" />}
+              </Link>
             </div>
 
-            <div className="pt-2 border-t border-wine-950/10 flex items-center justify-between text-xs">
-              <Link href="/masuk" className="text-brand-burgundy font-semibold">
-                Masuk / Ganti Akun
+            <div className="pt-2.5 border-t border-wine-950/10 grid grid-cols-2 gap-2 text-xs">
+              <Link
+                href="/masuk"
+                onClick={() => setMobileMenuOpen(false)}
+                className="min-h-[42px] rounded-xl bg-brand-burgundy/10 text-brand-burgundy font-semibold inline-flex items-center justify-center px-3"
+              >
+                Masuk Akun
               </Link>
-              <Link href="/daftar" className="text-neutral-dark hover:text-neutral-black">
+              <Link
+                href="/daftar"
+                onClick={() => setMobileMenuOpen(false)}
+                className="min-h-[42px] rounded-xl bg-surface-ivory border border-wine-950/15 text-wine-950 font-semibold inline-flex items-center justify-center px-3"
+              >
                 Daftar Mahasiswa
               </Link>
             </div>

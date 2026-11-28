@@ -34,7 +34,7 @@ export default function CabinetArchivePage({
   // Scope items to this cabinet
   const projects = store.projects.filter((p) => p.cabinet_id === cab.id);
   const unfinishedProjects = projects.filter(
-    (p) => p.operational_status !== "archived" && p.operational_status !== "completed"
+    (p) => p.operational_status !== "archived" && p.operational_status !== "cancelled"
   );
 
   const cabinetLpjs = store.lpjs.filter((l) =>
@@ -48,7 +48,7 @@ export default function CabinetArchivePage({
     (c) => c.cabinet_id === cab.id
   );
   const pendingLetters = cabinetLetters.filter((c) =>
-    ["submitted", "in_review", "revision", "revision_needed"].includes(c.status)
+    ["submitted", "in_review", "revision_needed"].includes(c.status)
   );
 
   const cabinetFunds = store.fund_requests.filter(
@@ -120,6 +120,16 @@ export default function CabinetArchivePage({
       const target = draft.cabinets.find((item) => item.id === cab.id);
       if (target) {
         target.status = nextStatus;
+        // Archive lifecycle: mark active cabinet_assignments as ended (preserving cross-cabinet history)
+        if (nextStatus === "archived" && draft.cabinet_assignments) {
+          const now = new Date().toISOString();
+          draft.cabinet_assignments.forEach((asg) => {
+            if (asg.cabinet_id === target.id && asg.status === "active") {
+              asg.status = "ended";
+              asg.ended_at = now;
+            }
+          });
+        }
         addActivityHistory(
           currentUser.name,
           nextStatus === "archived"

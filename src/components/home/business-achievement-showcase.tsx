@@ -164,20 +164,20 @@ export const BusinessAchievementShowcase: React.FC = () => {
   }, [selectedBusiness, selectedAchievement]);
 
   return (
-    <section className="py-16 sm:py-24 bg-gradient-to-b from-[#F8EFF1] via-[#FCF8F6] to-[#FFFFFF] relative overflow-hidden border-b border-wine-950/10">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 space-y-20">
+    <section className="py-12 sm:py-16 lg:py-24 bg-gradient-to-b from-[#F8EFF1] via-[#FCF8F6] to-[#FFFFFF] relative overflow-hidden border-b border-wine-950/10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 space-y-14 sm:space-y-20">
         
         {/* ========================================================
             PART 1: ETALASE BISNIS KADER (DENGAN FOTO & MODAL POP-UP)
            ======================================================== */}
-        <div className="space-y-10">
+        <div className="space-y-7 sm:space-y-10">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-wine-950/10 pb-5">
             <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gold-100/90 border border-gold-300 text-brand-burgundy text-xs font-semibold uppercase tracking-wider mb-2">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gold-100/90 border border-gold-300 text-brand-burgundy text-[11px] sm:text-xs font-semibold uppercase tracking-wider mb-2">
                 <Briefcase className="w-3.5 h-3.5 text-gold-600" />
                 <span>Karya Nyata Kader</span>
               </div>
-              <h2 className="font-serif text-3xl sm:text-4xl font-extrabold text-wine-950 tracking-tight">
+              <h2 className="font-serif text-2xl sm:text-4xl font-extrabold text-wine-950 tracking-tight">
                 Etalase Bisnis <span className="text-brand-burgundy italic">Kader Mahasiswa</span>
               </h2>
               <p className="font-ui text-xs sm:text-sm text-neutral-dark mt-1">
@@ -187,15 +187,15 @@ export const BusinessAchievementShowcase: React.FC = () => {
 
             <Link
               href="/karya-kader/bisnis"
-              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-brand-burgundy hover:text-brand-darkWine underline underline-offset-4 group"
+              className="min-h-[44px] inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-brand-burgundy hover:text-brand-darkWine underline underline-offset-4 group self-start md:self-end"
             >
               <span>Buka Direktori Bisnis Lengkap</span>
               <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
             </Link>
           </div>
 
-          {/* Business Cards Grid with Photos */}
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-6 lg:gap-8">
+          {/* Business Cards Grid (1 col mobile -> 2 col tablet -> 3 col desktop) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6 lg:gap-8">
             {BUSINESS_DATA.map((biz) => (
               <div
                 key={biz.id}
@@ -203,50 +203,50 @@ export const BusinessAchievementShowcase: React.FC = () => {
               >
                 <div>
                   {/* Photo Container */}
-                  <div className="relative w-full h-32 sm:h-52 overflow-hidden bg-surface-ivory">
+                  <div className="relative w-full h-44 sm:h-52 overflow-hidden bg-surface-ivory">
                     <Image
                       src={biz.image_url}
                       alt={biz.name}
                       fill
                       className="object-cover group-hover:scale-105 transition-transform duration-500"
-                      sizes="(max-width: 768px) 50vw, 33vw"
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent pointer-events-none" />
                     
-                    <span className="absolute top-2 left-2 sm:top-3 sm:left-3 px-1.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-white/95 backdrop-blur-sm text-brand-burgundy border border-gold-400/50 text-[8px] sm:text-[11px] font-mono font-bold tracking-wide uppercase shadow-sm truncate max-w-[120px]">
+                    <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-white/95 backdrop-blur-sm text-brand-burgundy border border-gold-400/50 text-[10px] sm:text-[11px] font-mono font-bold tracking-wide uppercase shadow-sm truncate max-w-[80%]">
                       {biz.category}
                     </span>
 
-                    <span className="absolute bottom-2 left-2 sm:bottom-3 sm:left-3 text-[10px] sm:text-xs font-ui text-white font-medium flex items-center gap-1 sm:gap-1.5 drop-shadow truncate max-w-[95px] sm:max-w-none">
-                      <User className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-gold-300 shrink-0" />
+                    <span className="absolute bottom-3 left-3 text-xs font-ui text-white font-medium flex items-center gap-1.5 drop-shadow">
+                      <User className="w-3.5 h-3.5 text-gold-300 shrink-0" />
                       <span className="truncate">{biz.owner_name}</span>
                     </span>
                   </div>
 
                   {/* Body Content */}
-                  <div className="p-3 sm:p-6 space-y-1.5 sm:space-y-3">
-                    <h3 className="font-serif font-bold text-xs sm:text-xl text-wine-950 group-hover:text-brand-burgundy transition-colors leading-snug line-clamp-1 sm:line-clamp-2">
+                  <div className="p-4 sm:p-6 space-y-2">
+                    <h3 className="font-serif font-bold text-lg sm:text-xl text-wine-950 group-hover:text-brand-burgundy transition-colors leading-snug line-clamp-2">
                       {biz.name}
                     </h3>
-                    <p className="font-ui text-[10px] sm:text-xs text-neutral-dark line-clamp-2 leading-relaxed hidden sm:block">
+                    <p className="font-ui text-xs text-neutral-dark line-clamp-2 leading-relaxed">
                       {biz.description}
                     </p>
                   </div>
                 </div>
 
                 {/* Footer Action: Trigger Modal */}
-                <div className="p-2.5 sm:p-4 sm:px-6 bg-surface-warm-white border-t border-wine-950/10 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-1 sm:gap-2">
-                  <span className="hidden sm:inline text-[11px] font-mono text-neutral-dark truncate max-w-[140px]">
+                <div className="p-3.5 sm:p-4 sm:px-6 bg-surface-warm-white border-t border-wine-950/10 flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-mono text-neutral-dark truncate">
                     {biz.contact_whatsapp}
                   </span>
 
                   <button
                     type="button"
                     onClick={() => setSelectedBusiness(biz)}
-                    className="inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-1.5 rounded-full bg-gold-100 hover:bg-gold-200 text-brand-burgundy text-[10px] sm:text-xs font-semibold transition-colors shadow-sm w-full sm:w-auto"
+                    className="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-gold-100 hover:bg-gold-200 text-brand-burgundy text-xs font-semibold transition-colors shadow-sm shrink-0"
                   >
                     <span>Profil Usaha</span>
-                    <ArrowRight className="w-3 h-3" />
+                    <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>
@@ -257,14 +257,14 @@ export const BusinessAchievementShowcase: React.FC = () => {
         {/* ========================================================
             PART 2: REKAM JEJAK PRESTASI KADER (DENGAN FOTO JUARA)
            ======================================================== */}
-        <div className="space-y-10">
+        <div className="space-y-7 sm:space-y-10">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-wine-950/10 pb-5">
             <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gold-100/90 border border-gold-300 text-brand-burgundy text-xs font-semibold uppercase tracking-wider mb-2">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gold-100/90 border border-gold-300 text-brand-burgundy text-[11px] sm:text-xs font-semibold uppercase tracking-wider mb-2">
                 <Award className="w-3.5 h-3.5 text-gold-600" />
                 <span>Wall of Fame</span>
               </div>
-              <h2 className="font-serif text-3xl sm:text-4xl font-extrabold text-wine-950 tracking-tight">
+              <h2 className="font-serif text-2xl sm:text-4xl font-extrabold text-wine-950 tracking-tight">
                 Prestasi &amp; Rekam Jejak <span className="text-brand-burgundy italic">Kader</span>
               </h2>
               <p className="font-ui text-xs sm:text-sm text-neutral-dark mt-1">
@@ -274,15 +274,15 @@ export const BusinessAchievementShowcase: React.FC = () => {
 
             <Link
               href="/karya-kader/prestasi"
-              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-brand-burgundy hover:text-brand-darkWine underline underline-offset-4 group"
+              className="min-h-[44px] inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-brand-burgundy hover:text-brand-darkWine underline underline-offset-4 group self-start md:self-end"
             >
               <span>Arsip Seluruh Prestasi</span>
               <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
             </Link>
           </div>
 
-          {/* Achievement Cards Grid with Photos */}
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-6 lg:gap-8">
+          {/* Achievement Cards Grid (1 col mobile -> 2 col tablet -> 3 col desktop) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6 lg:gap-8">
             {ACHIEVEMENT_DATA.map((ach) => (
               <div
                 key={ach.id}
@@ -292,7 +292,7 @@ export const BusinessAchievementShowcase: React.FC = () => {
                   {/* Photo Documentation of Achievement */}
                   <div
                     onClick={() => setSelectedAchievement(ach)}
-                    className="relative w-full h-32 sm:h-48 overflow-hidden bg-surface-ivory cursor-pointer"
+                    className="relative w-full h-44 sm:h-48 overflow-hidden bg-surface-ivory cursor-pointer"
                     role="button"
                     tabIndex={0}
                     aria-label={`Buka Piagam ${ach.title}`}
@@ -302,24 +302,24 @@ export const BusinessAchievementShowcase: React.FC = () => {
                       alt={ach.title}
                       fill
                       className="object-cover group-hover:scale-105 transition-transform duration-500"
-                      sizes="(max-width: 768px) 50vw, 33vw"
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent pointer-events-none" />
 
                     {/* Ribbon Tag */}
-                    <span className="absolute top-2 left-2 sm:top-3 sm:left-3 px-1.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-gold-400 text-wine-950 font-serif text-[8px] sm:text-[11px] font-bold tracking-wider uppercase shadow-md flex items-center gap-1">
-                      <Sparkles className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-wine-950 shrink-0" />
+                    <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-gold-400 text-wine-950 font-serif text-[10px] sm:text-[11px] font-bold tracking-wider uppercase shadow-md flex items-center gap-1">
+                      <Sparkles className="w-3 h-3 text-wine-950 shrink-0" />
                       <span>{ach.level}</span>
                     </span>
 
-                    <span className="absolute bottom-2 right-2 sm:bottom-3 sm:right-3 px-1.5 sm:px-2 py-0.5 rounded bg-black/60 backdrop-blur-sm text-white font-mono text-[8px] sm:text-[11px] font-bold">
+                    <span className="absolute bottom-3 right-3 px-2 py-0.5 rounded bg-black/65 backdrop-blur-sm text-white font-mono text-[11px] font-bold">
                       {ach.year}
                     </span>
                   </div>
 
                   {/* Body Content */}
-                  <div className="p-3 sm:p-6 space-y-1.5 sm:space-y-3">
-                    <span className="text-[8px] sm:text-[11px] font-mono font-bold uppercase text-brand-burgundy tracking-wider block truncate">
+                  <div className="p-4 sm:p-6 space-y-2">
+                    <span className="text-[11px] font-mono font-bold uppercase text-brand-burgundy tracking-wider block truncate">
                       {ach.category}
                     </span>
                     <button
@@ -327,28 +327,28 @@ export const BusinessAchievementShowcase: React.FC = () => {
                       onClick={() => setSelectedAchievement(ach)}
                       className="block text-left w-full cursor-pointer group/title"
                     >
-                      <h3 className="font-serif font-bold text-xs sm:text-lg text-wine-950 group-hover/title:text-brand-burgundy transition-colors leading-snug line-clamp-2">
+                      <h3 className="font-serif font-bold text-base sm:text-lg text-wine-950 group-hover/title:text-brand-burgundy transition-colors leading-snug line-clamp-2">
                         {ach.title}
                       </h3>
                     </button>
-                    <p className="font-ui text-[10px] sm:text-xs text-neutral-dark line-clamp-2 leading-relaxed hidden sm:block">
+                    <p className="font-ui text-xs text-neutral-dark line-clamp-2 leading-relaxed">
                       {ach.description}
                     </p>
                   </div>
                 </div>
 
                 {/* Footer: Delegasi Kader & Tombol Lihat Piagam */}
-                <div className="p-2.5 sm:p-4 sm:px-6 bg-surface-warm-white border-t border-wine-950/10 flex items-center justify-between text-[10px] sm:text-xs">
-                  <span className="font-ui text-neutral-dark font-medium truncate max-w-[95px] sm:max-w-none">
+                <div className="p-3.5 sm:p-4 sm:px-6 bg-surface-warm-white border-t border-wine-950/10 flex items-center justify-between gap-2 text-xs">
+                  <span className="font-ui text-neutral-dark font-medium truncate">
                     <strong className="text-wine-950">{ach.cadre_names.join(", ")}</strong>
                   </span>
                   <button
                     type="button"
                     onClick={() => setSelectedAchievement(ach)}
-                    className="inline-flex items-center gap-1 text-[10px] sm:text-xs font-semibold text-brand-burgundy hover:text-brand-darkWine cursor-pointer group/btn shrink-0"
+                    className="min-h-[40px] inline-flex items-center gap-1.5 text-xs font-semibold text-brand-burgundy hover:text-brand-darkWine cursor-pointer group/btn shrink-0 px-2"
                   >
                     <span>Lihat Piagam</span>
-                    <Award className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gold-600 shrink-0 group-hover/btn:scale-110 transition-transform" />
+                    <Award className="w-4 h-4 text-gold-600 shrink-0 group-hover/btn:scale-110 transition-transform" />
                   </button>
                 </div>
               </div>
@@ -446,16 +446,16 @@ export const BusinessAchievementShowcase: React.FC = () => {
                   <span className="text-[11px] font-mono uppercase tracking-wider text-brand-burgundy font-bold block">
                     Media Sosial &amp; Kontak Resmi:
                   </span>
-                  <div className="grid grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {/* Instagram Button */}
                     <a
                       href={`https://instagram.com/${selectedBusiness.instagram.replace(/^@/, "")}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="p-2.5 rounded-xl bg-gradient-to-r from-purple-600 via-pink-600 to-rose-500 text-white font-ui font-semibold text-xs flex items-center justify-center gap-2 shadow-sm hover:opacity-90 transition-opacity"
+                      className="min-h-[44px] p-2.5 rounded-xl bg-gradient-to-r from-purple-600 via-pink-600 to-rose-500 text-white font-ui font-semibold text-xs flex items-center justify-center gap-2 shadow-sm hover:opacity-90 transition-opacity"
                     >
-                      <InstagramIcon className="w-4 h-4" />
-                      <span>{selectedBusiness.instagram}</span>
+                      <InstagramIcon className="w-4 h-4 shrink-0" />
+                      <span className="truncate">{selectedBusiness.instagram}</span>
                     </a>
 
                     {/* TikTok Button */}
@@ -463,24 +463,24 @@ export const BusinessAchievementShowcase: React.FC = () => {
                       href={`https://tiktok.com/@${selectedBusiness.tiktok.replace(/^@/, "")}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="p-2.5 rounded-xl bg-black text-white font-ui font-semibold text-xs flex items-center justify-center gap-2 shadow-sm hover:bg-neutral-900 transition-colors"
+                      className="min-h-[44px] p-2.5 rounded-xl bg-black text-white font-ui font-semibold text-xs flex items-center justify-center gap-2 shadow-sm hover:bg-neutral-900 transition-colors"
                     >
-                      <TikTokIcon className="w-4 h-4" />
-                      <span>{selectedBusiness.tiktok}</span>
+                      <TikTokIcon className="w-4 h-4 shrink-0" />
+                      <span className="truncate">{selectedBusiness.tiktok}</span>
                     </a>
                   </div>
                 </div>
 
                 {/* Direct Action Contact */}
-                <div className="pt-2 flex items-center justify-between border-t border-wine-950/10">
-                  <span className="text-xs text-neutral-dark font-mono">
+                <div className="pt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-t border-wine-950/10">
+                  <span className="text-xs text-neutral-dark font-mono text-center sm:text-left">
                     {selectedBusiness.contact_whatsapp}
                   </span>
                   <a
                     href={`https://wa.me/${selectedBusiness.contact_whatsapp.replace(/[^0-9]/g, "")}?text=${encodeURIComponent(`Halo ${selectedBusiness.name}, saya menemukan produk Anda melalui Website HIPMI PT Telkom University.`)}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow transition-colors"
+                    className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow transition-colors w-full sm:w-auto"
                   >
                     <Phone className="w-3.5 h-3.5" />
                     <span>Hubungi / Pesan Produk</span>

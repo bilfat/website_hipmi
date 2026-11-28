@@ -78,7 +78,9 @@ export default function PublicProjectsDirectoryPage() {
     const total = publishedProjects.length;
     const ongoing = publishedProjects.filter((p) => p.operational_status === "ongoing").length;
     const planned = publishedProjects.filter((p) => p.operational_status === "planned").length;
-    const completed = publishedProjects.filter((p) => p.operational_status === "completed").length;
+    const completed = publishedProjects.filter(
+      (p) => p.operational_status === "post_event" || p.operational_status === "archived"
+    ).length;
     return { total, ongoing, planned, completed };
   }, [publishedProjects]);
 
@@ -119,7 +121,7 @@ export default function PublicProjectsDirectoryPage() {
             </div>
 
             {/* Quick Metrics */}
-            <div className="flex flex-wrap items-center gap-2 sm:gap-3 bg-surface-card/80 backdrop-blur-md p-2 rounded-2xl border border-wine-950/10 shadow-sm shrink-0">
+            <div className="grid grid-cols-2 sm:flex items-center gap-2 sm:gap-3 bg-surface-card/80 backdrop-blur-md p-2 rounded-2xl border border-wine-950/10 shadow-sm shrink-0 w-full sm:w-auto">
               <div className="px-3 py-1.5 rounded-xl bg-gold-50/80 border border-gold-200 text-center">
                 <span className="block text-xs font-mono font-bold text-brand-burgundy">{stats.total}</span>
                 <span className="text-[10px] text-neutral-dark font-sans">Total Proker</span>
@@ -236,10 +238,10 @@ export default function PublicProjectsDirectoryPage() {
                 </div>
 
                 {/* Actions */}
-                <div className="pt-2 flex flex-wrap items-center gap-3">
+                <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                   <Link
                     href={`/organisasi/program-kerja/${flagshipProject.id}`}
-                    className="px-6 py-3 rounded-full bg-gold-400 hover:bg-gold-300 text-wine-950 font-bold text-xs sm:text-sm shadow-lg hover:shadow-gold-400/20 transition-all flex items-center gap-2"
+                    className="min-h-[44px] px-6 py-3 rounded-full bg-gold-400 hover:bg-gold-300 text-wine-950 font-bold text-xs sm:text-sm shadow-lg hover:shadow-gold-400/20 transition-all flex items-center justify-center gap-2"
                   >
                     <span>Eksplorasi Detail Flagship</span>
                     <ArrowRight className="w-4 h-4" />
@@ -247,9 +249,9 @@ export default function PublicProjectsDirectoryPage() {
 
                   <Link
                     href="/aktivitas/agenda"
-                    className="px-5 py-3 rounded-full bg-white/10 hover:bg-white/20 text-white font-medium text-xs sm:text-sm border border-white/20 transition-all flex items-center gap-2"
+                    className="min-h-[44px] px-5 py-3 rounded-full bg-white/10 hover:bg-white/20 text-white font-medium text-xs sm:text-sm border border-white/20 transition-all flex items-center justify-center gap-2"
                   >
-                    <span>Cek Tiket & Rundown</span>
+                    <span>Cek Tiket &amp; Rundown</span>
                     <ExternalLink className="w-3.5 h-3.5 text-white/70" />
                   </Link>
                 </div>
@@ -400,7 +402,7 @@ export default function PublicProjectsDirectoryPage() {
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6 lg:gap-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6 lg:gap-8">
             {filteredProjects.map((proj) => {
               const comp = store.compartments.find((c) => c.id === proj.compartment_id);
               const field = store.fields.find((f) => f.id === proj.field_id);
@@ -531,7 +533,7 @@ export default function PublicProjectsDirectoryPage() {
                         <div className="w-full h-1 sm:h-1.5 rounded-full bg-wine-950/10 overflow-hidden">
                           <div
                             className={`h-full rounded-full transition-all duration-700 ${
-                              proj.operational_status === "completed"
+                              proj.operational_status === "post_event" || proj.operational_status === "archived"
                                 ? "bg-blue-600"
                                 : proj.operational_status === "planned"
                                 ? "bg-amber-500"

@@ -65,14 +65,14 @@ export default function PublicFeedbackPage() {
 
   return (
     <PublicShell>
-      <div className="max-w-3xl mx-auto px-6 space-y-8">
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 space-y-6 sm:space-y-8 pb-12">
         {!receiptCode ? (
-          <div className="p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-xl space-y-6">
-            <div className="space-y-3">
-              <span className="text-xs uppercase font-mono font-bold text-brand-burgundy px-3 py-1 rounded-full bg-gold-50 border border-gold-300">
+          <div className="p-5 sm:p-8 rounded-2xl sm:rounded-3xl bg-surface-card border border-wine-950/10 shadow-xl space-y-5 sm:space-y-6">
+            <div className="space-y-2.5 sm:space-y-3">
+              <span className="inline-block text-[11px] sm:text-xs uppercase font-mono font-bold text-brand-burgundy px-3 py-1 rounded-full bg-gold-50 border border-gold-300">
                 Saluran Partisipasi Publik
               </span>
-              <h1 className="font-serif text-3xl sm:text-4xl font-bold text-wine-950">
+              <h1 className="font-serif text-2xl sm:text-4xl font-bold text-wine-950">
                 Kotak Suara HIPMI CENTRAL
               </h1>
               <p className="text-xs sm:text-sm text-neutral-dark leading-relaxed">
@@ -109,7 +109,7 @@ export default function PublicFeedbackPage() {
                       key={cat}
                       type="button"
                       onClick={() => setCategory(cat)}
-                      className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-all ${
+                      className={`min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-semibold border transition-all ${
                         category === cat
                           ? "bg-brand-burgundy text-white border-brand-burgundy shadow-sm"
                           : "bg-surface-ivory text-neutral-dark border-wine-950/10 hover:bg-gold-50"

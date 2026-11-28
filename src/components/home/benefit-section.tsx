@@ -64,19 +64,19 @@ export const BenefitSection: React.FC = () => {
   ];
 
   return (
-    <section className="relative w-full py-16 sm:py-24 bg-gradient-to-b from-[#FCF8F6] via-[#FAF3F0] to-[#FFFFFF] overflow-hidden border-b border-wine-950/10">
+    <section className="relative w-full py-12 sm:py-16 lg:py-24 bg-gradient-to-b from-[#FCF8F6] via-[#FAF3F0] to-[#FFFFFF] overflow-hidden border-b border-wine-950/10">
       {/* Background ambient lighting */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[400px] bg-gradient-to-r from-gold-300/15 via-rose-300/10 to-brand-burgundy/10 rounded-full blur-3xl pointer-events-none" />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 space-y-12">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 space-y-8 sm:space-y-12">
         {/* Section Header */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-wine-950/10 pb-6">
-          <div className="space-y-3 max-w-3xl">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-gold-100/90 text-brand-burgundy text-xs font-semibold uppercase tracking-wider border border-gold-300 shadow-sm">
-              <Sparkles className="w-3.5 h-3.5 text-gold-600" />
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 sm:gap-6 border-b border-wine-950/10 pb-5 sm:pb-6">
+          <div className="space-y-2.5 sm:space-y-3 max-w-3xl">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gold-100/90 text-brand-burgundy text-[11px] sm:text-xs font-semibold uppercase tracking-wider border border-gold-300 shadow-sm">
+              <Sparkles className="w-3.5 h-3.5 text-gold-600 shrink-0" />
               <span>Nilai Tambah &amp; Keuntungan Kader</span>
             </div>
-            <h2 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-extrabold text-wine-950 tracking-tight leading-tight">
+            <h2 className="font-serif text-2xl sm:text-4xl lg:text-5xl font-extrabold text-wine-950 tracking-tight leading-tight">
               3 Keuntungan Utama <br className="hidden sm:inline" />
               <span className="text-brand-burgundy italic">Bergabung dengan HIPMI</span>
             </h2>
@@ -87,7 +87,7 @@ export const BenefitSection: React.FC = () => {
 
           <Link
             href="/daftar"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-md hover:shadow-lg transition-all shrink-0 self-start md:self-end focus-visible:ring-2 focus-visible:ring-gold-400 focus-visible:outline-none"
+            className="min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs sm:text-sm font-semibold shadow-md hover:shadow-lg transition-all shrink-0 self-start md:self-end focus-visible:ring-2 focus-visible:ring-gold-400 focus-visible:outline-none"
           >
             <span>Daftar Menjadi Kader</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -95,7 +95,7 @@ export const BenefitSection: React.FC = () => {
         </div>
 
         {/* 3 Asymmetrical Editorial Cards */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-7">
           {benefits.map((item, idx) => {
             const IconComp = item.icon;
 
@@ -105,8 +105,8 @@ export const BenefitSection: React.FC = () => {
                 initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
-                transition={{ duration: 0.5, delay: idx * 0.15 }}
-                className="p-7 sm:p-8 rounded-3xl bg-white border-2 border-gold-400/40 hover:border-gold-400 shadow-lg hover:shadow-2xl transition-all duration-300 flex flex-col justify-between group relative overflow-hidden"
+                transition={{ duration: 0.5, delay: idx * 0.12 }}
+                className="p-5 sm:p-7 rounded-2xl sm:rounded-3xl bg-white border-2 border-gold-400/40 hover:border-gold-400 shadow-md hover:shadow-xl transition-all duration-300 flex flex-col justify-between group relative overflow-hidden md:last:col-span-2 lg:last:col-span-1"
               >
                 {/* Top Subtle Gradient Bar */}
                 <div

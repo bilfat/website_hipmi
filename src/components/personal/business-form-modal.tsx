@@ -51,7 +51,7 @@ export function BusinessFormModal({
       setDescription(editingBusiness.description || "");
       setWhatsapp(editingBusiness.contact_public || currentUser.phone || "");
       setInstagram(editingBusiness.social_links?.[0]?.url || "");
-      setSubmitForReview(editingBusiness.review_status === "review");
+      setSubmitForReview(editingBusiness.review_status === "in_review");
     } else {
       setName("");
       setCategory(BUSINESS_CATEGORIES[0]);
@@ -85,7 +85,7 @@ export function BusinessFormModal({
             ? [{ platform: "Instagram", url: instagram.trim() }]
             : [];
           if (submitForReview && target.review_status !== "approved") {
-            target.review_status = "review";
+            target.review_status = "in_review";
           }
         }
         addActivityHistory(
@@ -108,7 +108,7 @@ export function BusinessFormModal({
           social_links: instagram.trim()
             ? [{ platform: "Instagram", url: instagram.trim() }]
             : [],
-          review_status: submitForReview ? "review" : "draft",
+          review_status: submitForReview ? "in_review" : "draft",
           publication_status: "unpublished",
           created_at: new Date().toISOString(),
         };
