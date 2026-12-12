@@ -1,12 +1,18 @@
 import { z } from "zod";
 import {
+  computeCabinetArchiveReadiness,
   fetchCabinetOrThrow,
-  parseOptionalJsonBody,
   requireSystemAdmin,
   resolveActorName,
   throwMappedDbError,
 } from "@/lib/server/admin-domain";
-import { ApiError, apiError, apiOk, requireAuth } from "@/lib/server/http";
+import {
+  ApiError,
+  apiError,
+  apiOk,
+  parseJsonBody,
+  requireAuth,
+} from "@/lib/server/http";
 import { recordActivityLog, recordAuditLog } from "@/lib/server/logging";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 
@@ -14,7 +20,9 @@ export const dynamic = "force-dynamic";
 
 const archiveBodySchema = z
   .object({
-    confirmation: z.string().trim().optional(),
+    confirmation: z.literal("ARSIPKAN", {
+      error: "Konfirmasi pengarsipan wajib bernilai 'ARSIPKAN'",
+    }),
   })
   .strict();
 
@@ -27,19 +35,8 @@ export async function POST(
     requireSystemAdmin(auth.perms);
 
     const { id } = await context.params;
-    const rawBody = await parseOptionalJsonBody(request);
-    const parsed = archiveBodySchema.parse(rawBody);
-
-    if (
-      parsed.confirmation !== undefined &&
-      parsed.confirmation !== "ARSIPKAN"
-    ) {
-      throw new ApiError(
-        400,
-        "Konfirmasi pengarsipan tidak valid. Ketik ARSIPKAN untuk melanjutkan.",
-        "INVALID_CONFIRMATION",
-      );
-    }
+    const rawBody = await parseJsonBody(request);
+    archiveBodySchema.parse(rawBody);
 
     const admin = createSupabaseAdminClient();
     const cabinet = await fetchCabinetOrThrow(admin, id);
@@ -49,6 +46,16 @@ export async function POST(
         409,
         "Kabinet ini sudah berstatus arsip",
         "CABINET_ALREADY_ARCHIVED",
+      );
+    }
+
+    const readiness = await computeCabinetArchiveReadiness(admin, cabinet);
+    if (readiness.total_blockers > 0) {
+      throw new ApiError(
+        409,
+        `Kabinet belum dapat diarsipkan: masih terdapat ${readiness.total_blockers} tanggungan operasional yang belum selesai`,
+        "CABINET_ARCHIVE_BLOCKED",
+        readiness,
       );
     }
 

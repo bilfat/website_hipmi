@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   ALL_STRUCTURAL_ROLES,
+  assertCabinetActive,
   assertValidId,
   fetchCabinetOrThrow,
   requireSystemAdmin,
@@ -100,6 +101,7 @@ export async function PATCH(
 
     const admin = createSupabaseAdminClient();
     const existing = await fetchPositionInCabinetOrThrow(admin, id, posId);
+    await assertCabinetActive(admin, existing.cabinet_id);
 
     const { data: updated, error: updateError } = await admin
       .from("master_positions")
@@ -155,6 +157,7 @@ export async function DELETE(
     const { id, posId } = await context.params;
     const admin = createSupabaseAdminClient();
     const existing = await fetchPositionInCabinetOrThrow(admin, id, posId);
+    await assertCabinetActive(admin, existing.cabinet_id);
 
     const { error: deleteError } = await admin
       .from("master_positions")

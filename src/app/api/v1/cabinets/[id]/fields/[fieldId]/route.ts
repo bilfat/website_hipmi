@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  assertCabinetActive,
   assertSafePublicObjectKey,
   assertValidId,
   fetchCabinetOrThrow,
@@ -103,6 +104,8 @@ export async function PATCH(
         "FORBIDDEN",
       );
     }
+
+    await assertCabinetActive(admin, existing.cabinet_id);
 
     const rawBody = await parseJsonBody(request);
     if (!rawBody || typeof rawBody !== "object" || Array.isArray(rawBody)) {
@@ -215,6 +218,7 @@ export async function DELETE(
     const { id, fieldId } = await context.params;
     const admin = createSupabaseAdminClient();
     const existing = await fetchFieldInCabinetOrThrow(admin, id, fieldId);
+    await assertCabinetActive(admin, existing.cabinet_id);
 
     const { error: deleteError } = await admin
       .from("fields")

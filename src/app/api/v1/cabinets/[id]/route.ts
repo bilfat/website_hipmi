@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  assertCabinetActive,
   assertSafePublicObjectKey,
   fetchCabinetOrThrow,
   isoDateSchema,
@@ -78,7 +79,7 @@ export async function PATCH(
     const parsed = patchCabinetSchema.parse(rawBody);
 
     const admin = createSupabaseAdminClient();
-    const existing = await fetchCabinetOrThrow(admin, id);
+    const existing = await assertCabinetActive(admin, id);
 
     const updates: Record<string, unknown> = {};
     if (parsed.name !== undefined) updates.name = parsed.name;

@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import {
-  emptyStringToNull,
+  canReadCadreDirectory,
   escapeLikePattern,
   nullableTrimmed,
   optionalNullableId,
@@ -72,7 +72,7 @@ const createCadreSchema = z
 export async function GET(request: Request) {
   try {
     const auth = await requireAuth(request);
-    if (!auth.perms.canAccessOrganization && !auth.perms.isSystemAdmin) {
+    if (!canReadCadreDirectory(auth.perms)) {
       throw new ApiError(
         403,
         "FORBIDDEN: Anda tidak memiliki akses ke direktori kader organisasi",

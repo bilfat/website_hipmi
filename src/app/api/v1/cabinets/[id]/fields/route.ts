@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  assertCabinetActive,
   assertSafePublicObjectKey,
   fetchCabinetOrThrow,
   mapFieldRecord,
@@ -87,7 +88,7 @@ export async function POST(
         : null;
 
     const admin = createSupabaseAdminClient();
-    const cabinet = await fetchCabinetOrThrow(admin, id);
+    const cabinet = await assertCabinetActive(admin, id);
 
     const { data: created, error: createError } = await admin
       .from("fields")

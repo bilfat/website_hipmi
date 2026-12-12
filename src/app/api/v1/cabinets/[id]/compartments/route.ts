@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  assertCabinetActive,
   assertValidId,
   fetchCabinetOrThrow,
   idParamSchema,
@@ -85,7 +86,7 @@ export async function POST(
     const parsed = createCompartmentSchema.parse(rawBody);
 
     const admin = createSupabaseAdminClient();
-    const cabinet = await fetchCabinetOrThrow(admin, id);
+    const cabinet = await assertCabinetActive(admin, id);
 
     const { data: parentField, error: fieldErr } = await admin
       .from("fields")

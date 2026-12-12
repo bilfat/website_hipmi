@@ -17,12 +17,14 @@ const {
   mockAdminRpc,
   mockAdminCreateUser,
   setTableData,
+  setTableError,
   getTableRows,
   resetMockDb,
   recordedMutations,
   recordedRpcs,
 } = vi.hoisted(() => {
   let tableData: TableDataMap = {};
+  let tableErrors: Record<string, { message: string; code?: string } | null> = {};
   let autoIdSeq = 1;
   const recordedMutations: RecordedMutation[] = [];
   const recordedRpcs: Array<{ fn: string; args: unknown }> = [];
@@ -40,6 +42,13 @@ const {
     }
   };
 
+  const setTableError = (
+    table: string,
+    err: { message: string; code?: string } | null,
+  ) => {
+    tableErrors[table] = err;
+  };
+
   const getTableRows = (table: string): Record<string, unknown>[] => {
     const raw = tableData[table];
     if (Array.isArray(raw)) return raw as Record<string, unknown>[];
@@ -48,6 +57,7 @@ const {
 
   const resetMockDb = () => {
     tableData = {};
+    tableErrors = {};
     autoIdSeq = 1;
     recordedMutations.length = 0;
     recordedRpcs.length = 0;
@@ -148,6 +158,11 @@ const {
           payload: mutationPayload,
           filters: [...filters],
         });
+      }
+
+      const err = tableErrors[table] ?? null;
+      if (err) {
+        return Promise.resolve({ data: null, error: err });
       }
 
       const rows = getTableRows(table);
@@ -398,6 +413,7 @@ const {
     mockAdminRpc,
     mockAdminCreateUser,
     setTableData,
+    setTableError,
     getTableRows,
     resetMockDb,
     recordedMutations,
@@ -764,6 +780,27 @@ function seedBaseFixtures() {
         two_factor_enabled: false,
         created_at: "2026-01-01T00:00:00Z",
       },
+      {
+        id: "user-pm",
+        name: "Pure Project Manager",
+        email: "pm@gmail.com",
+        nim: "1301240077",
+        phone: "0818888888",
+        faculty_id: "fac-1",
+        study_program_id: "sp-1",
+        batch_year: "2024",
+        avatar_key: null,
+        account_status: "active",
+        cadre_status: "verified",
+        cadre_level: 1,
+        member_id: "HIPMI-PM-77",
+        is_system_admin: false,
+        notif_in_app: true,
+        notif_email: true,
+        notif_event: true,
+        two_factor_enabled: false,
+        created_at: "2026-01-01T00:00:00Z",
+      },
     ],
     cabinet_assignments: [
       {
@@ -867,7 +904,17 @@ function seedBaseFixtures() {
         publication_status: "published",
       },
     ],
-    project_managers: [],
+    project_managers: [
+      {
+        id: "pm-1",
+        project_id: "proj-open",
+        user_id: "user-pm",
+        assigned_by: "user-kakom-psdm",
+        status: "active",
+        assigned_at: "2026-07-05T00:00:00Z",
+        ended_at: null,
+      },
+    ],
     project_roster: [
       {
         id: "ros-1",
@@ -1360,6 +1407,30 @@ describe("Task 2 — Cabinets, Structure, Tiered Assignments, Admin & Cadres API
         canArchive: false,
       });
 
+      // Missing / wrong confirmation -> 400 and RPC not invoked
+      const missingConfirm = await archiveCabinetHandler(
+        new NextRequest("http://localhost:3000/api/v1/cabinets/cab-1/archive", {
+          method: "POST",
+          body: JSON.stringify({}),
+        }),
+        { params: Promise.resolve({ id: "cab-1" }) },
+      );
+      expect(missingConfirm.status).toBe(400);
+      expect(recordedRpcs).toHaveLength(0);
+
+      // Confirmation provided while blockers remain -> 409 CABINET_ARCHIVE_BLOCKED and RPC not invoked
+      const blockedArchive = await archiveCabinetHandler(
+        new NextRequest("http://localhost:3000/api/v1/cabinets/cab-1/archive", {
+          method: "POST",
+          body: JSON.stringify({ confirmation: "ARSIPKAN" }),
+        }),
+        { params: Promise.resolve({ id: "cab-1" }) },
+      );
+      expect(blockedArchive.status).toBe(409);
+      const blockedBody = await blockedArchive.json();
+      expect(blockedBody.error.code).toBe("CABINET_ARCHIVE_BLOCKED");
+      expect(recordedRpcs).toHaveLength(0);
+
       // Clear blockers and confirm canArchive becomes true
       setTableData({
         ...Object.fromEntries(
@@ -1405,6 +1476,101 @@ describe("Task 2 — Cabinets, Structure, Tiered Assignments, Admin & Cadres API
       expect(
         getTableRows("cabinet_assignments").every((a) => a.status === "ended"),
       ).toBe(true);
+
+      // Archived cabinet is strictly read-only across all cabinet/structure/services write routes -> 409 CABINET_ARCHIVED
+      const archivedWriteChecks = await Promise.all([
+        patchCabinetHandler(
+          new NextRequest("http://localhost:3000/api/v1/cabinets/cab-1", {
+            method: "PATCH",
+            body: JSON.stringify({ vision: "Edit after archive" }),
+          }),
+          { params: Promise.resolve({ id: "cab-1" }) },
+        ),
+        putLeadershipHandler(
+          new NextRequest("http://localhost:3000/api/v1/cabinets/cab-1/leadership", {
+            method: "PUT",
+            body: JSON.stringify({
+              leader_role: "ketum",
+              display_name: "Edited",
+              role_title: "Ketua Umum",
+            }),
+          }),
+          { params: Promise.resolve({ id: "cab-1" }) },
+        ),
+        createFieldHandler(
+          new NextRequest("http://localhost:3000/api/v1/cabinets/cab-1/fields", {
+            method: "POST",
+            body: JSON.stringify({ code: "B-99", name: "Blocked Field" }),
+          }),
+          { params: Promise.resolve({ id: "cab-1" }) },
+        ),
+        patchFieldHandler(
+          new NextRequest("http://localhost:3000/api/v1/cabinets/cab-1/fields/field-1", {
+            method: "PATCH",
+            body: JSON.stringify({ description: "Blocked" }),
+          }),
+          { params: Promise.resolve({ id: "cab-1", fieldId: "field-1" }) },
+        ),
+        deleteFieldHandler(
+          new NextRequest("http://localhost:3000/api/v1/cabinets/cab-1/fields/field-1", {
+            method: "DELETE",
+          }),
+          { params: Promise.resolve({ id: "cab-1", fieldId: "field-1" }) },
+        ),
+        createCompartmentHandler(
+          new NextRequest("http://localhost:3000/api/v1/cabinets/cab-1/compartments", {
+            method: "POST",
+            body: JSON.stringify({ field_id: "field-1", code: "K-99", name: "Blocked" }),
+          }),
+          { params: Promise.resolve({ id: "cab-1" }) },
+        ),
+        patchCompartmentHandler(
+          new NextRequest("http://localhost:3000/api/v1/cabinets/cab-1/compartments/comp-psdm", {
+            method: "PATCH",
+            body: JSON.stringify({ name: "Blocked" }),
+          }),
+          { params: Promise.resolve({ id: "cab-1", compId: "comp-psdm" }) },
+        ),
+        deleteCompartmentHandler(
+          new NextRequest("http://localhost:3000/api/v1/cabinets/cab-1/compartments/comp-psdm", {
+            method: "DELETE",
+          }),
+          { params: Promise.resolve({ id: "cab-1", compId: "comp-psdm" }) },
+        ),
+        createMasterPositionHandler(
+          new NextRequest("http://localhost:3000/api/v1/cabinets/cab-1/master-positions", {
+            method: "POST",
+            body: JSON.stringify({ title: "Blocked Pos", base_role: "staff", level: "Staff" }),
+          }),
+          { params: Promise.resolve({ id: "cab-1" }) },
+        ),
+        patchMasterPositionHandler(
+          new NextRequest("http://localhost:3000/api/v1/cabinets/cab-1/master-positions/pos-ketum", {
+            method: "PATCH",
+            body: JSON.stringify({ description: "Blocked" }),
+          }),
+          { params: Promise.resolve({ id: "cab-1", posId: "pos-ketum" }) },
+        ),
+        deleteMasterPositionHandler(
+          new NextRequest("http://localhost:3000/api/v1/cabinets/cab-1/master-positions/pos-ketum", {
+            method: "DELETE",
+          }),
+          { params: Promise.resolve({ id: "cab-1", posId: "pos-ketum" }) },
+        ),
+        putServicesHandler(
+          new NextRequest("http://localhost:3000/api/v1/cabinets/cab-1/services", {
+            method: "PUT",
+            body: JSON.stringify({ lpj_reviewer_scope: "both" }),
+          }),
+          { params: Promise.resolve({ id: "cab-1" }) },
+        ),
+      ]);
+
+      for (const writeRes of archivedWriteChecks) {
+        expect(writeRes.status).toBe(409);
+        const wBody = await writeRes.json();
+        expect(wBody.error.code).toBe("CABINET_ARCHIVED");
+      }
     });
   });
 
@@ -1893,6 +2059,52 @@ describe("Task 2 — Cabinets, Structure, Tiered Assignments, Admin & Cadres API
       const createdCadre = (await createCadreRes.json()).data.cadre;
       expect(createdCadre.cadre_status).toBe("verified");
       expect(createdCadre.member_id).toContain("1301250777");
+    });
+
+    it("blocks Pure Project Manager from reading cadre directory & cross-user PII and propagates track-record DB errors", async () => {
+      setAuthUser("user-pm");
+
+      const pmListRes = await listCadresHandler(
+        new NextRequest("http://localhost:3000/api/v1/cadres"),
+      );
+      expect(pmListRes.status).toBe(403);
+
+      const pmDetailRes = await getCadreHandler(
+        new NextRequest("http://localhost:3000/api/v1/cadres/user-kader"),
+        { params: Promise.resolve({ id: "user-kader" }) },
+      );
+      expect(pmDetailRes.status).toBe(403);
+
+      const pmOtherTrackRes = await cadreTrackRecordHandler(
+        new NextRequest("http://localhost:3000/api/v1/cadres/user-kader/track-record"),
+        { params: Promise.resolve({ id: "user-kader" }) },
+      );
+      expect(pmOtherTrackRes.status).toBe(403);
+
+      // Own track-record remains accessible to self
+      const pmOwnTrackRes = await cadreTrackRecordHandler(
+        new NextRequest("http://localhost:3000/api/v1/cadres/user-pm/track-record"),
+        { params: Promise.resolve({ id: "user-pm" }) },
+      );
+      expect(pmOwnTrackRes.status).toBe(200);
+
+      // Track-record surfaces DB errors on parallel queries instead of swallowing them
+      setAuthUser("user-kakom-psdm");
+      setTableError("correspondence_requests", { message: "correspondence lookup failed" });
+      const parallelErrRes = await cadreTrackRecordHandler(
+        new NextRequest("http://localhost:3000/api/v1/cadres/user-kader/track-record"),
+        { params: Promise.resolve({ id: "user-kader" }) },
+      );
+      expect(parallelErrRes.status).toBe(500);
+
+      // Track-record surfaces DB errors on follow-up achievements query
+      setTableError("correspondence_requests", null);
+      setTableError("achievements", { message: "achievements lookup failed" });
+      const followUpErrRes = await cadreTrackRecordHandler(
+        new NextRequest("http://localhost:3000/api/v1/cadres/user-kader/track-record"),
+        { params: Promise.resolve({ id: "user-kader" }) },
+      );
+      expect(followUpErrRes.status).toBe(500);
     });
   });
 });

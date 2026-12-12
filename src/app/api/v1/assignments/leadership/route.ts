@@ -1,7 +1,7 @@
 import { z } from "zod";
 import {
+  assertCabinetActive,
   escapeLikePattern,
-  fetchCabinetOrThrow,
   idParamSchema,
   nullableTrimmed,
   optionalNullableId,
@@ -65,14 +65,7 @@ export async function POST(request: Request) {
     }
 
     const admin = createSupabaseAdminClient();
-    const cabinet = await fetchCabinetOrThrow(admin, cabinetId);
-    if (cabinet.status !== "active") {
-      throw new ApiError(
-        409,
-        "Tidak dapat menambahkan penugasan aktif pada kabinet yang sudah diarsipkan",
-        "CABINET_ARCHIVED",
-      );
-    }
+    const cabinet = await assertCabinetActive(admin, cabinetId);
 
     // Lookup target user by user_id or nim
     const profileQuery = admin

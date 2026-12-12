@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  assertCabinetActive,
   fetchCabinetOrThrow,
   idParamSchema,
   lpjReviewerScopeSchema,
@@ -163,7 +164,7 @@ export async function PUT(
     }
 
     const admin = createSupabaseAdminClient();
-    const cabinet = await fetchCabinetOrThrow(admin, id);
+    const cabinet = await assertCabinetActive(admin, id);
     const beforeState = await loadCabinetServicesState(admin, cabinet.id);
 
     if (mergedOwners.size > 0) {

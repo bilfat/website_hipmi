@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   ALL_STRUCTURAL_ROLES,
+  assertCabinetActive,
   fetchCabinetOrThrow,
   requireSystemAdmin,
   resolveActorName,
@@ -71,7 +72,7 @@ export async function POST(
     const parsed = createMasterPositionSchema.parse(rawBody);
 
     const admin = createSupabaseAdminClient();
-    const cabinet = await fetchCabinetOrThrow(admin, id);
+    const cabinet = await assertCabinetActive(admin, id);
 
     const { data: created, error: createError } = await admin
       .from("master_positions")

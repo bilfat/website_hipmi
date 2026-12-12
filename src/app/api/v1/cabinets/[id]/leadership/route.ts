@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  assertCabinetActive,
   assertSafePublicObjectKey,
   emptyStringToNull,
   fetchCabinetOrThrow,
@@ -105,7 +106,7 @@ export async function PUT(
     const parsed = upsertLeadershipSchema.parse(rawBody);
 
     const admin = createSupabaseAdminClient();
-    const cabinet = await fetchCabinetOrThrow(admin, id);
+    const cabinet = await assertCabinetActive(admin, id);
 
     const photoKey =
       parsed.photo_key !== undefined && parsed.photo_key !== null

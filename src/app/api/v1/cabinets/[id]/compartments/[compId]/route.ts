@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  assertCabinetActive,
   assertValidId,
   fetchCabinetOrThrow,
   idParamSchema,
@@ -86,6 +87,7 @@ export async function PATCH(
 
     const admin = createSupabaseAdminClient();
     const existing = await fetchCompartmentInCabinetOrThrow(admin, id, compId);
+    await assertCabinetActive(admin, existing.cabinet_id);
 
     const updates: Record<string, unknown> = {};
     if (parsed.field_id !== undefined) {
@@ -181,6 +183,7 @@ export async function DELETE(
     const { id, compId } = await context.params;
     const admin = createSupabaseAdminClient();
     const existing = await fetchCompartmentInCabinetOrThrow(admin, id, compId);
+    await assertCabinetActive(admin, existing.cabinet_id);
 
     const { error: deleteError } = await admin
       .from("compartments")

@@ -171,6 +171,15 @@ export function requireCadreVerifier(perms: ServerPermissions): void {
   }
 }
 
+export function canReadCadreDirectory(perms: ServerPermissions): boolean {
+  return (
+    perms.isSystemAdmin ||
+    perms.canVerifyCadres ||
+    perms.canManageCadres ||
+    perms.activeAssignments.length > 0
+  );
+}
+
 export function escapeLikePattern(value: string): string {
   return value.replace(/[\\%_]/g, "\\$&");
 }
@@ -401,6 +410,156 @@ export async function fetchCabinetOrThrow(
     throw new ApiError(404, "Kabinet tidak ditemukan", "CABINET_NOT_FOUND");
   }
   return data as CabinetDbRow;
+}
+
+export async function assertCabinetActive(
+  admin: SupabaseClient,
+  cabinetId: string,
+): Promise<CabinetDbRow> {
+  const cabinet = await fetchCabinetOrThrow(admin, cabinetId);
+  if (cabinet.status !== "active") {
+    throw new ApiError(
+      409,
+      "Kabinet yang sudah diarsipkan bersifat read-only dan tidak dapat diubah",
+      "CABINET_ARCHIVED",
+    );
+  }
+  return cabinet;
+}
+
+const TERMINAL_LETTER_STATUSES = new Set([
+  "draft",
+  "approved",
+  "completed",
+  "rejected",
+  "archived",
+]);
+const TERMINAL_FUND_STATUSES = new Set(["draft", "settled", "rejected"]);
+const TERMINAL_LPJ_STATUSES = new Set(["approved", "archived"]);
+
+export interface CabinetArchiveReadiness {
+  cabinet_id: string;
+  status: "active" | "archived";
+  open_projects_count: number;
+  pending_letters_count: number;
+  unsettled_funds_count: number;
+  pending_lpjs_count: number;
+  active_assignments_count: number;
+  total_blockers: number;
+  canArchive: boolean;
+}
+
+export async function computeCabinetArchiveReadiness(
+  admin: SupabaseClient,
+  cabinet: CabinetDbRow,
+): Promise<CabinetArchiveReadiness> {
+  const [projectsRes, lettersRes, fundsRes, lpjsRes, assignmentsRes] =
+    await Promise.all([
+      admin
+        .from("projects")
+        .select("id, operational_status")
+        .eq("cabinet_id", cabinet.id),
+      admin
+        .from("correspondence_requests")
+        .select("id, status")
+        .eq("cabinet_id", cabinet.id),
+      admin
+        .from("fund_requests")
+        .select("id, status")
+        .eq("cabinet_id", cabinet.id),
+      admin
+        .from("lpj_reports")
+        .select("id, status")
+        .eq("cabinet_id", cabinet.id),
+      admin
+        .from("cabinet_assignments")
+        .select("id, status")
+        .eq("cabinet_id", cabinet.id)
+        .eq("status", "active"),
+    ]);
+
+  if (projectsRes.error) {
+    throwMappedDbError(projectsRes.error, {
+      defaultMessage: "Gagal memeriksa status program kerja kabinet",
+    });
+  }
+  if (lettersRes.error) {
+    throwMappedDbError(lettersRes.error, {
+      defaultMessage: "Gagal memeriksa status persuratan kabinet",
+    });
+  }
+  if (fundsRes.error) {
+    throwMappedDbError(fundsRes.error, {
+      defaultMessage: "Gagal memeriksa status pengajuan dana kabinet",
+    });
+  }
+  if (lpjsRes.error) {
+    throwMappedDbError(lpjsRes.error, {
+      defaultMessage: "Gagal memeriksa status LPJ kabinet",
+    });
+  }
+  if (assignmentsRes.error) {
+    throwMappedDbError(assignmentsRes.error, {
+      defaultMessage: "Gagal memeriksa penugasan aktif kabinet",
+    });
+  }
+
+  const projects = (projectsRes.data ?? []) as Array<{
+    id: string;
+    operational_status: string;
+  }>;
+  const letters = (lettersRes.data ?? []) as Array<{
+    id: string;
+    status: string;
+  }>;
+  const funds = (fundsRes.data ?? []) as Array<{
+    id: string;
+    status: string;
+  }>;
+  const lpjs = (lpjsRes.data ?? []) as Array<{
+    id: string;
+    status: string;
+  }>;
+  const activeAssignments = (assignmentsRes.data ?? []) as Array<{
+    id: string;
+    status: string;
+  }>;
+
+  const openProjectsCount = projects.filter(
+    (p) =>
+      p.operational_status !== "archived" &&
+      p.operational_status !== "cancelled",
+  ).length;
+  const pendingLettersCount = letters.filter(
+    (l) => !TERMINAL_LETTER_STATUSES.has(l.status),
+  ).length;
+  const unsettledFundsCount = funds.filter(
+    (f) => !TERMINAL_FUND_STATUSES.has(f.status),
+  ).length;
+  const pendingLpjsCount = lpjs.filter(
+    (l) => !TERMINAL_LPJ_STATUSES.has(l.status),
+  ).length;
+  const activeAssignmentsCount = activeAssignments.filter(
+    (a) => a.status === "active",
+  ).length;
+
+  const totalBlockers =
+    openProjectsCount +
+    pendingLettersCount +
+    unsettledFundsCount +
+    pendingLpjsCount;
+
+  return {
+    cabinet_id: cabinet.id,
+    status: cabinet.status,
+    open_projects_count: openProjectsCount,
+    pending_letters_count: pendingLettersCount,
+    unsettled_funds_count: unsettledFundsCount,
+    pending_lpjs_count: pendingLpjsCount,
+    active_assignments_count: activeAssignmentsCount,
+    total_blockers: totalBlockers,
+    canArchive: cabinet.status === "active" && totalBlockers === 0,
+  };
 }
 
 /**

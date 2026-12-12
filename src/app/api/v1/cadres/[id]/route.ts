@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   assertValidId,
+  canReadCadreDirectory,
   emptyStringToNull,
   escapeLikePattern,
   nullableTrimmed,
@@ -61,7 +62,7 @@ export async function GET(
 ) {
   try {
     const auth = await requireAuth(request);
-    if (!auth.perms.canAccessOrganization && !auth.perms.isSystemAdmin) {
+    if (!canReadCadreDirectory(auth.perms)) {
       throw new ApiError(
         403,
         "FORBIDDEN: Anda tidak memiliki akses ke profil kader",

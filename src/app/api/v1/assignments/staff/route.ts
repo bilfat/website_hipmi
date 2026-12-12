@@ -1,7 +1,7 @@
 import { z } from "zod";
 import {
+  assertCabinetActive,
   escapeLikePattern,
-  fetchCabinetOrThrow,
   idParamSchema,
   optionalNullableId,
   resolveActorName,
@@ -91,14 +91,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const cabinet = await fetchCabinetOrThrow(admin, compartment.cabinet_id);
-    if (cabinet.status !== "active") {
-      throw new ApiError(
-        409,
-        "Tidak dapat menunjuk Staff pada kabinet yang sudah diarsipkan",
-        "CABINET_ARCHIVED",
-      );
-    }
+    const cabinet = await assertCabinetActive(admin, compartment.cabinet_id);
 
     // Lookup target user by user_id or nim
     const profileQuery = admin

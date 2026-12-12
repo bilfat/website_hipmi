@@ -1,7 +1,9 @@
 import {
   assertValidId,
+  canReadCadreDirectory,
   escapeLikePattern,
   throwMappedDbError,
+  type SupabaseLikeError,
 } from "@/lib/server/admin-domain";
 import { fetchMappedUserProfile } from "@/lib/server/bootstrap";
 import { ApiError, apiError, apiOk, requireAuth } from "@/lib/server/http";
@@ -19,11 +21,7 @@ export async function GET(
     const { id } = await context.params;
     assertValidId(id, "Cadre ID");
 
-    if (
-      auth.userId !== id &&
-      !auth.perms.canAccessOrganization &&
-      !auth.perms.isSystemAdmin
-    ) {
+    if (auth.userId !== id && !canReadCadreDirectory(auth.perms)) {
       throw new ApiError(
         403,
         "FORBIDDEN: Anda tidak memiliki akses ke rekam jejak kader ini",
@@ -61,9 +59,7 @@ export async function GET(
         )
         .eq("user_id", id)
         .order("started_at", { ascending: false }),
-      admin
-        .from("cabinets")
-        .select("id, name, period_label, status"),
+      admin.from("cabinets").select("id, name, period_label, status"),
       admin
         .from("project_roster")
         .select(
@@ -124,10 +120,25 @@ export async function GET(
         .limit(50),
     ]);
 
-    if (assignmentsRes.error) {
-      throwMappedDbError(assignmentsRes.error, {
-        defaultMessage: "Gagal memuat riwayat penugasan kader",
-      });
+    const queryChecks: Array<[{ error: SupabaseLikeError | null }, string]> = [
+      [assignmentsRes, "Gagal memuat riwayat penugasan kader"],
+      [cabinetsRes, "Gagal memuat daftar kabinet"],
+      [rosterByUserRes, "Gagal memuat keikutsertaan proker kader"],
+      [rosterByNimRes, "Gagal memuat keikutsertaan proker berdasarkan NIM"],
+      [pmRes, "Gagal memuat riwayat pengelola proker"],
+      [ticketsByNimRes, "Gagal memuat riwayat tiket berdasarkan NIM"],
+      [ticketsByEmailRes, "Gagal memuat riwayat tiket berdasarkan email"],
+      [businessesRes, "Gagal memuat daftar bisnis kader"],
+      [achCadresRes, "Gagal memuat daftar prestasi kader"],
+      [corrRes, "Gagal memuat ringkasan persuratan kader"],
+      [fundsRes, "Gagal memuat ringkasan pengajuan dana kader"],
+      [activityRes, "Gagal memuat riwayat aktivitas kader"],
+    ];
+
+    for (const [result, defaultMessage] of queryChecks) {
+      if (result.error) {
+        throwMappedDbError(result.error, { defaultMessage });
+      }
     }
 
     const cabinetMap = new Map<
@@ -154,7 +165,6 @@ export async function GET(
       };
     });
 
-    // Merge & deduplicate project_roster rows matched by user_id or nim
     const rosterById = new Map<string, Record<string, unknown>>();
     for (const row of [
       ...((rosterByUserRes.data ?? []) as Array<Record<string, unknown>>),
@@ -164,7 +174,6 @@ export async function GET(
     }
     const projectRoster = Array.from(rosterById.values());
 
-    // Merge & deduplicate issued_tickets
     const ticketById = new Map<string, Record<string, unknown>>();
     for (const tkt of [
       ...((ticketsByNimRes.data ?? []) as Array<Record<string, unknown>>),
@@ -216,12 +225,19 @@ export async function GET(
     );
     let achievements: Array<Record<string, unknown>> = [];
     if (achIds.length > 0) {
-      const { data: achRows } = await admin
+      const { data: achRows, error: achErr } = await admin
         .from("achievements")
         .select(
           "id, title, category, level, year, medal_title, organizer, status, published_at, documentation_key",
         )
         .in("id", achIds);
+
+      if (achErr) {
+        throwMappedDbError(achErr, {
+          defaultMessage: "Gagal memuat detail prestasi kader",
+        });
+      }
+
       const canSeeAllAch =
         isSelf ||
         auth.perms.canManageAchievements ||
@@ -236,9 +252,17 @@ export async function GET(
         }));
     }
 
-    const corrRows = (corrRes.data ?? []) as Array<{ id: string; status: string }>;
-    const fundRows = (fundsRes.data ?? []) as Array<{ id: string; status: string }>;
-    const activities = (activityRes.data ?? []) as Array<Record<string, unknown>>;
+    const corrRows = (corrRes.data ?? []) as Array<{
+      id: string;
+      status: string;
+    }>;
+    const fundRows = (fundsRes.data ?? []) as Array<{
+      id: string;
+      status: string;
+    }>;
+    const activities = (activityRes.data ?? []) as Array<
+      Record<string, unknown>
+    >;
 
     return apiOk({
       profile,
