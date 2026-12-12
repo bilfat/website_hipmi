@@ -209,3 +209,274 @@ describe("0001 schema migration invariants", () => {
     expect(sql).toMatch(/BEFORE UPDATE ON\s+public\.finance_transactions[\s\S]*EXECUTE\s+FUNCTION\s+public\.set_updated_at\(\)/i);
   });
 });
+
+const readRepoFile = (relPath: string) =>
+  fs.readFileSync(path.join(process.cwd(), relPath), "utf8");
+
+const extractPoliciesForTable = (sql: string, tableName: string) =>
+  Array.from(
+    sql.matchAll(
+      new RegExp(
+        `CREATE POLICY\\s+[a-z0-9_]+\\s+ON\\s+public\\.${tableName}\\b[\\s\\S]*?;`,
+        "gi"
+      )
+    )
+  ).map((m) => m[0]);
+
+const extractFunctions = (sql: string) =>
+  Array.from(
+    sql.matchAll(
+      /CREATE(?:\s+OR\s+REPLACE)?\s+FUNCTION\s+public\.([a-z0-9_]+)\s*\([\s\S]*?\$\$;/gi
+    )
+  ).map((m) => ({ name: m[1], body: m[0] }));
+
+describe("supabase/config.toml configuration", () => {
+  it("configures project_id, Postgres 15, and seed.sql path", () => {
+    const config = readRepoFile("supabase/config.toml");
+    expect(config).toMatch(/project_id\s*=\s*"hipmi-central"/);
+    expect(config).toMatch(/\[db\][\s\S]*major_version\s*=\s*15/);
+    expect(config).toMatch(/\[db\.seed\][\s\S]*enabled\s*=\s*true/);
+    expect(config).toMatch(/sql_paths\s*=\s*\[\s*['"]\.\/seed\.sql['"]\s*\]/);
+  });
+});
+
+describe("0002 RLS policies & Segregation of Duties invariants", () => {
+  const rlsSql = () => readRepoFile("supabase/migrations/202612120002_rls_policies.sql");
+
+  const all48Tables = [
+    "faculties", "study_programs", "profiles", "cadre_registry",
+    "cabinets", "cabinet_leadership_profiles", "fields", "compartments",
+    "master_positions", "cabinet_assignments", "cabinet_service_assignments", "cabinet_policies",
+    "projects", "project_managers", "project_roster", "project_progress_notes", "project_tasks", "pleno_notes",
+    "calendar_events", "events", "event_ticket_types", "ticket_reservations", "issued_tickets", "ticket_delivery_logs", "public_ticket_otps",
+    "correspondence_requests", "correspondence_checklists",
+    "fund_requests", "fund_request_items", "fund_disbursement_tranches", "finance_transactions",
+    "documents", "document_versions", "lpj_reports",
+    "cadre_businesses", "company_partners", "partnership_histories", "articles",
+    "achievements", "achievement_cadres", "medpart_packages", "medpart_submissions",
+    "feedback_submissions", "cms_site_settings", "media_assets",
+    "notifications", "activity_logs", "audit_logs",
+  ];
+
+  it("enables Row-Level Security on all 48 tables", () => {
+    const sql = rlsSql();
+    expect(all48Tables).toHaveLength(48);
+    for (const tbl of all48Tables) {
+      expect(
+        sql,
+        `Missing ENABLE ROW LEVEL SECURITY for public.${tbl}`
+      ).toMatch(new RegExp(`ALTER TABLE\\s+public\\.${tbl}\\s+ENABLE ROW LEVEL SECURITY;`, "i"));
+    }
+  });
+
+  it("defines all 5 canonical helper functions with SECURITY DEFINER SET search_path = public", () => {
+    const sql = rlsSql();
+    const requiredHelpers = [
+      "active_cabinet_id",
+      "is_system_admin",
+      "has_active_role",
+      "owns_special_service",
+      "manages_project",
+    ];
+    const fns = extractFunctions(sql);
+    expect(fns.length).toBeGreaterThanOrEqual(5);
+
+    for (const helper of requiredHelpers) {
+      expect(
+        fns.some((fn) => fn.name === helper),
+        `Missing SQL helper function public.${helper}`
+      ).toBe(true);
+    }
+
+    for (const fn of fns) {
+      expect(
+        fn.body,
+        `Function public.${fn.name} must use SECURITY DEFINER SET search_path = public`
+      ).toMatch(/SECURITY DEFINER[\s\S]*SET\s+search_path\s*=\s*public/i);
+    }
+  });
+
+  it("locks feedback_submissions privacy (public INSERT only, NO public SELECT, NEVER is_system_admin)", () => {
+    const sql = rlsSql();
+    const policies = extractPoliciesForTable(sql, "feedback_submissions");
+    expect(policies.length).toBeGreaterThanOrEqual(2);
+
+    const insertPolicies = policies.filter((p) => /\bFOR\s+INSERT\b/i.test(p));
+    const selectPolicies = policies.filter((p) => /\bFOR\s+SELECT\b/i.test(p));
+    const updatePolicies = policies.filter((p) => /\bFOR\s+UPDATE\b/i.test(p));
+
+    expect(insertPolicies.length).toBe(1);
+    expect(selectPolicies.length).toBe(1);
+    expect(updatePolicies.length).toBe(1);
+
+    for (const p of [...selectPolicies, ...updatePolicies]) {
+      expect(p).toMatch(/owns_special_service\s*\(\s*'feedback'\s*\)/i);
+      expect(p).toMatch(/has_active_role\s*\(\s*ARRAY\[\s*'ketum'\s*,\s*'waketum'\s*,\s*'sekjen'\s*,\s*'sekum'\s*\]/i);
+      expect(p).not.toMatch(/is_system_admin/i);
+      expect(p).not.toMatch(/USING\s*\(\s*true\s*\)/i);
+      expect(p).not.toMatch(/TO\s+anon\b/i);
+    }
+  });
+
+  it("enforces audit_logs as append-only (SELECT only for is_system_admin, NO INSERT/UPDATE/DELETE policies)", () => {
+    const sql = rlsSql();
+    const policies = extractPoliciesForTable(sql, "audit_logs");
+    expect(policies).toHaveLength(1);
+    expect(policies[0]).toMatch(/\bFOR\s+SELECT\b/i);
+    expect(policies[0]).toMatch(/public\.is_system_admin\(\)/i);
+    expect(policies.some((p) => /\bFOR\s+(UPDATE|DELETE|INSERT|ALL)\b/i.test(p))).toBe(false);
+  });
+
+  it("locks public_ticket_otps completely from anon/authenticated policies (service-role only)", () => {
+    const sql = rlsSql();
+    const policies = extractPoliciesForTable(sql, "public_ticket_otps");
+    expect(policies).toHaveLength(0);
+  });
+
+  it("protects company_partners from anon public read and blocks pure is_system_admin bypass", () => {
+    const sql = rlsSql();
+    const policies = extractPoliciesForTable(sql, "company_partners");
+    expect(policies.length).toBeGreaterThanOrEqual(2);
+    for (const p of policies) {
+      expect(p).not.toMatch(/is_system_admin/i);
+      expect(p).not.toMatch(/USING\s*\(\s*true\s*\)/i);
+      expect(p).not.toMatch(/TO\s+anon\b/i);
+    }
+  });
+
+  it("enforces LPJ Bendum exclusion and bendum/sekum mutual exclusivity at RLS level", () => {
+    const sql = rlsSql();
+    expect(sql).toMatch(/CREATE OR REPLACE FUNCTION public\.can_review_lpj\(\)[\s\S]*NOT\s+public\.has_active_role\s*\(\s*ARRAY\[\s*'bendum'\s*\]/i);
+    expect(sql).toMatch(/CREATE OR REPLACE FUNCTION public\.no_bendum_sekum_conflict\(/i);
+  });
+});
+
+describe("0003 atomic RPC functions", () => {
+  const rpcSql = () => readRepoFile("supabase/migrations/202612120003_atomic_rpcs.sql");
+
+  it("defines all 5 canonical atomic RPCs with SECURITY DEFINER SET search_path = public and NO correspondence numbering", () => {
+    const sql = rpcSql();
+    expect(sql).not.toMatch(/issue_correspondence_number/i);
+
+    const requiredRpcs = [
+      "reserve_event_ticket",
+      "expire_stale_reservations",
+      "disburse_fund_tranche",
+      "archive_project_if_ready",
+      "archive_cabinet_cascade",
+    ];
+    const fns = extractFunctions(sql);
+    for (const rpc of requiredRpcs) {
+      expect(
+        fns.some((fn) => fn.name === rpc),
+        `Missing atomic RPC public.${rpc}`
+      ).toBe(true);
+    }
+
+    for (const fn of fns) {
+      expect(
+        fn.body,
+        `RPC public.${fn.name} must declare SECURITY DEFINER SET search_path = public`
+      ).toMatch(/SECURITY DEFINER[\s\S]*SET\s+search_path\s*=\s*public/i);
+    }
+  });
+
+  it("uses FOR UPDATE locks, handles free/paid 180s reservations, and SKIP LOCKED expiry", () => {
+    const sql = rpcSql();
+    const fns = extractFunctions(sql);
+    const reserveFn = fns.find((f) => f.name === "reserve_event_ticket")!.body;
+    const expireFn = fns.find((f) => f.name === "expire_stale_reservations")!.body;
+
+    expect(reserveFn).toMatch(/RETURNS\s+jsonb/i);
+    expect(reserveFn).toMatch(/FOR\s+UPDATE/i);
+    expect(reserveFn).toMatch(/cabinet_policies/i);
+    expect(reserveFn).toMatch(/ticket_reservation_ttl_sec[\s\S]*180/i);
+    expect(reserveFn).toMatch(/issued_tickets/i);
+    expect(reserveFn).toMatch(/not_required/i);
+    expect(reserveFn).toMatch(/'reserved'/i);
+
+    expect(expireFn).toMatch(/RETURNS\s+integer/i);
+    expect(expireFn).toMatch(/FOR\s+UPDATE\s+SKIP\s+LOCKED/i);
+    expect(expireFn).toMatch(/quota_reserved/i);
+  });
+
+  it("implements disburse_fund_tranche, archive_project_if_ready, and archive_cabinet_cascade invariants", () => {
+    const sql = rpcSql();
+    const fns = extractFunctions(sql);
+    const disburseFn = fns.find((f) => f.name === "disburse_fund_tranche")!.body;
+    const archiveProjFn = fns.find((f) => f.name === "archive_project_if_ready")!.body;
+    const archiveCabFn = fns.find((f) => f.name === "archive_cabinet_cascade")!.body;
+
+    expect(disburseFn).toMatch(/RETURNS\s+uuid/i);
+    expect(disburseFn).toMatch(/FOR\s+UPDATE/i);
+    expect(disburseFn).toMatch(/submitter_user_id\s*=\s*p_actor_id/i);
+    expect(disburseFn).toMatch(/p_proof_key/i);
+    expect(disburseFn).toMatch(/'transferred'/i);
+    expect(disburseFn).toMatch(/'partially_disbursed'/i);
+    expect(disburseFn).toMatch(/INSERT\s+INTO\s+public\.finance_transactions/i);
+    expect(disburseFn).toMatch(/'expense'/i);
+    expect(disburseFn).toMatch(/'posted'/i);
+
+    expect(archiveProjFn).toMatch(/RETURNS\s+jsonb/i);
+    expect(archiveProjFn).toMatch(/FOR\s+UPDATE/i);
+    expect(archiveProjFn).toMatch(/kakom/i);
+    expect(archiveProjFn).toMatch(/cancelled/i);
+    expect(archiveProjFn).toMatch(/project_managers/i);
+    expect(archiveProjFn).toMatch(/incomplete_task_count/i);
+    expect(archiveProjFn).toMatch(/operational_status\s*=\s*'archived'/i);
+
+    expect(archiveCabFn).toMatch(/RETURNS\s+jsonb/i);
+    expect(archiveCabFn).toMatch(/FOR\s+UPDATE/i);
+    expect(archiveCabFn).toMatch(/is_system_admin/i);
+    expect(archiveCabFn).toMatch(/cabinet_assignments/i);
+    expect(archiveCabFn).toMatch(/'ended'/i);
+    expect(archiveCabFn).toMatch(/status\s*=\s*'archived'/i);
+  });
+});
+
+describe("supabase/seed.sql initial idempotent seed", () => {
+  const seedSql = () => readRepoFile("supabase/seed.sql");
+
+  it("uses deterministic UUIDs and ON CONFLICT DO NOTHING for full idempotency", () => {
+    const sql = seedSql();
+    expect(sql).toMatch(/ON\s+CONFLICT[\s\S]*DO\s+NOTHING/i);
+    expect(sql).not.toMatch(/gen_random_uuid\s*\(/i);
+  });
+
+  it("seeds 7 Telkom University faculties, study programs, Kabinet ARTHAKARSA 2026/2027, 4 fields, and 8 compartments", () => {
+    const sql = seedSql();
+    for (const code of ["FIT", "FRI", "FTE", "FIF", "FEB", "FKB", "FIK"]) {
+      expect(sql).toMatch(new RegExp(`'${code}'`));
+    }
+    expect(sql).toMatch(/INSERT\s+INTO\s+public\.study_programs/i);
+    expect(sql).toMatch(/ARTHAKARSA 2026\/2027/);
+    for (const fieldCode of ["B-01", "B-02", "B-03", "B-04"]) {
+      expect(sql).toMatch(new RegExp(`'${fieldCode}'`));
+    }
+    for (const compCode of ["K-01", "K-02", "K-03", "K-04", "K-05", "K-06", "K-07", "K-08"]) {
+      expect(sql).toMatch(new RegExp(`'${compCode}'`));
+    }
+  });
+
+  it("seeds 8 master positions, 7 service assignments, cabinet policies, Ketum & Waketum profiles, and 4 CMS settings", () => {
+    const sql = seedSql();
+    for (const role of ["ketum", "waketum", "sekjen", "sekum", "bendum", "kabid", "kakom", "staff"]) {
+      expect(sql).toMatch(new RegExp(`'${role}'`));
+    }
+    for (const svc of ["cadres", "achievements", "medpart", "articles", "feedback", "businesses", "companies"]) {
+      expect(sql).toMatch(new RegExp(`'${svc}'`));
+    }
+    expect(sql).toMatch(/INSERT\s+INTO\s+public\.cabinet_policies/i);
+    expect(sql).toMatch(/'both'/);
+    expect(sql).toMatch(/180/);
+
+    expect(sql).toMatch(/INSERT\s+INTO\s+public\.cabinet_leadership_profiles/i);
+    expect(sql).toMatch(/Reysa Tridesta Caesyar/);
+    expect(sql).toMatch(/Muhammad Riksa Biantara/);
+
+    expect(sql).toMatch(/INSERT\s+INTO\s+public\.cms_site_settings/i);
+    for (const key of ["homepage", "about_history", "kader_stages", "benefits"]) {
+      expect(sql).toMatch(new RegExp(`'${key}'`));
+    }
+  });
+});
