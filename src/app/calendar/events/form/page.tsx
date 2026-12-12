@@ -6,6 +6,7 @@ import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import { FileUploadField } from "@/components/shared/file-upload-field";
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
@@ -50,7 +51,11 @@ function AgendaFormContent() {
     location: existingEvent?.location || "Auditorium Gedung Damar, Telkom University",
     visibility: (existingEvent?.visibility as "public" | "internal") || "internal",
     public_terms: existingEvent?.public_terms || "Terbuka untuk seluruh anggota HIPMI PT Telkom.",
-    project_id: existingEvent?.project_id || (project ? project.id : undefined)
+    project_id: existingEvent?.project_id || (project ? project.id : undefined),
+    poster_key: "",
+    poster_url: existingEvent?.poster_url || "",
+    qris_image_key: "",
+    qris_image_url: "",
   });
 
   const [savedSuccess, setSavedSuccess] = useState(false);
@@ -70,7 +75,46 @@ function AgendaFormContent() {
     const activeCab = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
 
     try {
-      if (existingEvent) {
+      const isTicketingEvent = source === "events" || formData.visibility === "public";
+      if (isTicketingEvent) {
+        if (existingEvent) {
+          await apiFetch(`/api/v1/events/${encodeURIComponent(existingEvent.id)}`, {
+            method: "PATCH",
+            body: {
+              title: formData.title,
+              description: formData.description,
+              organizer_unit: formData.organizer_unit,
+              category: formData.category as "gratis" | "berbayar",
+              schedule_start: startIso,
+              schedule_end: endIso,
+              location: formData.location,
+              visibility: formData.visibility,
+              ...(formData.poster_key ? { poster_key: formData.poster_key } : {}),
+              ...(formData.qris_image_key ? { qris_image_key: formData.qris_image_key } : {}),
+            },
+          });
+        } else {
+          await apiFetch("/api/v1/events", {
+            method: "POST",
+            body: {
+              cabinet_id: activeCab?.id,
+              project_id: formData.project_id || null,
+              title: formData.title,
+              description: formData.description,
+              organizer_unit: formData.organizer_unit,
+              category: formData.category as "gratis" | "berbayar",
+              schedule_start: startIso,
+              schedule_end: endIso,
+              location: formData.location,
+              public_terms: formData.public_terms,
+              visibility: formData.visibility,
+              status: "published",
+              ...(formData.poster_key ? { poster_key: formData.poster_key } : {}),
+              ...(formData.qris_image_key ? { qris_image_key: formData.qris_image_key } : {}),
+            },
+          });
+        }
+      } else if (existingEvent) {
         await apiFetch(`/api/v1/calendar/${encodeURIComponent(existingEvent.id)}`, {
           method: "PATCH",
           body: {
@@ -123,10 +167,7 @@ function AgendaFormContent() {
         <div className="flex items-center justify-between border-b border-wine-100 pb-5">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-brand-burgundy/10 text-brand-burgundy border border-brand-burgundy/20">
-                CAL-04 / EVT-03
-              </span>
-              <span className="text-xs text-wine-500">Single Unified Agenda Form</span>
+              <span className="text-xs font-medium text-wine-500">Formulir Agenda &amp; Event Terpadu</span>
             </div>
             <h1 className="text-2xl font-display font-bold text-wine-950">
               {mode === "edit" ? "Edit Jadwal / Agenda" : "Buat Jadwal / Agenda Baru"}
@@ -280,6 +321,42 @@ function AgendaFormContent() {
               className="w-full text-sm px-4 py-2.5 rounded-xl border border-wine-200 focus:outline-none focus:ring-2 focus:ring-brand-burgundy/20 focus:border-brand-burgundy text-wine-900"
             />
           </div>
+
+          {(source === "events" || formData.visibility === "public") && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+              <FileUploadField
+                category="event_poster"
+                entityId={existingEvent?.id || "event-new"}
+                label="Poster Event (Maks 5 MB → dikompres ≤ 1 MB, R2 Public)"
+                accept="image/jpeg,image/png,image/webp"
+                previewUrl={formData.poster_url || null}
+                onUploaded={(res) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    poster_key: res.objectKey,
+                    poster_url: res.publicUrl || prev.poster_url,
+                  }))
+                }
+              />
+
+              {formData.category === "berbayar" && (
+                <FileUploadField
+                  category="event_qris"
+                  entityId={existingEvent?.id || "event-new"}
+                  label="Gambar QRIS Pembayaran Tiket (Maks 5 MB → dikompres ≤ 1 MB, R2 Public)"
+                  accept="image/jpeg,image/png,image/webp"
+                  previewUrl={formData.qris_image_url || null}
+                  onUploaded={(res) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      qris_image_key: res.objectKey,
+                      qris_image_url: res.publicUrl || prev.qris_image_url,
+                    }))
+                  }
+                />
+              )}
+            </div>
+          )}
 
           <div className="pt-4 border-t border-wine-100 flex items-center justify-end gap-3">
             <button

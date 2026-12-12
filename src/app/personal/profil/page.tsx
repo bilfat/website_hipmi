@@ -319,7 +319,7 @@ function PersonalProfileContent() {
         </div>
       </div>
 
-      {/* Edit Profile Modal (PER-03) */}
+      {/* Edit Profile Modal */}
       <EditorialModal
         isOpen={editModalOpen}
         onClose={() => setEditModalOpen(false)}

@@ -129,7 +129,7 @@ export default function EventCameraScannerPage({
           <span>Kembali ke Daftar Presensi</span>
         </Link>
         <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-brand-burgundy/10 text-brand-burgundy">
-          ATT-02 • Scanner Kamera QR/Barcode
+          Scanner Kamera QR/Barcode
         </span>
       </div>
 

@@ -85,10 +85,6 @@ export default function EventDetailPage({
               <ChevronLeft className="w-4 h-4" />
               Kalender Organisasi
             </Link>
-            <span className="text-xs text-wine-300">/</span>
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-brand-burgundy/10 text-brand-burgundy border border-brand-burgundy/20">
-              CAL-03
-            </span>
           </div>
 
           <div className="flex items-center gap-2">
@@ -97,7 +93,7 @@ export default function EventDetailPage({
               className="px-3.5 py-1.5 rounded-xl border border-wine-200 hover:bg-wine-50 text-wine-800 text-xs font-semibold inline-flex items-center gap-1.5 transition-all"
             >
               <Edit3 className="w-3.5 h-3.5" />
-              Edit Jadwal (CAL-04)
+              Edit Jadwal
             </Link>
           </div>
         </div>

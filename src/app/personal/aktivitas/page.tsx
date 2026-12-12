@@ -259,7 +259,7 @@ function MyActivitiesContent() {
         })}
       </div>
 
-      {/* TAB 1: REGISTRASI & TIKET (PER-08) */}
+      {/* TAB 1: REGISTRASI & TIKET */}
       {activeTab === "tiket" && (
         <div className="space-y-6">
           {/* Sub-filter Pills */}
@@ -422,7 +422,7 @@ function MyActivitiesContent() {
         </div>
       )}
 
-      {/* TAB 2: AGENDA & KEHADIRAN (PER-09) */}
+      {/* TAB 2: AGENDA & KEHADIRAN */}
       {activeTab === "kehadiran" && (
         <div className="space-y-6">
           {/* 2-col Mobile / 3-col Desktop Summary */}

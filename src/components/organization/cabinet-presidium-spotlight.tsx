@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
+import { useAppData } from "@/lib/client/app-data";
 import {
   Crown,
   ShieldCheck,
@@ -49,61 +50,43 @@ interface PresidiumMember {
   linkedinUrl: string;
 }
 
-const PRESIDIUM_DATA: PresidiumMember[] = [
-  {
-    id: "ketum",
-    name: "Reysa Tridesta Caesyar",
-    role: "Ketua Umum",
-    subRole: "Presidium Utama Mandataris Muscab",
-    tag: "KETUA UMUM",
-    faculty: "Fakultas Ilmu Terapan",
-    program: "D4 Sistem Informasi Kota Cerdas (SIKC)",
-    photo: "/assets/eca.png",
-    isFullBodyPhoto: true,
-    quote:
-      "Menjadikan HIPMI PT Telkom University sebagai rahim lahirnya pengusaha muda berdaya saing global, berkarakter luhur, dan berakar kuat pada nilai kemanfaatan nyata bagi bangsa.",
-    duties: [
-      "Pemegang otoritas tertinggi kebijakan strategis dan representasi kelembagaan",
-      "Penanggung jawab mutlak pelaksanaan Visi & Misi Kabinet ARTHAKARSA",
-      "Pembangun sinergi kemitraan tingkat tinggi dengan Rektorat, Korporasi, & BPC/BPD HIPMI"
-    ],
-    achievements: [
-      "Inisiator Program Inkubasi ARTHAKARSA Fast-Track",
-      "Delegasi HIPMI PT Jawa Barat Youth Business Summit 2025",
-      "Founder & CEO EduTech Synergy Nusantara"
-    ],
-    contactEmail: "ketum.arthakarsa@hipmitelkom.org",
-    linkedinUrl: "https://linkedin.com",
-  },
-  {
-    id: "waketum",
-    name: "Muhammad Riksa Biantara",
-    role: "Wakil Ketua Umum",
-    subRole: "Pengarah Operasional Internal & Sinergi Bidang",
-    tag: "WAKIL KETUA UMUM",
-    faculty: "Fakultas Komunikasi dan Bisnis",
-    program: "S1 Administrasi Bisnis (Adbis)",
-    photo: "/assets/riksa.png",
-    isFullBodyPhoto: false,
-    quote:
-      "Mengorkestrasi tata kelola internal secara adaptif, menjaga sinergi 4 pilar bidang, dan memastikan setiap karya kader berdaya guna secara berkelanjutan.",
-    duties: [
-      "Pengendali operasional harian 4 Pilar Bidang dan pembina 8 Kompartemen",
-      "Penyelarasan eksekusi program kerja agar tepat mutu, waktu, dan kepatuhan anggaran",
-      "Representasi kepemimpinan pengganti mandataris pada forum koordinasi internal-eksternal"
-    ],
-    achievements: [
-      "Arsitek Standard Operating Procedure (SOP) Digital HIPMI CENTRAL",
-      "Best Project Director HIPMI Entrepreneur Fair 2025",
-      "Co-Founder GreenLoop Sustainable Packaging"
-    ],
-    contactEmail: "waketum.arthakarsa@hipmitelkom.org",
-    linkedinUrl: "https://linkedin.com",
-  }
-];
-
 export const CabinetPresidiumSpotlight: React.FC = () => {
+  const { data } = useAppData();
   const [selectedLeader, setSelectedLeader] = useState<PresidiumMember | null>(null);
+
+  const leaders = useMemo<PresidiumMember[]>(() => {
+    const activeCabId = data.activeCabinetId;
+    const rows = data.leadershipProfiles.filter(
+      (p) => !activeCabId || p.cabinet_id === activeCabId
+    );
+    const ordered = [...rows].sort((a, b) =>
+      a.leader_role === "ketum" ? -1 : b.leader_role === "ketum" ? 1 : 0
+    );
+    return ordered.map((p) => ({
+      id: p.id,
+      name: p.display_name,
+      role: p.role_title,
+      subRole: p.sub_role,
+      tag: p.tag,
+      faculty: p.faculty_name,
+      program: p.study_program_name,
+      photo: p.photo_url || "/assets/assets_logo/logo_ARTHAKARSA.PNG",
+      isFullBodyPhoto: p.is_full_body_photo,
+      quote: p.quote,
+      duties: p.duties,
+      achievements: p.achievements,
+      contactEmail: p.official_email || "",
+      linkedinUrl: p.linkedin_url || "",
+    }));
+  }, [data.leadershipProfiles, data.activeCabinetId]);
+
+  if (leaders.length === 0) {
+    return (
+      <section className="relative w-full py-10 sm:py-14 text-center text-xs text-neutral-dark">
+        Profil Ketua Umum &amp; Wakil Ketua Umum kabinet aktif belum dikonfigurasi.
+      </section>
+    );
+  }
 
   return (
     <section className="relative w-full py-10 sm:py-14 select-none">
@@ -126,7 +109,7 @@ export const CabinetPresidiumSpotlight: React.FC = () => {
 
       {/* 2 Symmetrical Editorial Cards */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 max-w-6xl mx-auto">
-        {PRESIDIUM_DATA.map((leader, idx) => (
+        {leaders.map((leader, idx) => (
           <motion.div
             key={leader.id}
             initial={{ opacity: 0, y: 25 }}

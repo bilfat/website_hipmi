@@ -41,9 +41,6 @@ export default function WorkspaceProjectsListPage({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-brand-burgundy/10 text-brand-burgundy">
-              Screen ID: WRK-03
-            </span>
             <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-wine-950/5 text-neutral-light">
               Daftar Proker
             </span>
@@ -61,7 +58,7 @@ export default function WorkspaceProjectsListPage({
           className="px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-md transition-all flex items-center gap-2 self-start sm:self-center"
         >
           <Plus className="w-4 h-4" />
-          <span>Buat Program Kerja Baru (WRK-04)</span>
+          <span>Buat Program Kerja Baru</span>
         </Link>
       </div>
 

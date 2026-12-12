@@ -15,14 +15,6 @@ export default function CheckTicketLookupPage() {
   const [errorMsg, setErrorMsg] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Suggested demo NIMs that have tickets in seed data
-  const demoNims = [
-    { label: "Bintang Al-Fath (Ketum)", nim: "1301213001" },
-    { label: "Siti Rahmawati (Sekum)", nim: "1301213002" },
-    { label: "Andi Wijaya (Bendum)", nim: "1201210045" },
-    { label: "Rizky Pratama (Kader)", nim: "1101210101" }
-  ];
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg("");
@@ -55,9 +47,6 @@ export default function CheckTicketLookupPage() {
         {/* Header Section */}
         <div className="space-y-2 text-center">
           <div className="flex items-center justify-center gap-2">
-            <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-brand-burgundy/10 text-brand-burgundy">
-              Screen ID: TKT-05
-            </span>
             <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-wine-950/5 text-neutral-light">
               Langkah 1 dari 3
             </span>
@@ -114,29 +103,6 @@ export default function CheckTicketLookupPage() {
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>
-        </div>
-
-        {/* Demo Fast Fill Presets */}
-        <div className="p-5 rounded-2xl bg-gold-400/10 border border-gold-400/25 space-y-3">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-gold-600 shrink-0" />
-            <span className="text-xs font-bold text-wine-950">
-              Preset Akun Demo untuk Uji Tiket
-            </span>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-            {demoNims.map((item) => (
-              <button
-                key={item.nim}
-                type="button"
-                onClick={() => setNim(item.nim)}
-                className="p-2.5 rounded-xl bg-white border border-gold-400/30 text-left hover:bg-gold-50 transition-colors text-xs space-y-0.5"
-              >
-                <span className="font-semibold text-wine-950 block">{item.label}</span>
-                <span className="font-mono text-[11px] text-brand-burgundy">{item.nim}</span>
-              </button>
-            ))}
-          </div>
         </div>
       </div>
     </PublicShell>

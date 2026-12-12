@@ -58,10 +58,6 @@ export default function TicketDeliveryHistoryPage({
               >
                 <ChevronLeft className="w-3.5 h-3.5" /> {event.title}
               </Link>
-              <span className="text-xs text-wine-300">/</span>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-brand-burgundy/10 text-brand-burgundy border border-brand-burgundy/20">
-                EVT-08
-              </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-display font-bold text-wine-950">
               Ticket Delivery & Email History

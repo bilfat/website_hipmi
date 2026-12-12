@@ -6,6 +6,7 @@ import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import { FileUploadField } from "@/components/shared/file-upload-field";
 import {
   DollarSign,
   ChevronLeft,
@@ -36,6 +37,7 @@ function FinanceTransactionFormContent() {
     destination_account: existing?.destination_account || "",
     status: (existing?.status as "draft" | "posted") || "posted",
     reference_id: existing?.reference_id || `REF-${Date.now().toString().slice(-6)}`,
+    proof_object_key: "",
   });
 
   const [success, setSuccess] = useState(false);
@@ -55,6 +57,7 @@ function FinanceTransactionFormContent() {
           source_account: formData.source_account,
           destination_account: formData.destination_account || null,
           reference_code: formData.reference_id || null,
+          proof_object_key: formData.proof_object_key || null,
         },
       });
       await refresh();
@@ -79,10 +82,6 @@ function FinanceTransactionFormContent() {
               >
                 <ChevronLeft className="w-4 h-4" /> Buku Kas
               </Link>
-              <span className="text-xs text-wine-300">/</span>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-brand-burgundy/10 text-brand-burgundy border border-brand-burgundy/20">
-                FIN-03
-              </span>
             </div>
             <h1 className="text-2xl font-display font-bold text-wine-950">
               {mode === "edit" ? "Edit Catatan Transaksi" : "Input Transaksi Kas"}
@@ -216,6 +215,17 @@ function FinanceTransactionFormContent() {
               </select>
             </div>
           </div>
+
+          <FileUploadField
+            category="finance_tx_proof"
+            entityId={existing?.id || "tx-new"}
+            label="Unggah Bukti Transaksi / Struk Transfer (Opsional, Maks 5 MB → dikompres ≤ 1 MB, R2 Private)"
+            accept="image/jpeg,image/png,image/webp,application/pdf"
+            isPrivate
+            onUploaded={(res) =>
+              setFormData((prev) => ({ ...prev, proof_object_key: res.objectKey }))
+            }
+          />
 
           <div className="pt-4 border-t border-wine-100 flex items-center justify-end gap-3">
             <button

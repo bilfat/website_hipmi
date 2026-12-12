@@ -6,6 +6,7 @@ import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import { FileUploadField } from "@/components/shared/file-upload-field";
 import { AchievementItem } from "@/types/domain";
 import {
   Award,
@@ -30,10 +31,11 @@ function AchievementFormContent() {
     title: existing?.title || "",
     category: existing?.category || "Kompetisi Bisnis",
     level: (existing?.level as "Nasional" | "Internasional" | "Regional" | "Universitas") || "Nasional",
-    year: existing?.year || "2026",
+    year: existing?.year || String(new Date().getFullYear()),
     description: existing?.description || "",
-    cadre_names_input: existing ? existing.cadre_names.join(", ") : "Muhammad Rizky Pratama",
-    documentation_url: existing?.documentation_url || "https://drive.google.com/drive/folders/prestasi-demo",
+    cadre_names_input: existing ? existing.cadre_names.join(", ") : "",
+    image_key: "",
+    image_url: existing?.documentation_url || "",
     status: (existing?.status as "draft" | "review" | "published") || "published",
   });
 
@@ -54,6 +56,7 @@ function AchievementFormContent() {
         year: Number(formData.year) || new Date().getFullYear(),
         description: formData.description,
         publication_status: publishState,
+        ...(formData.image_key ? { image_key: formData.image_key } : {}),
       };
       if (existing) {
         await apiFetch(`/api/v1/cms/achievements/${encodeURIComponent(existing.id)}`, {
@@ -88,10 +91,6 @@ function AchievementFormContent() {
               >
                 <ChevronLeft className="w-3.5 h-3.5" /> Manajemen Prestasi
               </Link>
-              <span className="text-xs text-wine-300">/</span>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-brand-burgundy/10 text-brand-burgundy border border-brand-burgundy/20">
-                CMS-07
-              </span>
             </div>
             <h1 className="text-2xl font-display font-bold text-wine-950">
               {mode === "review" ? "Review & Verifikasi Prestasi Kader" : "Catat Prestasi Kader"}
@@ -190,22 +189,20 @@ function AchievementFormContent() {
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold text-wine-900 uppercase tracking-wider">
-              Tautan URL Dokumentasi / Sertifikat Bukti *
-            </label>
-            <div className="relative">
-              <Link2 className="w-4 h-4 text-wine-400 absolute left-3.5 top-3" />
-              <input
-                type="url"
-                required
-                placeholder="https://drive.google.com/file/d/..."
-                value={formData.documentation_url}
-                onChange={(e) => setFormData({ ...formData, documentation_url: e.target.value })}
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-wine-200 text-xs font-mono text-wine-900"
-              />
-            </div>
-          </div>
+          <FileUploadField
+            category="achievement_doc"
+            entityId={existing?.id || "achievement-new"}
+            label="Foto Dokumentasi / Sertifikat Prestasi (Maks 5 MB → otomatis dikompres ≤ 1 MB)"
+            accept="image/jpeg,image/png,image/webp"
+            previewUrl={formData.image_url || null}
+            onUploaded={(res) =>
+              setFormData((prev) => ({
+                ...prev,
+                image_key: res.objectKey,
+                image_url: res.publicUrl || prev.image_url,
+              }))
+            }
+          />
 
           <div className="space-y-1.5">
             <label className="text-xs font-bold text-wine-900 uppercase tracking-wider">
@@ -234,7 +231,7 @@ function AchievementFormContent() {
               onClick={() => handleSave("published")}
               className="px-5 py-2.5 rounded-xl bg-brand-burgundy hover:bg-wine-900 text-white text-xs font-semibold inline-flex items-center gap-2 shadow-xs transition-all"
             >
-              <Globe className="w-4 h-4" /> Sahkan & Publish ke Beranda (PUB-01)
+              <Globe className="w-4 h-4" /> Sahkan &amp; Publish ke Beranda
             </button>
           </div>
         </div>

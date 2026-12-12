@@ -85,10 +85,6 @@ export default function BusinessDetailVerificationPage({
             >
               <ChevronLeft className="w-4 h-4" /> Database Bisnis
             </Link>
-            <span className="text-xs text-wine-300">/</span>
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-brand-burgundy/10 text-brand-burgundy border border-brand-burgundy/20">
-              DIR-05
-            </span>
           </div>
 
           {publicationStatus === "published" && (
@@ -97,7 +93,7 @@ export default function BusinessDetailVerificationPage({
               target="_blank"
               className="text-xs font-semibold text-brand-burgundy hover:underline inline-flex items-center gap-1"
             >
-              Halaman Publik (PUB-19) <ExternalLink className="w-3.5 h-3.5" />
+              Halaman Publik <ExternalLink className="w-3.5 h-3.5" />
             </Link>
           )}
         </div>

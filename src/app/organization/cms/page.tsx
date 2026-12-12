@@ -34,9 +34,6 @@ export default function CMSDashboardPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-wine-100 pb-5">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-brand-burgundy/10 text-brand-burgundy border border-brand-burgundy/20">
-                CMS-01
-              </span>
               <span className="text-xs font-medium text-wine-500">Media Komunikasi & Publikasi</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-display font-bold text-wine-950">
@@ -53,7 +50,7 @@ export default function CMSDashboardPage() {
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-burgundy hover:bg-wine-900 text-white font-medium text-sm shadow-sm transition-all"
             >
               <Plus className="w-4 h-4" />
-              <span>Tulis Artikel (CMS-05)</span>
+              <span>Tulis Artikel</span>
             </Link>
           </div>
         </div>
@@ -116,7 +113,7 @@ export default function CMSDashboardPage() {
             className="p-5 rounded-2xl bg-white border border-wine-100 hover:border-wine-300 shadow-xs hover:shadow-md transition-all space-y-2 group"
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-wine-900 uppercase">Kelola Berita (CMS-04)</span>
+              <span className="text-xs font-bold text-wine-900 uppercase">Kelola Berita</span>
               <Newspaper className="w-4 h-4 text-brand-burgundy" />
             </div>
             <p className="text-xs text-wine-600">Publikasi artikel pers, siaran kabar organisasi, dan ulasan kegiatan.</p>
@@ -127,7 +124,7 @@ export default function CMSDashboardPage() {
             className="p-5 rounded-2xl bg-white border border-wine-100 hover:border-wine-300 shadow-xs hover:shadow-md transition-all space-y-2 group"
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-wine-900 uppercase">Prestasi Kader (CMS-06)</span>
+              <span className="text-xs font-bold text-wine-900 uppercase">Prestasi Kader</span>
               <Award className="w-4 h-4 text-amber-500" />
             </div>
             <p className="text-xs text-wine-600">Pencatatan penghargaan, multi-kader award, dan etalase karya kader.</p>
@@ -138,7 +135,7 @@ export default function CMSDashboardPage() {
             className="p-5 rounded-2xl bg-white border border-wine-100 hover:border-wine-300 shadow-xs hover:shadow-md transition-all space-y-2 group"
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-wine-900 uppercase">Media Partner (CMS-08)</span>
+              <span className="text-xs font-bold text-wine-900 uppercase">Media Partner</span>
               <Share2 className="w-4 h-4 text-emerald-600" />
             </div>
             <p className="text-xs text-wine-600">Verifikasi berkas, paket promosi berbayar/gratis, dan publikasi manual.</p>
@@ -149,7 +146,7 @@ export default function CMSDashboardPage() {
             className="p-5 rounded-2xl bg-white border border-wine-100 hover:border-wine-300 shadow-xs hover:shadow-md transition-all space-y-2 group"
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-wine-900 uppercase">Kotak Suara (CMS-12)</span>
+              <span className="text-xs font-bold text-wine-900 uppercase">Kotak Suara</span>
               <Inbox className="w-4 h-4 text-blue-600" />
             </div>
             <p className="text-xs text-wine-600">Triage masukan tertutup, routing disposisi unit, dan tindak lanjut aspirasi.</p>
@@ -160,7 +157,7 @@ export default function CMSDashboardPage() {
             className="p-5 rounded-2xl bg-white border border-wine-100 hover:border-wine-300 shadow-xs hover:shadow-md transition-all space-y-2 group"
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-wine-900 uppercase">Homepage Editor (CMS-02)</span>
+              <span className="text-xs font-bold text-wine-900 uppercase">Homepage Editor</span>
               <LayoutTemplate className="w-4 h-4 text-brand-burgundy" />
             </div>
             <p className="text-xs text-wine-600">Kurasi section beranda publik, banner kegiatan, dan editorial visual.</p>
@@ -171,7 +168,7 @@ export default function CMSDashboardPage() {
             className="p-5 rounded-2xl bg-white border border-wine-100 hover:border-wine-300 shadow-xs hover:shadow-md transition-all space-y-2 group"
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-wine-900 uppercase">Media Library (CMS-03)</span>
+              <span className="text-xs font-bold text-wine-900 uppercase">Media Library</span>
               <ImageIcon className="w-4 h-4 text-brand-burgundy" />
             </div>
             <p className="text-xs text-wine-600">Galeri aset foto kegiatan, logo sponsor, dan poster digital.</p>

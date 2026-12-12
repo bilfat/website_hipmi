@@ -100,9 +100,6 @@ export default function UnitDetailPage({
 
       <div className="space-y-1">
         <div className="flex items-center gap-2">
-          <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-brand-burgundy/10 text-brand-burgundy">
-            Screen ID: ADM-06
-          </span>
           <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-gold-400/20 text-wine-950">
             {isField ? "Bidang Utama" : "Kompartemen"}
           </span>

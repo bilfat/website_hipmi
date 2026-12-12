@@ -6,6 +6,7 @@ import Link from "next/link";
 import { PublicShell } from "@/components/layout/public-shell";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import { FileUploadField } from "@/components/shared/file-upload-field";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { Send, ArrowLeft, ArrowRight, CheckCircle2, Copy, AlertCircle, FileCheck } from "lucide-react";
 
@@ -22,7 +23,8 @@ function SubmitMedpartContent() {
   const [eventName, setEventName] = useState("");
   const [packageType, setPackageType] = useState<"Gratis" | "Berbayar">(initialPackage);
   const [publishDate, setPublishDate] = useState("");
-  const [posterUrl, setPosterUrl] = useState("https://drive.google.com/demo-poster.jpg");
+  const [posterUrl, setPosterUrl] = useState("");
+  const [paymentProofKey, setPaymentProofKey] = useState("");
 
   const [submittedCode, setSubmittedCode] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -57,6 +59,7 @@ function SubmitMedpartContent() {
             contact_phone: phone.trim(),
             event_date: publishDate || null,
             material_link: posterUrl || null,
+            payment_proof_key: packageType === "Berbayar" ? paymentProofKey || null : null,
           },
         }
       );
@@ -227,6 +230,17 @@ function SubmitMedpartContent() {
                 Pastikan akses tautan Google Drive terbuka (anyone with the link can view).
               </span>
             </div>
+
+            {packageType === "Berbayar" && (
+              <FileUploadField
+                category="medpart_submission"
+                entityId="medpart-new"
+                label="Unggah Bukti Pembayaran Paket Berbayar (Maks 5 MB → dikompres ≤ 1 MB, R2 Private)"
+                accept="image/jpeg,image/png,image/webp,application/pdf"
+                isPrivate
+                onUploaded={(res) => setPaymentProofKey(res.objectKey)}
+              />
+            )}
 
             <button
               type="submit"

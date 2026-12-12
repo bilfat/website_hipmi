@@ -113,10 +113,6 @@ export default function FundRequestDetailPage({
             >
               <ChevronLeft className="w-4 h-4" /> Pengajuan Dana
             </Link>
-            <span className="text-xs text-wine-300">/</span>
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-brand-burgundy/10 text-brand-burgundy border border-brand-burgundy/20">
-              FIN-06
-            </span>
           </div>
 
           <Link
@@ -299,7 +295,7 @@ export default function FundRequestDetailPage({
                   href="/organization/finance/disbursements"
                   className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm transition-all"
                 >
-                  <DollarSign className="w-4 h-4" /> Kelola Pencairan Termin (FIN-07)
+                  <DollarSign className="w-4 h-4" /> Kelola Pencairan Termin
                 </Link>
               )}
             </div>

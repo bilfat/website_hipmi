@@ -47,10 +47,6 @@ export default function CheckInDashboardPage({
               >
                 <ChevronLeft className="w-3.5 h-3.5" /> {event.title}
               </Link>
-              <span className="text-xs text-wine-300">/</span>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-brand-burgundy/10 text-brand-burgundy border border-brand-burgundy/20">
-                ATT-01
-              </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-display font-bold text-wine-950">
               Check-in Desk & Presensi Venue
@@ -66,7 +62,7 @@ export default function CheckInDashboardPage({
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand-burgundy hover:bg-wine-900 text-white font-semibold text-xs shadow-md transition-all"
             >
               <Camera className="w-4 h-4" />
-              <span>Buka QR Scanner (ATT-02)</span>
+              <span>Buka QR Scanner</span>
             </Link>
           </div>
         </div>
@@ -109,7 +105,7 @@ export default function CheckInDashboardPage({
             </div>
             <div>
               <h3 className="font-display font-bold text-base text-wine-950 group-hover:text-brand-burgundy">
-                Scanner Barcode & QR (ATT-02)
+                Scanner Barcode & QR
               </h3>
               <p className="text-xs text-wine-600 mt-1">
                 Kamera pemindai e-tiket langsung dengan feedback instan suara/visual dan input token manual.
@@ -126,7 +122,7 @@ export default function CheckInDashboardPage({
             </div>
             <div>
               <h3 className="font-display font-bold text-base text-wine-950 group-hover:text-brand-burgundy">
-                Daftar Kehadiran Realtime (ATT-03)
+                Daftar Kehadiran Realtime
               </h3>
               <p className="text-xs text-wine-600 mt-1">
                 Tabel log presensi, filter kehadiran, pencarian manual peserta, dan ekspor daftar hadir.

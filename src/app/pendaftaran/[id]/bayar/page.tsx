@@ -121,7 +121,7 @@ export default function PaymentQRISPage({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-brand-burgundy/10 text-brand-burgundy">
-              TKT-03 • Pembayaran QRIS
+              Pembayaran QRIS
             </span>
             <h1 className="font-serif text-3xl font-bold text-wine-950">
               {evt?.title || "Pembayaran Tiket"}

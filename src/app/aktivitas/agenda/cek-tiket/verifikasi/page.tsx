@@ -113,9 +113,6 @@ function TicketOTPContent() {
         {/* Header Section */}
         <div className="space-y-2 text-center">
           <div className="flex items-center justify-center gap-2">
-            <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-brand-burgundy/10 text-brand-burgundy">
-              Screen ID: TKT-06
-            </span>
             <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-wine-950/5 text-neutral-light">
               Langkah 2 dari 3
             </span>

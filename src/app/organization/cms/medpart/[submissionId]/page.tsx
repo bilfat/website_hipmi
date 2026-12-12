@@ -82,10 +82,6 @@ export default function MedpartVerificationDetailPage({
             >
               <ChevronLeft className="w-3.5 h-3.5" /> Media Partner
             </Link>
-            <span className="text-xs text-wine-300">/</span>
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-brand-burgundy/10 text-brand-burgundy border border-brand-burgundy/20">
-              CMS-09
-            </span>
           </div>
 
           <div className="flex items-center gap-2">
@@ -218,7 +214,7 @@ export default function MedpartVerificationDetailPage({
                 href="/organization/cms/medpart/publication"
                 className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs transition-all"
               >
-                <Globe className="w-4 h-4" /> Meja Tayang (CMS-11)
+                <Globe className="w-4 h-4" /> Meja Tayang
               </Link>
             </div>
           </div>

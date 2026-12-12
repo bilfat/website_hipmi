@@ -65,9 +65,6 @@ export default function FieldMonitoringPage({
         {/* Header Section */}
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-brand-burgundy/10 text-brand-burgundy">
-              Screen ID: ORG-03
-            </span>
             <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-wine-950/5 text-neutral-light">
               Monitoring Bidang
             </span>
@@ -140,7 +137,7 @@ export default function FieldMonitoringPage({
                     href={`/organization/compartments/${comp.id}/monitoring`}
                     className="px-3.5 py-1.5 rounded-full border border-wine-950/20 text-xs font-semibold text-wine-950 hover:bg-wine-950/5 transition-colors flex items-center gap-1"
                   >
-                    <span>Monitoring (ORG-04)</span>
+                    <span>Monitoring</span>
                     <ChevronRight className="w-3.5 h-3.5" />
                   </Link>
                 </div>

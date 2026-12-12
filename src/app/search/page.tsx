@@ -88,9 +88,6 @@ function UniversalSearchContent() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-wine-100 pb-5">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-brand-burgundy/10 text-brand-burgundy border border-brand-burgundy/20">
-                SYS-06
-              </span>
               <span className="text-xs font-medium text-wine-500">Universal Search Engine</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-display font-bold text-wine-950">

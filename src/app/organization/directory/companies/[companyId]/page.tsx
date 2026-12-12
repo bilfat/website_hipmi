@@ -92,10 +92,6 @@ export default function CompanyDetailPage({
             >
               <ChevronLeft className="w-4 h-4" /> Database Perusahaan
             </Link>
-            <span className="text-xs text-wine-300">/</span>
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-brand-burgundy/10 text-brand-burgundy border border-brand-burgundy/20">
-              DIR-07
-            </span>
           </div>
 
           <div className="p-2.5 rounded-xl bg-surface-base border border-wine-100 flex items-center gap-2 text-xs">

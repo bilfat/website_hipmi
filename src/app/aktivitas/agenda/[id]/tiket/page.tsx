@@ -45,9 +45,6 @@ export default function TicketSelectionPage({
         {/* Header Section */}
         <div className="space-y-2">
           <div className="flex items-center gap-2">
-            <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-brand-burgundy/10 text-brand-burgundy">
-              Screen ID: TKT-01
-            </span>
             <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-wine-950/5 text-neutral-light">
               Langkah 1 dari 3
             </span>
@@ -173,7 +170,7 @@ export default function TicketSelectionPage({
         <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-950 flex items-start gap-2.5">
           <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
           <p className="leading-relaxed">
-            <strong>Ketentuan Pemesanan:</strong> Satu pemesanan hanya berlaku untuk 1 tiket per peserta (single ticket order). Pembayaran tiket berbayar diselesaikan via simulasi QRIS dengan countdown 180 detik.
+            <strong>Ketentuan Pemesanan:</strong> Satu pemesanan hanya berlaku untuk 1 tiket per peserta (single ticket order). Pembayaran tiket berbayar diselesaikan melalui QRIS resmi sesuai batas waktu yang tertera.
           </p>
         </div>
 

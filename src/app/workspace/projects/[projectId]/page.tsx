@@ -1506,7 +1506,7 @@ export default function Project360Page({
         </form>
       </EditorialModal>
 
-      {/* MODAL 2: Catat Perkembangan Naratif (WRK-08) */}
+      {/* MODAL 2: Catat Perkembangan Naratif */}
       <EditorialModal
         isOpen={progressModalOpen}
         onClose={() => setProgressModalOpen(false)}

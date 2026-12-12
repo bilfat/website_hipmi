@@ -8,7 +8,7 @@ import { BrandLoader } from "@/components/ui/brand-loader";
  * ADM-07 Canonical Redirect:
  * Master Jabatan Struktural (master_positions) kini terpusat di ADM-05 Tab 2
  * (/admin/cabinets/:cabinetId/structure?tab=positions), terpisah tegas dari
- * Roster Kepanitiaan Proker (WRK-06) yang dikelola Kakom & Pengelola Proker.
+ * Roster Kepanitiaan Proker yang dikelola Kakom & Pengelola Proker.
  */
 export default function AdminPositionsRedirectPage({
   params,

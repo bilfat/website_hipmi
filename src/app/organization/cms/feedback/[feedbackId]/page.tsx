@@ -83,10 +83,6 @@ export default function FeedbackDetailTriagePage({
             >
               <ChevronLeft className="w-3.5 h-3.5" /> Kotak Suara
             </Link>
-            <span className="text-xs text-wine-300">/</span>
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-brand-burgundy/10 text-brand-burgundy border border-brand-burgundy/20">
-              CMS-13
-            </span>
           </div>
 
           <span className="font-mono text-xs font-bold text-brand-burgundy px-3 py-1 rounded-lg bg-surface-base border border-wine-100">

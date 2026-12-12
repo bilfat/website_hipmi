@@ -152,10 +152,6 @@ export default function CorrespondenceDetailPage({
             >
               <ChevronLeft className="w-4 h-4" /> Daftar Pengajuan
             </Link>
-            <span className="text-xs text-wine-300">/</span>
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-brand-burgundy/10 text-brand-burgundy border border-brand-burgundy/20">
-              COR-04
-            </span>
           </div>
 
           <div className="flex items-center gap-2">
@@ -334,15 +330,6 @@ export default function CorrespondenceDetailPage({
                 <CheckCircle2 className="w-4 h-4" />
                 Setujui Surat (Sekum)
               </button>
-
-              {letter.status === "approved" && (
-                <Link
-                  href="/organization/correspondence/numbering"
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm transition-all"
-                >
-                  <Hash className="w-4 h-4" /> Terbitkan Nomor Resmi (COR-05)
-                </Link>
-              )}
             </div>
           </div>
         </div>

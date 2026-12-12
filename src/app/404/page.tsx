@@ -39,10 +39,11 @@ export default function NotFoundPage() {
           </Link>
 
           <Link
-            href="/__demo"
+            href="/aktivitas/agenda"
             className="flex-1 py-2.5 px-4 rounded-xl bg-surface-ivory hover:bg-neutral-light/20 text-neutral-black border border-wine-950/10 text-xs font-medium transition-colors flex items-center justify-center gap-1.5"
           >
-            <span>Daftar Rute Demo</span>
+            <Search className="w-3.5 h-3.5 text-neutral-dark" />
+            <span>Jelajahi Agenda</span>
           </Link>
         </div>
       </div>

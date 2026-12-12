@@ -119,9 +119,6 @@ function CabinetFormContent() {
       {/* Header Section */}
       <div className="space-y-1">
         <div className="flex items-center gap-2">
-          <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-brand-burgundy/10 text-brand-burgundy">
-            Screen ID: ADM-03
-          </span>
           <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-wine-950/5 text-neutral-light">
             {mode === "edit" ? "Ubah Kabinet" : "Kabinet Baru"}
           </span>

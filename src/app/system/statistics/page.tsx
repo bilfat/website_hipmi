@@ -37,9 +37,6 @@ export default function SystemStatisticsPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-wine-100 pb-5">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-brand-burgundy/10 text-brand-burgundy border border-brand-burgundy/20">
-                SYS-01
-              </span>
               <span className="text-xs font-medium text-wine-500">Monitoring & Eksekutif</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-display font-bold text-wine-950">
@@ -56,7 +53,7 @@ export default function SystemStatisticsPage() {
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-burgundy hover:bg-wine-900 text-white font-medium text-xs shadow-sm transition-all"
             >
               <BarChart3 className="w-4 h-4" />
-              <span>Buka Laporan Terinci (SYS-02)</span>
+              <span>Buka Laporan Terinci</span>
             </Link>
           </div>
         </div>

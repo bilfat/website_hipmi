@@ -41,11 +41,11 @@ export default function ForbiddenPage() {
           </Link>
 
           <Link
-            href="/__demo"
+            href="/masuk"
             className="flex-1 py-2.5 px-4 rounded-xl bg-gold-50 hover:bg-gold-100 text-brand-burgundy border border-gold-400/40 text-xs font-semibold transition-colors flex items-center justify-center gap-1.5"
           >
-            <Sparkles className="w-3.5 h-3.5 text-gold-700" />
-            <span>Ganti Peran Demo</span>
+            <ArrowLeft className="w-3.5 h-3.5 text-gold-700" />
+            <span>Masuk dengan Akun Lain</span>
           </Link>
         </div>
       </div>

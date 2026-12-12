@@ -38,9 +38,6 @@ export default function EventsDashboardPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-wine-100 pb-5">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-brand-burgundy/10 text-brand-burgundy border border-brand-burgundy/20">
-                EVT-01
-              </span>
               <span className="text-xs font-medium text-wine-500">Operasional Agenda & Ticketing</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-display font-bold text-wine-950">
@@ -57,7 +54,7 @@ export default function EventsDashboardPage() {
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-burgundy hover:bg-wine-900 text-white font-medium text-sm shadow-sm transition-all"
             >
               <Plus className="w-4 h-4" />
-              <span>Buat Agenda Baru (EVT-03)</span>
+              <span>Buat Agenda Baru</span>
             </Link>
           </div>
         </div>
@@ -116,7 +113,7 @@ export default function EventsDashboardPage() {
             className="p-4 rounded-xl bg-surface-base border border-wine-100 hover:border-wine-300 hover:bg-white transition-all group"
           >
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-bold text-wine-900 uppercase">Daftar Agenda (EVT-02)</span>
+              <span className="text-xs font-bold text-wine-900 uppercase">Daftar Agenda</span>
               <ArrowRight className="w-4 h-4 text-wine-400 group-hover:text-brand-burgundy group-hover:translate-x-0.5 transition-all" />
             </div>
             <p className="text-xs text-wine-600">Seluruh agenda internal, publik, seminar, & expo.</p>
@@ -127,7 +124,7 @@ export default function EventsDashboardPage() {
             className="p-4 rounded-xl bg-surface-base border border-wine-100 hover:border-wine-300 hover:bg-white transition-all group"
           >
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-bold text-wine-900 uppercase">Desk Verifikasi Bayar (EVT-07)</span>
+              <span className="text-xs font-bold text-wine-900 uppercase">Desk Verifikasi Bayar</span>
               <ArrowRight className="w-4 h-4 text-wine-400 group-hover:text-brand-burgundy group-hover:translate-x-0.5 transition-all" />
             </div>
             <p className="text-xs text-wine-600">Periksa bukti transfer QRIS dan terbitkan e-tiket.</p>
@@ -138,7 +135,7 @@ export default function EventsDashboardPage() {
             className="p-4 rounded-xl bg-surface-base border border-wine-100 hover:border-wine-300 hover:bg-white transition-all group"
           >
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-bold text-wine-900 uppercase">Scanner Presensi (ATT-01)</span>
+              <span className="text-xs font-bold text-wine-900 uppercase">Scanner Presensi</span>
               <ArrowRight className="w-4 h-4 text-wine-400 group-hover:text-brand-burgundy group-hover:translate-x-0.5 transition-all" />
             </div>
             <p className="text-xs text-wine-600">Buka kamera check-in barcode/QR di venue acara.</p>

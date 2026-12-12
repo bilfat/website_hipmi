@@ -1,6 +1,8 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
-import { AlertOctagon, RotateCcw, Home } from "lucide-react";
+import { RotateCcw, Home } from "lucide-react";
 
 export default function ServerErrorPage() {
   return (
@@ -25,14 +27,7 @@ export default function ServerErrorPage() {
             Terjadi Kendala Sistem
           </h1>
           <p className="text-xs sm:text-sm text-neutral-dark leading-relaxed">
-            Terjadi gangguan teknis sementara pada simulasi server. Demi keamanan dan integritas platform, rincian teknis mendalam tidak ditampilkan ke publik.
-          </p>
-        </div>
-
-        <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs text-left">
-          <p className="font-semibold mb-1">Catatan Simulasi Demo:</p>
-          <p className="text-[11px] leading-relaxed">
-            Jika data browser Anda mengalami konflik state lokal, Anda dapat menggunakan tombol reset state pabrik pada Demo Control Center.
+            Terjadi gangguan teknis sementara pada layanan server. Demi keamanan dan integritas platform, rincian teknis mendalam tidak ditampilkan ke publik.
           </p>
         </div>
 
@@ -45,13 +40,14 @@ export default function ServerErrorPage() {
             <span>Kembali ke Beranda</span>
           </Link>
 
-          <Link
-            href="/__demo"
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
             className="flex-1 py-2.5 px-4 rounded-xl bg-surface-ivory hover:bg-neutral-light/20 text-neutral-black border border-wine-950/10 text-xs font-medium transition-colors flex items-center justify-center gap-1.5"
           >
             <RotateCcw className="w-3.5 h-3.5 text-neutral-dark" />
-            <span>Panel Pemulihan</span>
-          </Link>
+            <span>Muat Ulang</span>
+          </button>
         </div>
       </div>
     </div>

@@ -61,10 +61,6 @@ export default function EventAttendanceLogPage({
               >
                 <ChevronLeft className="w-3.5 h-3.5" /> Meja Presensi
               </Link>
-              <span className="text-xs text-wine-300">/</span>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-brand-burgundy/10 text-brand-burgundy border border-brand-burgundy/20">
-                ATT-03
-              </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-display font-bold text-wine-950">
               Daftar Kehadiran Realtime (Attendance Log)
@@ -178,7 +174,7 @@ export default function EventAttendanceLogPage({
                           href={`/organization/events/${eventId}/check-in/${tkt.id}`}
                           className="px-2.5 py-1 rounded-lg border border-wine-200 hover:bg-wine-50 text-wine-800 text-xs font-semibold"
                         >
-                          Manual (ATT-04)
+                          Manual
                         </Link>
                       </td>
                     </tr>

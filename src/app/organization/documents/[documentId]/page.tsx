@@ -60,10 +60,6 @@ export default function DocumentDetailPage({
             >
               <ChevronLeft className="w-4 h-4" /> Repository Dokumen
             </Link>
-            <span className="text-xs text-wine-300">/</span>
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-brand-burgundy/10 text-brand-burgundy border border-brand-burgundy/20">
-              DOC-03
-            </span>
           </div>
 
           <Link

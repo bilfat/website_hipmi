@@ -7,7 +7,8 @@ export const dynamic = "force-dynamic";
 
 const upsertSettingSchema = z
   .object({
-    value: z.record(z.string(), z.unknown()),
+    payload: z.record(z.string(), z.unknown()).optional(),
+    value: z.record(z.string(), z.unknown()).optional(),
   })
   .strict();
 
@@ -20,8 +21,8 @@ export async function GET(
     const admin = createSupabaseAdminClient();
     const { data, error } = await admin
       .from("cms_site_settings")
-      .select("setting_key, setting_value, updated_at")
-      .eq("setting_key", key)
+      .select("key, payload, updated_at")
+      .eq("key", key)
       .maybeSingle();
 
     if (error) throwMappedDbError(error, { defaultMessage: "Gagal memuat pengaturan CMS" });
@@ -43,18 +44,22 @@ export async function PUT(
 
     const { key } = await context.params;
     const parsed = upsertSettingSchema.parse(await parseJsonBody(request));
+    const nextPayload = parsed.payload ?? parsed.value;
+    if (!nextPayload) {
+      throw new ApiError(400, "Payload pengaturan wajib diisi", "BAD_REQUEST");
+    }
     const admin = createSupabaseAdminClient();
     const { data, error } = await admin
       .from("cms_site_settings")
       .upsert(
         {
-          setting_key: key,
-          setting_value: parsed.value,
+          key,
+          payload: nextPayload,
           updated_by: auth.userId,
         },
-        { onConflict: "setting_key" },
+        { onConflict: "key" },
       )
-      .select("setting_key, setting_value, updated_at")
+      .select("key, payload, updated_at")
       .single();
 
     if (error || !data) throwMappedDbError(error, { defaultMessage: "Gagal menyimpan pengaturan CMS" });

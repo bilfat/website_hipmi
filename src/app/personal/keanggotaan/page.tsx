@@ -254,7 +254,7 @@ function KeanggotaanContent() {
         })}
       </div>
 
-      {/* TAB 1: INFORMASI & e-KTA KADER (PER-05) */}
+      {/* TAB 1: INFORMASI & e-KTA KADER */}
       {activeTab === "kta" && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Left: Digital e-KTA Card */}
@@ -414,7 +414,7 @@ function KeanggotaanContent() {
         </div>
       )}
 
-      {/* TAB 2: RIWAYAT JABATAN ORGANISASI (PER-06) */}
+      {/* TAB 2: RIWAYAT JABATAN ORGANISASI */}
       {activeTab === "jabatan" && (
         <div className="space-y-6">
           {/* Structural Position Card */}

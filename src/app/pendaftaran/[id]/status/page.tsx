@@ -45,7 +45,7 @@ export default function RegistrationStatusPage({
             Data Registrasi Tidak Ditemukan
           </h1>
           <p className="text-xs text-neutral-dark">
-            ID registrasi tidak ditemukan dalam sistem demo.
+            ID registrasi tidak ditemukan dalam sistem.
           </p>
           <Link
             href="/aktivitas/agenda"
@@ -100,9 +100,6 @@ export default function RegistrationStatusPage({
         {/* Header Section */}
         <div className="space-y-2">
           <div className="flex items-center gap-2">
-            <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-brand-burgundy/10 text-brand-burgundy">
-              Screen ID: TKT-04
-            </span>
             <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-wine-950/5 text-neutral-light">
               Status Registrasi
             </span>
@@ -292,38 +289,6 @@ export default function RegistrationStatusPage({
                 {ticketType?.name} ({reservation.amount === 0 ? "Gratis" : `Rp ${reservation.amount.toLocaleString("id-ID")}`})
               </strong>
             </div>
-          </div>
-        </div>
-
-        {/* Developer / Demo Simulator Sandbox Box */}
-        <div className="p-5 rounded-2xl bg-gold-400/10 border border-gold-400/30 space-y-3">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-gold-600 shrink-0" />
-            <span className="text-xs font-serif font-bold text-wine-950">
-              Demo Simulation Sandbox (Bendahara Helper)
-            </span>
-          </div>
-          <p className="text-[11px] text-neutral-dark leading-relaxed">
-            Dalam skenario uji mandiri tanpa admin manual, Anda dapat menekan tombol di bawah untuk menyimulasikan persetujuan instan dari Bendahara dan langsung menerbitkan e-tiket.
-          </p>
-          <div className="flex flex-wrap items-center gap-3 pt-1">
-            <button
-              type="button"
-              onClick={handleSimulateApprove}
-              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors flex items-center gap-1.5"
-            >
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Simulasi Setujui Pembayaran (Terbitkan Tiket)</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleSimulateReject}
-              className="px-4 py-2 rounded-xl bg-white border border-rose-300 text-rose-700 hover:bg-rose-50 text-xs font-semibold transition-colors flex items-center gap-1.5"
-            >
-              <XCircle className="w-3.5 h-3.5" />
-              <span>Simulasi Tolak Pembayaran</span>
-            </button>
           </div>
         </div>
 

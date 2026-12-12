@@ -420,15 +420,6 @@ export function PublicFooter() {
                   Pusat Kabinet (Pengelola Sistem)
                 </Link>
               </li>
-              <li className="pt-1.5">
-                <Link
-                  href="/__demo"
-                  className="px-3.5 py-2 rounded-xl bg-gold-400/20 text-gold-200 hover:bg-gold-400/30 border border-gold-400/50 inline-flex items-center gap-1.5 font-medium transition-colors text-xs shadow-sm"
-                >
-                  <Sparkles className="w-3.5 h-3.5 text-gold-300" />
-                  <span>Pengalih Peran Demo (28 Akun)</span>
-                </Link>
-              </li>
             </ul>
           </div>
         </div>
@@ -442,7 +433,7 @@ export function PublicFooter() {
           <div className="flex flex-wrap items-center justify-center sm:justify-end gap-3 sm:gap-4 text-[11px]">
             <span className="flex items-center gap-1 text-white/90">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Simulasi Frontend Interaktif</span>
+              <span>Portal Resmi Terintegrasi</span>
             </span>
 
             <span>•</span>

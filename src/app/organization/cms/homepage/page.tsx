@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import {
   LayoutTemplate,
   ChevronLeft,
@@ -15,7 +16,7 @@ import {
 } from "lucide-react";
 
 export default function HomepageEditorPage() {
-  const { store } = useAppData();
+  const { data, refresh } = useAppData();
 
   const [formData, setFormData] = useState({
     hero_badge: "KABINET ARTHAKARSA 2026/2027",
@@ -29,11 +30,40 @@ export default function HomepageEditorPage() {
   });
 
   const [notice, setNotice] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  const handleSave = (e: React.FormEvent) => {
+  useEffect(() => {
+    const saved = data.cmsSettings?.homepage_hero as Record<string, string> | undefined;
+    if (saved) {
+      setFormData((prev) => ({
+        hero_badge: saved.hero_badge ?? prev.hero_badge,
+        hero_headline: saved.hero_headline ?? prev.hero_headline,
+        hero_subheadline: saved.hero_subheadline ?? prev.hero_subheadline,
+        cta_primary_label: saved.cta_primary_label ?? prev.cta_primary_label,
+        cta_primary_link: saved.cta_primary_link ?? prev.cta_primary_link,
+        cta_secondary_label: saved.cta_secondary_label ?? prev.cta_secondary_label,
+        cta_secondary_link: saved.cta_secondary_link ?? prev.cta_secondary_link,
+        featured_quote: saved.featured_quote ?? prev.featured_quote,
+      }));
+    }
+  }, [data.cmsSettings]);
+
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    setNotice("Konfigurasi konten beranda berhasil diperbarui!");
-    setTimeout(() => setNotice(null), 3000);
+    setSaving(true);
+    try {
+      await apiFetch("/api/v1/cms/settings/homepage_hero", {
+        method: "PUT",
+        body: { payload: formData },
+      });
+      await refresh();
+      setNotice("Konfigurasi konten beranda berhasil disimpan ke database!");
+      setTimeout(() => setNotice(null), 3000);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Gagal menyimpan konfigurasi beranda.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -49,10 +79,6 @@ export default function HomepageEditorPage() {
               >
                 <ChevronLeft className="w-3.5 h-3.5" /> CMS Dashboard
               </Link>
-              <span className="text-xs text-wine-300">/</span>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-brand-burgundy/10 text-brand-burgundy border border-brand-burgundy/20">
-                CMS-02
-              </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-display font-bold text-wine-950">
               Homepage Content Editor

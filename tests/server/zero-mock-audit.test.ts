@@ -26,7 +26,15 @@ const FORBIDDEN_PATTERNS: Array<{ label: string; regex: RegExp }> = [
   { label: "hipmi-central-demo:", regex: /hipmi-central-demo:/ },
   { label: "localhost:8400/live.js", regex: /localhost:8400\/live\.js/ },
   { label: "FileReader readAsDataURL", regex: /readAsDataURL/ },
+  { label: "/__demo route link", regex: /\/__demo\b/ },
+  { label: "Demo Control Center", regex: /Demo Control Center/i },
+  { label: "Panel Pemulihan demo", regex: /Panel Pemulihan/i },
+  { label: "Peran/Rute/Akun Demo", regex: /(?:Peran|Rute|Akun)\s+Demo/i },
+  { label: "Simulasi Demo/Frontend/Server", regex: /Simulasi\s+(?:Demo|Frontend|Setujui|Tolak)|simulasi\s+(?:server|QRIS)/i },
 ];
+
+const SCREEN_CODE_RE =
+  /\b(?:PUB|AUTH|PER|ORG|WRK|COR|FIN|DOC|LPJ|EVT|DIR|CMS|ADM|SYS|SHR|CAL|TKT|ATT)-[0-9]{2,3}\b|Screen ID:/;
 
 describe("Zero-mock & security hygiene audit", () => {
   const files = collectSourceFiles(SRC_DIR);
@@ -45,6 +53,30 @@ describe("Zero-mock & security hygiene audit", () => {
           violations.push(`${rel} -> ${label}`);
         }
       }
+    }
+    expect(violations).toEqual([]);
+  });
+
+  it("contains zero visible frontend screen-code badges in TSX UI", () => {
+    const violations: string[] = [];
+    for (const file of files) {
+      if (!file.endsWith(".tsx")) continue;
+      const rel = path.relative(process.cwd(), file).replace(/\\/g, "/");
+      const lines = fs.readFileSync(file, "utf8").split(/\r?\n/);
+      lines.forEach((line, idx) => {
+        const trimmed = line.trim();
+        if (
+          trimmed.startsWith("//") ||
+          trimmed.startsWith("*") ||
+          trimmed.startsWith("/*") ||
+          trimmed.startsWith("{/*")
+        ) {
+          return;
+        }
+        if (SCREEN_CODE_RE.test(line)) {
+          violations.push(`${rel}:${idx + 1} -> ${trimmed}`);
+        }
+      });
     }
     expect(violations).toEqual([]);
   });

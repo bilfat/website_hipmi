@@ -6,6 +6,7 @@ import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import { FileUploadField } from "@/components/shared/file-upload-field";
 import { ArticleItem } from "@/types/domain";
 import {
   Newspaper,
@@ -32,7 +33,8 @@ function ArticleFormContent() {
     slug: existing?.slug || "",
     excerpt: existing?.excerpt || "",
     body: existing?.body || "",
-    cover_url: existing?.cover_url || "https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=1200&q=80",
+    cover_key: "",
+    cover_url: existing?.cover_url || "",
     category: existing?.category || "Kabar Organisasi",
     author_name: existing?.author_name || currentUser?.full_name || "Redaksi HIPMI",
     status: (existing?.status as "draft" | "review" | "published" | "archived") || "draft",
@@ -68,6 +70,7 @@ function ArticleFormContent() {
         content: formData.body,
         category: formData.category,
         publication_status: publishMode,
+        ...(formData.cover_key ? { cover_key: formData.cover_key } : {}),
       };
       if (existing) {
         await apiFetch(`/api/v1/cms/articles/${encodeURIComponent(existing.id)}`, {
@@ -105,10 +108,6 @@ function ArticleFormContent() {
               >
                 <ChevronLeft className="w-3.5 h-3.5" /> Manajemen Berita
               </Link>
-              <span className="text-xs text-wine-300">/</span>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-brand-burgundy/10 text-brand-burgundy border border-brand-burgundy/20">
-                CMS-05
-              </span>
             </div>
             <h1 className="text-2xl font-display font-bold text-wine-950">
               {mode === "edit" ? "Edit Artikel Berita" : "Tulis Artikel Baru"}
@@ -181,18 +180,20 @@ function ArticleFormContent() {
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold text-wine-900 uppercase tracking-wider">
-              URL Gambar Cover Utama *
-            </label>
-            <input
-              type="url"
-              required
-              value={formData.cover_url}
-              onChange={(e) => setFormData({ ...formData, cover_url: e.target.value })}
-              className="w-full text-xs font-mono p-2.5 rounded-xl border border-wine-200 text-wine-900"
-            />
-          </div>
+          <FileUploadField
+            category="article_cover"
+            entityId={existing?.id || "article-new"}
+            label="Gambar Cover Utama Artikel (Maks 5 MB → otomatis dikompres ≤ 1 MB)"
+            accept="image/jpeg,image/png,image/webp"
+            previewUrl={formData.cover_url || null}
+            onUploaded={(res) =>
+              setFormData((prev) => ({
+                ...prev,
+                cover_key: res.objectKey,
+                cover_url: res.publicUrl || prev.cover_url,
+              }))
+            }
+          />
 
           <div className="space-y-1.5">
             <label className="text-xs font-bold text-wine-900 uppercase tracking-wider">

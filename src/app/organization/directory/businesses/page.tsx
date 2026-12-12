@@ -225,7 +225,7 @@ export default function CadreBusinessesManagementPage() {
         })}
       </div>
 
-      {/* MODAL: Kurasi & Publikasi Terpisah (DIR-05) */}
+      {/* MODAL: Kurasi & Publikasi Terpisah */}
       <EditorialModal
         isOpen={!!selectedBiz}
         onClose={() => setSelectedBiz(null)}

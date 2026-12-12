@@ -54,7 +54,7 @@ export default function CadreDetailPage({
     );
   }
 
-  // Pull real relational data across modules for the 7 tabs (DIR-02)
+  // Pull real relational data across modules for the 7 tabs
   const userRoster = store.roster.filter(
     (r) => r.user_id === user.id || (user.nim && r.nim === user.nim)
   );
