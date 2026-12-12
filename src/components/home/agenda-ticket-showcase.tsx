@@ -11,7 +11,7 @@ export const AgendaTicketShowcase: React.FC = () => {
   const { store } = useAppData();
 
   const publishedEvents = store.events
-    .filter((e) => e.status === "published" || e.status === "draft")
+    .filter((e) => e.status === "published")
     .slice(0, 4);
 
   return (
@@ -45,6 +45,17 @@ export const AgendaTicketShowcase: React.FC = () => {
         </div>
 
         {/* VIP PERFORATED TICKET CARDS GRID (Reflows cleanly: 1 col phone -> 2 col tablet -> 4 col desktop) */}
+        {publishedEvents.length === 0 ? (
+          <div className="p-8 sm:p-10 rounded-2xl sm:rounded-3xl bg-white border border-gold-400/40 text-center space-y-2">
+            <Calendar className="w-8 h-8 text-gold-600/70 mx-auto" />
+            <p className="font-serif text-base font-bold text-wine-950">
+              Belum ada agenda atau tiket acara publik yang dibuka saat ini.
+            </p>
+            <p className="font-ui text-xs text-neutral-dark max-w-md mx-auto">
+              Agenda dan event resmi HIPMI PT Universitas Telkom yang telah dipublikasikan akan tampil otomatis di sini.
+            </p>
+          </div>
+        ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 lg:gap-7">
           {publishedEvents.map((evt) => {
             const visual = getEventVisual(evt.id);
@@ -67,9 +78,10 @@ export const AgendaTicketShowcase: React.FC = () => {
                 {/* 1. Top Image Header */}
                 <div className="relative h-40 sm:h-36 w-full overflow-hidden bg-wine-950/20 shrink-0">
                   <Image
-                    src={visual.image}
+                    src={evt.poster_url || visual.image}
                     alt={evt.title}
                     fill
+                    unoptimized
                     sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
                     className="object-cover group-hover:scale-105 transition-transform duration-500"
                   />
@@ -146,6 +158,7 @@ export const AgendaTicketShowcase: React.FC = () => {
             );
           })}
         </div>
+        )}
       </div>
     </section>
   );

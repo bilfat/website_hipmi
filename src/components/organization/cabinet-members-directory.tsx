@@ -8,13 +8,8 @@ import {
   Search,
   CheckCircle2,
   GraduationCap,
-  ShieldCheck,
   Mail,
-  Filter,
   X,
-  ExternalLink,
-  Building,
-  UserCheck
 } from "lucide-react";
 import { useAppData } from "@/lib/client/app-data";
 
@@ -36,337 +31,6 @@ interface CabinetRosterItem {
   bio: string;
 }
 
-const ROSTER_MEMBERS: CabinetRosterItem[] = [
-  // Presidium
-  {
-    id: "m-01",
-    name: "Reysa Tridesta Caesyar",
-    role: "Ketua Umum",
-    department: "Presidium Utama",
-    departmentKey: "presidium",
-    faculty: "Fakultas Ilmu Terapan",
-    program: "D4 SIKC",
-    nim: "DEMO-2026-010",
-    email: "ketum.arthakarsa@hipmitelkom.org",
-    realPhoto: "/assets/eca.png",
-    isFullBodyPhoto: true,
-    isVerified: true,
-    tier: "Presidium",
-    bio: "Pimpinan mandataris tertinggi organisasi dan penanggung jawab visi ARTHAKARSA.",
-  },
-  {
-    id: "m-02",
-    name: "Muhammad Riksa Biantara",
-    role: "Wakil Ketua Umum",
-    department: "Presidium Operasional",
-    departmentKey: "presidium",
-    faculty: "Fakultas Komunikasi dan Bisnis",
-    program: "S1 Adbis",
-    nim: "DEMO-2026-011",
-    email: "waketum.arthakarsa@hipmitelkom.org",
-    realPhoto: "/assets/riksa.png",
-    isFullBodyPhoto: false,
-    isVerified: true,
-    tier: "Presidium",
-    bio: "Pengarah operasional 4 pilar bidang dan pembina 8 kompartemen kerja.",
-  },
-
-  // BPH Kesekjenan & Kebendaharaan
-  {
-    id: "m-03",
-    name: "Rizky Pratama",
-    role: "Sekretaris Jenderal",
-    department: "Kesekretariatan Jenderal",
-    departmentKey: "presidium",
-    faculty: "Fakultas Komunikasi dan Bisnis",
-    program: "S1 Administrasi Bisnis",
-    nim: "DEMO-2026-012",
-    email: "demo.sekjen@example.test",
-    avatarUrl: "/assets/demo/avatars/usr-12.jpg",
-    isVerified: true,
-    tier: "BPH",
-    bio: "Pengendali tata kelola birokrasi, persuratan resmi, dan regulasi internal kabinet.",
-  },
-  {
-    id: "m-04",
-    name: "Nabila Azzahra",
-    role: "Sekretaris Umum",
-    department: "Administrasi & Legal",
-    departmentKey: "presidium",
-    faculty: "Fakultas Komunikasi dan Bisnis",
-    program: "S1 Ilmu Komunikasi",
-    nim: "DEMO-2026-013",
-    email: "demo.sekum@example.test",
-    avatarUrl: "/assets/demo/avatars/usr-13.jpg",
-    isVerified: true,
-    tier: "BPH",
-    bio: "Manajemen arsip dokumen pleno, notulensi eksekutif, dan sinkronisasi Ditmawa.",
-  },
-  {
-    id: "m-05",
-    name: "Dimas Aditya",
-    role: "Bendahara Umum",
-    department: "Kebendaharaan Umum",
-    departmentKey: "presidium",
-    faculty: "Fakultas Ekonomi dan Bisnis",
-    program: "S1 Akuntansi",
-    nim: "DEMO-2026-014",
-    email: "demo.bendum@example.test",
-    avatarUrl: "/assets/demo/avatars/usr-14.jpg",
-    isVerified: true,
-    tier: "BPH",
-    bio: "Otoritas pengelolaan arus kas, kepatuhan LPJ anggaran, dan transparansi keuangan.",
-  },
-
-  // Bidang 1: OKK
-  {
-    id: "m-06",
-    name: "Arif Nugraha",
-    role: "Kepala Bidang 1",
-    department: "Bidang 1: Organisasi & Kaderisasi",
-    departmentKey: "b-01",
-    faculty: "Fakultas Ekonomi dan Bisnis",
-    program: "S1 Manajemen Bisnis",
-    nim: "DEMO-2026-009",
-    email: "demo.kabid@example.test",
-    avatarUrl: "/assets/demo/avatars/usr-09.jpg",
-    isVerified: true,
-    tier: "Kabid",
-    bio: "Penanggung jawab rekrutmen kader, standarisasi pembinaan, dan tata kelola internal.",
-  },
-  {
-    id: "m-07",
-    name: "Gita Permata",
-    role: "Kepala Kompartemen Kaderisasi",
-    department: "Kompartemen K-01",
-    departmentKey: "b-01",
-    faculty: "Fakultas Rekayasa Industri",
-    program: "S1 Sistem Informasi",
-    nim: "DEMO-2026-008",
-    email: "demo.kakom@example.test",
-    avatarUrl: "/assets/demo/avatars/usr-08.jpg",
-    isVerified: true,
-    tier: "Kakom",
-    bio: "Pelaksana masa bimbingan wirausaha muda dan verifikasi jenjang kader.",
-  },
-  {
-    id: "m-08",
-    name: "Hendra Wijaya",
-    role: "Kepala Kompartemen Riset & SOP",
-    department: "Kompartemen K-02",
-    departmentKey: "b-01",
-    faculty: "Fakultas Ekonomi dan Bisnis",
-    program: "S1 Manajemen Bisnis",
-    nim: "DEMO-2026-021",
-    email: "demo.psdm@example.test",
-    avatarUrl: "/assets/demo/avatars/usr-21.jpg",
-    isVerified: true,
-    tier: "Kakom",
-    bio: "Standardisasi pedoman operasional dan riset tren bisnis mahasiswa kampus.",
-  },
-  {
-    id: "m-09",
-    name: "Fajar Ramadhan",
-    role: "Staf Pengelola Kaderisasi",
-    department: "Bidang 1: Organisasi & Kaderisasi",
-    departmentKey: "b-01",
-    faculty: "Fakultas Rekayasa Industri",
-    program: "S1 Teknik Industri",
-    nim: "DEMO-2026-004",
-    email: "demo.pengelola@example.test",
-    avatarUrl: "/assets/demo/avatars/usr-04.jpg",
-    isVerified: true,
-    tier: "Staff",
-    bio: "Fasilitator pendataan kader dan koordinasi kegiatan masa keakraban.",
-  },
-
-  // Bidang 2: Ekraf & Usaha
-  {
-    id: "m-10",
-    name: "Rizky Fauzi",
-    role: "Kepala Bidang 2",
-    department: "Bidang 2: Ekonomi Kreatif & Usaha",
-    departmentKey: "b-02",
-    faculty: "Fakultas Rekayasa Industri",
-    program: "S1 Teknik Industri",
-    nim: "DEMO-2026-015",
-    email: "demo.kabid2@example.test",
-    avatarUrl: "/assets/demo/avatars/usr-04.jpg",
-    isVerified: true,
-    tier: "Kabid",
-    bio: "Pengembang program inkubasi bisnis rintisan, expo komersial, dan dana mandiri.",
-  },
-  {
-    id: "m-11",
-    name: "Maya Novita",
-    role: "Kepala Kompartemen Inkubasi",
-    department: "Kompartemen K-03",
-    departmentKey: "b-02",
-    faculty: "Fakultas Ekonomi dan Bisnis",
-    program: "S1 Manajemen Bisnis",
-    nim: "DEMO-2026-016",
-    email: "demo.kakom3@example.test",
-    avatarUrl: "/assets/demo/avatars/usr-02.jpg",
-    isVerified: true,
-    tier: "Kakom",
-    bio: "Mentorship praktikal usaha kader pemula dan kurasi portofolio produk.",
-  },
-  {
-    id: "m-12",
-    name: "Doni Kurniawan",
-    role: "Kepala Kompartemen Akselerasi",
-    department: "Kompartemen K-04",
-    departmentKey: "b-02",
-    faculty: "Fakultas Teknik Elektro",
-    program: "S1 Teknik Elektro",
-    nim: "DEMO-2026-026",
-    email: "demo.kakom4@example.test",
-    avatarUrl: "/assets/demo/avatars/usr-03.jpg",
-    isVerified: true,
-    tier: "Kakom",
-    bio: "Perluasan akses pasar, pameran produk nasional, dan temu investor.",
-  },
-  {
-    id: "m-13",
-    name: "Citra Maharani",
-    role: "Staf Usaha & Finansial",
-    department: "Bidang 2: Ekonomi Kreatif & Usaha",
-    departmentKey: "b-02",
-    faculty: "Fakultas Ekonomi dan Bisnis",
-    program: "S1 Akuntansi",
-    nim: "DEMO-2026-007",
-    email: "demo.staff.finance@example.test",
-    avatarUrl: "/assets/demo/avatars/usr-07.jpg",
-    isVerified: true,
-    tier: "Staff",
-    bio: "Pengelolaan pencatatan transaksi dagang etalase karya kader.",
-  },
-
-  // Bidang 3: Hubungan Eksternal
-  {
-    id: "m-14",
-    name: "Dian Anggraini",
-    role: "Kepala Bidang 3",
-    department: "Bidang 3: Hubungan Eksternal & Kerjasama",
-    departmentKey: "b-03",
-    faculty: "Fakultas Komunikasi dan Bisnis",
-    program: "S1 Administrasi Bisnis",
-    nim: "DEMO-2026-022",
-    email: "demo.kabid3@example.test",
-    avatarUrl: "/assets/demo/avatars/usr-22.jpg",
-    isVerified: true,
-    tier: "Kabid",
-    bio: "Penggagas nota kesepahaman (MoU) kemitraan dengan korporasi dan jaringan alumni.",
-  },
-  {
-    id: "m-15",
-    name: "Anisa Rahma",
-    role: "Kepala Kompartemen Kelembagaan",
-    department: "Kompartemen K-05",
-    departmentKey: "b-03",
-    faculty: "Fakultas Komunikasi dan Bisnis",
-    program: "S1 Ilmu Komunikasi",
-    nim: "DEMO-2026-018",
-    email: "demo.kakom5@example.test",
-    avatarUrl: "/assets/demo/avatars/usr-05.jpg",
-    isVerified: true,
-    tier: "Kakom",
-    bio: "Hubungan sinergis dengan ormawa kampus, Ditmawa, dan BPC HIPMI Bandung.",
-  },
-  {
-    id: "m-16",
-    name: "Budi Santoso",
-    role: "Kepala Kompartemen Kemitraan",
-    department: "Kompartemen K-06",
-    departmentKey: "b-03",
-    faculty: "Fakultas Rekayasa Industri",
-    program: "S1 Teknik Industri",
-    nim: "DEMO-2026-019",
-    email: "demo.kakom6@example.test",
-    avatarUrl: "/assets/demo/avatars/usr-06.jpg",
-    isVerified: true,
-    tier: "Kakom",
-    bio: "Penggalangan sponsor strategis dan kolaborasi ventura industri.",
-  },
-  {
-    id: "m-17",
-    name: "Bima Saputra",
-    role: "Staf Hubungan Kerjasama",
-    department: "Bidang 3: Hubungan Eksternal & Kerjasama",
-    departmentKey: "b-03",
-    faculty: "Fakultas Komunikasi dan Bisnis",
-    program: "S1 Ilmu Komunikasi",
-    nim: "DEMO-2026-006",
-    email: "demo.staff.surat@example.test",
-    avatarUrl: "/assets/demo/avatars/usr-06.jpg",
-    isVerified: true,
-    tier: "Staff",
-    bio: "Manajemen korespondensi proposal eksternal dan audiensi pimpinan.",
-  },
-
-  // Bidang 4: Medkominfo
-  {
-    id: "m-18",
-    name: "Kevin Sanjaya",
-    role: "Kepala Bidang 4",
-    department: "Bidang 4: Media, Komunikasi & Informasi",
-    departmentKey: "b-04",
-    faculty: "Fakultas Industri Kreatif",
-    program: "S1 Desain Komunikasi Visual",
-    nim: "DEMO-2026-017",
-    email: "demo.kabid4@example.test",
-    avatarUrl: "/assets/demo/avatars/usr-17.jpg",
-    isVerified: true,
-    tier: "Kabid",
-    bio: "Pengarah identitas visual kabinet, narasi publikasi, dan ekosistem digital.",
-  },
-  {
-    id: "m-19",
-    name: "Sarah Amanda",
-    role: "Kepala Kompartemen Media",
-    department: "Kompartemen K-07",
-    departmentKey: "b-04",
-    faculty: "Fakultas Komunikasi dan Bisnis",
-    program: "S1 Ilmu Komunikasi",
-    nim: "DEMO-2026-027",
-    email: "demo.kakom7@example.test",
-    avatarUrl: "/assets/demo/avatars/usr-02.jpg",
-    isVerified: true,
-    tier: "Kakom",
-    bio: "Pengelola konten media sosial resmi, rilis berita, dan liputan proker.",
-  },
-  {
-    id: "m-20",
-    name: "Farhan Hakim",
-    role: "Kepala Kompartemen TI",
-    department: "Kompartemen K-08",
-    departmentKey: "b-04",
-    faculty: "Fakultas Informatika",
-    program: "S1 Informatika",
-    nim: "DEMO-2026-020",
-    email: "demo.kakom8@example.test",
-    avatarUrl: "/assets/demo/avatars/usr-20.jpg",
-    isVerified: true,
-    tier: "Kakom",
-    bio: "Pemeliharaan arsitektur sistem informasi HIPMI CENTRAL dan database kader.",
-  },
-  {
-    id: "m-21",
-    name: "Gita Larasati",
-    role: "Staf Desain & Konten Kreatif",
-    department: "Bidang 4: Media, Komunikasi & Informasi",
-    departmentKey: "b-04",
-    faculty: "Fakultas Industri Kreatif",
-    program: "S1 Desain Komunikasi Visual",
-    nim: "DEMO-2026-029",
-    email: "demo.staff.creative@example.test",
-    avatarUrl: "/assets/demo/avatars/usr-05.jpg",
-    isVerified: true,
-    tier: "Staff",
-    bio: "Desainer aset grafis, layout editorial, dan animasi promosi organisasi.",
-  },
-];
-
 const DEPARTMENT_TABS = [
   { key: "all", label: "Semua Fungsionaris" },
   { key: "presidium", label: "Presidium & BPH" },
@@ -377,12 +41,101 @@ const DEPARTMENT_TABS = [
 ];
 
 export const CabinetMembersDirectory: React.FC = () => {
+  const { data, store } = useAppData();
   const [selectedDept, setSelectedDept] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedMember, setSelectedMember] = useState<CabinetRosterItem | null>(null);
 
+  const rosterMembers = useMemo<CabinetRosterItem[]>(() => {
+    const activeCabId = data.activeCabinetId;
+    const items: CabinetRosterItem[] = [];
+    const seenLeaderRoles = new Set<string>();
+
+    const activeLeaders = data.leadershipProfiles
+      .filter((p) => !activeCabId || p.cabinet_id === activeCabId)
+      .sort((a, b) => (a.leader_role === "ketum" ? -1 : b.leader_role === "ketum" ? 1 : 0));
+
+    for (const p of activeLeaders) {
+      seenLeaderRoles.add(p.leader_role);
+      items.push({
+        id: `leader-${p.id}`,
+        name: p.display_name,
+        role: p.role_title,
+        department: p.sub_role || "Presidium Kabinet",
+        departmentKey: "presidium",
+        faculty: p.faculty_name || "Universitas Telkom",
+        program: p.study_program_name || "-",
+        nim: "-",
+        email: p.official_email || "-",
+        realPhoto: p.photo_url || undefined,
+        isFullBodyPhoto: p.is_full_body_photo,
+        isVerified: true,
+        tier: "Presidium",
+        bio: p.quote || p.role_title,
+      });
+    }
+
+    const activeAssignments = data.cabinetAssignments.filter(
+      (a) => a.status === "active" && (!activeCabId || a.cabinet_id === activeCabId)
+    );
+
+    for (const a of activeAssignments) {
+      if ((a.base_role === "ketum" || a.base_role === "waketum") && seenLeaderRoles.has(a.base_role)) {
+        continue;
+      }
+      const field = store.fields.find((f) => f.id === a.field_id);
+      const comp = store.compartments.find((c) => c.id === a.compartment_id);
+      const codeLower = field?.code?.toLowerCase() ?? "";
+      const departmentKey: CabinetRosterItem["departmentKey"] =
+        codeLower === "b-01" || codeLower === "b-02" || codeLower === "b-03" || codeLower === "b-04"
+          ? codeLower
+          : "presidium";
+      const tier: CabinetRosterItem["tier"] =
+        a.base_role === "ketum" || a.base_role === "waketum"
+          ? "Presidium"
+          : a.base_role === "kabid"
+          ? "Kabid"
+          : a.base_role === "kakom"
+          ? "Kakom"
+          : a.base_role === "staff"
+          ? "Staff"
+          : "BPH";
+
+      const linkedUser = "user_id" in a ? store.users.find((u) => u.id === a.user_id) : undefined;
+      const displayName =
+        "display_name" in a ? a.display_name : linkedUser?.name || "Fungsionaris HIPMI";
+      const avatar =
+        "avatar_url" in a ? a.avatar_url : linkedUser?.avatar_url || "";
+      const facultyName =
+        "faculty_name" in a
+          ? a.faculty_name
+          : store.faculties.find((f) => f.id === linkedUser?.faculty_id)?.name || "Universitas Telkom";
+      const studyProgram =
+        "study_program_name" in a ? a.study_program_name : linkedUser?.study_program || "-";
+
+      items.push({
+        id: a.id,
+        name: displayName,
+        role: a.position_title,
+        department: comp?.name || field?.name || "Badan Pengurus Harian",
+        departmentKey,
+        faculty: facultyName || "Universitas Telkom",
+        program: studyProgram || "-",
+        nim: "-",
+        email: "-",
+        avatarUrl: avatar || undefined,
+        realPhoto: avatar || undefined,
+        isVerified: true,
+        tier,
+        bio: a.position_title,
+      });
+    }
+
+    return items;
+  }, [data.activeCabinetId, data.leadershipProfiles, data.cabinetAssignments, store.fields, store.compartments, store.users, store.faculties]);
+
   const filteredMembers = useMemo(() => {
-    return ROSTER_MEMBERS.filter((m) => {
+    return rosterMembers.filter((m) => {
       const matchDept = selectedDept === "all" || m.departmentKey === selectedDept;
       const query = searchQuery.toLowerCase().trim();
       const matchSearch =
@@ -395,11 +148,11 @@ export const CabinetMembersDirectory: React.FC = () => {
 
       return matchDept && matchSearch;
     });
-  }, [selectedDept, searchQuery]);
+  }, [rosterMembers, selectedDept, searchQuery]);
 
   return (
     <section className="relative w-full py-12 sm:py-16 select-none">
-      {/* Background container styling */}
+      {/* Header */}
       <div className="text-center max-w-3xl mx-auto mb-10 sm:mb-12 space-y-3">
         <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-surface-ivory border border-gold-300 text-brand-burgundy text-xs font-semibold uppercase tracking-wider shadow-sm">
           <Users className="w-3.5 h-3.5 text-gold-600" />
@@ -415,7 +168,6 @@ export const CabinetMembersDirectory: React.FC = () => {
 
       {/* Control Bar: Tabs & Search */}
       <div className="space-y-4 max-w-6xl mx-auto mb-6 sm:mb-8">
-        {/* Search Input & Counter */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-3.5 sm:p-4 rounded-2xl border border-gold-400/40 shadow-sm">
           <div className="relative w-full sm:w-80">
             <Search className="w-4 h-4 text-neutral-light absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -439,7 +191,7 @@ export const CabinetMembersDirectory: React.FC = () => {
           </div>
 
           <div className="text-[11px] sm:text-xs font-mono text-neutral-dark font-medium self-end sm:self-center">
-            Menampilkan <span className="font-bold text-brand-burgundy">{filteredMembers.length}</span> dari {ROSTER_MEMBERS.length} Fungsionaris
+            Menampilkan <span className="font-bold text-brand-burgundy">{filteredMembers.length}</span> dari {rosterMembers.length} Fungsionaris
           </div>
         </div>
 
@@ -465,115 +217,120 @@ export const CabinetMembersDirectory: React.FC = () => {
         </div>
       </div>
 
-      {/* Roster Portrait Cards Grid: 2 Columns on Mobile -> 3 Tablet -> 4 Desktop */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5 max-w-6xl mx-auto">
-        {filteredMembers.map((member) => (
-          <motion.button
-            key={member.id}
-            type="button"
-            layout
-            initial={{ opacity: 0, scale: 0.96 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.96 }}
-            transition={{ duration: 0.25 }}
-            className="p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl bg-white border border-gold-400/40 hover:border-gold-400 shadow-sm hover:shadow-lg transition-all duration-300 flex flex-col justify-between text-center group cursor-pointer w-full"
-            onClick={() => setSelectedMember(member)}
-          >
-            <div className="space-y-3 w-full">
-              {/* Top Row: Tier Badge + Verified Mark */}
-              <div className="flex items-center justify-between gap-1">
-                <span className="text-[9px] sm:text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-md bg-gold-100 text-brand-burgundy border border-gold-300 truncate">
-                  {member.tier}
-                </span>
-                {member.isVerified && (
-                  <span
-                    className="inline-flex items-center gap-1 text-[10px] font-mono text-emerald-700 bg-emerald-50 p-1 sm:px-2 sm:py-0.5 rounded-full border border-emerald-200 shrink-0"
-                    title="Kader Terverifikasi"
-                  >
-                    <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                    <span className="hidden sm:inline">Terverifikasi</span>
+      {/* Roster Portrait Cards Grid */}
+      {filteredMembers.length > 0 && (
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5 max-w-6xl mx-auto">
+          {filteredMembers.map((member) => (
+            <motion.button
+              key={member.id}
+              type="button"
+              layout
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.96 }}
+              transition={{ duration: 0.25 }}
+              className="p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl bg-white border border-gold-400/40 hover:border-gold-400 shadow-sm hover:shadow-lg transition-all duration-300 flex flex-col justify-between text-center group cursor-pointer w-full"
+              onClick={() => setSelectedMember(member)}
+            >
+              <div className="space-y-3 w-full">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[9px] sm:text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-md bg-gold-100 text-brand-burgundy border border-gold-300 truncate">
+                    {member.tier}
                   </span>
-                )}
-              </div>
-
-              {/* Vertical Portrait Avatar / Real Photo */}
-              <div className="flex flex-col items-center space-y-2.5 pt-1">
-                <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-surface-warm-white via-surface-ivory to-surface-blush border-2 border-gold-400/50 flex items-center justify-center shrink-0 shadow-sm overflow-hidden text-brand-burgundy font-serif font-bold text-lg sm:text-xl group-hover:scale-105 transition-transform">
-                  {member.realPhoto ? (
-                    <Image
-                      src={member.realPhoto}
-                      alt={member.name}
-                      fill
-                      sizes="80px"
-                      className={
-                        member.isFullBodyPhoto
-                          ? "object-cover object-top scale-[1.15] origin-top"
-                          : "object-cover object-top"
-                      }
-                    />
-                  ) : (
-                    <span>
-                      {member.name
-                        .split(" ")
-                        .map((n) => n[0])
-                        .slice(0, 2)
-                        .join("")}
+                  {member.isVerified && (
+                    <span
+                      className="inline-flex items-center gap-1 text-[10px] font-mono text-emerald-700 bg-emerald-50 p-1 sm:px-2 sm:py-0.5 rounded-full border border-emerald-200 shrink-0"
+                      title="Kader Terverifikasi"
+                    >
+                      <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                      <span className="hidden sm:inline">Terverifikasi</span>
                     </span>
                   )}
                 </div>
 
-                <div className="w-full min-w-0 space-y-0.5">
-                  <h4 className="font-serif font-bold text-xs sm:text-sm text-wine-950 group-hover:text-brand-burgundy transition-colors line-clamp-2 leading-snug">
-                    {member.name}
-                  </h4>
-                  <p className="text-[11px] sm:text-xs font-semibold text-brand-burgundy line-clamp-1">
-                    {member.role}
+                <div className="flex flex-col items-center space-y-2.5 pt-1">
+                  <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-surface-warm-white via-surface-ivory to-surface-blush border-2 border-gold-400/50 flex items-center justify-center shrink-0 shadow-sm overflow-hidden text-brand-burgundy font-serif font-bold text-lg sm:text-xl group-hover:scale-105 transition-transform">
+                    {member.realPhoto ? (
+                      <Image
+                        src={member.realPhoto}
+                        alt={member.name}
+                        fill
+                        unoptimized
+                        sizes="80px"
+                        className={
+                          member.isFullBodyPhoto
+                            ? "object-cover object-top scale-[1.15] origin-top"
+                            : "object-cover object-top"
+                        }
+                      />
+                    ) : (
+                      <span>
+                        {member.name
+                          .split(" ")
+                          .map((n) => n[0])
+                          .slice(0, 2)
+                          .join("")}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="w-full min-w-0 space-y-0.5">
+                    <h4 className="font-serif font-bold text-xs sm:text-sm text-wine-950 group-hover:text-brand-burgundy transition-colors line-clamp-2 leading-snug">
+                      {member.name}
+                    </h4>
+                    <p className="text-[11px] sm:text-xs font-semibold text-brand-burgundy line-clamp-1">
+                      {member.role}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-1 pt-2.5 border-t border-wine-950/10 text-[10px] sm:text-[11px] font-ui text-neutral-dark">
+                  <p className="truncate font-medium text-wine-950">
+                    {member.department}
                   </p>
+                  <div className="flex items-center justify-center gap-1 text-neutral-muted">
+                    <GraduationCap className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-gold-600 shrink-0" />
+                    <span className="truncate">{member.program}</span>
+                  </div>
                 </div>
               </div>
 
-              {/* Vertical Details: Unit & Study Program */}
-              <div className="space-y-1 pt-2.5 border-t border-wine-950/10 text-[10px] sm:text-[11px] font-ui text-neutral-dark">
-                <p className="truncate font-medium text-wine-950">
-                  {member.department}
-                </p>
-                <div className="flex items-center justify-center gap-1 text-neutral-muted">
-                  <GraduationCap className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-gold-600 shrink-0" />
-                  <span className="truncate">{member.program}</span>
-                </div>
+              <div className="pt-3 mt-3 border-t border-wine-950/10 w-full">
+                <span className="w-full py-1.5 px-2 rounded-xl bg-surface-ivory group-hover:bg-gold-100/80 text-brand-burgundy text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors">
+                  <span>Lihat Rincian</span>
+                  <span aria-hidden="true">→</span>
+                </span>
               </div>
-            </div>
-
-            {/* Bottom Action Bar */}
-            <div className="pt-3 mt-3 border-t border-wine-950/10 w-full">
-              <span className="w-full py-1.5 px-2 rounded-xl bg-surface-ivory group-hover:bg-gold-100/80 text-brand-burgundy text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors">
-                <span>Lihat Rincian</span>
-                <span aria-hidden="true">→</span>
-              </span>
-            </div>
-          </motion.button>
-        ))}
-      </div>
+            </motion.button>
+          ))}
+        </div>
+      )}
 
       {/* Empty State */}
       {filteredMembers.length === 0 && (
         <div className="text-center py-16 max-w-md mx-auto space-y-3 bg-white p-8 rounded-3xl border border-gold-300">
           <p className="font-serif text-lg font-bold text-wine-950">
-            Tidak ada fungsionaris ditemukan
+            {rosterMembers.length === 0
+              ? "Belum ada fungsionaris terdaftar"
+              : "Tidak ada fungsionaris ditemukan"}
           </p>
           <p className="text-xs text-neutral-dark">
-            Tidak ada hasil yang sesuai dengan kata kunci &ldquo;{searchQuery}&rdquo;.
+            {rosterMembers.length === 0
+              ? "Penempatan pengurus kabinet yang aktif akan tampil otomatis di direktori ini."
+              : `Tidak ada hasil yang sesuai dengan kata kunci "${searchQuery}".`}
           </p>
-          <button
-            type="button"
-            onClick={() => {
-              setSearchQuery("");
-              setSelectedDept("all");
-            }}
-            className="px-4 py-2 rounded-full bg-brand-burgundy text-white text-xs font-semibold shadow"
-          >
-            Reset Pencarian
-          </button>
+          {rosterMembers.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery("");
+                setSelectedDept("all");
+              }}
+              className="px-4 py-2 rounded-full bg-brand-burgundy text-white text-xs font-semibold shadow"
+            >
+              Reset Pencarian
+            </button>
+          )}
         </div>
       )}
 
@@ -623,10 +380,6 @@ export const CabinetMembersDirectory: React.FC = () => {
                     <span className="text-neutral-dark font-medium">Fakultas:</span>
                     <span className="font-bold text-wine-950">{selectedMember.faculty}</span>
                   </div>
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-neutral-dark font-medium">Nomor Induk Mahasiswa:</span>
-                    <span className="font-mono font-bold text-brand-burgundy">{selectedMember.nim}</span>
-                  </div>
                 </div>
 
                 <div className="space-y-1">
@@ -639,13 +392,17 @@ export const CabinetMembersDirectory: React.FC = () => {
                 </div>
 
                 <div className="pt-2 border-t border-wine-950/10 flex items-center justify-between">
-                  <a
-                    href={`mailto:${selectedMember.email}`}
-                    className="inline-flex items-center gap-1.5 text-xs text-brand-burgundy font-semibold hover:underline"
-                  >
-                    <Mail className="w-3.5 h-3.5" />
-                    <span>{selectedMember.email}</span>
-                  </a>
+                  {selectedMember.email && selectedMember.email !== "-" ? (
+                    <a
+                      href={`mailto:${selectedMember.email}`}
+                      className="inline-flex items-center gap-1.5 text-xs text-brand-burgundy font-semibold hover:underline"
+                    >
+                      <Mail className="w-3.5 h-3.5" />
+                      <span>{selectedMember.email}</span>
+                    </a>
+                  ) : (
+                    <span className="text-xs text-neutral-dark">Fungsionaris Aktif</span>
+                  )}
                   <button
                     type="button"
                     onClick={() => setSelectedMember(null)}

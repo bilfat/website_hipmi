@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useAppData } from "@/lib/client/app-data";
 import { HeroSilhouette } from "./hero-silhouette";
 import { HeroFloatingLogos } from "./hero-floating-logos";
 import { HeroIdentityCards } from "./hero-identity-cards";
@@ -13,6 +14,7 @@ import { HERO_SLIDES, HeroSlideData } from "./hero-config";
 import { DecorativeLines } from "@/components/ui/decorative-lines";
 
 export const HeroSection: React.FC = () => {
+  const { data } = useAppData();
   const [currentSlideIndex, setCurrentSlideIndex] = useState(0);
   const [isReducedMotion, setIsReducedMotion] = useState(false);
 
@@ -27,7 +29,45 @@ export const HeroSection: React.FC = () => {
     }
   }, []);
 
-  const slide: HeroSlideData = HERO_SLIDES[currentSlideIndex] || HERO_SLIDES[0];
+  const slide: HeroSlideData = useMemo(() => {
+    const base = HERO_SLIDES[currentSlideIndex] || HERO_SLIDES[0];
+    const heroSetting = data.cmsSettings?.homepage_hero as Record<string, string> | undefined;
+    const activeCabId = data.activeCabinetId;
+    const activeLeaders = data.leadershipProfiles.filter(
+      (p) => !activeCabId || p.cabinet_id === activeCabId
+    );
+    const ketum = activeLeaders.find((p) => p.leader_role === "ketum");
+    const waketum = activeLeaders.find((p) => p.leader_role === "waketum");
+
+    const leaders: HeroSlideData["leaders"] = [
+      ketum
+        ? {
+            name: ketum.display_name,
+            role: ketum.tag || ketum.role_title,
+            photo: ketum.photo_url || base.leaders[0].photo,
+            bio: ketum.study_program_name || base.leaders[0].bio,
+          }
+        : base.leaders[0],
+      waketum
+        ? {
+            name: waketum.display_name,
+            role: waketum.tag || waketum.role_title,
+            photo: waketum.photo_url || base.leaders[1].photo,
+            bio: waketum.study_program_name || base.leaders[1].bio,
+          }
+        : base.leaders[1],
+    ];
+
+    return {
+      ...base,
+      introBadge: heroSetting?.hero_badge || base.introBadge,
+      introTitle: heroSetting?.hero_headline || base.introTitle,
+      introDescription: heroSetting?.hero_subheadline || base.introDescription,
+      ctaText: heroSetting?.cta_primary_label || base.ctaText,
+      ctaHref: heroSetting?.cta_primary_link || base.ctaHref,
+      leaders,
+    };
+  }, [currentSlideIndex, data.cmsSettings, data.leadershipProfiles, data.activeCabinetId]);
   const editorialEase = [0.22, 0.8, 0.3, 1] as const;
 
   const handlePrev = () => {

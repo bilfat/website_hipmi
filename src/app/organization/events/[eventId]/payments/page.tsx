@@ -162,7 +162,25 @@ export default function EventPaymentsVerificationPage({
                   <div className="flex items-center gap-2 self-end md:self-center">
                     <button
                       type="button"
-                      onClick={() => setSelectedProof(res.proof_file_name || "https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600&q=80")}
+                      onClick={async () => {
+                        if (!res.proof_file_name) {
+                          setSelectedProof("UNAVAILABLE");
+                          return;
+                        }
+                        if (res.proof_file_name.startsWith("http")) {
+                          setSelectedProof(res.proof_file_name);
+                          return;
+                        }
+                        try {
+                          const signed = await apiFetch<{ downloadUrl: string }>(
+                            "/api/v1/uploads/presign-download",
+                            { method: "POST", body: { objectKey: res.proof_file_name } }
+                          );
+                          setSelectedProof(signed.downloadUrl);
+                        } catch {
+                          setSelectedProof("UNAVAILABLE");
+                        }
+                      }}
                       className="px-3 py-1.5 rounded-lg border border-wine-200 hover:bg-wine-50 text-wine-800 text-xs font-semibold inline-flex items-center gap-1"
                     >
                       <Eye className="w-3.5 h-3.5" /> Lihat Bukti
@@ -245,11 +263,17 @@ export default function EventPaymentsVerificationPage({
               </div>
 
               <div className="w-full h-80 rounded-xl bg-slate-900 overflow-hidden flex items-center justify-center">
-                <img
-                  src={selectedProof.startsWith("http") ? selectedProof : "https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600&q=80"}
-                  alt="Bukti Transfer"
-                  className="w-full h-full object-contain"
-                />
+                {selectedProof.startsWith("http") ? (
+                  <img
+                    src={selectedProof}
+                    alt="Bukti Transfer"
+                    className="w-full h-full object-contain"
+                  />
+                ) : (
+                  <p className="text-xs text-white/75 px-6 text-center">
+                    Bukti pembayaran belum diunggah atau tidak tersedia untuk pratinjau.
+                  </p>
+                )}
               </div>
 
               <div className="text-right">

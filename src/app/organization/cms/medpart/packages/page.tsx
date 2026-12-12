@@ -1,54 +1,61 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
+import { FileUploadField } from "@/components/shared/file-upload-field";
 import {
-  Settings,
   ChevronLeft,
   Save,
   QrCode,
   CheckCircle2,
-  DollarSign,
-  Share2
+  Share2,
 } from "lucide-react";
 
 export default function MedpartPackagesConfigPage() {
-  const [packages, setPackages] = useState([
-    {
-      id: "pkg-1",
-      name: "Paket Barter / Cross-Promotion",
-      type: "Gratis",
-      price: 0,
-      features: "1x Post Story Instagram, Pencantuman Logo di Poster Acara, Live Mention",
-      active: true,
-    },
-    {
-      id: "pkg-2",
-      name: "Paket Feed Premium",
-      type: "Berbayar",
-      price: 50000,
-      features: "1x Carousel Feed Instagram Resmi, 2x Instagram Story, Link Bio H-3 Acara",
-      active: true,
-    },
-    {
-      id: "pkg-3",
-      name: "Paket Mega Broadcast",
-      type: "Berbayar",
-      price: 100000,
-      features: "1x Reels Video Promosi, 1x Feed Carousel, 3x Story, Broadcast Grup Komunitas",
-      active: true,
-    },
-  ]);
+  const { data, refresh } = useAppData();
 
-  const [qrisDemoUrl, setQrisDemoUrl] = useState("https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600&q=80");
+  const [qrisKey, setQrisKey] = useState("");
+  const [qrisUrl, setQrisUrl] = useState("");
+  const [bankInfo, setBankInfo] = useState("");
+  const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const handleSave = (e: React.FormEvent) => {
+  useEffect(() => {
+    const saved = data.cmsSettings?.medpart_config as Record<string, string> | undefined;
+    if (saved) {
+      setQrisKey(saved.qris_key || "");
+      setQrisUrl(saved.qris_url || "");
+      setBankInfo(saved.bank_info || "");
+    }
+  }, [data.cmsSettings]);
+
+  const packages = data.medpartPackages;
+
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    setNotice("Konfigurasi paket media partner dan QRIS rekening kas berhasil diperbarui!");
-    setTimeout(() => setNotice(null), 3000);
+    setSaving(true);
+    try {
+      await apiFetch("/api/v1/cms/settings/medpart_config", {
+        method: "PUT",
+        body: {
+          payload: {
+            qris_key: qrisKey,
+            qris_url: qrisUrl,
+            bank_info: bankInfo,
+          },
+        },
+      });
+      await refresh();
+      setNotice("Konfigurasi rekening & QRIS media partner berhasil disimpan ke database!");
+      setTimeout(() => setNotice(null), 3000);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Gagal menyimpan konfigurasi media partner.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -66,10 +73,10 @@ export default function MedpartPackagesConfigPage() {
               </Link>
             </div>
             <h1 className="text-2xl sm:text-3xl font-display font-bold text-wine-950">
-              Konfigurasi Paket Medpart & Rekening QRIS
+              Konfigurasi Paket Medpart &amp; Rekening QRIS
             </h1>
             <p className="text-xs text-wine-600 mt-1">
-              Pengaturan harga paket kerja sama promosi Instagram Medkom dan gambar barcode QRIS penerimaan pembayaran.
+              Pengaturan paket kerja sama promosi Instagram Medkom dan gambar QRIS resmi penerimaan pembayaran.
             </p>
           </div>
         </div>
@@ -82,50 +89,74 @@ export default function MedpartPackagesConfigPage() {
         )}
 
         <form onSubmit={handleSave} className="space-y-6">
-          {/* Packages List */}
+          {/* Packages List from DB */}
           <div className="p-6 rounded-2xl bg-white border border-wine-100 shadow-xs space-y-4">
-            <h3 className="font-display font-bold text-base text-wine-950">
+            <h3 className="font-display font-bold text-base text-wine-950 flex items-center gap-2">
+              <Share2 className="w-4 h-4 text-brand-burgundy" />
               Daftar Paket Kerja Sama Media Partner
             </h3>
 
-            <div className="space-y-3">
-              {packages.map((pkg, idx) => (
-                <div key={pkg.id} className="p-4 rounded-xl border border-wine-100 bg-surface-base space-y-2">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div className="space-y-0.5">
-                      <span className="font-bold text-sm text-wine-900">{pkg.name}</span>
-                      <span className="ml-2 px-2 py-0.5 rounded text-[10px] font-semibold bg-wine-100 text-brand-burgundy">
-                        {pkg.type}
-                      </span>
+            {packages.length === 0 ? (
+              <div className="p-6 rounded-xl bg-surface-base border border-wine-100 text-center text-xs text-wine-600">
+                Belum ada paket media partner aktif di database.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {packages.map((pkg) => (
+                  <div
+                    key={pkg.id}
+                    className="p-4 rounded-xl border border-wine-100 bg-surface-base space-y-2"
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div className="space-y-0.5">
+                        <span className="font-bold text-sm text-wine-900">{pkg.name}</span>
+                        <span className="ml-2 px-2 py-0.5 rounded text-[10px] font-semibold bg-wine-100 text-brand-burgundy">
+                          {pkg.type}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-brand-burgundy font-mono">
+                          {pkg.price === 0 ? "GRATIS" : `Rp ${pkg.price.toLocaleString("id-ID")}`}
+                        </span>
+                      </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-brand-burgundy font-mono">
-                        {pkg.price === 0 ? "GRATIS" : `Rp ${pkg.price.toLocaleString("id-ID")}`}
-                      </span>
-                    </div>
+                    {pkg.benefits && pkg.benefits.length > 0 && (
+                      <p className="text-xs text-wine-600">{pkg.benefits.join(" • ")}</p>
+                    )}
                   </div>
-
-                  <p className="text-xs text-wine-600">{pkg.features}</p>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* QRIS Config Box */}
           <div className="p-6 rounded-2xl bg-white border border-wine-100 shadow-xs space-y-4">
             <h3 className="font-display font-bold text-base text-wine-950 flex items-center gap-2">
-              <QrCode className="w-5 h-5 text-brand-burgundy" /> Rekening QRIS Demo Medpart
+              <QrCode className="w-5 h-5 text-brand-burgundy" /> Rekening &amp; QRIS Resmi Medpart
             </h3>
 
+            <FileUploadField
+              category="medpart_qris"
+              entityId="medpart-qris"
+              label="Gambar Barcode QRIS Pembayaran Medpart (Maks 5 MB → dikompres ≤ 1 MB, R2 Public)"
+              accept="image/jpeg,image/png,image/webp"
+              previewUrl={qrisUrl || null}
+              onUploaded={(res) => {
+                setQrisKey(res.objectKey);
+                setQrisUrl(res.publicUrl || "");
+              }}
+            />
+
             <div className="space-y-1.5 text-xs">
-              <label className="font-bold text-wine-900">URL Gambar Barcode QRIS *</label>
+              <label className="font-bold text-wine-900">Informasi Rekening / Catatan Pembayaran</label>
               <input
-                type="url"
-                required
-                value={qrisDemoUrl}
-                onChange={(e) => setQrisDemoUrl(e.target.value)}
-                className="w-full p-2.5 rounded-lg border border-wine-200 font-mono text-wine-900"
+                type="text"
+                placeholder="Contoh: Bank Mandiri a.n. Bendahara HIPMI PT Telkom"
+                value={bankInfo}
+                onChange={(e) => setBankInfo(e.target.value)}
+                className="w-full p-2.5 rounded-lg border border-wine-200 text-wine-900"
               />
             </div>
           </div>
@@ -133,9 +164,11 @@ export default function MedpartPackagesConfigPage() {
           <div className="flex justify-end">
             <button
               type="submit"
-              className="px-5 py-2.5 rounded-xl bg-brand-burgundy hover:bg-wine-900 text-white text-xs font-semibold inline-flex items-center gap-2 shadow-xs transition-all"
+              disabled={saving}
+              className="px-5 py-2.5 rounded-xl bg-brand-burgundy hover:bg-wine-900 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-2 shadow-xs transition-all"
             >
-              <Save className="w-4 h-4" /> Simpan Konfigurasi Paket
+              <Save className="w-4 h-4" />
+              <span>{saving ? "Menyimpan..." : "Simpan Konfigurasi QRIS"}</span>
             </button>
           </div>
         </form>

@@ -144,9 +144,34 @@ const ORG_BIDANG: BidangSpec[] = [
 ];
 
 export const CabinetOrgChart: React.FC = () => {
-  const { store } = useAppData();
+  const { data, store } = useAppData();
   const [activeFilter, setActiveFilter] = useState<string>("all");
   const [selectedNode, setSelectedNode] = useState<NodeDetail | null>(null);
+
+  const activeCabId = data.activeCabinetId;
+  const activeLeaders = data.leadershipProfiles.filter(
+    (p) => !activeCabId || p.cabinet_id === activeCabId
+  );
+  const activeAssignments = data.cabinetAssignments.filter(
+    (a) => a.status === "active" && (!activeCabId || a.cabinet_id === activeCabId)
+  );
+  const resolveAssignmentName = (role: string) => {
+    const assignment = activeAssignments.find((a) => a.base_role === role);
+    if (!assignment) return null;
+    if ("display_name" in assignment) return assignment.display_name;
+    return store.users.find((u) => u.id === assignment.user_id)?.name || null;
+  };
+  const ketumName =
+    activeLeaders.find((p) => p.leader_role === "ketum")?.display_name ||
+    resolveAssignmentName("ketum") ||
+    "Belum Ditunjuk";
+  const waketumName =
+    activeLeaders.find((p) => p.leader_role === "waketum")?.display_name ||
+    resolveAssignmentName("waketum") ||
+    "Belum Ditunjuk";
+  const sekjenName = resolveAssignmentName("sekjen") || "Belum Ditunjuk";
+  const bendumName = resolveAssignmentName("bendum") || "Belum Ditunjuk";
+  const sekumName = resolveAssignmentName("sekum") || "Belum Ditunjuk";
 
   // Enrich Bidang & Compartment with store data when available
   const enrichedBidang = ORG_BIDANG.map((b) => {
@@ -228,7 +253,7 @@ export const CabinetOrgChart: React.FC = () => {
                 setSelectedNode({
                   title: "Ketua Umum",
                   role: "Mandataris Utama",
-                  leader: "Reysa Tridesta Caesyar",
+                  leader: ketumName,
                   description:
                     "Pemegang otoritas tertinggi kebijakan strategis dan representasi kelembagaan HIPMI-PT Universitas Telkom.",
                   type: "presidium",
@@ -240,7 +265,7 @@ export const CabinetOrgChart: React.FC = () => {
                 Pucuk Pimpinan
               </span>
               <h3 className="font-serif font-bold text-base">Ketua Umum</h3>
-              <p className="text-xs text-white/80">Reysa Tridesta Caesyar</p>
+              <p className="text-xs text-white/80">{ketumName}</p>
             </button>
 
             <div className="w-0.5 h-5 bg-brand-burgundy/40" />
@@ -251,7 +276,7 @@ export const CabinetOrgChart: React.FC = () => {
                 setSelectedNode({
                   title: "Wakil Ketua Umum",
                   role: "Pengarah Operasional",
-                  leader: "Muhammad Riksa Biantara",
+                  leader: waketumName,
                   description:
                     "Pengendali operasional harian bidang-bidang dan penyelarasan eksekusi program kerja kabinet.",
                   type: "presidium",
@@ -262,7 +287,7 @@ export const CabinetOrgChart: React.FC = () => {
               <h3 className="font-serif font-bold text-sm">
                 Wakil Ketua Umum
               </h3>
-              <p className="text-xs text-white/80">Muhammad Riksa Biantara</p>
+              <p className="text-xs text-white/80">{waketumName}</p>
             </button>
 
             <div className="w-0.5 h-5 bg-brand-burgundy/40" />
@@ -273,7 +298,7 @@ export const CabinetOrgChart: React.FC = () => {
                 setSelectedNode({
                   title: "Sekretariat Jenderal",
                   role: "Sekretaris Jenderal",
-                  leader: "Rizky Pratama",
+                  leader: sekjenName,
                   description:
                     "Pengendali tata kelola birokrasi, regulasi internal, kepatuhan AD/ART, dan koordinasi administratif lintas bidang.",
                   type: "bph",
@@ -285,7 +310,7 @@ export const CabinetOrgChart: React.FC = () => {
                 Sekretariat Jenderal
               </h3>
               <p className="text-xs text-brand-burgundy font-medium">
-                Rizky Pratama
+                {sekjenName}
               </p>
             </button>
           </div>
@@ -299,7 +324,7 @@ export const CabinetOrgChart: React.FC = () => {
                   setSelectedNode({
                     title: "Bendahara Umum",
                     role: "Kebendaharaan",
-                    leader: "Dimas Aditya",
+                    leader: bendumName,
                     description:
                       "Pengendali arus kas organisasi, perumus anggaran kabinet, dan penanggung jawab transparansi keuangan.",
                     type: "bph",
@@ -313,7 +338,7 @@ export const CabinetOrgChart: React.FC = () => {
                 <h4 className="font-serif font-bold text-sm text-wine-950">
                   Bendahara Umum
                 </h4>
-                <p className="text-xs text-neutral-dark">Dimas Aditya</p>
+                <p className="text-xs text-neutral-dark">{bendumName}</p>
               </button>
               <div className="pt-2 border-t border-wine-950/10">
                 <button
@@ -342,7 +367,7 @@ export const CabinetOrgChart: React.FC = () => {
                   setSelectedNode({
                     title: "Sekretaris Umum",
                     role: "Kesekretariatan",
-                    leader: "Nabila Azzahra",
+                    leader: sekumName,
                     description:
                       "Otoritas manajemen arsip legalitas, penomoran surat resmi, notulensi pleno, dan koordinasi Ditmawa.",
                     type: "bph",
@@ -356,7 +381,7 @@ export const CabinetOrgChart: React.FC = () => {
                 <h4 className="font-serif font-bold text-sm text-wine-950">
                   Sekretaris Umum
                 </h4>
-                <p className="text-xs text-neutral-dark">Nabila Azzahra</p>
+                <p className="text-xs text-neutral-dark">{sekumName}</p>
               </button>
               <div className="pt-2 border-t border-wine-950/10">
                 <button
@@ -473,7 +498,7 @@ export const CabinetOrgChart: React.FC = () => {
                   setSelectedNode({
                     title: "Ketua Umum",
                     role: "Mandataris Utama",
-                    leader: "Reysa Tridesta Caesyar",
+                    leader: ketumName,
                     description:
                       "Pemegang otoritas tertinggi kebijakan strategis dan representasi kelembagaan HIPMI-PT Universitas Telkom.",
                     type: "presidium",
@@ -487,7 +512,7 @@ export const CabinetOrgChart: React.FC = () => {
                 </div>
                 <div className="font-serif font-bold text-sm">Ketua Umum</div>
                 <div className="text-[11px] text-white/80">
-                  Reysa Tridesta Caesyar
+                  {ketumName}
                 </div>
               </button>
 
@@ -501,7 +526,7 @@ export const CabinetOrgChart: React.FC = () => {
                   setSelectedNode({
                     title: "Wakil Ketua Umum",
                     role: "Pengarah Operasional",
-                    leader: "Muhammad Riksa Biantara",
+                    leader: waketumName,
                     description:
                       "Pengendali operasional harian bidang-bidang dan penyelarasan eksekusi program kerja kabinet.",
                     type: "presidium",
@@ -513,7 +538,7 @@ export const CabinetOrgChart: React.FC = () => {
                   Wakil Ketua Umum
                 </div>
                 <div className="text-[11px] text-white/80">
-                  Muhammad Riksa Biantara
+                  {waketumName}
                 </div>
               </button>
 
@@ -527,7 +552,7 @@ export const CabinetOrgChart: React.FC = () => {
                   setSelectedNode({
                     title: "Sekretariat Jenderal",
                     role: "Sekretaris Jenderal",
-                    leader: "Rizky Pratama",
+                    leader: sekjenName,
                     description:
                       "Pengendali tata kelola birokrasi, regulasi internal, kepatuhan AD/ART, dan koordinasi administratif lintas bidang.",
                     type: "bph",
@@ -543,7 +568,7 @@ export const CabinetOrgChart: React.FC = () => {
                   Sekretariat Jenderal
                 </div>
                 <div className="text-[11px] text-neutral-dark">
-                  Rizky Pratama
+                  {sekjenName}
                 </div>
               </button>
             </div>
@@ -569,7 +594,7 @@ export const CabinetOrgChart: React.FC = () => {
                       setSelectedNode({
                         title: "Bendahara Umum",
                         role: "Kebendaharaan",
-                        leader: "Dimas Aditya",
+                        leader: bendumName,
                         description:
                           "Pengendali arus kas organisasi, perumus anggaran kabinet, dan penanggung jawab transparansi keuangan.",
                         type: "bph",
@@ -585,7 +610,7 @@ export const CabinetOrgChart: React.FC = () => {
                       Bendahara Umum
                     </div>
                     <div className="text-[11px] text-neutral-dark">
-                      Dimas Aditya
+                      {bendumName}
                     </div>
                   </button>
 
@@ -620,7 +645,7 @@ export const CabinetOrgChart: React.FC = () => {
                       setSelectedNode({
                         title: "Sekretaris Umum",
                         role: "Kesekretariatan",
-                        leader: "Nabila Azzahra",
+                        leader: sekumName,
                         description:
                           "Otoritas manajemen arsip legalitas, penomoran surat resmi, notulensi pleno, dan koordinasi Ditmawa.",
                         type: "bph",
@@ -636,7 +661,7 @@ export const CabinetOrgChart: React.FC = () => {
                       Sekretaris Umum
                     </div>
                     <div className="text-[11px] text-neutral-dark">
-                      Nabila Azzahra
+                      {sekumName}
                     </div>
                   </button>
 

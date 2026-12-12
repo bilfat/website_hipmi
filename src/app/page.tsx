@@ -66,6 +66,17 @@ export default function HomePage() {
           </div>
 
           {/* Asymmetric 1 Major + 2 Stacked Grid (Compact on Mobile, Full Editorial on sm/lg+) */}
+          {publishedArticles.length === 0 ? (
+            <div className="p-8 sm:p-10 rounded-2xl sm:rounded-3xl bg-white border border-gold-400/40 text-center space-y-2">
+              <Newspaper className="w-8 h-8 text-gold-600/70 mx-auto" />
+              <p className="font-serif text-base font-bold text-wine-950">
+                Belum ada berita atau rilis pers yang dipublikasikan.
+              </p>
+              <p className="font-ui text-xs text-neutral-dark max-w-md mx-auto">
+                Artikel dan kabar kegiatan kabinet yang dipublikasikan melalui CMS akan tampil otomatis di sini.
+              </p>
+            </div>
+          ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-8 items-stretch">
             {/* Major Featured Article (Left - 7 cols) */}
             {mainArticle && (
@@ -144,6 +155,7 @@ export default function HomePage() {
               ))}
             </div>
           </div>
+          )}
         </div>
       </section>
 

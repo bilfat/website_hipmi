@@ -31,6 +31,11 @@ const FORBIDDEN_PATTERNS: Array<{ label: string; regex: RegExp }> = [
   { label: "Panel Pemulihan demo", regex: /Panel Pemulihan/i },
   { label: "Peran/Rute/Akun Demo", regex: /(?:Peran|Rute|Akun)\s+Demo/i },
   { label: "Simulasi Demo/Frontend/Server", regex: /Simulasi\s+(?:Demo|Frontend|Setujui|Tolak)|simulasi\s+(?:server|QRIS)/i },
+  { label: "Unsplash hardcoded URL", regex: /images\.unsplash\.com/ },
+  { label: "DEMO-2026- NIM", regex: /DEMO-2026-/ },
+  { label: "@example.test dummy email", regex: /@example\.test\b/ },
+  { label: "/assets/demo/ path", regex: /\/assets\/demo\// },
+  { label: "Hardcoded showcase/roster arrays", regex: /\b(?:BUSINESS_DATA|ACHIEVEMENT_DATA|ROSTER_MEMBERS|qrisDemoUrl)\b/ },
 ];
 
 const SCREEN_CODE_RE =

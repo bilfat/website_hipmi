@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
+import { useAppData } from "@/lib/client/app-data";
 import {
   Briefcase,
   Award,
@@ -59,96 +60,50 @@ interface AchievementItemData {
   image_url: string;
 }
 
-const BUSINESS_DATA: BusinessItem[] = [
-  {
-    id: "biz-01",
-    name: "Dapur Kreasi Nusantara",
-    category: "Food & Beverage",
-    owner_name: "Nabila Putri",
-    faculty: "Fakultas Ekonomi dan Bisnis (S1 MBTI)",
-    description:
-      "Catering harian mahasiswa dan olahan sambal kemasan higienis berbasis rempah nusantara. Menghadirkan cita rasa autentik dengan kemasan praktis dan ramah lingkungan.",
-    image_url:
-      "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=800&q=80",
-    products: ["Rice Bowl Nusantara", "Sambal Cumi Botol", "Snack Box Rapat Ormawa"],
-    contact_whatsapp: "+62 812-9999-0001",
-    instagram: "@dapurkreasi.telu",
-    tiktok: "@dapurkreasi.official",
-  },
-  {
-    id: "biz-02",
-    name: "Karya Digital Studio",
-    category: "Teknologi & Jasa Kreatif",
-    owner_name: "Fajar Ramadhan",
-    faculty: "Fakultas Rekayasa Industri (S1 Teknik Industri)",
-    description:
-      "Agensi digital yang membantu UMKM dan startup kampus bertumbuh melalui pembuatan website modern Next.js, UI/UX design, dan identitas visual brand berkarakter.",
-    image_url:
-      "https://images.unsplash.com/photo-1542744094-3a31f272c490?auto=format&fit=crop&w=800&q=80",
-    products: ["Pembuatan Website Next.js", "Design System Figma", "Social Media Kit"],
-    contact_whatsapp: "+62 812-9999-0002",
-    instagram: "@karyadigital.studio",
-    tiktok: "@karyadigital.id",
-  },
-  {
-    id: "biz-03",
-    name: "GreenLoop Eco Packaging",
-    category: "Manufaktur & Ramah Lingkungan",
-    owner_name: "Sarah Andini",
-    faculty: "Fakultas Rekayasa Industri (S1 Teknik Industri)",
-    description:
-      "Solusi kemasan ramah lingkungan berbahan dasar serat alami dan bioplastik singkong yang mudah terurai untuk industri F&B dan retail kampus.",
-    image_url:
-      "https://images.unsplash.com/photo-1530587191325-3db32d826c18?auto=format&fit=crop&w=800&q=80",
-    products: ["Cassava Eco Bag", "Paper Food Box", "Biodegradable Cassava Straw"],
-    contact_whatsapp: "+62 812-9999-0003",
-    instagram: "@greenloop.pack",
-    tiktok: "@greenloop.eco",
-  },
-];
-
-const ACHIEVEMENT_DATA: AchievementItemData[] = [
-  {
-    id: "ach-01",
-    title: "Juara 1 National Business Plan Competition Entrepreneur Festival 2026",
-    category: "Kompetisi Bisnis",
-    level: "Nasional",
-    year: "2026",
-    description:
-      "Menyabet medali emas tingkat nasional dengan inovasi pengolahan limbah organik berbasis biokonversi maggot yang bernilai ekspor tinggi.",
-    cadre_names: ["Nabila Putri", "Fajar Ramadhan"],
-    image_url:
-      "https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=800&q=80",
-  },
-  {
-    id: "ach-02",
-    title: "Best Social Enterprise Award pada ASEAN Youth Socialpreneur Summit",
-    category: "Wirausaha Sosial",
-    level: "Internasional",
-    year: "2026",
-    description:
-      "Penghargaan bergengsi tingkat Asia Tenggara atas inisiatif pemberdayaan perajin lokal Jawa Barat menembus pasar ritel modern.",
-    cadre_names: ["Sarah Andini", "Tim Mahasiswa"],
-    image_url:
-      "https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=800&q=80",
-  },
-  {
-    id: "ach-03",
-    title: "Juara 2 Kategori Teknologi Tepat Guna KMI Expo Kemendikbudristek",
-    category: "Inovasi Teknologi",
-    level: "Nasional",
-    year: "2026",
-    description:
-      "Apresiasi nasional atas purwarupa platform Internet of Things (IoT) untuk pemantauan hidroponik pintar petani milenial kampus.",
-    cadre_names: ["Farhan Hakim", "Doni Kurniawan"],
-    image_url:
-      "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=800&q=80",
-  },
-];
-
 export const BusinessAchievementShowcase: React.FC = () => {
+  const { store } = useAppData();
   const [selectedBusiness, setSelectedBusiness] = useState<BusinessItem | null>(null);
   const [selectedAchievement, setSelectedAchievement] = useState<AchievementItemData | null>(null);
+
+  const businesses = useMemo<BusinessItem[]>(() => {
+    return store.businesses
+      .filter((b) => b.publication_status === "published" || b.review_status === "approved")
+      .slice(0, 6)
+      .map((b) => ({
+        id: b.id,
+        name: b.name,
+        category: b.category || "Usaha Kader",
+        owner_name: b.owner_name || "Kader HIPMI",
+        faculty: "Universitas Telkom",
+        description: b.description || "",
+        image_url: b.image_url || "/assets/assets_logo/logo_ARTHAKARSA.PNG",
+        products: b.products_services || [],
+        contact_whatsapp: b.contact_public || "-",
+        instagram:
+          b.social_links?.find((s) => s.platform.toLowerCase().includes("insta"))?.url || "",
+        tiktok:
+          b.social_links?.find((s) => s.platform.toLowerCase().includes("tiktok"))?.url || "",
+      }));
+  }, [store.businesses]);
+
+  const achievements = useMemo<AchievementItemData[]>(() => {
+    return store.achievements
+      .filter((a) => a.status === "published")
+      .slice(0, 6)
+      .map((a) => ({
+        id: a.id,
+        title: a.title,
+        category: a.category || "Prestasi Kader",
+        level: (a.level === "Universitas" ? "Regional" : a.level) as
+          | "Nasional"
+          | "Internasional"
+          | "Regional",
+        year: a.year || "",
+        description: a.description || "",
+        cadre_names: a.cadre_names?.length ? a.cadre_names : ["Kader HIPMI"],
+        image_url: a.documentation_url || "/assets/assets_logo/logo_ARTHAKARSA.PNG",
+      }));
+  }, [store.achievements]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -195,8 +150,19 @@ export const BusinessAchievementShowcase: React.FC = () => {
           </div>
 
           {/* Business Cards Grid (1 col mobile -> 2 col tablet -> 3 col desktop) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6 lg:gap-8">
-            {BUSINESS_DATA.map((biz) => (
+          {businesses.length === 0 ? (
+            <div className="p-8 sm:p-10 rounded-2xl sm:rounded-3xl bg-white border border-gold-400/40 text-center space-y-2">
+              <Briefcase className="w-8 h-8 text-gold-600/70 mx-auto" />
+              <p className="font-serif text-base font-bold text-wine-950">
+                Belum ada profil bisnis kader yang dipublikasikan.
+              </p>
+              <p className="font-ui text-xs text-neutral-dark max-w-md mx-auto">
+                Profil usaha kader yang telah disetujui dan dipublikasikan akan tampil otomatis di etalase ini.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6 lg:gap-8">
+              {businesses.map((biz) => (
               <div
                 key={biz.id}
                 className="rounded-2xl sm:rounded-3xl bg-white border-2 border-gold-400/40 hover:border-gold-400 shadow-md hover:shadow-xl transition-all duration-300 flex flex-col justify-between overflow-hidden group hover:-translate-y-1"
@@ -208,6 +174,7 @@ export const BusinessAchievementShowcase: React.FC = () => {
                       src={biz.image_url}
                       alt={biz.name}
                       fill
+                      unoptimized
                       className="object-cover group-hover:scale-105 transition-transform duration-500"
                       sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                     />
@@ -250,8 +217,9 @@ export const BusinessAchievementShowcase: React.FC = () => {
                   </button>
                 </div>
               </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* ========================================================
@@ -282,8 +250,19 @@ export const BusinessAchievementShowcase: React.FC = () => {
           </div>
 
           {/* Achievement Cards Grid (1 col mobile -> 2 col tablet -> 3 col desktop) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6 lg:gap-8">
-            {ACHIEVEMENT_DATA.map((ach) => (
+          {achievements.length === 0 ? (
+            <div className="p-8 sm:p-10 rounded-2xl sm:rounded-3xl bg-white border border-gold-400/40 text-center space-y-2">
+              <Award className="w-8 h-8 text-gold-600/70 mx-auto" />
+              <p className="font-serif text-base font-bold text-wine-950">
+                Belum ada catatan prestasi kader yang dipublikasikan.
+              </p>
+              <p className="font-ui text-xs text-neutral-dark max-w-md mx-auto">
+                Rekam jejak prestasi kader yang telah diverifikasi akan tampil otomatis di bagian ini.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6 lg:gap-8">
+              {achievements.map((ach) => (
               <div
                 key={ach.id}
                 className="rounded-2xl sm:rounded-3xl bg-white border-2 border-gold-400/40 hover:border-gold-400 shadow-md hover:shadow-xl transition-all duration-300 flex flex-col justify-between overflow-hidden group hover:-translate-y-1"
@@ -301,6 +280,7 @@ export const BusinessAchievementShowcase: React.FC = () => {
                       src={ach.image_url}
                       alt={ach.title}
                       fill
+                      unoptimized
                       className="object-cover group-hover:scale-105 transition-transform duration-500"
                       sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                     />
@@ -352,8 +332,9 @@ export const BusinessAchievementShowcase: React.FC = () => {
                   </button>
                 </div>
               </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
 
       </div>
