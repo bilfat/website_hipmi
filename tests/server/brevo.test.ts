@@ -356,6 +356,151 @@ describe("Brevo transactional email service", () => {
       code: "EMAIL_DELIVERY_FAILED",
     });
   });
+
+  it("sendBrevoEmail omits attachment when attachments are empty and serializes attachment array when provided", async () => {
+    process.env.BREVO_API_KEY = TEST_SECRETS.BREVO_API_KEY;
+    process.env.BREVO_SENDER_EMAIL = TEST_SECRETS.BREVO_SENDER_EMAIL;
+    process.env.BREVO_SENDER_NAME = TEST_SECRETS.BREVO_SENDER_NAME;
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ messageId: "<no-att@brevo>" }), { status: 201 }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ messageId: "<with-att@brevo>" }), { status: 201 }),
+      );
+    global.fetch = fetchMock as typeof fetch;
+
+    await sendBrevoEmail({
+      toEmail: "raka@example.com",
+      subject: "No Attachment",
+      htmlContent: "<p>Hi</p>",
+      attachments: [],
+    });
+
+    const firstBody = JSON.parse(String((fetchMock.mock.calls[0] as [string, RequestInit])[1].body));
+    expect(firstBody).not.toHaveProperty("attachment");
+
+    await sendBrevoEmail({
+      toEmail: "raka@example.com",
+      subject: "With Attachment",
+      htmlContent: "<p>Hi</p>",
+      attachments: [{ name: "E-Ticket-EVT-1.pdf", content: "JVBERi0xLjQK" }],
+    });
+
+    const secondBody = JSON.parse(String((fetchMock.mock.calls[1] as [string, RequestInit])[1].body));
+    expect(secondBody.attachment).toEqual([
+      { name: "E-Ticket-EVT-1.pdf", content: "JVBERi0xLjQK" },
+    ]);
+  });
+
+  it("sendIssuedTicketEmail renders official HIPMI PT TELKOM header, Kabinet, QR/Barcode images, and PDF attachment", async () => {
+    process.env.BREVO_API_KEY = TEST_SECRETS.BREVO_API_KEY;
+    process.env.BREVO_SENDER_EMAIL = TEST_SECRETS.BREVO_SENDER_EMAIL;
+    process.env.BREVO_SENDER_NAME = TEST_SECRETS.BREVO_SENDER_NAME;
+
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ messageId: "<branded-ticket@brevo>" }), { status: 201 }),
+    );
+    global.fetch = fetchMock as typeof fetch;
+
+    await sendIssuedTicketEmail({
+      toEmail: "raka@example.com",
+      participantName: "Raka Pratama",
+      participantNim: "1301220001",
+      cabinetName: "ARTHAKARSA 2026/2027",
+      eventTitle: "HIPMI PT Telkom Founders Summit",
+      ticketTypeName: "Reguler Mahasiswa",
+      ticketToken: "EVT-A1B2C3-001122334455",
+      scheduleLabel: "Sabtu, 19 Desember 2026 • 09:00 – 15:00 WIB",
+      dayLabel: "Sabtu",
+      dateLabel: "19 Desember 2026",
+      timeLabel: "09:00 – 15:00 WIB",
+      location: "Telkom University Convention Hall",
+      ticketUrl: "https://hipmi.test/tiket/EVT-A1B2C3-001122334455",
+      qrImageUrl: "https://hipmi.test/api/v1/ticketing/tickets/EVT-A1B2C3-001122334455/qr",
+      barcodeImageUrl: "https://hipmi.test/api/v1/ticketing/tickets/EVT-A1B2C3-001122334455/barcode",
+      pdfDownloadUrl: "https://hipmi.test/api/v1/ticketing/tickets/EVT-A1B2C3-001122334455/pdf",
+      pdfBase64: "JVBERi0xLjQK",
+    });
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const parsedBody = JSON.parse(String(init.body));
+    const html: string = parsedBody.htmlContent;
+
+    expect(html).toContain("EVENT HIPMI PT TELKOM");
+    expect(html).toContain("Kabinet ARTHAKARSA 2026/2027");
+    expect(html).not.toContain("Kabinet Kabinet");
+    expect(html).toContain("Reguler Mahasiswa");
+    expect(html).toContain("1301220001");
+    expect(html).toContain("Sabtu, 19 Desember 2026");
+    expect(html).toContain("09:00 – 15:00 WIB");
+    expect(html).toContain('<img src="https://hipmi.test/api/v1/ticketing/tickets/EVT-A1B2C3-001122334455/qr"');
+    expect(html).toContain('<img src="https://hipmi.test/api/v1/ticketing/tickets/EVT-A1B2C3-001122334455/barcode"');
+    expect(html).toContain("Unduh E-Ticket (PDF)");
+    expect(html).toContain('href="https://hipmi.test/api/v1/ticketing/tickets/EVT-A1B2C3-001122334455/pdf"');
+    expect(parsedBody.attachment).toEqual([
+      {
+        name: "E-Ticket-EVT-A1B2C3-001122334455.pdf",
+        content: "JVBERi0xLjQK",
+      },
+    ]);
+  });
+
+  it("sendIssuedTicketEmail defaults cabinet to Kabinet ARTHAKARSA and rejects unsafe QR/Barcode/PDF URLs", async () => {
+    process.env.BREVO_API_KEY = TEST_SECRETS.BREVO_API_KEY;
+    process.env.BREVO_SENDER_EMAIL = TEST_SECRETS.BREVO_SENDER_EMAIL;
+    process.env.BREVO_SENDER_NAME = TEST_SECRETS.BREVO_SENDER_NAME;
+
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ messageId: "<default-cab@brevo>" }), { status: 201 }),
+    );
+    global.fetch = fetchMock as typeof fetch;
+
+    await sendIssuedTicketEmail({
+      toEmail: "raka@example.com",
+      participantName: "Raka",
+      eventTitle: "HIPMI Summit",
+      ticketToken: "EVT-112233-AABBCCDDEEFF",
+      scheduleLabel: "Sabtu, 19 Desember 2026 • 09:00 WIB",
+      location: "Kampus",
+      ticketUrl: "https://hipmi.test/tiket/EVT-112233-AABBCCDDEEFF",
+    });
+
+    const parsedBody = JSON.parse(String((fetchMock.mock.calls[0] as [string, RequestInit])[1].body));
+    expect(parsedBody.htmlContent).toContain("EVENT HIPMI PT TELKOM");
+    expect(parsedBody.htmlContent).toContain("Kabinet ARTHAKARSA");
+    expect(parsedBody).not.toHaveProperty("attachment");
+
+    await expect(
+      sendIssuedTicketEmail({
+        toEmail: "raka@example.com",
+        participantName: "Raka",
+        eventTitle: "HIPMI Summit",
+        ticketToken: "EVT-112233-AABBCCDDEEFF",
+        scheduleLabel: "Besok",
+        location: "Kampus",
+        ticketUrl: "https://hipmi.test/tiket/1",
+        qrImageUrl: "javascript:alert(1)",
+      }),
+    ).rejects.toBeInstanceOf(ApiError);
+
+    await expect(
+      sendIssuedTicketEmail({
+        toEmail: "raka@example.com",
+        participantName: "Raka",
+        eventTitle: "HIPMI Summit",
+        ticketToken: "EVT-112233-AABBCCDDEEFF",
+        scheduleLabel: "Besok",
+        location: "Kampus",
+        ticketUrl: "https://hipmi.test/tiket/1",
+        pdfDownloadUrl: "data:text/html,<script>alert(1)</script>",
+      }),
+    ).rejects.toBeInstanceOf(ApiError);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("GET /api/v1/health", () => {
