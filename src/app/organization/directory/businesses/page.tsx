@@ -48,15 +48,12 @@ export default function CadreBusinessesManagementPage() {
   const handleReviewAction = async (status: "approved" | "revision_needed" | "rejected") => {
     if (!selectedBiz) return;
     try {
-      const nextPub =
-        status === "approved"
-          ? "published"
-          : status === "rejected"
-          ? "rejected"
-          : "pending_review";
+      const nextPub: "published" | "unpublished" =
+        status === "approved" ? "published" : "unpublished";
       await apiFetch(`/api/v1/businesses/${encodeURIComponent(selectedBiz.id)}`, {
         method: "PATCH",
         body: {
+          review_status: status,
           publication_status: nextPub,
           reviewer_notes: reviewerNote.trim() || null,
         },
@@ -68,7 +65,7 @@ export default function CadreBusinessesManagementPage() {
               ...prev,
               review_status: status,
               reviewer_notes: reviewerNote.trim() || undefined,
-              publication_status: status !== "approved" ? "unpublished" : "published",
+              publication_status: nextPub,
             }
           : null
       );
@@ -86,7 +83,8 @@ export default function CadreBusinessesManagementPage() {
 
   const handleTogglePublish = async () => {
     if (!selectedBiz) return;
-    const nextPub = selectedBiz.publication_status === "published" ? "archived" : "published";
+    const nextPub: "published" | "unpublished" =
+      selectedBiz.publication_status === "published" ? "unpublished" : "published";
     try {
       await apiFetch(`/api/v1/businesses/${encodeURIComponent(selectedBiz.id)}`, {
         method: "PATCH",
@@ -94,7 +92,7 @@ export default function CadreBusinessesManagementPage() {
       });
       await refresh();
       setSelectedBiz((prev) =>
-        prev ? { ...prev, publication_status: nextPub === "published" ? "published" : "unpublished" } : null
+        prev ? { ...prev, publication_status: nextPub } : null
       );
       setFeedback(
         nextPub === "published"

@@ -7,13 +7,19 @@ export const dynamic = "force-dynamic";
 
 const createCompanySchema = z
   .object({
-    company_name: z.string().trim().min(2).max(160),
+    name: z.string().trim().min(2).max(160),
+    category: z
+      .enum(["Sponsor", "Media Partner", "Instansi", "Mitra Strategis"])
+      .optional()
+      .default("Sponsor"),
     industry: z.string().trim().min(2).max(120),
-    partnership_type: z.string().trim().min(2).max(120).optional().default("Sponsor"),
-    notes: z.string().trim().max(2000).optional().default(""),
+    official_contact: z.string().trim().max(300).optional().default(""),
     pic_private_name: nullableTrimmed(150).optional(),
-    pic_private_email: nullableTrimmed(150).optional(),
-    pic_private_phone: nullableTrimmed(60).optional(),
+    pic_private_contact: nullableTrimmed(150).optional(),
+    relation_status: z
+      .enum(["Aktif", "Penjajakan", "Selesai", "Tidak Aktif"])
+      .optional()
+      .default("Penjajakan"),
   })
   .strict();
 
@@ -26,8 +32,10 @@ export async function GET(request: Request) {
 
     const admin = createSupabaseAdminClient();
     const { data, error } = await admin
-      .from("partner_companies")
-      .select("*")
+      .from("company_partners")
+      .select(
+        "*, partnership_histories(id, company_id, project_id, project_name_snapshot, interaction_date, notes, recorded_by, created_at)",
+      )
       .order("created_at", { ascending: false });
 
     if (error) {
@@ -40,8 +48,7 @@ export async function GET(request: Request) {
       return {
         ...c,
         pic_private_name: null,
-        pic_private_email: null,
-        pic_private_phone: null,
+        pic_private_contact: null,
       };
     });
 
@@ -61,9 +68,15 @@ export async function POST(request: Request) {
     const parsed = createCompanySchema.parse(await parseJsonBody(request));
     const admin = createSupabaseAdminClient();
     const { data, error } = await admin
-      .from("partner_companies")
+      .from("company_partners")
       .insert({
-        ...parsed,
+        name: parsed.name,
+        category: parsed.category,
+        industry: parsed.industry,
+        official_contact: parsed.official_contact,
+        pic_private_name: parsed.pic_private_name ?? "",
+        pic_private_contact: parsed.pic_private_contact ?? "",
+        relation_status: parsed.relation_status,
         created_by: auth.userId,
       })
       .select("*")

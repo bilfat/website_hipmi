@@ -65,11 +65,13 @@ export default function CompanyDetailPage({
       await apiFetch(`/api/v1/companies/${encodeURIComponent(company.id)}`, {
         method: "PATCH",
         body: {
-          company_name: formData.name,
+          name: formData.name,
+          category: formData.category,
           industry: formData.industry,
-          partnership_type: formData.category,
+          official_contact: formData.official_contact,
           pic_private_name: formData.pic_private_name || null,
-          pic_private_phone: formData.pic_private_contact || null,
+          pic_private_contact: formData.pic_private_contact || null,
+          relation_status: formData.relation_status,
         },
       });
       await refresh();

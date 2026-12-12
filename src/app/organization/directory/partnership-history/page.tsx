@@ -34,9 +34,12 @@ export default function PartnershipHistoryPage() {
     if (!company) return;
 
     try {
-      await apiFetch(`/api/v1/companies/${encodeURIComponent(selectedCompanyId)}`, {
-        method: "PATCH",
-        body: { notes: `[${newProjectName}] ${newNote}` },
+      await apiFetch(`/api/v1/companies/${encodeURIComponent(selectedCompanyId)}/histories`, {
+        method: "POST",
+        body: {
+          project_name_snapshot: newProjectName.trim() || null,
+          notes: newNote.trim(),
+        },
       });
       await refresh();
       setNewNote("");

@@ -57,12 +57,12 @@ export default function CompaniesAndSponsorsPage() {
       await apiFetch("/api/v1/companies", {
         method: "POST",
         body: {
-          company_name: compName.trim(),
+          name: compName.trim(),
+          category: compCategory,
           industry: compIndustry.trim(),
-          partnership_type: compCategory,
-          notes: officialContact.trim() || "",
+          official_contact: officialContact.trim() || "",
           pic_private_name: picName.trim() || null,
-          pic_private_phone: picContact.trim() || null,
+          pic_private_contact: picContact.trim() || null,
         },
       });
       await refresh();
@@ -82,10 +82,11 @@ export default function CompaniesAndSponsorsPage() {
     e.preventDefault();
     if (!selectedCompany || !newHistoryNote.trim()) return;
     try {
-      await apiFetch(`/api/v1/companies/${encodeURIComponent(selectedCompany.id)}`, {
-        method: "PATCH",
+      await apiFetch(`/api/v1/companies/${encodeURIComponent(selectedCompany.id)}/histories`, {
+        method: "POST",
         body: {
-          notes: `${newHistoryProj.trim() ? `[${newHistoryProj.trim()}] ` : ""}${newHistoryNote.trim()}`,
+          project_name_snapshot: newHistoryProj.trim() || null,
+          notes: newHistoryNote.trim(),
         },
       });
       await refresh();

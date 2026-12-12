@@ -7,15 +7,51 @@ export const dynamic = "force-dynamic";
 
 const updateCompanySchema = z
   .object({
-    company_name: z.string().trim().min(2).max(160).optional(),
+    name: z.string().trim().min(2).max(160).optional(),
+    category: z.enum(["Sponsor", "Media Partner", "Instansi", "Mitra Strategis"]).optional(),
     industry: z.string().trim().min(2).max(120).optional(),
-    partnership_type: z.string().trim().min(2).max(120).optional(),
-    notes: z.string().trim().max(2000).optional(),
+    official_contact: z.string().trim().max(300).optional(),
     pic_private_name: nullableTrimmed(150).optional(),
-    pic_private_email: nullableTrimmed(150).optional(),
-    pic_private_phone: nullableTrimmed(60).optional(),
+    pic_private_contact: nullableTrimmed(150).optional(),
+    relation_status: z.enum(["Aktif", "Penjajakan", "Selesai", "Tidak Aktif"]).optional(),
   })
   .strict();
+
+export async function GET(
+  request: Request,
+  context: { params: Promise<{ id: string }> },
+) {
+  try {
+    const auth = await requireAuth(request);
+    if (!auth.perms.canReadSponsors && !auth.perms.isSystemAdmin) {
+      throw new ApiError(403, "Akses direktori mitra ditolak", "FORBIDDEN");
+    }
+
+    const { id } = await context.params;
+    assertValidId(id, "Company ID");
+    const admin = createSupabaseAdminClient();
+    const { data, error } = await admin
+      .from("company_partners")
+      .select(
+        "*, partnership_histories(id, company_id, project_id, project_name_snapshot, interaction_date, notes, recorded_by, created_at)",
+      )
+      .eq("id", id)
+      .maybeSingle();
+
+    if (error || !data) {
+      throw new ApiError(404, "Mitra perusahaan tidak ditemukan", "NOT_FOUND");
+    }
+
+    const row = data as Record<string, unknown>;
+    const company = auth.perms.canReadPrivatePartnerPic
+      ? row
+      : { ...row, pic_private_name: null, pic_private_contact: null };
+
+    return apiOk({ company });
+  } catch (error) {
+    return apiError(error);
+  }
+}
 
 export async function PATCH(
   request: Request,
@@ -31,10 +67,19 @@ export async function PATCH(
     assertValidId(id, "Company ID");
     const parsed = updateCompanySchema.parse(await parseJsonBody(request));
 
+    const updatePayload: Record<string, unknown> = {};
+    if (parsed.name !== undefined) updatePayload.name = parsed.name;
+    if (parsed.category !== undefined) updatePayload.category = parsed.category;
+    if (parsed.industry !== undefined) updatePayload.industry = parsed.industry;
+    if (parsed.official_contact !== undefined) updatePayload.official_contact = parsed.official_contact;
+    if (parsed.pic_private_name !== undefined) updatePayload.pic_private_name = parsed.pic_private_name ?? "";
+    if (parsed.pic_private_contact !== undefined) updatePayload.pic_private_contact = parsed.pic_private_contact ?? "";
+    if (parsed.relation_status !== undefined) updatePayload.relation_status = parsed.relation_status;
+
     const admin = createSupabaseAdminClient();
     const { data, error } = await admin
-      .from("partner_companies")
-      .update(parsed)
+      .from("company_partners")
+      .update(updatePayload)
       .eq("id", id)
       .select("*")
       .single();
@@ -59,7 +104,7 @@ export async function DELETE(
     const { id } = await context.params;
     assertValidId(id, "Company ID");
     const admin = createSupabaseAdminClient();
-    const { error } = await admin.from("partner_companies").delete().eq("id", id);
+    const { error } = await admin.from("company_partners").delete().eq("id", id);
     if (error) throwMappedDbError(error, { defaultMessage: "Gagal menghapus mitra" });
     return apiOk({ deleted: true, id });
   } catch (error) {
