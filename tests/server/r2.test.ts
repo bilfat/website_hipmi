@@ -183,8 +183,10 @@ import {
   canUploadCategory,
   createPresignedDownloadUrl,
   createPresignedUploadUrl,
+  MAX_STORED_IMAGE_BYTES,
   needsPrivateObjectOwnership,
   resolvePrivateObjectOwnership,
+  resolvePublicAssetUrl,
   resolveUploadProjectOwnership,
   sanitizePrivateObjectKey,
   UPLOAD_POLICIES,
@@ -311,7 +313,7 @@ function setupAuthenticatedUser(options: {
 }
 
 describe("R2 2-Bucket Policies & Key Builder", () => {
-  it("routes all 10 public categories to public bucket and all 8 private categories to private bucket", () => {
+  it("routes all 13 public categories to public bucket and all 8 private categories to private bucket", () => {
     const publicCases: Array<{
       category: UploadCategory;
       mimeType: string;
@@ -319,8 +321,11 @@ describe("R2 2-Bucket Policies & Key Builder", () => {
       expectedPrefix: string;
     }> = [
       { category: "avatar", mimeType: "image/webp", fileName: "ava.webp", expectedPrefix: "avatars/" },
-      { category: "cabinet_branding", mimeType: "image/png", fileName: "logo.png", expectedPrefix: "branding/" },
+      { category: "cabinet_branding", mimeType: "image/png", fileName: "logo.png", expectedPrefix: "branding/cabinets/" },
+      { category: "leadership_photo", mimeType: "image/webp", fileName: "ketum.webp", expectedPrefix: "branding/leadership/" },
+      { category: "field_icon", mimeType: "image/png", fileName: "bidang.png", expectedPrefix: "branding/fields/" },
       { category: "project_logo", mimeType: "image/png", fileName: "proj.png", expectedPrefix: "projects/" },
+      { category: "project_cover", mimeType: "image/jpeg", fileName: "cover.jpg", expectedPrefix: "projects/covers/" },
       { category: "event_poster", mimeType: "image/jpeg", fileName: "poster.jpg", expectedPrefix: "events/" },
       { category: "event_qris", mimeType: "image/png", fileName: "qris.png", expectedPrefix: "events/" },
       { category: "article_cover", mimeType: "image/webp", fileName: "cover.webp", expectedPrefix: "cms/articles/" },
@@ -1736,5 +1741,288 @@ describe("Storage Route Handlers — POST /presign-upload & GET /presign-downloa
         )
       ).status,
     ).toBe(500);
+  });
+});
+
+describe("Unified 1 MB Image Policy, New Categories & resolvePublicAssetUrl", () => {
+  const originalEnv = { ...process.env };
+
+  beforeEach(() => {
+    process.env = { ...originalEnv };
+    setR2EnvVars();
+    setSupabaseEnvVars();
+    resetMocks();
+    mockGetUser.mockResolvedValue({ data: { user: null }, error: null });
+  });
+
+  afterEach(() => {
+    process.env = originalEnv;
+  });
+
+  it("enforces MAX_STORED_IMAGE_BYTES = 1 MB across all 12 pure-image categories and normalizes medpart_submission to 5 MB", () => {
+    expect(MAX_STORED_IMAGE_BYTES).toBe(1024 * 1024);
+
+    const pureImageCategories: UploadCategory[] = [
+      "avatar",
+      "cabinet_branding",
+      "leadership_photo",
+      "field_icon",
+      "project_logo",
+      "project_cover",
+      "event_poster",
+      "event_qris",
+      "article_cover",
+      "cms_media",
+      "medpart_qris",
+      "business_image",
+    ];
+
+    for (const cat of pureImageCategories) {
+      expect(UPLOAD_POLICIES[cat].maxBytes).toBe(MAX_STORED_IMAGE_BYTES);
+      expect(() =>
+        validateAndBuildObjectKey({
+          category: cat,
+          entityId: "entity-1",
+          mimeType: "image/webp",
+          sizeBytes: MAX_STORED_IMAGE_BYTES,
+          fileName: "ok.webp",
+        }),
+      ).not.toThrow();
+
+      let caught: unknown;
+      try {
+        validateAndBuildObjectKey({
+          category: cat,
+          entityId: "entity-1",
+          mimeType: "image/webp",
+          sizeBytes: MAX_STORED_IMAGE_BYTES + 1,
+          fileName: "too-big.webp",
+        });
+      } catch (err) {
+        caught = err;
+      }
+      expect(caught).toBeInstanceOf(ApiError);
+      expect((caught as ApiError).status).toBe(400);
+      expect((caught as ApiError).code).toBe("FILE_TOO_LARGE");
+    }
+
+    expect(UPLOAD_POLICIES.medpart_submission.maxBytes).toBe(5 * 1024 * 1024);
+  });
+
+  it("enforces 1 MB image limit with FILE_TOO_LARGE while allowing up to 5 MB PDF and image/webp on hybrid categories", async () => {
+    const hybridCategories: UploadCategory[] = [
+      "achievement_doc",
+      "ticket_payment_proof",
+      "medpart_submission",
+      "finance_disbursement_proof",
+      "finance_tx_proof",
+    ];
+
+    for (const cat of hybridCategories) {
+      // image/webp <= 1 MB allowed (confirms image/webp in PRIVATE_PROOF_MIMES too)
+      expect(() =>
+        validateAndBuildObjectKey({
+          category: cat,
+          entityId: "entity-1",
+          mimeType: "image/webp",
+          sizeBytes: MAX_STORED_IMAGE_BYTES,
+          fileName: "proof.webp",
+        }),
+      ).not.toThrow();
+
+      // Any image/* > 1 MB rejected with FILE_TOO_LARGE even though policy.maxBytes is 5 MB
+      for (const mime of ["image/jpeg", "image/png", "image/webp"]) {
+        let caught: unknown;
+        try {
+          validateAndBuildObjectKey({
+            category: cat,
+            entityId: "entity-1",
+            mimeType: mime,
+            sizeBytes: MAX_STORED_IMAGE_BYTES + 1,
+            fileName: "oversized-img.png",
+          });
+        } catch (err) {
+          caught = err;
+        }
+        expect(caught).toBeInstanceOf(ApiError);
+        expect((caught as ApiError).status).toBe(400);
+        expect((caught as ApiError).code).toBe("FILE_TOO_LARGE");
+      }
+
+      // PDF up to 5 MB allowed, > 5 MB rejected with FILE_TOO_LARGE
+      expect(() =>
+        validateAndBuildObjectKey({
+          category: cat,
+          entityId: "entity-1",
+          mimeType: "application/pdf",
+          sizeBytes: 5 * 1024 * 1024,
+          fileName: "doc.pdf",
+        }),
+      ).not.toThrow();
+
+      let caughtPdf: unknown;
+      try {
+        validateAndBuildObjectKey({
+          category: cat,
+          entityId: "entity-1",
+          mimeType: "application/pdf",
+          sizeBytes: 5 * 1024 * 1024 + 1,
+          fileName: "oversized.pdf",
+        });
+      } catch (err) {
+        caughtPdf = err;
+      }
+      expect(caughtPdf).toBeInstanceOf(ApiError);
+      expect((caughtPdf as ApiError).status).toBe(400);
+      expect((caughtPdf as ApiError).code).toBe("FILE_TOO_LARGE");
+    }
+
+    // Route handler enforcement on public hybrid upload (ticket_payment_proof)
+    const webpOk = await presignUploadPost(
+      new NextRequest("http://localhost/api/v1/storage/presign-upload", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          category: "ticket_payment_proof",
+          entityId: "res-webp",
+          mimeType: "image/webp",
+          sizeBytes: 450_000,
+          fileName: "compressed.webp",
+        }),
+      }),
+    );
+    expect(webpOk.status).toBe(200);
+
+    mockGetSignedUrl.mockClear();
+    const imgOver1Mb = await presignUploadPost(
+      new NextRequest("http://localhost/api/v1/storage/presign-upload", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          category: "ticket_payment_proof",
+          entityId: "res-webp",
+          mimeType: "image/jpeg",
+          sizeBytes: MAX_STORED_IMAGE_BYTES + 1,
+          fileName: "uncompressed.jpg",
+        }),
+      }),
+    );
+    expect(imgOver1Mb.status).toBe(400);
+    const overJson = await imgOver1Mb.json();
+    expect(overJson.error.code).toBe("FILE_TOO_LARGE");
+    expect(mockGetSignedUrl).not.toHaveBeenCalled();
+  });
+
+  it("authorizes leadership_photo, field_icon, project_cover (with Kakom ownership lookup), and broadened cms_media", async () => {
+    const pureAdmin = makePerms({ userId: "admin-1", isSystemAdmin: true });
+    const ketum = makePerms({ userId: "ketum-1", assignments: [{ cabinet_id: "cab-1", base_role: "ketum" }] });
+    const medkomStaff = makePerms({
+      userId: "staff-medkom",
+      assignments: [{ cabinet_id: "cab-1", base_role: "staff", compartment_id: "comp-medkom" }],
+    });
+    const pmOwn = makePerms({
+      userId: "pm-1",
+      projectManagers: [{ project_id: "proj-own", cabinet_id: "cab-1", status: "active" }],
+    });
+    const kakomBisnis = makePerms({
+      userId: "kakom-bisnis",
+      assignments: [{ cabinet_id: "cab-1", base_role: "kakom", compartment_id: "comp-bisnis" }],
+    });
+    const medpartOnly = makePerms({
+      userId: "mp-staff",
+      assignments: [{ cabinet_id: "cab-1", base_role: "staff", compartment_id: "comp-mp" }],
+      serviceAssignments: [{ cabinet_id: "cab-1", service_key: "medpart", compartment_id: "comp-mp" }],
+    });
+    const articleOnly = makePerms({
+      userId: "art-staff",
+      assignments: [{ cabinet_id: "cab-1", base_role: "staff", compartment_id: "comp-art" }],
+      serviceAssignments: [{ cabinet_id: "cab-1", service_key: "articles", compartment_id: "comp-art" }],
+    });
+
+    // leadership_photo & field_icon: System Admin / canManageCabinets only
+    expect(canUploadCategory(pureAdmin, "leadership_photo", "lead-1")).toBe(true);
+    expect(canUploadCategory(pureAdmin, "field_icon", "field-1")).toBe(true);
+    expect(canUploadCategory(ketum, "leadership_photo", "lead-1")).toBe(false);
+    expect(canUploadCategory(medkomStaff, "field_icon", "field-1")).toBe(false);
+
+    // project_cover: same ownership rules as project_logo
+    expect(canUploadCategory(pmOwn, "project_cover", "proj-own")).toBe(true);
+    expect(canUploadCategory(pmOwn, "project_cover", "proj-other")).toBe(false);
+    expect(canUploadCategory(kakomBisnis, "project_cover", "proj-bisnis", { projectCompartmentId: "comp-bisnis" })).toBe(true);
+    expect(canUploadCategory(kakomBisnis, "project_cover", "proj-medkom", { projectCompartmentId: "comp-medkom" })).toBe(false);
+    expect(canUploadCategory(kakomBisnis, "project_cover", "proj-bisnis")).toBe(false);
+
+    // cms_media: canManageArticles || canReviewMedpart || isSystemAdmin
+    expect(canUploadCategory(articleOnly, "cms_media", "2026")).toBe(true);
+    expect(canUploadCategory(medpartOnly, "cms_media", "2026")).toBe(true);
+    expect(canUploadCategory(pureAdmin, "cms_media", "2026")).toBe(true);
+    expect(canUploadCategory(ketum, "cms_media", "2026")).toBe(false);
+    expect(canUploadCategory(kakomBisnis, "cms_media", "2026")).toBe(false);
+
+    // Route handler project_cover ownership lookup for Kakom
+    setupAuthenticatedUser({
+      userId: "kakom-bisnis",
+      assignments: [{ base_role: "kakom", compartment_id: "comp-bisnis" }],
+    });
+    setTableResponder("projects", (call) => {
+      const id = call.filters.find((f) => f.op === "eq" && f.col === "id")?.val;
+      if (id === "proj-bisnis") {
+        return { data: { id: "proj-bisnis", field_id: "field-1", compartment_id: "comp-bisnis" }, error: null };
+      }
+      if (id === "proj-medkom") {
+        return { data: { id: "proj-medkom", field_id: "field-2", compartment_id: "comp-medkom" }, error: null };
+      }
+      return { data: null, error: null };
+    });
+
+    const coverOwnRes = await presignUploadPost(
+      new NextRequest("http://localhost/api/v1/storage/presign-upload", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          category: "project_cover",
+          entityId: "proj-bisnis",
+          mimeType: "image/webp",
+          sizeBytes: 300_000,
+          fileName: "cover.webp",
+        }),
+      }),
+    );
+    expect(coverOwnRes.status).toBe(200);
+
+    const coverOtherRes = await presignUploadPost(
+      new NextRequest("http://localhost/api/v1/storage/presign-upload", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          category: "project_cover",
+          entityId: "proj-medkom",
+          mimeType: "image/webp",
+          sizeBytes: 300_000,
+          fileName: "cover.webp",
+        }),
+      }),
+    );
+    expect(coverOtherRes.status).toBe(403);
+  });
+
+  it("resolvePublicAssetUrl handles falsy values, absolute/root paths, R2 object keys, and missing env", () => {
+    expect(resolvePublicAssetUrl(null)).toBeNull();
+    expect(resolvePublicAssetUrl(undefined)).toBeNull();
+    expect(resolvePublicAssetUrl("")).toBeNull();
+    expect(resolvePublicAssetUrl("   ")).toBeNull();
+
+    expect(resolvePublicAssetUrl("https://cdn.example.com/a.webp")).toBe("https://cdn.example.com/a.webp");
+    expect(resolvePublicAssetUrl("http://localhost:3000/img.png")).toBe("http://localhost:3000/img.png");
+    expect(resolvePublicAssetUrl("/placeholder/biz.jpg")).toBe("/placeholder/biz.jpg");
+
+    process.env.NEXT_PUBLIC_R2_PUBLIC_URL = "  https://media.hipmitelkom.org///  ";
+    expect(resolvePublicAssetUrl("avatars/u-1/ava.webp")).toBe(
+      "https://media.hipmitelkom.org/avatars/u-1/ava.webp",
+    );
+
+    delete process.env.NEXT_PUBLIC_R2_PUBLIC_URL;
+    expect(resolvePublicAssetUrl("avatars/u-1/ava.webp")).toBeNull();
+    expect(resolvePublicAssetUrl("/local/fallback.png")).toBe("/local/fallback.png");
   });
 });

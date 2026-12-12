@@ -10,6 +10,7 @@ import { ApiError, type ServerPermissions } from "./permissions";
 import { createSupabaseAdminClient } from "./supabase";
 
 const MB = 1024 * 1024;
+export const MAX_STORED_IMAGE_BYTES = 1 * MB;
 
 export const UPLOAD_PRESIGN_TTL_SEC = 120;
 export const DOWNLOAD_PRESIGN_DEFAULT_TTL_SEC = 600;
@@ -19,7 +20,10 @@ export const DOWNLOAD_PRESIGN_MAX_TTL_SEC = 900;
 export const UPLOAD_CATEGORIES = [
   "avatar",
   "cabinet_branding",
+  "leadership_photo",
+  "field_icon",
   "project_logo",
+  "project_cover",
   "event_poster",
   "event_qris",
   "article_cover",
@@ -56,6 +60,7 @@ const PUBLIC_IMAGE_MIMES = [
 const PRIVATE_PROOF_MIMES = [
   "image/jpeg",
   "image/png",
+  "image/webp",
   "application/pdf",
 ] as const;
 
@@ -73,55 +78,73 @@ export const UPLOAD_POLICIES: Record<UploadCategory, UploadPolicy> = {
     bucketType: "public",
     prefix: "avatars",
     allowedMimeTypes: PUBLIC_IMAGE_MIMES,
-    maxBytes: 2 * MB,
+    maxBytes: 1 * MB,
   },
   cabinet_branding: {
     bucketType: "public",
     prefix: "branding/cabinets",
     allowedMimeTypes: PUBLIC_IMAGE_MIMES,
-    maxBytes: 3 * MB,
+    maxBytes: 1 * MB,
+  },
+  leadership_photo: {
+    bucketType: "public",
+    prefix: "branding/leadership",
+    allowedMimeTypes: PUBLIC_IMAGE_MIMES,
+    maxBytes: 1 * MB,
+  },
+  field_icon: {
+    bucketType: "public",
+    prefix: "branding/fields",
+    allowedMimeTypes: PUBLIC_IMAGE_MIMES,
+    maxBytes: 1 * MB,
   },
   project_logo: {
     bucketType: "public",
     prefix: "projects",
     allowedMimeTypes: PUBLIC_IMAGE_MIMES,
-    maxBytes: 3 * MB,
+    maxBytes: 1 * MB,
+  },
+  project_cover: {
+    bucketType: "public",
+    prefix: "projects/covers",
+    allowedMimeTypes: PUBLIC_IMAGE_MIMES,
+    maxBytes: 1 * MB,
   },
   event_poster: {
     bucketType: "public",
     prefix: "events",
     allowedMimeTypes: PUBLIC_IMAGE_MIMES,
-    maxBytes: 5 * MB,
+    maxBytes: 1 * MB,
   },
   event_qris: {
     bucketType: "public",
     prefix: "events",
     allowedMimeTypes: PUBLIC_IMAGE_MIMES,
-    maxBytes: 5 * MB,
+    maxBytes: 1 * MB,
   },
   article_cover: {
     bucketType: "public",
     prefix: "cms/articles",
     allowedMimeTypes: PUBLIC_IMAGE_MIMES,
-    maxBytes: 3 * MB,
+    maxBytes: 1 * MB,
   },
   cms_media: {
     bucketType: "public",
     prefix: "cms/library",
     allowedMimeTypes: PUBLIC_IMAGE_MIMES,
-    maxBytes: 5 * MB,
+    maxBytes: 1 * MB,
   },
   medpart_qris: {
     bucketType: "public",
     prefix: "cms/medpart",
     allowedMimeTypes: PUBLIC_IMAGE_MIMES,
-    maxBytes: 5 * MB,
+    maxBytes: 1 * MB,
   },
   business_image: {
     bucketType: "public",
     prefix: "businesses",
     allowedMimeTypes: PUBLIC_IMAGE_MIMES,
-    maxBytes: 3 * MB,
+    maxBytes: 1 * MB,
   },
   achievement_doc: {
     bucketType: "public",
@@ -139,7 +162,7 @@ export const UPLOAD_POLICIES: Record<UploadCategory, UploadPolicy> = {
     bucketType: "private",
     prefix: "medpart",
     allowedMimeTypes: PRIVATE_PROOF_MIMES,
-    maxBytes: 10 * MB,
+    maxBytes: 5 * MB,
   },
   correspondence_file: {
     bucketType: "private",
@@ -318,13 +341,24 @@ function validateUploadInput(
     typeof input.sizeBytes !== "number" ||
     !Number.isFinite(input.sizeBytes) ||
     !Number.isInteger(input.sizeBytes) ||
-    input.sizeBytes <= 0 ||
-    input.sizeBytes > policy.maxBytes
+    input.sizeBytes <= 0
   ) {
     throw new ApiError(
       400,
-      `File size must be between 1 and ${policy.maxBytes} bytes for '${input.category}'`,
+      `File size must be a positive integer for '${input.category}'`,
       "INVALID_FILE_SIZE",
+    );
+  }
+
+  const effectiveMaxBytes = normalizedMimeType.startsWith("image/")
+    ? Math.min(policy.maxBytes, MAX_STORED_IMAGE_BYTES)
+    : policy.maxBytes;
+
+  if (input.sizeBytes > effectiveMaxBytes) {
+    throw new ApiError(
+      400,
+      `File size (${input.sizeBytes} bytes) exceeds maximum ${effectiveMaxBytes} bytes for '${input.category}'`,
+      "FILE_TOO_LARGE",
     );
   }
 
@@ -558,7 +592,11 @@ export function canUploadCategory(
       return entityId === perms.userId;
     case "cabinet_branding":
       return perms.canManageCabinets;
+    case "leadership_photo":
+    case "field_icon":
+      return perms.canManageCabinets || perms.isSystemAdmin;
     case "project_logo":
+    case "project_cover":
       return (
         perms.managedProjectIds.includes(entityId) ||
         (perms.isKakom &&
@@ -568,8 +606,13 @@ export function canUploadCategory(
     case "event_qris":
       return perms.canManageEvents;
     case "article_cover":
-    case "cms_media":
       return perms.canManageArticles;
+    case "cms_media":
+      return (
+        perms.canManageArticles ||
+        perms.canReviewMedpart ||
+        perms.isSystemAdmin
+      );
     case "medpart_qris":
       return perms.canReviewMedpart || perms.canPublishMedpart;
     case "business_image":
@@ -829,7 +872,9 @@ export async function resolveUploadProjectOwnership(
   }
 
   const isKakomProjectUpload =
-    (category === "project_logo" || category === "lpj_attachment") &&
+    (category === "project_logo" ||
+      category === "project_cover" ||
+      category === "lpj_attachment") &&
     perms.isKakom &&
     !perms.managedProjectIds.includes(entityId);
 
@@ -925,4 +970,35 @@ export async function createPresignedDownloadUrl(
     downloadUrl,
     expiresInSec: clampedTtl,
   };
+}
+
+/**
+ * Resolve a stored R2 object key or URL into a public CDN URL.
+ * Preserves existing http(s) or root-relative URLs; returns null if empty or public R2 base URL is unset.
+ */
+export function resolvePublicAssetUrl(
+  objectKey: string | null | undefined,
+): string | null {
+  const trimmed = objectKey?.trim();
+  if (!trimmed) {
+    return null;
+  }
+
+  if (
+    trimmed.startsWith("http://") ||
+    trimmed.startsWith("https://") ||
+    trimmed.startsWith("/")
+  ) {
+    return trimmed;
+  }
+
+  const publicBaseUrl = (
+    process.env.NEXT_PUBLIC_R2_PUBLIC_URL?.trim() || ""
+  ).replace(/\/+$/, "");
+
+  if (!publicBaseUrl) {
+    return null;
+  }
+
+  return `${publicBaseUrl}/${trimmed.replace(/^\/+/, "")}`;
 }
