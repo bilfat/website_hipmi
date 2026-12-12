@@ -57,6 +57,9 @@ coverage/
 .env*
 !.env.example
 
+# Superpowers SDD scratch
+.superpowers/
+
 # Logs
 *.log
 
