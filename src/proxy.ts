@@ -7,6 +7,12 @@ const PROTECTED_PREFIXES = [
   "/organization",
   "/workspace",
   "/admin",
+  "/approvals",
+  "/activity",
+  "/notifications",
+  "/search",
+  "/system",
+  "/calendar",
 ] as const;
 
 /**

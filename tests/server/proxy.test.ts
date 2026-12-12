@@ -82,6 +82,18 @@ describe("isProtectedPath", () => {
     "/workspace/comp-1",
     "/admin",
     "/admin/cabinets",
+    "/approvals",
+    "/approvals/pending",
+    "/activity",
+    "/activity/recent",
+    "/notifications",
+    "/notifications/unread",
+    "/search",
+    "/search/global",
+    "/system",
+    "/system/status",
+    "/calendar",
+    "/calendar/events/new",
   ])("returns true for protected path %s", (pathname) => {
     expect(isProtectedPath(pathname)).toBe(true);
   });
@@ -89,15 +101,34 @@ describe("isProtectedPath", () => {
   it.each([
     "/",
     "/tentang-kami",
+    "/aktivitas",
     "/aktivitas/agenda",
+    "/karya-kader",
+    "/kotak-suara",
+    "/organisasi",
+    "/pendaftaran",
+    "/tiket",
     "/masuk",
     "/daftar",
+    "/lupa-password",
+    "/reset-password",
+    "/verifikasi-email",
+    "/status-akun",
     "/api/v1/public/homepage",
+    "/api/v1/public/bootstrap",
+    "/api/v1/me/bootstrap",
+    "/api/v1/auth/login",
     "/personal-blog",
     "/personal-info",
     "/administrator",
     "/organizations",
     "/workspaces",
+    "/approvals-public",
+    "/activities",
+    "/notification",
+    "/searching",
+    "/systems",
+    "/calendars",
   ])("returns false for non-protected path %s", (pathname) => {
     expect(isProtectedPath(pathname)).toBe(false);
   });
@@ -230,6 +261,54 @@ describe("proxy", () => {
 
   it("lets /api/v1/health pass through without redirect or Supabase auth call", async () => {
     const request = new NextRequest("http://localhost:3000/api/v1/health");
+    const response = await proxy(request);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("location")).toBeNull();
+    expect(mockCreateServerClient).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "/approvals",
+    "/activity",
+    "/notifications",
+    "/search",
+    "/system",
+    "/calendar/events",
+  ])("redirects unauthenticated request on %s to /masuk", async (path) => {
+    const request = new NextRequest(`http://localhost:3000${path}`);
+    const response = await proxy(request);
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe(
+      `http://localhost:3000/masuk?next=${encodeURIComponent(path)}`,
+    );
+  });
+
+  it.each([
+    "/karya-kader",
+    "/kotak-suara",
+    "/organisasi",
+    "/pendaftaran",
+    "/tiket/evt-1",
+    "/lupa-password",
+    "/reset-password",
+    "/verifikasi-email",
+    "/status-akun",
+  ])("lets public route %s pass through without redirect", async (path) => {
+    const request = new NextRequest(`http://localhost:3000${path}`);
+    const response = await proxy(request);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("location")).toBeNull();
+  });
+
+  it.each([
+    "/api/v1/public/bootstrap",
+    "/api/v1/me/bootstrap",
+    "/api/v1/auth/login",
+  ])("lets API route %s pass through without Supabase proxy lookup", async (path) => {
+    const request = new NextRequest(`http://localhost:3000${path}`);
     const response = await proxy(request);
 
     expect(response.status).toBe(200);

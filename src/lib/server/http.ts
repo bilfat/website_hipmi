@@ -79,6 +79,14 @@ export function apiError(err: unknown): NextResponse {
   );
 }
 
+export async function parseJsonBody(request: Request): Promise<unknown> {
+  try {
+    return await request.json();
+  } catch {
+    throw new ApiError(400, "Invalid JSON request body", "INVALID_JSON");
+  }
+}
+
 /**
  * Validate the current Supabase SSR session cookie, load server permissions,
  * and assert that the user's account is active.
