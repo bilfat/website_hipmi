@@ -87,6 +87,11 @@ export async function POST(request: Request) {
     }
 
     const parsed = createCalendarSchema.parse(await parseJsonBody(request));
+    const startMs = new Date(parsed.start_time).getTime();
+    const endMs = new Date(parsed.end_time).getTime();
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) {
+      throw new ApiError(400, "Waktu selesai harus lebih akhir dari waktu mulai", "INVALID_TIME_RANGE");
+    }
     const cabinetId = parsed.cabinet_id ?? auth.perms.activeCabinetId;
     if (!cabinetId) {
       throw new ApiError(400, "cabinet_id wajib diisi", "CABINET_ID_REQUIRED");

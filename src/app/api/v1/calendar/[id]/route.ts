@@ -87,7 +87,7 @@ export async function PATCH(
     const admin = createSupabaseAdminClient();
     const { data: existing } = await admin
       .from("calendar_events")
-      .select("id, cabinet_id, owner_user_id, compartment_id")
+      .select("id, cabinet_id, owner_user_id, compartment_id, start_time, end_time")
       .eq("id", id)
       .maybeSingle();
 
@@ -100,7 +100,14 @@ export async function PATCH(
       cabinet_id: string;
       owner_user_id: string;
       compartment_id: string | null;
+      start_time: string;
+      end_time: string;
     };
+    const nextStartMs = new Date(parsed.start_time ?? row.start_time).getTime();
+    const nextEndMs = new Date(parsed.end_time ?? row.end_time).getTime();
+    if (!Number.isFinite(nextStartMs) || !Number.isFinite(nextEndMs) || nextEndMs <= nextStartMs) {
+      throw new ApiError(400, "Waktu selesai harus lebih akhir dari waktu mulai", "INVALID_TIME_RANGE");
+    }
     await assertCabinetActive(admin, row.cabinet_id);
     assertActiveCabinetScope(auth.perms, row.cabinet_id);
     if (parsed.project_id) {
@@ -150,7 +157,7 @@ export async function DELETE(
     const admin = createSupabaseAdminClient();
     const { data: existing } = await admin
       .from("calendar_events")
-      .select("id, cabinet_id, owner_user_id, compartment_id")
+      .select("id, cabinet_id, owner_user_id, compartment_id, start_time, end_time")
       .eq("id", id)
       .maybeSingle();
 

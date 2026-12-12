@@ -36,22 +36,42 @@ function AgendaFormContent() {
   const defaultUnit = project ? project.name : compartment ? compartment.name : field ? field.name : "HIPMI Telkom";
 
   const existingEvent = recordId ? store.events.find((e) => e.id === recordId) : null;
+  const existingCalendarEvent =
+    !existingEvent && recordId
+      ? (store.calendar_events ?? []).find((e) => e.id === recordId)
+      : null;
+
+  const defaultStartStr = (() => {
+    const d = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T09:00`;
+  })();
+  const defaultEndStr = `${defaultStartStr.slice(0, 11)}12:00`;
 
   const [formData, setFormData] = useState({
-    title: existingEvent?.title || "",
-    description: existingEvent?.description || "",
+    title: existingEvent?.title || existingCalendarEvent?.title || "",
+    description: existingEvent?.description || existingCalendarEvent?.description || "",
     organizer_unit: existingEvent?.organizer_unit || defaultUnit,
     category: existingEvent?.category || "gratis",
     schedule_start: existingEvent?.schedule_start
       ? existingEvent.schedule_start.slice(0, 16)
-      : "2026-11-20T09:00",
+      : existingCalendarEvent?.start_time
+        ? existingCalendarEvent.start_time.slice(0, 16)
+        : defaultStartStr,
     schedule_end: existingEvent?.schedule_end
       ? existingEvent.schedule_end.slice(0, 16)
-      : "2026-11-20T12:00",
-    location: existingEvent?.location || "Auditorium Gedung Damar, Telkom University",
-    visibility: (existingEvent?.visibility as "public" | "internal") || "internal",
-    public_terms: existingEvent?.public_terms || "Terbuka untuk seluruh anggota HIPMI PT Telkom.",
-    project_id: existingEvent?.project_id || (project ? project.id : undefined),
+      : existingCalendarEvent?.end_time
+        ? existingCalendarEvent.end_time.slice(0, 16)
+        : defaultEndStr,
+    location: existingEvent?.location || existingCalendarEvent?.location || "",
+    visibility:
+      ((existingEvent?.visibility || existingCalendarEvent?.visibility) as "public" | "internal") ||
+      "internal",
+    public_terms: existingEvent?.public_terms || "",
+    project_id:
+      existingEvent?.project_id ||
+      existingCalendarEvent?.related_project_id ||
+      (project ? project.id : undefined),
     poster_key: "",
     poster_url: existingEvent?.poster_url || "",
     qris_image_key: "",
@@ -72,10 +92,15 @@ function AgendaFormContent() {
     e.preventDefault();
     const startIso = new Date(formData.schedule_start).toISOString();
     const endIso = new Date(formData.schedule_end).toISOString();
+    if (new Date(endIso).getTime() <= new Date(startIso).getTime()) {
+      alert("Waktu selesai harus lebih akhir dari waktu mulai.");
+      return;
+    }
     const activeCab = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
 
     try {
-      const isTicketingEvent = source === "events" || formData.visibility === "public";
+      const isTicketingEvent =
+        !existingCalendarEvent && (source === "events" || formData.visibility === "public");
       if (isTicketingEvent) {
         if (existingEvent) {
           await apiFetch(`/api/v1/events/${encodeURIComponent(existingEvent.id)}`, {
@@ -114,8 +139,9 @@ function AgendaFormContent() {
             },
           });
         }
-      } else if (existingEvent) {
-        await apiFetch(`/api/v1/calendar/${encodeURIComponent(existingEvent.id)}`, {
+      } else if (existingEvent || existingCalendarEvent) {
+        const targetCalId = existingCalendarEvent?.id || existingEvent?.id || "";
+        await apiFetch(`/api/v1/calendar/${encodeURIComponent(targetCalId)}`, {
           method: "PATCH",
           body: {
             title: formData.title,

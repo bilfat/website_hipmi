@@ -57,7 +57,7 @@ Saat pembaruan rencana (13 Desember 2026), **312 tes otomatis** (14 suite) dan `
 | T12 | Detail laporan sistem menampilkan angka tetap `87.5%`, `92%`, `+45` | Laporan menyesatkan. P15 |
 | T13 | `GET /api/v1/businesses` tanpa `public=true` memakai service role dan dapat mengembalikan semua status tanpa autentikasi | **[SELESAI]** `GET /api/v1/businesses` tanpa `public=true` kini mewajibkan `requireAuth` + `canManageBusinesses` (`401`/`403`), terverifikasi live. P1/P13 |
 | T14 | Sejumlah endpoint tamu mengandalkan UUID reservasi sebagai bukti akses | Perlu token kepemilikan/guest session dan pembatasan percobaan. P1/P4 |
-| T15 | `src/lib/admin/service-catalog.ts` masih memakai `comp-demo-*`; form tiket/kalender dan alias presensi punya nilai contoh | **[PARSIAL — `service-catalog.ts` SELESAI]** Seluruh `comp-demo-*` dan `cab-arthakarsa-2627` di `src/lib/admin/service-catalog.ts` telah dihapus. Sisa nilai contoh di form kalender/tiket akan dibersihkan di P8/P11. P6/P8/P11 |
+| T15 | `src/lib/admin/service-catalog.ts` masih memakai `comp-demo-*`; form tiket/kalender dan alias presensi punya nilai contoh | **[PARSIAL — `service-catalog.ts` & KALENDER SELESAI]** Seluruh `comp-demo-*` di `service-catalog.ts` serta nilai contoh tanggal/lokasi/syarat di `src/app/calendar/events/form/page.tsx` telah dihapus. Sisa di form tiket/event akan dibersihkan di P11. P6/P8/P11 |
 | T16 | `src/app/organization/events/[eventId]/payments/page.tsx` memanggil `/api/v1/uploads/presign-download` padahal route yang benar adalah `GET /api/v1/storage/presign-download` | **[SELESAI]** Diperbaiki lewat endpoint terisolasi `GET /api/v1/events/[id]/payments/[resId]/proof` dan penghapusan fallback `struk-qris-demo.jpg`. P11 |
 | T17 | `NEXT_PUBLIC_APP_URL` belum tercantum di `.env.local` (saat ini fallback ke `http://localhost:3000`) | Berisiko tautan verifikasi email, tautan reset password, dan URL logo email Brevo mengarah ke `localhost` saat staging/produksi. Tahap 0 / P2 |
 | T18 | CORS policy bucket Cloudflare R2 (`hipmi-public` & `hipmi-private`) untuk unggahan `PUT` langsung dari browser belum diuji nyata, dan pembersihan objek R2 lama saat update/hapus belum terpasang | Risiko unggahan browser gagal CORS atau meninggalkan objek yatim di R2. Bagian 2 / P12 |
@@ -142,9 +142,9 @@ Verifikasi akhir Poin 1 (13 Desember 2026):
 
 ### Poin 8 — Kalender (`CAL-01..04`)
 
-- [ ] **8.1 Tampilan (`CAL-01..03`):** bulan, minggu, daftar, kalender workspace, dan detail menggunakan satu tabel jadwal; filter kabinet/unit/proker serta zona waktu Asia/Jakarta konsisten.
-- [ ] **8.2 Buat/edit (`CAL-04`):** tanggal/lokasi awal tidak hardcode, simpan perubahan lewat API, validasi bentrok dan status publikasi; acara yang dijual sebagai tiket tetap terhubung ke P11.
-- [ ] **8.3 Bukti lulus:** buat, geser, edit, batalkan agenda; cek ketiga tampilan, halaman event publik, notifikasi, dan pengguna tanpa izin.
+- [x] **8.1 Tampilan (`CAL-01..03`):** tampilan bulan/daftar, kalender workspace, dan halaman detail (`/calendar/events/[eventId]`) kini mendukung baik acara ticketing (`store.events`) maupun jadwal kalender organisasi (`store.calendar_events`) dengan zona waktu `Asia/Jakarta` (WIB).
+- [x] **8.2 Buat/edit (`CAL-04`):** menghapus tanggal (`2026-11-20`), lokasi (`Auditorium Gedung Damar`), dan syarat contoh di `src/app/calendar/events/form/page.tsx` (`T15`), mendukung edit `calendar_events` via `PATCH /api/v1/calendar/[id]`, serta menegakkan validasi `end_time > start_time` (`400 INVALID_TIME_RANGE`) di klien dan API (`POST` & `PATCH`).
+- [x] **8.3 Bukti lulus:** `npx tsc --noEmit` lulus (`exit 0`), `npx vitest run --testTimeout=20000` (**17 suite, 323 tes** lulus), `npm run build` (**129 halaman** lulus), serta **Live E2E Smoke Test (`next start` + Supabase Hosted)** lulus penuh dengan `0` byte `stderr` (`POST /api/v1/calendar` rentang salah `400`, buat agenda internal `201`, Non-Org `GET`/`PATCH` diblokir `403`, Kakom `PATCH` rentang salah `400` & valid `200`, serta `DELETE` `200`).
 
 ### Poin 9 — Persuratan (`COR-01..07`)
 

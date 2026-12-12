@@ -32,10 +32,65 @@ export default function EventDetailPage({
   const { store, refresh } = useAppData();
 
   const event = store.events.find((e) => e.id === eventId);
+  const calEvent = !event ? (store.calendar_events ?? []).find((c) => c.id === eventId) : null;
   const ticketTypes = store.ticket_types.filter((t) => t.event_id === eventId);
   const leadUser = store.users.find((u) => u.id === event?.lead_organizer_user_id);
 
   const [notification, setNotification] = useState<string | null>(null);
+
+  if (!event && calEvent) {
+    const calStart = new Date(calEvent.start_time);
+    const calEnd = new Date(calEvent.end_time);
+    return (
+      <OrganizationShell>
+        <div className="max-w-4xl mx-auto space-y-6">
+          <div className="flex items-center justify-between">
+            <Link
+              href="/organization/calendar"
+              className="text-xs font-semibold text-brand-burgundy hover:underline inline-flex items-center gap-1"
+            >
+              <ChevronLeft className="w-4 h-4" />
+              Kalender Organisasi
+            </Link>
+            <Link
+              href={`/calendar/events/form?mode=edit&recordId=${calEvent.id}`}
+              className="px-3.5 py-1.5 rounded-xl border border-wine-200 hover:bg-wine-50 text-wine-800 text-xs font-semibold inline-flex items-center gap-1.5"
+            >
+              <Edit3 className="w-3.5 h-3.5" />
+              Edit Jadwal
+            </Link>
+          </div>
+          <div className="p-6 sm:p-8 rounded-2xl bg-white border border-wine-100 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-gold-50 text-brand-burgundy border border-gold-300">
+                {calEvent.category}
+              </span>
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono uppercase bg-surface-ivory text-wine-900 border border-wine-200">
+                {calEvent.visibility === "public" ? "Publik" : "Internal"}
+              </span>
+            </div>
+            <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950">{calEvent.title}</h1>
+            <p className="text-xs sm:text-sm text-neutral-dark leading-relaxed">
+              {calEvent.description || "Tidak ada deskripsi tambahan."}
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-4 border-t border-wine-100 text-xs">
+              <div className="flex items-center gap-2 text-wine-900">
+                <Clock className="w-4 h-4 text-brand-burgundy" />
+                <span>
+                  {calStart.toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })} —{" "}
+                  {calEnd.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" })} WIB
+                </span>
+              </div>
+              <div className="flex items-center gap-2 text-wine-900">
+                <MapPin className="w-4 h-4 text-brand-burgundy" />
+                <span>{calEvent.location || "Lokasi belum ditentukan"}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </OrganizationShell>
+    );
+  }
 
   if (!event) {
     return (
