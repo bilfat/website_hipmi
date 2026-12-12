@@ -1,9 +1,11 @@
 "use client";
 
-import { use } from "react";
+import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { PublicShell } from "@/components/layout/public-shell";
 import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
+import { BrandLoader } from "@/components/ui/brand-loader";
 import {
   ArrowLeft,
   Printer,
@@ -16,6 +18,27 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
+interface ApiTicketDetail {
+  id: string;
+  ticket_token: string;
+  event_id: string;
+  ticket_type_id: string;
+  participant_name: string;
+  participant_nim: string;
+  participant_email: string;
+  is_checked_in: boolean;
+  status?: string;
+  events?: {
+    id: string;
+    title: string;
+    schedule_start: string;
+    schedule_end?: string | null;
+    location?: string | null;
+    cabinets?: { name?: string | null } | Array<{ name?: string | null }> | null;
+  } | null;
+  event_ticket_types?: { id: string; name?: string | null } | null;
+}
+
 export default function TicketDetailPage({
   params,
 }: {
@@ -24,11 +47,50 @@ export default function TicketDetailPage({
   const { id } = use(params);
   const { store } = useAppData();
 
-  const ticket = store.tickets.find((t) => t.id === id || t.ticket_token === id);
-  const evt = store.events.find((e) => e.id === ticket?.event_id);
-  const ticketType = store.ticket_types.find((tt) => tt.id === ticket?.ticket_type_id);
+  const storeMatch = store.tickets.find((t) => t.id === id || t.ticket_token === id);
+  const [apiTicket, setApiTicket] = useState<ApiTicketDetail | null>(null);
+  const [loading, setLoading] = useState(!storeMatch);
+
+  useEffect(() => {
+    if (storeMatch) {
+      setLoading(false);
+      return;
+    }
+    let active = true;
+    (async () => {
+      try {
+        const res = await apiFetch<{ ticket: ApiTicketDetail }>(
+          `/api/v1/ticketing/tickets/${encodeURIComponent(id)}`,
+        );
+        if (active) setApiTicket(res.ticket);
+      } catch {
+        if (active) setApiTicket(null);
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [id, storeMatch]);
+
+  if (loading) {
+    return (
+      <PublicShell>
+        <BrandLoader message="Memuat E-Tiket resmi..." />
+      </PublicShell>
+    );
+  }
+
+  const ticket = apiTicket ?? (storeMatch as ApiTicketDetail | undefined) ?? null;
+  const evt = apiTicket?.events ?? store.events.find((e) => e.id === ticket?.event_id);
+  const ticketType =
+    apiTicket?.event_ticket_types ?? store.ticket_types.find((tt) => tt.id === ticket?.ticket_type_id);
   const activeCab = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
-  const cabinetName = activeCab?.name || "HIPMI PT Telkom";
+  const apiCab = Array.isArray(apiTicket?.events?.cabinets)
+    ? apiTicket?.events?.cabinets[0]
+    : apiTicket?.events?.cabinets;
+  const cabinetName = apiCab?.name || activeCab?.name || "HIPMI PT Telkom";
 
   const token = ticket?.ticket_token || id;
   const encodedToken = encodeURIComponent(token);
@@ -45,18 +107,11 @@ export default function TicketDetailPage({
             Nomor token atau ID tiket tidak terdaftar atau Anda belum memiliki sesi untuk melihat tiket ini.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3">
-            <a
-              href={`/api/v1/ticketing/tickets/${encodedToken}/pdf`}
-              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-brand-burgundy text-white text-xs font-semibold"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>Unduh PDF dengan Token</span>
-            </a>
             <Link
               href="/aktivitas/agenda/cek-tiket"
-              className="inline-block px-6 py-2.5 rounded-full border border-[#E9E1DC] bg-white text-wine-950 text-xs font-semibold"
+              className="inline-block px-6 py-2.5 rounded-full bg-brand-burgundy text-white text-xs font-semibold"
             >
-              Cari Tiket dengan NIM
+              Cari &amp; Verifikasi Tiket dengan NIM
             </Link>
           </div>
         </div>
@@ -92,6 +147,8 @@ export default function TicketDetailPage({
             : ""
         } WIB`
       : "-";
+
+  const isCancelled = ticket.status === "cancelled";
 
   return (
     <PublicShell>
@@ -205,16 +262,20 @@ export default function TicketDetailPage({
 
               <div
                 className={`px-3.5 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 ${
-                  ticket.is_checked_in
-                    ? "bg-emerald-100 text-emerald-800"
-                    : "bg-amber-50 text-amber-800 border border-amber-200"
+                  isCancelled
+                    ? "bg-rose-100 text-rose-800"
+                    : ticket.is_checked_in
+                      ? "bg-emerald-100 text-emerald-800"
+                      : "bg-amber-50 text-amber-800 border border-amber-200"
                 }`}
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>
-                  {ticket.is_checked_in
-                    ? "Sudah Check-In di Lokasi Acara"
-                    : "Belum Check-In — Tunjukkan Saat Registrasi"}
+                  {isCancelled
+                    ? "Tiket Dibatalkan"
+                    : ticket.is_checked_in
+                      ? "Sudah Check-In di Lokasi Acara"
+                      : "Belum Check-In — Tunjukkan Saat Registrasi"}
                 </span>
               </div>
             </div>

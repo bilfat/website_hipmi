@@ -40,7 +40,26 @@ function TicketRegistrationContent({
   const router = useRouter();
   const { store, currentUser, permissions, refresh } = useAppData();
 
-  const evt = store.events.find((e) => e.id === id) || store.events[0];
+  const evt = store.events.find((e) => e.id === id);
+
+  if (!evt) {
+    return (
+      <PublicShell>
+        <div className="max-w-xl mx-auto px-6 py-20 text-center space-y-4">
+          <Ticket className="w-12 h-12 text-amber-600 mx-auto" />
+          <h1 className="font-serif text-2xl font-bold text-wine-950">Acara Tidak Ditemukan</h1>
+          <p className="text-xs text-neutral-dark">Agenda acara yang Anda cari tidak tersedia atau belum dipublikasikan.</p>
+          <Link
+            href="/aktivitas/agenda"
+            className="inline-block px-6 py-2.5 rounded-full bg-brand-burgundy text-white text-xs font-semibold"
+          >
+            Kembali ke Daftar Agenda
+          </Link>
+        </div>
+      </PublicShell>
+    );
+  }
+
   const ticketTypes = store.ticket_types.filter((tt) => tt.event_id === evt.id);
   const selectedTicket =
     ticketTypes.find((tt) => tt.id === ticketTypeId) || ticketTypes[0];
@@ -49,19 +68,19 @@ function TicketRegistrationContent({
   const userFacultyObj = store.faculties.find((f) => f.id === currentUser?.faculty_id) || store.faculties[0];
   const userStudyProgramObj = userFacultyObj?.study_programs?.find((sp: { id: string; name: string }) => sp.id === currentUser?.study_program_id) || userFacultyObj?.study_programs?.[0];
 
-  // 6 Identity fields state
+  // 6 Identity fields state (never prefill NIM/phone/consent defaults for guests)
   const [name, setName] = useState(currentUser?.name || "");
-  const [nim, setNim] = useState(currentUser?.nim || "1301213001");
+  const [nim, setNim] = useState(currentUser?.nim || "");
   const [email, setEmail] = useState(currentUser?.email || "");
-  const [phone, setPhone] = useState(currentUser?.phone || "081234567890");
-  const [faculty, setFaculty] = useState(userFacultyObj?.name || "Fakultas Informatika");
+  const [phone, setPhone] = useState(currentUser?.phone || "");
+  const [faculty, setFaculty] = useState(userFacultyObj?.name || "");
 
   const currentFacultyObj = store.faculties.find((f) => f.name === faculty) || store.faculties[0];
   const [studyProgram, setStudyProgram] = useState(
-    userStudyProgramObj?.name || currentFacultyObj?.study_programs?.[0]?.name || "S1 Informatika"
+    currentUser?.study_program || userStudyProgramObj?.name || "",
   );
 
-  const [agreedConsent, setAgreedConsent] = useState(true);
+  const [agreedConsent, setAgreedConsent] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
@@ -76,16 +95,20 @@ function TicketRegistrationContent({
   const handlePrefillCurrentUser = () => {
     if (currentUser) {
       setName(currentUser.name);
-      setNim(currentUser.nim || "1301213001");
+      setNim(currentUser.nim || "");
       setEmail(currentUser.email);
-      setPhone(currentUser.phone || "081234567890");
+      setPhone(currentUser.phone || "");
       const f = store.faculties.find((item) => item.id === currentUser.faculty_id);
       if (f) {
         setFaculty(f.name);
         const sp = f.study_programs?.find((item: { id: string; name: string }) => item.id === currentUser.study_program_id);
         if (sp) {
           setStudyProgram(sp.name);
+        } else if (currentUser.study_program) {
+          setStudyProgram(currentUser.study_program);
         }
+      } else if (currentUser.study_program) {
+        setStudyProgram(currentUser.study_program);
       }
     }
   };

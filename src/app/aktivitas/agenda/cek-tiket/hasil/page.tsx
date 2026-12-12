@@ -1,10 +1,10 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { PublicShell } from "@/components/layout/public-shell";
-import { useAppData } from "@/lib/client/app-data";
+import { apiFetch, ClientApiError } from "@/lib/client/api";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import {
   ArrowLeft,
@@ -12,11 +12,31 @@ import {
   Ticket,
   Calendar,
   MapPin,
-  CheckCircle2,
   Clock,
-  ExternalLink,
-  ShieldCheck
+  AlertCircle,
 } from "lucide-react";
+
+interface ApiClaimTicket {
+  id: string;
+  ticket_token: string;
+  event_id: string;
+  ticket_type_id: string;
+  participant_name: string;
+  participant_nim: string;
+  participant_email: string;
+  is_checked_in: boolean;
+  status: string;
+  events?: { id: string; title: string; schedule_start: string; location: string } | null;
+  event_ticket_types?: { id: string; name: string; price: number } | null;
+}
+
+interface ApiClaimReservation {
+  id: string;
+  event_id: string;
+  payment_status: string;
+  registration_status: string;
+  events?: { id: string; title: string; schedule_start: string; location: string } | null;
+}
 
 export default function TicketSearchResultPage() {
   return (
@@ -28,16 +48,75 @@ export default function TicketSearchResultPage() {
 
 function TicketSearchResultContent() {
   const searchParams = useSearchParams();
-  const nim = searchParams.get("nim") || "";
-  const { store } = useAppData();
+  const nim = (searchParams.get("nim") || "").trim();
 
-  const tickets = store.tickets.filter((t) => t.participant_nim === nim);
-  const reservations = store.reservations.filter((r) => r.participant_nim === nim);
+  const [tickets, setTickets] = useState<ApiClaimTicket[]>([]);
+  const [reservations, setReservations] = useState<ApiClaimReservation[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!nim) {
+      setLoading(false);
+      setErrorMsg("NIM tidak ditemukan pada URL.");
+      return;
+    }
+
+    let active = true;
+    (async () => {
+      try {
+        const res = await apiFetch<{
+          tickets: ApiClaimTicket[];
+          reservations: ApiClaimReservation[];
+        }>(`/api/v1/ticketing/my-tickets?nim=${encodeURIComponent(nim)}`);
+        if (!active) return;
+        setTickets(res.tickets ?? []);
+        setReservations(res.reservations ?? []);
+      } catch (err) {
+        if (!active) return;
+        setErrorMsg(
+          err instanceof ClientApiError
+            ? err.message
+            : "Sesi verifikasi OTP tidak ditemukan. Silakan verifikasi ulang.",
+        );
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [nim]);
+
+  if (loading) {
+    return (
+      <PublicShell>
+        <BrandLoader message="Memuat daftar tiket Anda..." />
+      </PublicShell>
+    );
+  }
+
+  if (errorMsg) {
+    return (
+      <PublicShell>
+        <div className="max-w-xl mx-auto px-6 py-20 text-center space-y-4">
+          <AlertCircle className="w-12 h-12 text-amber-600 mx-auto" />
+          <h1 className="font-serif text-2xl font-bold text-wine-950">Verifikasi OTP Diperlukan</h1>
+          <p className="text-xs text-neutral-dark">{errorMsg}</p>
+          <Link
+            href="/aktivitas/agenda/cek-tiket"
+            className="inline-block px-6 py-2.5 rounded-full bg-brand-burgundy text-white text-xs font-semibold"
+          >
+            Verifikasi NIM &amp; OTP Sekarang
+          </Link>
+        </div>
+      </PublicShell>
+    );
+  }
 
   return (
     <PublicShell>
       <div className="max-w-4xl mx-auto px-6 space-y-8 pb-16">
-        {/* Navigation Breadcrumb */}
         <Link
           href="/aktivitas/agenda/cek-tiket"
           className="inline-flex items-center gap-1.5 text-xs text-neutral-dark hover:text-brand-burgundy transition-colors"
@@ -46,7 +125,6 @@ function TicketSearchResultContent() {
           <span>Kembali ke Pencarian NIM</span>
         </Link>
 
-        {/* Header Section */}
         <div className="space-y-2">
           <div className="flex items-center gap-2">
             <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-emerald-100 text-emerald-800">
@@ -54,11 +132,11 @@ function TicketSearchResultContent() {
             </span>
           </div>
           <h1 className="font-serif text-3xl sm:text-4xl font-bold text-wine-950">
-            Daftar Tiket & Registrasi
+            Daftar Tiket &amp; Registrasi
           </h1>
           <p className="text-xs sm:text-sm text-neutral-dark">
             Berikut adalah seluruh tiket resmi dan status pendaftaran untuk NIM:{" "}
-            <strong className="font-mono text-wine-950">{nim || "Semua Tiket"}</strong>
+            <strong className="font-mono text-wine-950">{nim}</strong>
           </p>
         </div>
 
@@ -74,8 +152,8 @@ function TicketSearchResultContent() {
           {tickets.length > 0 ? (
             <div className="grid grid-cols-1 gap-4">
               {tickets.map((t) => {
-                const evt = store.events.find((e) => e.id === t.event_id);
-                const ticketType = store.ticket_types.find((tt) => tt.id === t.ticket_type_id);
+                const evt = t.events;
+                const ticketType = t.event_ticket_types;
 
                 return (
                   <div
@@ -90,7 +168,11 @@ function TicketSearchResultContent() {
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-gold-400/20 text-wine-950">
                           {ticketType?.name || "Regular"}
                         </span>
-                        {t.is_checked_in ? (
+                        {t.status === "cancelled" ? (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-800">
+                            Dibatalkan
+                          </span>
+                        ) : t.is_checked_in ? (
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-neutral-200 text-neutral-700">
                             Sudah Check-In
                           </span>
@@ -113,7 +195,7 @@ function TicketSearchResultContent() {
                               ? new Date(evt.schedule_start).toLocaleDateString("id-ID", {
                                   day: "numeric",
                                   month: "short",
-                                  year: "numeric"
+                                  year: "numeric",
                                 })
                               : "-"}
                           </span>
@@ -127,10 +209,10 @@ function TicketSearchResultContent() {
 
                     <div className="shrink-0 flex items-center gap-3">
                       <Link
-                        href={`/tiket/${t.id}`}
+                        href={`/tiket/${encodeURIComponent(t.ticket_token)}`}
                         className="px-6 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-md transition-all flex items-center gap-1.5"
                       >
-                        <span>Lihat & Cetak Tiket</span>
+                        <span>Lihat &amp; Cetak Tiket</span>
                         <ArrowRight className="w-3.5 h-3.5" />
                       </Link>
                     </div>
@@ -153,55 +235,49 @@ function TicketSearchResultContent() {
           <div className="space-y-4 pt-6 border-t border-wine-950/10">
             <h2 className="text-sm font-semibold uppercase tracking-wider text-wine-950/80 font-mono flex items-center gap-2">
               <Clock className="w-4 h-4 text-amber-600" />
-              <span>Riwayat Pengajuan & Pembayaran ({reservations.length})</span>
+              <span>Riwayat Pengajuan &amp; Pembayaran ({reservations.length})</span>
             </h2>
 
             <div className="grid grid-cols-1 gap-3">
-              {reservations.map((res) => {
-                const evt = store.events.find((e) => e.id === res.event_id);
-                return (
-                  <div
-                    key={res.id}
-                    className="p-4 rounded-2xl bg-surface-card border border-wine-950/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-                  >
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-[10px] text-neutral-light">
-                          {res.id}
-                        </span>
-                        <span
-                          className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${
-                            res.registration_status === "issued" || res.registration_status === "approved"
-                              ? "bg-emerald-100 text-emerald-800"
-                              : res.registration_status === "pending_verification"
-                              ? "bg-amber-100 text-amber-800"
-                              : res.registration_status === "reserved"
-                              ? "bg-blue-100 text-blue-800"
-                              : "bg-red-100 text-red-800"
-                          }`}
-                        >
-                          {res.registration_status}
-                        </span>
-                      </div>
-                      <strong className="text-wine-950 block mt-1 font-serif text-sm">
-                        {evt?.title}
-                      </strong>
+              {reservations.map((res) => (
+                <div
+                  key={res.id}
+                  className="p-4 rounded-2xl bg-surface-card border border-wine-950/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-[10px] text-neutral-light">{res.id}</span>
+                      <span
+                        className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${
+                          res.registration_status === "issued" || res.registration_status === "approved"
+                            ? "bg-emerald-100 text-emerald-800"
+                            : res.registration_status === "pending_verification"
+                            ? "bg-amber-100 text-amber-800"
+                            : res.registration_status === "reserved"
+                            ? "bg-blue-100 text-blue-800"
+                            : "bg-red-100 text-red-800"
+                        }`}
+                      >
+                        {res.registration_status}
+                      </span>
                     </div>
-
-                    <Link
-                      href={`/pendaftaran/${res.id}/status`}
-                      className="px-4 py-1.5 rounded-full border border-wine-950/20 text-wine-950 hover:bg-wine-950/5 text-xs font-medium self-start sm:self-center"
-                    >
-                      Buka Rincian Status
-                    </Link>
+                    <strong className="text-wine-950 block mt-1 font-serif text-sm">
+                      {res.events?.title || "Agenda HIPMI"}
+                    </strong>
                   </div>
-                );
-              })}
+
+                  <Link
+                    href={`/pendaftaran/${res.id}/status`}
+                    className="px-4 py-1.5 rounded-full border border-wine-950/20 text-wine-950 hover:bg-wine-950/5 text-xs font-medium self-start sm:self-center"
+                  >
+                    Buka Rincian Status
+                  </Link>
+                </div>
+              ))}
             </div>
           </div>
         )}
 
-        {/* Bottom CTA */}
         <div className="p-6 rounded-3xl bg-surface-card border border-wine-950/10 text-center space-y-3">
           <h3 className="font-serif text-lg font-bold text-wine-950">
             Ingin Mengikuti Agenda Lainnya?

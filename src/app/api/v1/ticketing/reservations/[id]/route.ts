@@ -79,11 +79,16 @@ export async function PATCH(
       reservation_expires_at: string;
     };
     await assertReservationAccess(request, row);
-    if (
-      row.payment_status !== "unpaid" ||
-      row.registration_status !== "reserved" ||
-      new Date(row.reservation_expires_at).getTime() <= Date.now()
-    ) {
+    const canUploadInitial =
+      row.payment_status === "unpaid" &&
+      row.registration_status === "reserved" &&
+      new Date(row.reservation_expires_at).getTime() > Date.now();
+    const canReuploadRejected =
+      row.payment_status === "rejected" &&
+      row.registration_status !== "expired" &&
+      row.registration_status !== "cancelled";
+
+    if (!canUploadInitial && !canReuploadRejected) {
       throw new ApiError(
         409,
         "Bukti pembayaran tidak dapat diunggah untuk status reservasi saat ini",
@@ -99,10 +104,10 @@ export async function PATCH(
         proof_submitted_at: new Date().toISOString(),
         payment_status: "pending_verification",
         registration_status: "pending_verification",
+        rejection_reason: null,
       })
       .eq("id", row.id)
-      .eq("payment_status", "unpaid")
-      .eq("registration_status", "reserved")
+      .in("payment_status", ["unpaid", "rejected"])
       .select("id, payment_status, registration_status, proof_file_name, proof_submitted_at")
       .single();
 

@@ -50,11 +50,16 @@ export async function POST(request: Request) {
         throw new ApiError(404, "Reservasi tidak ditemukan", "NOT_FOUND");
       }
       await assertReservationAccess(request, reservation);
-      if (
-        reservation.payment_status !== "unpaid" ||
-        reservation.registration_status !== "reserved" ||
-        new Date(reservation.reservation_expires_at).getTime() <= Date.now()
-      ) {
+      const isInitialUpload =
+        reservation.payment_status === "unpaid" &&
+        reservation.registration_status === "reserved" &&
+        new Date(reservation.reservation_expires_at).getTime() > Date.now();
+      const isRejectedReupload =
+        reservation.payment_status === "rejected" &&
+        reservation.registration_status !== "expired" &&
+        reservation.registration_status !== "cancelled";
+
+      if (!isInitialUpload && !isRejectedReupload) {
         throw new ApiError(409, "Reservasi tidak menerima bukti pembayaran", "INVALID_RESERVATION_STATUS");
       }
     } else if (parsed.category !== "medpart_submission") {

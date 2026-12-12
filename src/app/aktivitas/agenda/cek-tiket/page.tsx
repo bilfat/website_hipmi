@@ -4,32 +4,41 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PublicShell } from "@/components/layout/public-shell";
-import { useAppData } from "@/lib/client/app-data";
-import { ArrowLeft, ArrowRight, Search, ShieldCheck, KeyRound, Sparkles } from "lucide-react";
+import { apiFetch, ClientApiError } from "@/lib/client/api";
+import { ArrowLeft, ArrowRight, Search, ShieldCheck, KeyRound } from "lucide-react";
 
 export default function CheckTicketLookupPage() {
   const router = useRouter();
-  const { store } = useAppData();
 
   const [nim, setNim] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg("");
 
-    if (!nim.trim()) {
+    const cleanNim = nim.trim();
+    if (!cleanNim) {
       setErrorMsg("Harap masukkan Nomor Induk Mahasiswa (NIM).");
       return;
     }
 
     setIsSubmitting(true);
-    // Neutral privacy-preserving behavior: without revealing whether tickets exist,
-    // proceed to OTP verification step
-    setTimeout(() => {
-      router.push(`/aktivitas/agenda/cek-tiket/verifikasi?nim=${encodeURIComponent(nim.trim())}`);
-    }, 400);
+    try {
+      await apiFetch("/api/v1/ticketing/otp/request", {
+        method: "POST",
+        body: { nim: cleanNim },
+      });
+      router.push(`/aktivitas/agenda/cek-tiket/verifikasi?nim=${encodeURIComponent(cleanNim)}`);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof ClientApiError
+          ? err.message
+          : "Gagal mengirim kode OTP. Silakan coba lagi.",
+      );
+      setIsSubmitting(false);
+    }
   };
 
   return (

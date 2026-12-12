@@ -16,7 +16,26 @@ export default function TicketSelectionPage({
   const router = useRouter();
   const { store } = useAppData();
 
-  const evt = store.events.find((e) => e.id === id) || store.events[0];
+  const evt = store.events.find((e) => e.id === id);
+
+  if (!evt) {
+    return (
+      <PublicShell>
+        <div className="max-w-xl mx-auto px-6 py-20 text-center space-y-4">
+          <ShieldAlert className="w-12 h-12 text-amber-600 mx-auto" />
+          <h1 className="font-serif text-2xl font-bold text-wine-950">Acara Tidak Ditemukan</h1>
+          <p className="text-xs text-neutral-dark">Agenda acara yang Anda cari tidak tersedia atau belum dipublikasikan.</p>
+          <Link
+            href="/aktivitas/agenda"
+            className="inline-block px-6 py-2.5 rounded-full bg-brand-burgundy text-white text-xs font-semibold"
+          >
+            Kembali ke Daftar Agenda
+          </Link>
+        </div>
+      </PublicShell>
+    );
+  }
+
   const ticketTypes = store.ticket_types.filter((tt) => tt.event_id === evt.id);
 
   const [selectedTicketId, setSelectedTicketId] = useState<string>(

@@ -1,10 +1,11 @@
 "use client";
 
-import { use, useState } from "react";
+import { use, useState, useEffect } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { PublicShell } from "@/components/layout/public-shell";
 import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
+import { BrandLoader } from "@/components/ui/brand-loader";
 import {
   ArrowLeft,
   ArrowRight,
@@ -13,12 +14,27 @@ import {
   AlertTriangle,
   XCircle,
   Ticket,
-  ExternalLink,
-  ShieldCheck,
-  Sparkles,
-  RefreshCw
 } from "lucide-react";
-import { IssuedTicket } from "@/types/domain";
+
+interface ApiReservationStatus {
+  id: string;
+  event_id: string;
+  ticket_type_id: string;
+  participant_name: string;
+  participant_nim: string;
+  participant_email: string;
+  participant_phone: string;
+  participant_faculty: string;
+  participant_study_program: string;
+  amount: number;
+  payment_status: string;
+  registration_status: string;
+  reservation_expires_at: string;
+  proof_file_name?: string | null;
+  proof_submitted_at?: string | null;
+  rejection_reason?: string | null;
+  issued_tickets?: Array<{ id: string; ticket_token: string; is_checked_in?: boolean; issued_at?: string }>;
+}
 
 export default function RegistrationStatusPage({
   params,
@@ -26,15 +42,47 @@ export default function RegistrationStatusPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
-  const router = useRouter();
-  const { store, refresh } = useAppData();
+  const { store } = useAppData();
 
-  const reservation = store.reservations.find((r) => r.id === id);
+  const [reservation, setReservation] = useState<ApiReservationStatus | null>(
+    () => (store.reservations.find((r) => r.id === id) as ApiReservationStatus | undefined) ?? null,
+  );
+  const [loading, setLoading] = useState(!reservation);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const res = await apiFetch<{ reservation: ApiReservationStatus }>(
+          `/api/v1/ticketing/reservations/${encodeURIComponent(id)}`,
+        );
+        if (active) setReservation(res.reservation);
+      } catch {
+        // Keep existing if available
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [id]);
+
+  if (loading) {
+    return (
+      <PublicShell>
+        <BrandLoader message="Memuat status pendaftaran..." />
+      </PublicShell>
+    );
+  }
+
   const evt = store.events.find((e) => e.id === reservation?.event_id);
   const ticketType = store.ticket_types.find((t) => t.id === reservation?.ticket_type_id);
-  const ticket = store.tickets.find((t) => t.reservation_id === id);
-
-  const [demoActionFeedback, setDemoActionFeedback] = useState<string | null>(null);
+  const apiTicket = reservation?.issued_tickets?.[0];
+  const storeTicket = store.tickets.find((t) => t.reservation_id === id);
+  const ticketToken = apiTicket?.ticket_token || storeTicket?.ticket_token;
+  const ticketIssuedAt = apiTicket?.issued_at || storeTicket?.issued_at;
+  const ticketCheckedIn = apiTicket?.is_checked_in ?? storeTicket?.is_checked_in ?? false;
 
   if (!reservation) {
     return (
@@ -77,14 +125,6 @@ export default function RegistrationStatusPage({
     reservation.payment_status === "rejected" ||
     reservation.registration_status === "rejected";
 
-  const handleSimulateApprove = () => {
-    setDemoActionFeedback("Verifikasi pembayaran dilakukan oleh panitia melalui menu Payment Verification Desk.");
-  };
-
-  const handleSimulateReject = () => {
-    setDemoActionFeedback("Penolakan bukti pembayaran dilakukan oleh panitia melalui menu Payment Verification Desk.");
-  };
-
   return (
     <PublicShell>
       <div className="max-w-4xl mx-auto px-6 space-y-8 pb-16">
@@ -112,13 +152,6 @@ export default function RegistrationStatusPage({
           </p>
         </div>
 
-        {demoActionFeedback && (
-          <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>{demoActionFeedback}</span>
-          </div>
-        )}
-
         {/* Status Card Banner */}
         {isConfirmed ? (
           <div className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-emerald-300 shadow-xl space-y-6">
@@ -140,9 +173,9 @@ export default function RegistrationStatusPage({
                 </div>
               </div>
 
-              {ticket && (
+              {ticketToken && (
                 <Link
-                  href={`/tiket/${ticket.id}`}
+                  href={`/tiket/${encodeURIComponent(ticketToken)}`}
                   className="px-6 py-3 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs sm:text-sm font-semibold shadow-lg transition-all flex items-center gap-2 shrink-0"
                 >
                   <Ticket className="w-4 h-4" />
@@ -151,22 +184,24 @@ export default function RegistrationStatusPage({
               )}
             </div>
 
-            {ticket && (
+            {ticketToken && (
               <div className="p-4 rounded-2xl bg-surface-ivory border border-wine-950/10 flex flex-wrap items-center justify-between gap-4 text-xs font-mono">
                 <div>
                   <span className="text-neutral-light block text-[10px]">Kode Token Tiket</span>
-                  <strong className="text-base text-brand-burgundy">{ticket.ticket_token}</strong>
+                  <strong className="text-base text-brand-burgundy">{ticketToken}</strong>
                 </div>
-                <div>
-                  <span className="text-neutral-light block text-[10px]">Waktu Terbit</span>
-                  <span className="text-wine-950">
-                    {new Date(ticket.issued_at).toLocaleString("id-ID")}
-                  </span>
-                </div>
+                {ticketIssuedAt && (
+                  <div>
+                    <span className="text-neutral-light block text-[10px]">Waktu Terbit</span>
+                    <span className="text-wine-950">
+                      {new Date(ticketIssuedAt).toLocaleString("id-ID")}
+                    </span>
+                  </div>
+                )}
                 <div>
                   <span className="text-neutral-light block text-[10px]">Status Check-in</span>
                   <span className="text-emerald-700 font-bold">
-                    {ticket.is_checked_in ? "Sudah Hadir" : "Belum Check-In"}
+                    {ticketCheckedIn ? "Sudah Hadir" : "Belum Check-In"}
                   </span>
                 </div>
               </div>
@@ -239,18 +274,28 @@ export default function RegistrationStatusPage({
           </div>
         ) : (
           <div className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-rose-300 shadow-xl space-y-4">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
-                <XCircle className="w-6 h-6" />
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+                  <XCircle className="w-6 h-6" />
+                </div>
+                <div>
+                  <h2 className="font-serif text-xl font-bold text-wine-950">
+                    Pembayaran Ditolak
+                  </h2>
+                  <p className="text-xs text-neutral-dark">
+                    {reservation.rejection_reason
+                      ? `Alasan: ${reservation.rejection_reason}`
+                      : "Bukti transfer tidak sesuai atau tidak dapat dibaca oleh tim verifikator."}
+                  </p>
+                </div>
               </div>
-              <div>
-                <h2 className="font-serif text-xl font-bold text-wine-950">
-                  Pembayaran Ditolak
-                </h2>
-                <p className="text-xs text-neutral-dark">
-                  Bukti transfer tidak sesuai atau tidak dapat dibaca oleh tim verifikator.
-                </p>
-              </div>
+              <Link
+                href={`/pendaftaran/${reservation.id}/bayar`}
+                className="px-6 py-2.5 rounded-full bg-brand-burgundy text-white text-xs font-semibold shrink-0 text-center"
+              >
+                Unggah Ulang Bukti
+              </Link>
             </div>
           </div>
         )}

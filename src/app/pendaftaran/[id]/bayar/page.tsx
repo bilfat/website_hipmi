@@ -7,6 +7,7 @@ import { PublicShell } from "@/components/layout/public-shell";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
 import { FileUploadField } from "@/components/shared/file-upload-field";
+import { BrandLoader } from "@/components/ui/brand-loader";
 import {
   ArrowLeft,
   ArrowRight,
@@ -14,6 +15,17 @@ import {
   AlertTriangle,
   AlertCircle,
 } from "lucide-react";
+
+interface ApiReservationDetail {
+  id: string;
+  event_id: string;
+  ticket_type_id: string;
+  amount: number;
+  payment_status: string;
+  registration_status: string;
+  reservation_expires_at: string;
+  rejection_reason?: string | null;
+}
 
 export default function PaymentQRISPage({
   params,
@@ -24,26 +36,50 @@ export default function PaymentQRISPage({
   const router = useRouter();
   const { store, refresh } = useAppData();
 
-  const reservation = store.reservations.find((r) => r.id === id);
-  const evt = store.events.find((e) => e.id === reservation?.event_id);
-  const ticketType = store.ticket_types.find((t) => t.id === reservation?.ticket_type_id);
-
-  const [timeLeft, setTimeLeft] = useState<number>(() => {
-    if (!reservation?.reservation_expires_at) return 180;
-    const diff = Math.floor(
-      (new Date(reservation.reservation_expires_at).getTime() - Date.now()) / 1000,
-    );
-    return diff > 0 ? diff : 0;
-  });
-
-  const [isExpired, setIsExpired] = useState(timeLeft <= 0);
+  const [reservation, setReservation] = useState<ApiReservationDetail | null>(
+    () => (store.reservations.find((r) => r.id === id) as ApiReservationDetail | undefined) ?? null,
+  );
+  const [loading, setLoading] = useState(!reservation);
+  const [timeLeft, setTimeLeft] = useState<number>(180);
+  const [isExpired, setIsExpired] = useState(false);
   const [proofKey, setProofKey] = useState("");
   const [proofFileName, setProofFileName] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    if (isExpired) return;
+    let active = true;
+    (async () => {
+      try {
+        const res = await apiFetch<{ reservation: ApiReservationDetail }>(
+          `/api/v1/ticketing/reservations/${encodeURIComponent(id)}`,
+        );
+        if (!active) return;
+        setReservation(res.reservation);
+        if (res.reservation.payment_status === "rejected") {
+          setTimeLeft(180);
+          setIsExpired(false);
+        } else if (res.reservation.reservation_expires_at) {
+          const diff = Math.floor(
+            (new Date(res.reservation.reservation_expires_at).getTime() - Date.now()) / 1000,
+          );
+          const safeDiff = diff > 0 ? diff : 0;
+          setTimeLeft(safeDiff);
+          setIsExpired(safeDiff <= 0);
+        }
+      } catch {
+        if (active) setReservation(null);
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [id]);
+
+  useEffect(() => {
+    if (loading || !reservation || isExpired || reservation.payment_status === "rejected") return;
     const timer = setInterval(() => {
       setTimeLeft((prev) => {
         if (prev <= 1) {
@@ -55,7 +91,15 @@ export default function PaymentQRISPage({
       });
     }, 1000);
     return () => clearInterval(timer);
-  }, [isExpired]);
+  }, [loading, reservation, isExpired]);
+
+  if (loading) {
+    return (
+      <PublicShell>
+        <BrandLoader message="Memuat detail pembayaran reservasi..." />
+      </PublicShell>
+    );
+  }
 
   if (!reservation) {
     return (
@@ -76,13 +120,18 @@ export default function PaymentQRISPage({
     );
   }
 
+  const evt = store.events.find((e) => e.id === reservation.event_id);
+  const ticketType = store.ticket_types.find((t) => t.id === reservation.ticket_type_id);
+  const isRejectedReupload = reservation.payment_status === "rejected";
+  const uploadBlocked = isExpired && !isRejectedReupload;
+
   const mins = Math.floor(timeLeft / 60);
   const secs = timeLeft % 60;
   const formattedTimer = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isExpired) return;
+    if (uploadBlocked) return;
     if (!proofKey) {
       setErrorMsg("Unggah bukti pembayaran QRIS terlebih dahulu (maks. 5 MB → ≤ 1 MB).");
       return;
@@ -134,17 +183,44 @@ export default function PaymentQRISPage({
             </p>
           </div>
 
-          <div
-            className={`px-4 py-2.5 rounded-2xl border font-mono text-sm font-bold inline-flex items-center gap-2 shrink-0 ${
-              isExpired
-                ? "bg-rose-50 border-rose-200 text-rose-700"
-                : "bg-amber-50 border-amber-200 text-amber-900"
-            }`}
-          >
-            <Clock className="w-4 h-4" />
-            <span>{isExpired ? "KEDALUWARSA" : formattedTimer}</span>
-          </div>
+          {!isRejectedReupload && (
+            <div
+              className={`px-4 py-2.5 rounded-2xl border font-mono text-sm font-bold inline-flex items-center gap-2 shrink-0 ${
+                uploadBlocked
+                  ? "bg-rose-50 border-rose-200 text-rose-700"
+                  : "bg-amber-50 border-amber-200 text-amber-900"
+              }`}
+            >
+              <Clock className="w-4 h-4" />
+              <span>{uploadBlocked ? "KEDALUWARSA" : formattedTimer}</span>
+            </div>
+          )}
         </div>
+
+        {isRejectedReupload && (
+          <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1">
+            <strong className="block">Unggah Ulang Bukti Pembayaran</strong>
+            <p>
+              {reservation.rejection_reason
+                ? `Alasan penolakan sebelumnya: ${reservation.rejection_reason}`
+                : "Bukti sebelumnya ditolak. Silakan unggah ulang bukti transfer yang jelas."}
+            </p>
+          </div>
+        )}
+
+        {evt?.qris_demo_image && (
+          <div className="p-6 rounded-3xl bg-white border border-[#E9E1DC] shadow-sm flex flex-col items-center gap-3 text-center">
+            <span className="text-xs font-semibold text-wine-950">Scan QRIS Resmi Event</span>
+            <img
+              src={evt.qris_demo_image}
+              alt={`QRIS ${evt.title}`}
+              className="w-56 h-56 object-contain rounded-xl border border-[#E9E1DC] p-2 bg-white"
+            />
+            <span className="text-[11px] text-neutral-dark">
+              Pastikan nominal transfer sesuai dengan tagihan Rp {reservation.amount.toLocaleString("id-ID")}.
+            </span>
+          </div>
+        )}
 
         <form
           onSubmit={handleSubmit}
@@ -163,7 +239,7 @@ export default function PaymentQRISPage({
             label="Bukti Transfer / Screenshot QRIS * (maks. 5 MB → dikompres ≤ 1 MB)"
             value={proofKey || undefined}
             isPrivate
-            disabled={isExpired || isSubmitting}
+            disabled={uploadBlocked || isSubmitting}
             onUploaded={(res) => {
               setProofKey(res.objectKey);
               setProofFileName(res.objectKey.split("/").pop() || "bukti-qris.jpg");
@@ -172,7 +248,7 @@ export default function PaymentQRISPage({
 
           <button
             type="submit"
-            disabled={isExpired || isSubmitting || !proofKey}
+            disabled={uploadBlocked || isSubmitting || !proofKey}
             className="w-full py-3 rounded-full bg-brand-burgundy hover:bg-brand-darkWine disabled:opacity-40 text-white font-semibold inline-flex items-center justify-center gap-2"
           >
             <span>{isSubmitting ? "Mengirim..." : "Kirim Bukti Pembayaran"}</span>

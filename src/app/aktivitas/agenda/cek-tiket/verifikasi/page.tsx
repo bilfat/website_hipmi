@@ -4,15 +4,14 @@ import { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { PublicShell } from "@/components/layout/public-shell";
+import { apiFetch, ClientApiError } from "@/lib/client/api";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import {
   ArrowLeft,
   ArrowRight,
-  ShieldCheck,
   KeyRound,
-  Sparkles,
   RefreshCw,
-  AlertCircle
+  AlertCircle,
 } from "lucide-react";
 
 export default function TicketOTPVerificationPage() {
@@ -26,12 +25,13 @@ export default function TicketOTPVerificationPage() {
 function TicketOTPContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const nim = searchParams.get("nim") || "1301213001";
+  const nim = (searchParams.get("nim") || "").trim();
 
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
   const [errorMsg, setErrorMsg] = useState("");
   const [cooldown, setCooldown] = useState(60);
   const [isVerifying, setIsVerifying] = useState(false);
+  const [isResending, setIsResending] = useState(false);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -41,67 +41,91 @@ function TicketOTPContent() {
     return () => clearInterval(timer);
   }, [cooldown]);
 
+  if (!nim) {
+    return (
+      <PublicShell>
+        <div className="max-w-md mx-auto px-6 py-20 text-center space-y-4">
+          <AlertCircle className="w-10 h-10 text-amber-600 mx-auto" />
+          <h1 className="font-serif text-2xl font-bold text-wine-950">NIM Belum Diisi</h1>
+          <p className="text-xs text-neutral-dark">
+            Silakan masukkan NIM Anda terlebih dahulu untuk menerima kode OTP verifikasi.
+          </p>
+          <Link
+            href="/aktivitas/agenda/cek-tiket"
+            className="inline-block px-6 py-2.5 rounded-full bg-brand-burgundy text-white text-xs font-semibold"
+          >
+            Kembali ke Pencarian Tiket
+          </Link>
+        </div>
+      </PublicShell>
+    );
+  }
+
   const handleOtpChange = (index: number, val: string) => {
-    if (val.length > 1) {
-      val = val.slice(-1);
-    }
+    const clean = val.replace(/\D/g, "").slice(-1);
     const newOtp = [...otp];
-    newOtp[index] = val;
+    newOtp[index] = clean;
     setOtp(newOtp);
 
-    // Auto-focus next input
-    if (val && index < 5) {
-      const nextInput = document.getElementById(`otp-input-${index + 1}`);
-      nextInput?.focus();
+    if (clean && index < 5) {
+      document.getElementById(`otp-input-${index + 1}`)?.focus();
     }
   };
 
   const handleKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Backspace" && !otp[index] && index > 0) {
-      const prevInput = document.getElementById(`otp-input-${index - 1}`);
-      prevInput?.focus();
+      document.getElementById(`otp-input-${index - 1}`)?.focus();
     }
   };
 
-  const handleAutofillUniversalOtp = () => {
-    setOtp(["2", "4", "6", "8", "1", "0"]);
-    setErrorMsg("");
-  };
-
-  const handleVerify = (e: React.FormEvent) => {
+  const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg("");
 
     const fullOtp = otp.join("");
-    if (fullOtp.length < 6) {
+    if (!/^\d{6}$/.test(fullOtp)) {
       setErrorMsg("Harap masukkan 6 digit kode OTP secara lengkap.");
       return;
     }
 
     setIsVerifying(true);
-
-    // Verify against universal demo OTP: 246810
-    setTimeout(() => {
-      if (fullOtp === "246810") {
-        router.push(`/aktivitas/agenda/cek-tiket/hasil?nim=${encodeURIComponent(nim)}`);
-      } else {
-        setIsVerifying(false);
-        setErrorMsg("Kode OTP tidak valid atau salah. Gunakan kode universal demo: 246810");
-      }
-    }, 400);
+    try {
+      await apiFetch("/api/v1/ticketing/otp/verify", {
+        method: "POST",
+        body: { nim, otp: fullOtp },
+      });
+      router.push(`/aktivitas/agenda/cek-tiket/hasil?nim=${encodeURIComponent(nim)}`);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof ClientApiError
+          ? err.message
+          : "Kode OTP tidak valid atau telah kedaluwarsa.",
+      );
+      setIsVerifying(false);
+    }
   };
 
-  const handleResend = () => {
-    if (cooldown > 0) return;
-    setCooldown(60);
-    setOtp(["", "", "", "", "", ""]);
+  const handleResend = async () => {
+    if (cooldown > 0 || isResending) return;
+    setIsResending(true);
     setErrorMsg("");
+    try {
+      await apiFetch("/api/v1/ticketing/otp/request", {
+        method: "POST",
+        body: { nim },
+      });
+      setCooldown(60);
+      setOtp(["", "", "", "", "", ""]);
+    } catch (err) {
+      setErrorMsg(err instanceof ClientApiError ? err.message : "Gagal mengirim ulang kode OTP.");
+    } finally {
+      setIsResending(false);
+    }
   };
 
   return (
     <PublicShell>
       <div className="max-w-md mx-auto px-6 space-y-8 pb-16">
-        {/* Navigation Breadcrumb */}
         <Link
           href="/aktivitas/agenda/cek-tiket"
           className="inline-flex items-center gap-1.5 text-xs text-neutral-dark hover:text-brand-burgundy transition-colors"
@@ -110,7 +134,6 @@ function TicketOTPContent() {
           <span>Ubah NIM Pencarian</span>
         </Link>
 
-        {/* Header Section */}
         <div className="space-y-2 text-center">
           <div className="flex items-center justify-center gap-2">
             <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-wine-950/5 text-neutral-light">
@@ -120,40 +143,15 @@ function TicketOTPContent() {
           <h1 className="font-serif text-3xl font-bold text-wine-950">
             Verifikasi Kode OTP
           </h1>
-          <p className="text-xs text-neutral-dark">
-            Kode 6-digit verifikasi telah dikirimkan ke email yang terdaftar untuk NIM:{" "}
-            <strong className="font-mono text-wine-950">{nim}</strong>
+          <p className="text-xs sm:text-sm text-neutral-dark">
+            Jika NIM <strong className="font-mono text-wine-950">{nim}</strong> memiliki tiket terdaftar, kami telah mengirimkan kode OTP 6-digit ke email pendaftar Anda.
           </p>
         </div>
 
-        {/* Universal Demo OTP Helper Banner */}
-        <div className="p-4 rounded-2xl bg-gold-400/10 border border-gold-400/30 flex items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-gold-600 shrink-0" />
-            <div>
-              <span className="text-[10px] text-neutral-light block uppercase font-mono">
-                Universal Demo OTP
-              </span>
-              <strong className="font-mono text-base text-wine-950 tracking-wider">
-                246810
-              </strong>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleAutofillUniversalOtp}
-            className="px-3 py-1.5 rounded-lg bg-white border border-gold-400/30 text-wine-950 font-medium hover:bg-gold-50 transition-colors text-[11px] shadow-sm"
-          >
-            Autofill 246810
-          </button>
-        </div>
-
-        {/* OTP Input Form Card */}
         <div className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-xl space-y-6">
           {errorMsg && (
-            <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
+            <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{errorMsg}</span>
             </div>
           )}
@@ -165,11 +163,12 @@ function TicketOTPContent() {
                   key={idx}
                   id={`otp-input-${idx}`}
                   type="text"
+                  inputMode="numeric"
                   maxLength={1}
                   value={digit}
                   onChange={(e) => handleOtpChange(idx, e.target.value)}
                   onKeyDown={(e) => handleKeyDown(idx, e)}
-                  className="w-11 h-13 sm:w-12 sm:h-14 text-center font-mono text-xl sm:text-2xl font-bold rounded-xl border border-wine-950/20 bg-white focus:outline-none focus:ring-2 focus:ring-brand-burgundy/40 text-wine-950 shadow-inner"
+                  className="w-11 h-12 sm:w-12 sm:h-14 text-center font-mono text-xl font-bold text-wine-950 bg-white border border-wine-950/20 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-burgundy"
                 />
               ))}
             </div>
@@ -179,28 +178,28 @@ function TicketOTPContent() {
               disabled={isVerifying}
               className="w-full py-3.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs sm:text-sm font-semibold shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50"
             >
-              <ShieldCheck className="w-4 h-4" />
-              <span>{isVerifying ? "Memverifikasi..." : "Verifikasi & Tampilkan Tiket"}</span>
+              <KeyRound className="w-4 h-4" />
+              <span>{isVerifying ? "Memverifikasi..." : "Verifikasi & Lihat Tiket"}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>
 
-          {/* Resend Cooldown */}
-          <div className="pt-2 text-center text-xs">
-            {cooldown > 0 ? (
-              <span className="text-neutral-light">
-                Kirim ulang kode dalam <strong className="font-mono text-wine-950">{cooldown} detik</strong>
+          <div className="pt-4 border-t border-wine-950/10 text-center">
+            <button
+              type="button"
+              disabled={cooldown > 0 || isResending}
+              onClick={handleResend}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-burgundy hover:underline disabled:text-neutral-light disabled:no-underline"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>
+                {cooldown > 0
+                  ? `Kirim Ulang Kode (${cooldown}s)`
+                  : isResending
+                    ? "Mengirim Ulang..."
+                    : "Kirim Ulang Kode OTP"}
               </span>
-            ) : (
-              <button
-                type="button"
-                onClick={handleResend}
-                className="font-semibold text-brand-burgundy hover:underline inline-flex items-center gap-1"
-              >
-                <RefreshCw className="w-3 h-3" />
-                <span>Kirim Ulang Kode OTP</span>
-              </button>
-            )}
+            </button>
           </div>
         </div>
       </div>
