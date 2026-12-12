@@ -64,19 +64,36 @@ export function BusinessFormModal({
 
     setIsSaving(true);
     try {
-      await apiFetch("/api/v1/businesses", {
-        method: "POST",
-        body: {
-          business_name: name.trim(),
-          category,
-          short_description: description.trim(),
-          whatsapp_url: whatsapp.trim() || null,
-          instagram_url: instagram.trim() || null,
-          image_key: imageKey || null,
-        },
-      });
+      const payload: Record<string, unknown> = {
+        name: name.trim(),
+        category,
+        description: description.trim(),
+        contact_public: whatsapp.trim() || "",
+        social_links: instagram.trim()
+          ? [{ platform: "Instagram", url: instagram.trim() }]
+          : [],
+      };
+      if (imageKey) {
+        payload.image_key = imageKey;
+      }
+
+      if (editingBusiness?.id) {
+        await apiFetch(`/api/v1/businesses/${encodeURIComponent(editingBusiness.id)}`, {
+          method: "PATCH",
+          body: payload,
+        });
+      } else {
+        await apiFetch("/api/v1/businesses", {
+          method: "POST",
+          body: payload,
+        });
+      }
       await refresh();
-      onSuccess?.(`Profil usaha "${name.trim()}" berhasil disimpan dan diajukan untuk publikasi!`);
+      onSuccess?.(
+        editingBusiness
+          ? `Profil usaha "${name.trim()}" berhasil diperbarui!`
+          : `Profil usaha "${name.trim()}" berhasil disimpan sebagai draf!`,
+      );
       onClose();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Gagal menyimpan profil usaha.");

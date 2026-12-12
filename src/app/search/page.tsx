@@ -38,14 +38,18 @@ function UniversalSearchContent() {
   // 2. Search Letters
   const matchedLetters = q
     ? store.correspondence.filter(
-        (l) => l.title.toLowerCase().includes(q) || l.purpose.toLowerCase().includes(q)
+        (l) =>
+          (l.title || "").toLowerCase().includes(q) ||
+          (l.purpose || "").toLowerCase().includes(q),
       )
     : [];
 
   // 3. Search Fund Requests
   const matchedFunds = q
     ? store.fund_requests.filter(
-        (f) => f.purpose.toLowerCase().includes(q) || f.unit_name.toLowerCase().includes(q)
+        (f) =>
+          (f.purpose || "").toLowerCase().includes(q) ||
+          (f.unit_name || "").toLowerCase().includes(q),
       )
     : [];
 
@@ -69,7 +73,9 @@ function UniversalSearchContent() {
   // 6. Search Articles
   const matchedArticles = q
     ? store.articles.filter(
-        (a) => a.title.toLowerCase().includes(q) || a.excerpt.toLowerCase().includes(q)
+        (a) =>
+          (a.title || "").toLowerCase().includes(q) ||
+          (a.excerpt || "").toLowerCase().includes(q),
       )
     : [];
 

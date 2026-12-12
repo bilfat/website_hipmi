@@ -50,8 +50,11 @@ function MyActivitiesContent() {
     ? store.reservations.filter((reservation) => reservation.user_id === currentUser.id)
     : [];
   const userReservationIds = new Set(userReservations.map((reservation) => reservation.id));
-  const userTickets = store.tickets.filter((ticket) =>
-    userReservationIds.has(ticket.reservation_id),
+  const userTickets = store.tickets.filter(
+    (ticket) =>
+      userReservationIds.has(ticket.reservation_id) ||
+      (currentUser?.nim &&
+        ticket.participant_nim?.toLowerCase() === currentUser.nim.toLowerCase()),
   );
   const userRosters = currentUser
     ? store.roster.filter((r) => r.user_id === currentUser.id)

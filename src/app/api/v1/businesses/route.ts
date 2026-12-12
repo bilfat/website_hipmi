@@ -6,17 +6,37 @@ import { createSupabaseAdminClient } from "@/lib/server/supabase";
 
 export const dynamic = "force-dynamic";
 
+const socialLinkSchema = z.object({
+  platform: z.string().trim().min(1).max(60),
+  url: z.string().trim().min(1).max(300),
+});
+
 const createBusinessSchema = z
   .object({
-    business_name: z.string().trim().min(2).max(160),
+    name: z.string().trim().min(2).max(160).optional(),
+    business_name: z.string().trim().min(2).max(160).optional(),
     category: z.string().trim().min(2).max(100),
-    short_description: z.string().trim().max(1500).optional().default(""),
-    instagram_url: nullableTrimmed(300).optional(),
+    description: z.string().trim().max(1500).optional(),
+    short_description: z.string().trim().max(1500).optional(),
+    contact_public: nullableTrimmed(150).optional(),
     whatsapp_url: nullableTrimmed(300).optional(),
+    instagram_url: nullableTrimmed(300).optional(),
     website_url: nullableTrimmed(300).optional(),
+    products_services: z.array(z.string().trim().min(1).max(120)).max(20).optional(),
+    social_links: z.array(socialLinkSchema).max(10).optional(),
     image_key: nullableTrimmed(300).optional(),
   })
   .strict();
+
+function buildSocialLinks(parsed: z.infer<typeof createBusinessSchema>): Array<{ platform: string; url: string }> {
+  if (parsed.social_links && parsed.social_links.length > 0) {
+    return parsed.social_links;
+  }
+  const links: Array<{ platform: string; url: string }> = [];
+  if (parsed.instagram_url) links.push({ platform: "Instagram", url: parsed.instagram_url });
+  if (parsed.website_url) links.push({ platform: "Website", url: parsed.website_url });
+  return links;
+}
 
 export async function GET(request: Request) {
   try {
@@ -77,19 +97,29 @@ export async function POST(request: Request) {
     }
 
     const parsed = createBusinessSchema.parse(await parseJsonBody(request));
+    const name = parsed.name ?? parsed.business_name ?? "";
+    if (name.length < 2) {
+      throw new ApiError(400, "Nama usaha wajib diisi minimal 2 karakter", "VALIDATION_ERROR");
+    }
+
+    const description = parsed.description ?? parsed.short_description ?? "";
+    const contactPublic = parsed.contact_public ?? parsed.whatsapp_url ?? "";
+    const socialLinks = buildSocialLinks(parsed);
+
     const admin = createSupabaseAdminClient();
     const { data, error } = await admin
       .from("cadre_businesses")
       .insert({
         owner_user_id: auth.userId,
-        business_name: parsed.business_name,
+        name,
         category: parsed.category,
-        short_description: parsed.short_description,
-        instagram_url: parsed.instagram_url ?? null,
-        whatsapp_url: parsed.whatsapp_url ?? null,
-        website_url: parsed.website_url ?? null,
+        description,
+        contact_public: contactPublic,
+        social_links: socialLinks,
+        products_services: parsed.products_services ?? [],
         image_key: parsed.image_key ?? null,
-        publication_status: auth.perms.canManageBusinesses ? "published" : "pending_review",
+        review_status: "draft",
+        publication_status: "unpublished",
       })
       .select("*")
       .single();
