@@ -1,6 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { FileUploadField } from "@/components/shared/file-upload-field";
 import {
   CLIENT_UPLOAD_CATEGORIES,
   compressImageToMax1MB,
@@ -277,5 +280,58 @@ describe("Client Image Upload Policy & Compression Pipeline", () => {
     await expect(
       fetchPrivateDownloadUrl("tickets/res-1/proof.webp", fetchMock),
     ).rejects.toThrow("Akses ditolak");
+  });
+
+  it("FileUploadField renders tabIndex=-1 on hidden file input, honors controlled value={null}, and renders private vs public previews cleanly", () => {
+    const prevBase = process.env.NEXT_PUBLIC_R2_PUBLIC_URL;
+    process.env.NEXT_PUBLIC_R2_PUBLIC_URL = "https://media.hipmitelkom.org";
+    try {
+      const emptyHtml = renderToStaticMarkup(
+        createElement(FileUploadField, {
+          category: "avatar",
+          entityId: "user-1",
+          value: null,
+          label: "Foto Profil",
+          onUploaded: () => {},
+        }),
+      );
+      expect(emptyHtml).toContain('type="file"');
+      expect(emptyHtml).toContain('tabindex="-1"');
+      expect(emptyHtml).toContain("Belum ada file diunggah");
+      expect(emptyHtml).toContain("Pilih File");
+      expect(emptyHtml).not.toContain("<img");
+
+      const publicHtml = renderToStaticMarkup(
+        createElement(FileUploadField, {
+          category: "avatar",
+          entityId: "user-1",
+          value: "avatars/user-1/photo.webp",
+          label: "Foto Profil",
+          onUploaded: () => {},
+        }),
+      );
+      expect(publicHtml).toContain(
+        'src="https://media.hipmitelkom.org/avatars/user-1/photo.webp"',
+      );
+      expect(publicHtml).toContain("Ganti File");
+
+      const privateHtml = renderToStaticMarkup(
+        createElement(FileUploadField, {
+          category: "ticket_payment_proof",
+          entityId: "res-1",
+          value: "tickets/res-1/proof.webp",
+          label: "Bukti Transfer",
+          onUploaded: () => {},
+        }),
+      );
+      expect(privateHtml).toContain("Lihat File Privat");
+      expect(privateHtml).not.toContain("<img");
+    } finally {
+      if (prevBase === undefined) {
+        delete process.env.NEXT_PUBLIC_R2_PUBLIC_URL;
+      } else {
+        process.env.NEXT_PUBLIC_R2_PUBLIC_URL = prevBase;
+      }
+    }
   });
 });

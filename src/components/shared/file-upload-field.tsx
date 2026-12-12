@@ -94,6 +94,7 @@ export function FileUploadField({
     null,
   );
   const [localPreviewUrl, setLocalPreviewUrl] = useState<string | null>(null);
+  const lastUploadedKeyRef = useRef<string | null>(null);
   const [imageLoadFailed, setImageLoadFailed] = useState(false);
   const [openingPrivateFile, setOpeningPrivateFile] = useState(false);
 
@@ -102,6 +103,9 @@ export function FileUploadField({
     preserveSharpness ??
     (category === "event_qris" || category === "medpart_qris");
   const effectiveAccept = accept ?? getDefaultAccept(category);
+
+  const isControlled = value !== undefined;
+  const normalizedControlledValue = isControlled ? value || null : null;
 
   useEffect(() => {
     return () => {
@@ -115,13 +119,34 @@ export function FileUploadField({
     setImageLoadFailed(false);
   }, [value, previewUrl]);
 
-  const activeObjectKey = value ?? lastUploaded?.objectKey ?? null;
-  const isPdf = isPdfAsset(lastUploaded?.mimeType ?? null, activeObjectKey);
+  useEffect(() => {
+    if (!isControlled) return;
+    if (normalizedControlledValue !== lastUploadedKeyRef.current) {
+      lastUploadedKeyRef.current = null;
+      setLastUploaded(null);
+      setLocalPreviewUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return null;
+      });
+    }
+  }, [isControlled, normalizedControlledValue]);
+
+  const activeObjectKey = isControlled
+    ? normalizedControlledValue
+    : (lastUploaded?.objectKey ?? null);
+  const matchesLastUploaded =
+    activeObjectKey !== null && activeObjectKey === lastUploaded?.objectKey;
+  const effectiveLastUploaded = matchesLastUploaded ? lastUploaded : null;
+  const effectiveLocalPreviewUrl = matchesLastUploaded ? localPreviewUrl : null;
+  const isPdf = isPdfAsset(
+    effectiveLastUploaded?.mimeType ?? null,
+    activeObjectKey,
+  );
   const resolvedPublicUrl = effectivePrivate
     ? null
-    : (previewUrl ??
-      localPreviewUrl ??
-      lastUploaded?.publicUrl ??
+    : (effectiveLocalPreviewUrl ??
+      previewUrl ??
+      effectiveLastUploaded?.publicUrl ??
       resolveClientPublicAssetUrl(activeObjectKey));
 
   const isBusy = stage !== "idle";
@@ -178,6 +203,7 @@ export function FileUploadField({
         });
       }
 
+      lastUploadedKeyRef.current = result.objectKey;
       setLastUploaded(result);
       onUploaded(result);
     } catch (err) {
@@ -211,6 +237,7 @@ export function FileUploadField({
 
   const handleClear = () => {
     setErrorMessage(null);
+    lastUploadedKeyRef.current = null;
     setLastUploaded(null);
     setImageLoadFailed(false);
     setLocalPreviewUrl((prev) => {
@@ -246,6 +273,7 @@ export function FileUploadField({
         type="file"
         accept={effectiveAccept}
         disabled={disabled || isBusy}
+        tabIndex={-1}
         onChange={handleFileChange}
         className="sr-only"
       />
@@ -295,14 +323,15 @@ export function FileUploadField({
 
               <div className="min-w-0 space-y-0.5">
                 <p className="truncate text-xs font-semibold text-wine-950">
-                  {lastUploaded?.fileName ?? extractFileLabel(activeObjectKey)}
+                  {effectiveLastUploaded?.fileName ??
+                    extractFileLabel(activeObjectKey)}
                 </p>
                 <p className="text-[11px] text-neutral-dark">
                   {effectivePrivate
                     ? "Tersimpan aman di brankas privat"
                     : "Tersimpan di media publik"}
-                  {lastUploaded
-                    ? ` • ${formatFileSize(lastUploaded.sizeBytes)}`
+                  {effectiveLastUploaded
+                    ? ` • ${formatFileSize(effectiveLastUploaded.sizeBytes)}`
                     : ""}
                 </p>
               </div>
