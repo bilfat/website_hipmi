@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 import { PublicShell } from "@/components/layout/public-shell";
 import { HeroSection } from "@/components/hero/hero-section";
 import { BenefitSection } from "@/components/home/benefit-section";
@@ -12,7 +12,7 @@ import { CommunityCtaSection } from "@/components/home/community-cta-section";
 import { Newspaper, ArrowRight, Sparkles, Calendar, User } from "lucide-react";
 
 export default function HomePage() {
-  const { store } = useMockStore();
+  const { store } = useAppData();
 
   // Filter latest published articles
   const publishedArticles = store.articles

@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useMockStore, mutateStore, addActivityHistory } from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import {
   Search,
@@ -25,8 +25,7 @@ const LPJ_STATUS_MAP: Record<string, { label: string; tone: string }> = {
 };
 
 export default function LPJManagementPage() {
-  const { store, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
+  const { store, currentUser, permissions, refresh } = useAppData();
 
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -52,15 +51,14 @@ export default function LPJManagementPage() {
   );
 
   const canCreateLpj =
-    permissions.isKakom ||
-    permissions.managedProjectIds.length > 0 ||
-    permissions.isTopManagement;
+    Boolean(permissions?.isKakom) ||
+    (permissions?.managedProjectIds.length ?? 0) > 0 ||
+    Boolean(permissions?.isTopManagement);
 
-  const handleCreateLpj = (e: React.FormEvent) => {
+  const handleCreateLpj = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedProjectId || !lpjTitle.trim()) return;
     const proj = store.projects.find((p) => p.id === selectedProjectId);
-    const activeCab = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
 
     const evt = store.events.find((ev) => ev.project_id === selectedProjectId);
     const tickets = evt ? store.tickets.filter((t) => t.event_id === evt.id) : [];
@@ -69,36 +67,30 @@ export default function LPJManagementPage() {
     const fundReqs = store.fund_requests.filter((r) => r.project_id === selectedProjectId);
     const totalFund = fundReqs.reduce((s, r) => s + (r.approved_amount || r.requested_amount), 0);
 
-    mutateStore((draft) => {
-      draft.lpjs.unshift({
-        id: `lpj-${Date.now()}`,
-        project_id: selectedProjectId,
-        cabinet_id: proj?.cabinet_id || activeCab?.id || "cab-arthakarsa-2627",
-        submitter_user_id: currentUser.id,
-        title: lpjTitle.trim(),
-        section_1_identity: `Program Kerja: ${proj?.name || "-"}\nPenanggung Jawab: ${proj?.lead_name || currentUser.name}`,
-        section_2_summary: proj?.purpose || "Ringkasan pelaksanaan kegiatan program kerja.",
-        section_3_execution: `Lokasi: ${proj?.location || "Universitas Telkom"}\nTanggal Main Event: ${proj?.main_event_date || "-"}`,
-        section_4_attendance: `Total Tiket Terbit: ${tickets.length} • Kehadiran Check-in: ${checkedIn} peserta (ditarik otomatis dari sistem presensi).`,
-        section_5_finance: `Total Realisasi Pengajuan RAB: Rp ${totalFund.toLocaleString("id-ID")} (ditarik otomatis dari buku keuangan proker).`,
-        section_6_documentation: "Tautan folder dokumentasi foto & video kegiatan.",
-        section_7_evaluation: "Evaluasi pelaksanaan dan rekomendasi untuk periode berikutnya.",
-        status: "draft",
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
+    try {
+      await apiFetch("/api/v1/lpj", {
+        method: "POST",
+        body: {
+          project_id: selectedProjectId,
+          title: lpjTitle.trim(),
+          section_1_identity: `Program Kerja: ${proj?.name || "-"}\nPenanggung Jawab: ${proj?.lead_name || currentUser?.name || "-"}`,
+          section_2_summary: proj?.purpose || "Ringkasan pelaksanaan kegiatan program kerja.",
+          section_3_execution: `Lokasi: ${proj?.location || "Universitas Telkom"}\nTanggal Main Event: ${proj?.main_event_date || "-"}`,
+          section_4_attendance: `Total Tiket Terbit: ${tickets.length} • Kehadiran Check-in: ${checkedIn} peserta.`,
+          section_5_finance: `Total Realisasi Pengajuan RAB: Rp ${totalFund.toLocaleString("id-ID")}.`,
+          section_6_documentation: "Tautan folder dokumentasi foto & video kegiatan.",
+          section_7_evaluation: "Evaluasi pelaksanaan dan rekomendasi untuk periode berikutnya.",
+          status: "draft",
+        },
       });
-      addActivityHistory(
-        currentUser.name,
-        "membuat draf LPJ 7-bagian baru",
-        lpjTitle.trim(),
-        "Dokumen & LPJ"
-      );
-    });
-
-    setCreateOpen(false);
-    setSelectedProjectId("");
-    setLpjTitle("");
-    setFeedback(`Draf LPJ "${lpjTitle.trim()}" berhasil dibuat dengan rekap otomatis kehadiran & keuangan.`);
+      await refresh();
+      setCreateOpen(false);
+      setSelectedProjectId("");
+      setLpjTitle("");
+      setFeedback(`Draf LPJ "${lpjTitle.trim()}" berhasil dibuat dengan rekap otomatis kehadiran & keuangan.`);
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : "Gagal membuat draf LPJ.");
+    }
   };
 
   return (

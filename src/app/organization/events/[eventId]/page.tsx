@@ -3,7 +3,8 @@
 import { use, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { useMockStore, mutateStore, addActivityHistory } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import {
   Calendar,
@@ -28,7 +29,7 @@ export default function EventDetailManagementPage({
   params: Promise<{ eventId: string }>;
 }) {
   const { eventId } = use(params);
-  const { store, currentUser } = useMockStore();
+  const { store, currentUser, permissions, refresh } = useAppData();
 
   const event = store.events.find((e) => e.id === eventId);
   const ticketTypes = store.ticket_types.filter((t) => t.event_id === eventId);
@@ -65,23 +66,22 @@ export default function EventDetailManagementPage({
     return sum + (tier ? tier.price : 0);
   }, 0);
 
-  const handleTogglePublish = () => {
+  const handleTogglePublish = async () => {
     const nextStatus: "draft" | "published" = event.status === "published" ? "draft" : "published";
-    mutateStore((draft) => {
-      const target = draft.events.find((e) => e.id === event.id);
-      if (target) target.status = nextStatus;
-      addActivityHistory(
-        currentUser.name,
-        nextStatus === "published" ? "memublikasikan event ke portal publik" : "mengembalikan event ke draf",
-        event.title,
-        "Agenda & Event"
+    try {
+      await apiFetch(`/api/v1/events/${encodeURIComponent(event.id)}`, {
+        method: "PATCH",
+        body: { status: nextStatus },
+      });
+      await refresh();
+      setNotice(
+        nextStatus === "published"
+          ? "Event kini tayang di halaman Agenda & Event publik."
+          : "Event dikembalikan ke status Draf."
       );
-    });
-    setNotice(
-      nextStatus === "published"
-        ? "Event kini tayang di halaman Agenda & Event publik."
-        : "Event dikembalikan ke status Draf."
-    );
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Gagal mengubah status publikasi.");
+    }
   };
 
   const openEdit = () => {
@@ -92,20 +92,25 @@ export default function EventDetailManagementPage({
     setEditModalOpen(true);
   };
 
-  const handleSaveEdit = (e: React.FormEvent) => {
+  const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editTitle.trim()) return;
-    mutateStore((draft) => {
-      const target = draft.events.find((ev) => ev.id === event.id);
-      if (target) {
-        target.title = editTitle.trim();
-        target.location = editLocation.trim();
-        target.description = editDesc.trim();
-        target.public_terms = editTerms.trim();
-      }
-    });
-    setEditModalOpen(false);
-    setNotice("Detail agenda & event berhasil diperbarui.");
+    try {
+      await apiFetch(`/api/v1/events/${encodeURIComponent(event.id)}`, {
+        method: "PATCH",
+        body: {
+          title: editTitle.trim(),
+          location: editLocation.trim(),
+          description: editDesc.trim(),
+          public_terms: editTerms.trim(),
+        },
+      });
+      await refresh();
+      setEditModalOpen(false);
+      setNotice("Detail agenda & event berhasil diperbarui.");
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Gagal memperbarui event.");
+    }
   };
 
   const tabs: { id: EventTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [

@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { PublicShell } from "@/components/layout/public-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import {
   ArrowLeft,
@@ -29,7 +29,7 @@ export default function TicketSearchResultPage() {
 function TicketSearchResultContent() {
   const searchParams = useSearchParams();
   const nim = searchParams.get("nim") || "";
-  const { store } = useMockStore();
+  const { store } = useAppData();
 
   const tickets = store.tickets.filter((t) => t.participant_nim === nim);
   const reservations = store.reservations.filter((r) => r.participant_nim === nim);

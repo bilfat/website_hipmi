@@ -209,7 +209,7 @@ export interface Field {
 }
 
 export interface Compartment {
-  id: string; // e.g. "comp-demo-01"
+  id: string; // e.g. "coMP-01"
   field_id: string;
   cabinet_id: string;
   name: string;
@@ -356,7 +356,7 @@ export interface IssuedTicket {
   reservation_id: string;
   event_id: string;
   ticket_type_id: string;
-  ticket_token: string; // e.g. "DEMO-TKT-0001"
+  ticket_token: string; // e.g. "EVT-0001"
   participant_name: string;
   participant_nim: string;
   participant_email: string;
@@ -542,7 +542,7 @@ export interface AchievementItem {
 
 export interface MedpartSubmission {
   id: string; // e.g. "medpart-demo-001"
-  tracking_code: string; // e.g. "MP-DEMO-0001"
+  tracking_code: string; // e.g. "MP-0001"
   applicant_name: string;
   organization: string;
   contact_email: string;

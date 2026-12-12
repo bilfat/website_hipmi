@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import { DitmawaDispatchStatus } from "@/types/domain";
 import {
   Share2,
@@ -19,7 +20,7 @@ import {
 } from "lucide-react";
 
 export default function DitmawaCorrespondencePage() {
-  const { store, updateStore } = useMockStore();
+  const { store, refresh } = useAppData();
 
   const ditmawaLetters = store.correspondence.filter((c) => c.routing === "Untuk Ditmawa");
 
@@ -28,22 +29,22 @@ export default function DitmawaCorrespondencePage() {
   const [followupNotes, setFollowupNotes] = useState("");
   const [updateNotice, setUpdateNotice] = useState<string | null>(null);
 
-  const handleUpdateDitmawa = (letterId: string) => {
-    const updated = store.correspondence.map((c) =>
-      c.id === letterId
-        ? {
-            ...c,
-            ditmawa_status: ditmawaStatus,
-            ditmawa_notes: followupNotes,
-            updated_at: new Date().toISOString(),
-          }
-        : c
-    );
-
-    updateStore({ correspondence: updated });
-    setSelectedLetterId(null);
-    setUpdateNotice("Status dan catatan disposisi Ditmawa berhasil diperbarui!");
-    setTimeout(() => setUpdateNotice(null), 3000);
+  const handleUpdateDitmawa = async (letterId: string) => {
+    try {
+      await apiFetch(`/api/v1/correspondence/${encodeURIComponent(letterId)}`, {
+        method: "PATCH",
+        body: {
+          ditmawa_status: ditmawaStatus,
+          ...(followupNotes.trim() ? { reviewer_notes: followupNotes.trim() } : {}),
+        },
+      });
+      await refresh();
+      setSelectedLetterId(null);
+      setUpdateNotice("Status dan catatan disposisi Ditmawa berhasil diperbarui!");
+      setTimeout(() => setUpdateNotice(null), 3000);
+    } catch (err) {
+      setUpdateNotice(err instanceof Error ? err.message : "Gagal memperbarui status Ditmawa.");
+    }
   };
 
   return (
@@ -94,7 +95,7 @@ export default function DitmawaCorrespondencePage() {
                 <tr>
                   <th className="py-3.5 px-4">Judul & Dokumen</th>
                   <th className="py-3.5 px-4">Unit / Pengaju</th>
-                  <th className="py-3.5 px-4">Nomor Internal</th>
+                  <th className="py-3.5 px-4">Event / Proker</th>
                   <th className="py-3.5 px-4">Status Ditmawa</th>
                   <th className="py-3.5 px-4">Catatan Tindak Lanjut</th>
                   <th className="py-3.5 px-4 text-right">Aksi</th>
@@ -126,7 +127,7 @@ export default function DitmawaCorrespondencePage() {
                         <p className="text-[11px] text-wine-500">{l.submitter_name}</p>
                       </td>
                       <td className="py-3.5 px-4 font-mono text-[11px] font-semibold text-wine-700">
-                        {l.generated_letter_number || "Belum Terbit"}
+                        {(l as typeof l & { event_name?: string }).event_name || l.unit_name}
                       </td>
                       <td className="py-3.5 px-4">
                         <span

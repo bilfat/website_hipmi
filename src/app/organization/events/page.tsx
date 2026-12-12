@@ -2,14 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import {
-  useMockStore,
-  mutateStore,
-  addActivityHistory,
-} from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import { EditorialModal } from "@/components/ui/editorial-modal";
-import { AppEvent, TicketCategory } from "@/types/domain";
+import { TicketCategory } from "@/types/domain";
 import {
   Calendar,
   Search,
@@ -26,8 +22,7 @@ import {
 } from "lucide-react";
 
 export default function OrganizationEventsPage() {
-  const { store, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
+  const { store, permissions, refresh } = useAppData();
 
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
@@ -67,83 +62,50 @@ export default function OrganizationEventsPage() {
     (r) => r.registration_status === "pending_verification"
   ).length;
 
-  const handleCreateEvent = (e: React.FormEvent) => {
+  const handleCreateEvent = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !dateStr) return;
 
-    const newEventId = `evt-${Date.now()}`;
     const startIso = `${dateStr}T${timeStr}:00+07:00`;
     const activeCab = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
     const proj = store.projects.find((p) => p.id === projectId);
 
-    const newEvent: AppEvent = {
-      id: newEventId,
-      project_id: projectId || undefined,
-      title: title.trim(),
-      description: description.trim() || "Agenda resmi HIPMI Perguruan Tinggi Universitas Telkom.",
-      organizer_unit: proj ? proj.name : permissions.roleScopeSubtitle,
-      lead_organizer_user_id: currentUser.id,
-      poster_url: "/assets/assets_logo/logo_hipmi.png",
-      category,
-      schedule_start: startIso,
-      schedule_end: startIso,
-      location: location.trim() || "Universitas Telkom",
-      public_terms: "Terbuka untuk mahasiswa Telkom University & umum.",
-      visibility: "public",
-      status: "published",
-    };
-
-    mutateStore((draft) => {
-      draft.events.unshift(newEvent);
-
-      // Auto-create default ticket type
-      draft.ticket_types.push({
-        id: `tt-${Date.now()}`,
-        event_id: newEventId,
-        name: category === "gratis" ? "Tiket Gratis Mahasiswa" : "Tiket Reguler",
-        description: "Akses penuh seluruh sesi acara & e-sertifikat.",
-        price: category === "gratis" ? 0 : Number(price) || 25000,
-        quota_total: Number(quota) || 100,
-        quota_reserved: 0,
-        quota_sold: 0,
-        sales_start: new Date().toISOString(),
-        sales_end: startIso,
-        status: "open",
+    try {
+      const created = await apiFetch<{ event: { id: string; title: string } }>("/api/v1/events", {
+        method: "POST",
+        body: {
+          cabinet_id: activeCab?.id,
+          project_id: projectId || null,
+          title: title.trim(),
+          description: description.trim() || "Agenda resmi HIPMI Perguruan Tinggi Universitas Telkom.",
+          organizer_unit: proj ? proj.name : "HIPMI PT Telkom",
+          category,
+          schedule_start: startIso,
+          schedule_end: startIso,
+          location: location.trim() || "Universitas Telkom",
+          public_terms: "Terbuka untuk mahasiswa Telkom University & umum.",
+          visibility: "public",
+          status: "published",
+        },
       });
-
-      // Auto-sync date milestone into Kalender Organisasi (zero duplicate manual input!)
-      if (!draft.calendar_events) draft.calendar_events = [];
-      draft.calendar_events.push({
-        id: `cal-evt-${Date.now()}`,
-        cabinet_id: activeCab?.id || "cab-arthakarsa-2627",
-        title: `Event Publik: ${title.trim()}`,
-        category: "Main Event Proker",
-        start_time: startIso,
-        end_time: startIso,
-        location: location.trim() || "Universitas Telkom",
-        description: `Disinkronkan otomatis dari Agenda & Event (${category}).`,
-        visibility: "public",
-        linked_event_id: newEventId,
-        linked_project_id: projectId || undefined,
-        owner_user_id: currentUser.id,
-        created_at: new Date().toISOString(),
+      await apiFetch(`/api/v1/events/${encodeURIComponent(created.event.id)}/ticket-types`, {
+        method: "POST",
+        body: {
+          name: category === "gratis" ? "Tiket Gratis Mahasiswa" : "Tiket Reguler",
+          price: category === "gratis" ? 0 : Number(price) || 25000,
+          quota_total: Number(quota) || 100,
+          status: "open",
+        },
       });
-
-      addActivityHistory(
-        currentUser.name,
-        "membuat agenda event publik baru",
-        title.trim(),
-        "Agenda & Event"
-      );
-    });
-
-    setTitle("");
-    setDescription("");
-    setProjectId("");
-    setCreateOpen(false);
-    setFeedback(
-      `Event "${newEvent.title}" berhasil dibuat, tayang di halaman publik, dan otomatis disinkronkan ke Kalender Organisasi.`
-    );
+      await refresh();
+      setTitle("");
+      setDescription("");
+      setProjectId("");
+      setCreateOpen(false);
+      setFeedback(`Event "${created.event.title}" berhasil dibuat dan tayang di portal publik.`);
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : "Gagal membuat event baru.");
+    }
   };
 
   return (
@@ -162,7 +124,7 @@ export default function OrganizationEventsPage() {
           </p>
         </div>
 
-        {(permissions.canManageEvents || permissions.managedProjectIds.length > 0 || permissions.isKakom) && (
+        {(Boolean(permissions?.canManageEvents) || (permissions?.managedProjectIds.length ?? 0) > 0 || Boolean(permissions?.isKakom)) && (
           <button
             type="button"
             onClick={() => setCreateOpen(true)}

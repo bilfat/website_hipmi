@@ -3,12 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { PublicShell } from "@/components/layout/public-shell";
-import { useMockStore, addActivityHistory } from "@/lib/mock/store";
-import { FeedbackItem } from "@/types/domain";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import { MessageSquare, Send, CheckCircle2, Copy, Shield, Lock, AlertCircle } from "lucide-react";
 
 export default function PublicFeedbackPage() {
-  const { store, saveStore } = useMockStore();
+  const { refresh } = useAppData();
 
   const [category, setCategory] = useState<"Aspirasi" | "Kritik" | "Saran" | "Pertanyaan">("Saran");
   const [title, setTitle] = useState("");
@@ -20,7 +20,7 @@ export default function PublicFeedbackPage() {
   const [copied, setCopied] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
 
@@ -29,30 +29,23 @@ export default function PublicFeedbackPage() {
       return;
     }
 
-    const code = `FB-2026-${Math.floor(1000 + Math.random() * 9000)}`;
-
-    const newFeedback: FeedbackItem = {
-      id: `feedback-${Date.now()}`,
-      category,
-      title: title.trim(),
-      message: message.trim(),
-      sender_name_optional: senderName.trim() || "Anonim",
-      sender_contact_optional: senderContact.trim() || undefined,
-      receipt_code: code,
-      status: "submitted",
-      created_at: new Date().toISOString()
-    };
-
-    store.feedback.unshift(newFeedback);
-    addActivityHistory(
-      senderName.trim() || "Publik Anonim",
-      "mengirimkan aspirasi ke kotak suara",
-      `${category}: ${title.trim()} (${code})`,
-      "Kotak Suara"
-    );
-    saveStore(store);
-
-    setReceiptCode(code);
+    try {
+      const res = await apiFetch<{ feedback: { id: string } }>("/api/v1/feedback", {
+        method: "POST",
+        body: {
+          category,
+          subject: title.trim(),
+          message: message.trim(),
+          is_anonymous: !senderName.trim(),
+          sender_name: senderName.trim() || undefined,
+          sender_email: senderContact.trim() || undefined,
+        },
+      });
+      await refresh();
+      setReceiptCode(res.feedback.id.slice(0, 8).toUpperCase());
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Gagal mengirim masukan.");
+    }
   };
 
   const handleCopy = () => {

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 import {
   Settings,
   ChevronLeft,

@@ -16,7 +16,7 @@ import {
   Building,
   UserCheck
 } from "lucide-react";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 
 interface CabinetRosterItem {
   id: string;

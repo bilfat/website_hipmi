@@ -3,7 +3,8 @@
 import { use, useState } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import {
   Briefcase,
   ChevronLeft,
@@ -23,7 +24,7 @@ export default function BusinessDetailVerificationPage({
   params: Promise<{ businessId: string }>;
 }) {
   const { businessId } = use(params);
-  const { store, updateStore } = useMockStore();
+  const { store, refresh } = useAppData();
 
   const business = store.businesses.find((b) => b.id === businessId);
 
@@ -50,36 +51,26 @@ export default function BusinessDetailVerificationPage({
     );
   }
 
-  const handleUpdate = () => {
-    const updated = store.businesses.map((b) =>
-      b.id === business.id
-        ? {
-            ...b,
-            review_status: reviewStatus as any,
-            publication_status: publicationStatus as any,
-            reviewer_notes: reviewerNotes,
-          }
-        : b
-    );
-
-    updateStore({
-      businesses: updated,
-      notifications: [
-        {
-          id: `notif-${Date.now()}`,
-          category: "cadre",
-          title: `Kurasi Bisnis Diperbarui: ${business.name}`,
-          message: `Status review: ${reviewStatus}. Status tayang publik: ${publicationStatus}.`,
-          source_route: `/personal/bisnis`,
-          read: false,
-          created_at: new Date().toISOString()
+  const handleUpdate = async () => {
+    try {
+      await apiFetch(`/api/v1/businesses/${encodeURIComponent(business.id)}`, {
+        method: "PATCH",
+        body: {
+          publication_status:
+            publicationStatus === "published"
+              ? "published"
+              : reviewStatus === "rejected"
+              ? "rejected"
+              : "pending_review",
+          reviewer_notes: reviewerNotes || null,
         },
-        ...store.notifications
-      ]
-    });
-
-    setNotice("Pembaruan status verifikasi dan publikasi bisnis berhasil disimpan!");
-    setTimeout(() => setNotice(null), 3000);
+      });
+      await refresh();
+      setNotice("Pembaruan status verifikasi dan publikasi bisnis berhasil disimpan!");
+      setTimeout(() => setNotice(null), 3000);
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Gagal menyimpan pembaruan bisnis.");
+    }
   };
 
   return (

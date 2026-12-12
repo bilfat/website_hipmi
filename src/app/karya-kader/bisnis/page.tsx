@@ -18,7 +18,21 @@ import {
   CheckCircle2,
   SlidersHorizontal,
 } from "lucide-react";
-import { BUSINESS_CATALOG_DATA, BusinessCatalogItem } from "../karya-kader-data";
+import { useAppData } from "@/lib/client/app-data";
+
+interface BusinessCatalogItem {
+  id: string;
+  name: string;
+  category: string;
+  owner_name: string;
+  faculty: string;
+  description: string;
+  image_url: string;
+  products: string[];
+  contact_whatsapp: string;
+  instagram: string;
+  tiktok: string;
+}
 
 // Social Media Icons
 const InstagramIcon = ({ className = "w-4 h-4" }: { className?: string }) => (
@@ -34,18 +48,30 @@ const TikTokIcon = ({ className = "w-4 h-4" }: { className?: string }) => (
 );
 
 export default function CadreBusinessesPage() {
+  const { store } = useAppData();
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [activeModalBiz, setActiveModalBiz] = useState<BusinessCatalogItem | null>(null);
 
+  const liveBusinesses: BusinessCatalogItem[] = (store.businesses || []).map((b) => ({
+    id: b.id,
+    name: b.name,
+    category: b.category,
+    owner_name: b.owner_name,
+    faculty: "Telkom University",
+    description: b.description,
+    image_url: (b as { image_url?: string }).image_url || "/assets/assets_logo/logo_hipmi.png",
+    products: b.products_services || [],
+    contact_whatsapp: b.contact_public || "",
+    instagram: b.social_links?.find((s) => s.platform.toLowerCase().includes("instagram"))?.url || "",
+    tiktok: b.social_links?.find((s) => s.platform.toLowerCase().includes("tiktok"))?.url || "",
+  }));
+
   const filteredBusinesses = useMemo(() => {
-    return BUSINESS_CATALOG_DATA.filter((b) => {
-      // Category filter
+    return liveBusinesses.filter((b) => {
       if (selectedCategory !== "all" && b.category !== selectedCategory) {
         return false;
       }
-
-      // Search query
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         const matchName = b.name.toLowerCase().includes(q);
@@ -54,10 +80,9 @@ export default function CadreBusinessesPage() {
         const matchProd = b.products.some((p) => p.toLowerCase().includes(q));
         if (!matchName && !matchOwner && !matchDesc && !matchProd) return false;
       }
-
       return true;
     });
-  }, [selectedCategory, searchQuery]);
+  }, [liveBusinesses, selectedCategory, searchQuery]);
 
   return (
     <PublicShell>

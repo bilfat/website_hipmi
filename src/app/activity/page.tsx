@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 import {
   Clock,
   Search,
@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 
 export default function ActivityHistoryPage() {
-  const { store } = useMockStore();
+  const { store } = useAppData();
   const [searchTerm, setSearchTerm] = useState("");
   const [moduleFilter, setModuleFilter] = useState("all");
 

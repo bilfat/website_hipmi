@@ -4,8 +4,8 @@ import { useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
-import { useMockStore } from "@/lib/mock/store";
-import { DocumentItem } from "@/types/domain";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import {
   FileText,
   ChevronLeft,
@@ -21,7 +21,7 @@ function DocumentFormContent() {
   const mode = searchParams.get("mode") || "create";
   const recordId = searchParams.get("recordId");
 
-  const { store, updateStore, currentUser } = useMockStore();
+  const { store, refresh } = useAppData();
   const activeCab = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
   const existing = recordId ? store.documents.find((d) => d.id === recordId) : null;
 
@@ -36,62 +36,36 @@ function DocumentFormContent() {
 
   const [success, setSuccess] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!formData.title || !formData.file_or_url) {
-      alert("Mohon lengkapi judul dokumen dan tautan URL berkas.");
+      alert("Mohon lengkapi judul dokumen dan tautan/berkas.");
       return;
     }
 
-    if (existing) {
-      const updated = store.documents.map((d) =>
-        d.id === existing.id
-          ? {
-              ...d,
-              ...formData,
-              category: formData.category as any,
-              version: Number(formData.version),
-              updated_at: new Date().toISOString(),
-            }
-          : d
-      );
-      updateStore({ documents: updated });
-    } else {
-      const newDoc: DocumentItem = {
-        id: `doc-${Date.now()}`,
-        cabinet_id: activeCab.id,
-        uploader_user_id: currentUser?.id || "usr-demo-01",
-        title: formData.title,
-        category: formData.category as any,
-        file_or_url: formData.file_or_url,
-        version: Number(formData.version),
-        status: formData.status as any,
-        related_project_id: formData.related_project_id || undefined,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      };
-      updateStore({
-        documents: [newDoc, ...store.documents],
-        notifications: [
-          {
-            id: `notif-${Date.now()}`,
-            category: "lpj",
-            title: `Dokumen Diunggah: ${newDoc.title}`,
-            message: `Berkas kategori ${newDoc.category} baru telah ditambahkan ke repositori sentral.`,
-            source_route: `/organization/documents/${newDoc.id}`,
-            read: false,
-            created_at: new Date().toISOString()
-          },
-          ...store.notifications
-        ]
+    try {
+      await apiFetch("/api/v1/documents", {
+        method: "POST",
+        body: {
+          cabinet_id: activeCab?.id,
+          project_id: formData.related_project_id || null,
+          title: formData.title,
+          category: formData.category,
+          object_key: formData.file_or_url,
+          file_name: formData.title,
+          mime_type: "application/pdf",
+          size_bytes: 1024,
+        },
       });
+      await refresh();
+      setSuccess(true);
+      setTimeout(() => {
+        router.push("/organization/documents");
+      }, 600);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Gagal menyimpan dokumen.");
     }
-
-    setSuccess(true);
-    setTimeout(() => {
-      router.push("/organization/documents");
-    }, 1000);
   };
 
   return (

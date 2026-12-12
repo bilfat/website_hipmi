@@ -3,8 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
-import { useMockStore } from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
 import {
   BarChart3,
   TrendingUp,
@@ -21,8 +20,7 @@ import {
 } from "lucide-react";
 
 export default function SystemStatisticsPage() {
-  const { store, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
+  const { store, currentUser, permissions } = useAppData();
 
   const activeCab = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
   const verifiedCadres = store.users.filter((u) => u.cadre_status === "verified");
@@ -48,7 +46,7 @@ export default function SystemStatisticsPage() {
               Executive Statistics Dashboard
             </h1>
             <p className="text-xs text-wine-600 mt-1">
-              Agregasi performa organisasi Kabinet {activeCab.name}, ketercapaian proker, serapan anggaran, dan data demografi kader.
+              Agregasi performa organisasi Kabinet {activeCab?.name || "Aktif"}, ketercapaian proker, serapan anggaran, dan data demografi kader.
             </p>
           </div>
 

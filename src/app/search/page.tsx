@@ -4,7 +4,7 @@ import { useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 import {
   Search,
   ChevronRight,
@@ -22,7 +22,7 @@ function UniversalSearchContent() {
   const searchParams = useSearchParams();
   const initialQuery = searchParams.get("q") || "";
 
-  const { store } = useMockStore();
+  const { store } = useAppData();
   const [query, setQuery] = useState(initialQuery);
   const [filterType, setFilterType] = useState("all");
 

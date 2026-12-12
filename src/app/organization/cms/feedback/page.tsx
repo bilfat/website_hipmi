@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useMockStore, mutateStore, addActivityHistory } from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { FeedbackItem, FeedbackStatus } from "@/types/domain";
 import {
@@ -22,9 +22,8 @@ const STATUS_MAP: Record<string, { label: string; tone: string }> = {
 };
 
 export default function FeedbackInboxPage() {
-  const { store, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
-  const canManage = permissions.canManageFeedback;
+  const { store, currentUser, permissions, refresh } = useAppData();
+  const canManage = permissions?.canManageFeedback;
 
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
@@ -62,27 +61,25 @@ export default function FeedbackInboxPage() {
     setFollowupNotes(item.followup_notes || "");
   };
 
-  const handleSaveFollowup = (e: React.FormEvent) => {
+  const handleSaveFollowup = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!liveSelected || !canManage) return;
 
-    mutateStore((draft) => {
-      const target = draft.feedback.find((f) => f.id === liveSelected.id);
-      if (target) {
-        target.status = nextStatus;
-        target.routed_to_unit = routedUnit.trim() || undefined;
-        target.followup_notes = followupNotes.trim() || undefined;
-      }
-      addActivityHistory(
-        currentUser.name,
-        `memperbarui tindak lanjut kotak suara (${nextStatus})`,
-        liveSelected.receipt_code,
-        "Kotak Suara"
-      );
-    });
-
-    setSelectedItem(null);
-    setFeedback(`Tindak lanjut aspirasi ${liveSelected.receipt_code} berhasil diperbarui.`);
+    try {
+      await apiFetch(`/api/v1/feedback/${encodeURIComponent(liveSelected.id)}`, {
+        method: "PATCH",
+        body: {
+          status: nextStatus,
+          routed_unit_name: routedUnit.trim() || null,
+          internal_notes: followupNotes.trim() || null,
+        },
+      });
+      await refresh();
+      setSelectedItem(null);
+      setFeedback(`Tindak lanjut aspirasi ${liveSelected.receipt_code} berhasil diperbarui.`);
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : "Gagal menyimpan tindak lanjut.");
+    }
   };
 
   return (
@@ -111,7 +108,7 @@ export default function FeedbackInboxPage() {
         <div className="p-3.5 rounded-2xl bg-amber-50/85 border border-amber-200/90 text-xs text-amber-950 flex items-center gap-2">
           <Eye className="w-4 h-4 text-amber-700 shrink-0" />
           <span>
-            Mode Pemantauan ({permissions.roleBadgeTitle}) — Tindak lanjut dan penutupan tiket Kotak Suara dilakukan oleh operator unit berwenang.
+            Mode Pemantauan ({(permissions?.orgRoleProfile || "Organisasi")}) — Tindak lanjut dan penutupan tiket Kotak Suara dilakukan oleh operator unit berwenang.
           </span>
         </div>
       )}

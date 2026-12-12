@@ -2,8 +2,7 @@
 
 import { use, useState } from "react";
 import Link from "next/link";
-import { useMockStore } from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
 import {
   CreateFundRequestModal,
   RecordTransactionModal,
@@ -24,8 +23,7 @@ export default function UnitFinancePage({
   params: Promise<{ unitId: string }>;
 }) {
   const { unitId } = use(params);
-  const { store, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
+  const { store, currentUser, permissions } = useAppData();
 
   const [fundModalOpen, setFundModalOpen] = useState(false);
   const [txModalOpen, setTxModalOpen] = useState(false);
@@ -89,7 +87,7 @@ export default function UnitFinancePage({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-          {permissions.canCreateFundRequest && (
+          {permissions?.canCreateFundRequest && (
             <button
               type="button"
               onClick={() => setFundModalOpen(true)}
@@ -271,11 +269,10 @@ export default function UnitFinancePage({
         onClose={() => setSelectedFund(null)}
         store={store}
         currentUser={currentUser}
-        isBendum={permissions.isBendum}
-        canConfirmReceipt={
-          !!selectedFund &&
-          (selectedFund.submitter_user_id === currentUser.id || permissions.isKakom)
-        }
+        isBendum={Boolean(permissions?.isBendum)}
+        canConfirmReceipt={Boolean(!!selectedFund &&
+          (selectedFund.submitter_user_id === currentUser?.id || permissions?.isKakom)
+        )}
         onUpdated={(msg) => setFeedback(msg)}
       />
     </div>

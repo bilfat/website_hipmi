@@ -4,7 +4,7 @@ import { useState, useMemo } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { PublicShell } from "@/components/layout/public-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 import {
   Newspaper,
   Calendar,
@@ -17,10 +17,10 @@ import {
   ChevronRight,
   TrendingUp,
 } from "lucide-react";
-import { getArticleVisual } from "../aktivitas-data";
+import { getArticleVisual } from "@/lib/ui/visuals";
 
 export default function PublicArticlesPage() {
-  const { store } = useMockStore();
+  const { store } = useAppData();
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
 

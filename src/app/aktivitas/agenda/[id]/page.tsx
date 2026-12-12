@@ -4,7 +4,7 @@ import { use } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { PublicShell } from "@/components/layout/public-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 import {
   ArrowLeft,
   ArrowRight,
@@ -16,7 +16,7 @@ import {
   Clock,
   Sparkles,
 } from "lucide-react";
-import { getEventVisual } from "../../aktivitas-data";
+import { getEventVisual } from "@/lib/ui/visuals";
 
 export default function EventDetailPage({
   params,
@@ -24,7 +24,7 @@ export default function EventDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
-  const { store } = useMockStore();
+  const { store } = useAppData();
 
   const evt = store.events.find((e) => e.id === id) || store.events[0];
   const ticketTypes = store.ticket_types.filter((tt) => tt.event_id === evt?.id);

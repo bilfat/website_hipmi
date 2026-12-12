@@ -4,7 +4,8 @@ import { use, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { OrganizationShell } from "@/components/layout/organization-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import {
   UserCheck,
   ChevronLeft,
@@ -24,7 +25,7 @@ export default function ManualCheckInDetailPage({
 }) {
   const { eventId, ticketId } = use(params);
   const router = useRouter();
-  const { store, updateStore, currentUser } = useMockStore();
+  const { store, currentUser, permissions, refresh } = useAppData();
 
   const event = store.events.find((e) => e.id === eventId);
   const ticket = store.tickets.find((t) => t.id === ticketId || t.ticket_token === ticketId);
@@ -50,26 +51,24 @@ export default function ManualCheckInDetailPage({
     );
   }
 
-  const handleToggleCheckIn = () => {
-    const newStatus = !ticket.is_checked_in;
-    const updatedTickets = store.tickets.map((t) =>
-      t.id === ticket.id
-        ? {
-            ...t,
-            is_checked_in: newStatus,
-            checked_in_at: newStatus ? new Date().toISOString() : null,
-            check_in_operator_id: currentUser?.id || "manual-staff",
-          }
-        : t
-    );
-
-    updateStore({ tickets: updatedTickets });
-    setActionNotice(
-      newStatus
-        ? `Status peserta "${ticket.participant_name}" berhasil diubah menjadi HADIR (Manual).`
-        : `Check-in peserta "${ticket.participant_name}" telah dibatalkan.`
-    );
-    setTimeout(() => setActionNotice(null), 3000);
+  const handleToggleCheckIn = async () => {
+    if (ticket.is_checked_in) {
+      setActionNotice("Tiket sudah tercatat HADIR di sistem.");
+      return;
+    }
+    try {
+      await apiFetch(`/api/v1/events/${encodeURIComponent(eventId)}/check-in`, {
+        method: "POST",
+        body: { ticket_token: ticket.ticket_token, method: "manual_token" },
+      });
+      await refresh();
+      setActionNotice(
+        `Status peserta "${ticket.participant_name}" berhasil diubah menjadi HADIR (Manual).`
+      );
+      setTimeout(() => setActionNotice(null), 3000);
+    } catch (err) {
+      setActionNotice(err instanceof Error ? err.message : "Gagal melakukan check-in manual.");
+    }
   };
 
   return (

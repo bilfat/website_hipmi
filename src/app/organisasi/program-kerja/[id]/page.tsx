@@ -4,7 +4,7 @@ import { use } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { PublicShell } from "@/components/layout/public-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 import {
   ArrowLeft,
   ArrowRight,
@@ -18,7 +18,7 @@ import {
   Clock,
   Sparkles,
 } from "lucide-react";
-import { getProjectVisual, BIDANG_ICONS } from "../project-data";
+import { getProjectVisual, BIDANG_ICONS } from "@/lib/ui/visuals";
 
 export default function ProjectDetailPage({
   params,
@@ -26,7 +26,7 @@ export default function ProjectDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
-  const { store } = useMockStore();
+  const { store } = useAppData();
 
   const proj = store.projects.find((p) => p.id === id) || store.projects[0];
   const comp = store.compartments.find((c) => c.id === proj?.compartment_id);

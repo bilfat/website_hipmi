@@ -4,7 +4,7 @@ import { use } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { PublicShell } from "@/components/layout/public-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 import { Building2, Calendar, Target, ShieldCheck, ArrowRight, ArrowLeft, Users } from "lucide-react";
 
 export default function CabinetDetailPage({
@@ -13,7 +13,7 @@ export default function CabinetDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
-  const { store } = useMockStore();
+  const { store } = useAppData();
 
   const cabinet = store.cabinets.find((c) => c.id === id) || store.cabinets[0];
   const fields = store.fields.filter((f) => f.cabinet_id === cabinet.id);

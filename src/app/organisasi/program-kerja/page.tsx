@@ -4,7 +4,7 @@ import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { PublicShell } from "@/components/layout/public-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 import {
   Calendar,
   MapPin,
@@ -21,10 +21,10 @@ import {
   ChevronRight,
   TrendingUp,
 } from "lucide-react";
-import { getProjectVisual, BIDANG_ICONS } from "./project-data";
+import { getProjectVisual, BIDANG_ICONS } from "@/lib/ui/visuals";
 
 export default function PublicProjectsDirectoryPage() {
-  const { store } = useMockStore();
+  const { store } = useAppData();
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [fieldFilter, setFieldFilter] = useState<string>("all");

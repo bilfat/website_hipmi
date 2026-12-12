@@ -4,8 +4,8 @@ import { useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
-import { useMockStore } from "@/lib/mock/store";
-import { FundRequest } from "@/types/domain";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import {
   DollarSign,
   ChevronLeft,
@@ -24,7 +24,7 @@ function FundRequestFormContent() {
   const mode = searchParams.get("mode") || "create";
   const recordId = searchParams.get("recordId");
 
-  const { store, updateStore, currentUser } = useMockStore();
+  const { store, refresh } = useAppData();
   const activeCab = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
   const existing = recordId ? store.fund_requests.find((r) => r.id === recordId) : null;
 
@@ -61,81 +61,35 @@ function FundRequestFormContent() {
     setItems(updated);
   };
 
-  const handleSubmit = (actionStatus: "draft" | "submitted") => {
+  const handleSubmit = async (actionStatus: "draft" | "submitted") => {
     if (!formData.purpose) {
       alert("Mohon isi tujuan pengajuan dana.");
       return;
     }
 
-    if (existing) {
-      const updated = store.fund_requests.map((r) =>
-        r.id === existing.id
-          ? {
-              ...r,
-              ...formData,
-              requested_amount: totalAmount,
-              items,
-              status: actionStatus,
-              updated_at: new Date().toISOString(),
-            }
-          : r
-      );
-      updateStore({ fund_requests: updated });
-    } else {
-      const newRequest: FundRequest = {
-        id: `fund-${Date.now()}`,
-        cabinet_id: activeCab.id,
-        submitter_user_id: currentUser?.id || "usr-demo-01",
-        submitter_name: currentUser?.full_name || "Pengaju Anggaran Demo",
-        unit_name: formData.unit_name,
-        project_id: formData.project_id || undefined,
-        purpose: formData.purpose,
-        requested_amount: totalAmount,
-        items,
-        proposal_url: formData.proposal_url,
-        status: actionStatus,
-        tranches: [
-          {
-            tranche_number: 1,
-            amount: Math.round(totalAmount * 0.7),
-            disbursement_status: "pending",
-          },
-          {
-            tranche_number: 2,
-            amount: Math.round(totalAmount * 0.3),
-            disbursement_status: "pending",
-          }
-        ],
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      };
-
-      updateStore({
-        fund_requests: [newRequest, ...store.fund_requests],
-        notifications: [
-          {
-            id: `notif-${Date.now()}`,
-            category: "finance",
-            title: `Pengajuan Dana Masuk: Rp ${totalAmount.toLocaleString("id-ID")}`,
-            message: `${newRequest.submitter_name} (${formData.unit_name}) telah mengajukan anggaran untuk direview Bendum.`,
-            source_route: `/organization/finance/requests/${newRequest.id}`,
-            read: false,
-            created_at: new Date().toISOString()
-          },
-          ...store.notifications
-        ]
+    try {
+      await apiFetch("/api/v1/finance/fund-requests", {
+        method: "POST",
+        body: {
+          cabinet_id: activeCab?.id,
+          project_id: formData.project_id || null,
+          unit_name: formData.unit_name,
+          purpose: formData.purpose,
+          requested_amount: totalAmount,
+          proposal_external_url: formData.proposal_url || null,
+          status: actionStatus,
+        },
       });
+      await refresh();
+      setStatusNotice(
+        actionStatus === "submitted"
+          ? "Pengajuan dana berhasil disubmit langsung ke Bendahara Umum! Mengalihkan..."
+          : "Draft pengajuan dana berhasil disimpan!"
+      );
+      setTimeout(() => router.push("/organization/finance/requests"), 600);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Gagal menyimpan pengajuan dana.");
     }
-
-    setStatusNotice(
-      actionStatus === "submitted"
-        ? "Pengajuan dana berhasil disubmit langsung ke Bendahara Umum! Mengalihkan..."
-        : "Draft pengajuan dana berhasil disimpan!"
-    );
-
-    setTimeout(() => {
-      router.push("/organization/finance/requests");
-    }, 1200);
   };
 
   return (

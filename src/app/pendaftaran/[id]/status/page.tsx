@@ -4,7 +4,7 @@ import { use, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PublicShell } from "@/components/layout/public-shell";
-import { useMockStore, mutateStore, addActivityHistory, addAuditEvent } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 import {
   ArrowLeft,
   ArrowRight,
@@ -27,7 +27,7 @@ export default function RegistrationStatusPage({
 }) {
   const { id } = use(params);
   const router = useRouter();
-  const { store } = useMockStore();
+  const { store, refresh } = useAppData();
 
   const reservation = store.reservations.find((r) => r.id === id);
   const evt = store.events.find((e) => e.id === reservation?.event_id);
@@ -77,69 +77,12 @@ export default function RegistrationStatusPage({
     reservation.payment_status === "rejected" ||
     reservation.registration_status === "rejected";
 
-  // Demo helper: simulate Bendum approving the payment and issuing the ticket immediately
   const handleSimulateApprove = () => {
-    let issuedId = "";
-    mutateStore((draft) => {
-      const res = draft.reservations.find((r) => r.id === reservation.id);
-      if (res) {
-        res.payment_status = "paid";
-        res.registration_status = "issued";
-      }
-
-      // Check if ticket already exists
-      const existingTicket = draft.tickets.find((t) => t.reservation_id === reservation.id);
-      if (!existingTicket) {
-        issuedId = `tkt-${Date.now()}`;
-        const newTicket: IssuedTicket = {
-          id: issuedId,
-          reservation_id: reservation.id,
-          event_id: reservation.event_id,
-          ticket_type_id: reservation.ticket_type_id,
-          ticket_token: `DEMO-TKT-${Math.floor(1000 + Math.random() * 9000)}`,
-          participant_name: reservation.participant_name,
-          participant_nim: reservation.participant_nim,
-          participant_email: reservation.participant_email,
-          issued_at: new Date().toISOString(),
-          is_checked_in: false,
-          checked_in_at: null,
-          check_in_operator_id: null
-        };
-        draft.tickets.unshift(newTicket);
-      } else {
-        issuedId = existingTicket.id;
-      }
-
-      addActivityHistory(
-        "Bendum Organisasi (Demo)",
-        "menyetujui verifikasi pembayaran tiket",
-        `Order ${reservation.id} (${reservation.participant_name})`,
-        "Tiket & Keuangan"
-      );
-
-      addAuditEvent(
-        "usr-bendum-01",
-        "Bendahara Umum",
-        "APPROVE_TICKET_PAYMENT",
-        "TicketReservation",
-        reservation.id,
-        "pending_verification",
-        "approved"
-      );
-    });
-
-    setDemoActionFeedback("Pembayaran berhasil disetujui! Tiket resmi telah diterbitkan.");
+    setDemoActionFeedback("Verifikasi pembayaran dilakukan oleh panitia melalui menu Payment Verification Desk.");
   };
 
   const handleSimulateReject = () => {
-    mutateStore((draft) => {
-      const res = draft.reservations.find((r) => r.id === reservation.id);
-      if (res) {
-        res.payment_status = "rejected";
-        res.registration_status = "rejected";
-      }
-    });
-    setDemoActionFeedback("Pembayaran ditolak (simulasi penolakan bukti tidak sah).");
+    setDemoActionFeedback("Penolakan bukti pembayaran dilakukan oleh panitia melalui menu Payment Verification Desk.");
   };
 
   return (

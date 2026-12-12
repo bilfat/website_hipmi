@@ -4,7 +4,7 @@ import { useState, useMemo } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { PublicShell } from "@/components/layout/public-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 import {
   Building2,
   ArrowRight,
@@ -17,10 +17,10 @@ import {
   ChevronRight,
   ExternalLink,
 } from "lucide-react";
-import { BIDANG_ICONS } from "../program-kerja/project-data";
+import { BIDANG_ICONS } from "@/lib/ui/visuals";
 
 export default function CompartmentsListPage() {
-  const { store } = useMockStore();
+  const { store } = useAppData();
   const [selectedFieldFilter, setSelectedFieldFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
 

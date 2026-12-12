@@ -3,7 +3,8 @@
 import { use, useState } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import {
   Inbox,
   ChevronLeft,
@@ -22,7 +23,7 @@ export default function FeedbackDetailTriagePage({
   params: Promise<{ feedbackId: string }>;
 }) {
   const { feedbackId } = use(params);
-  const { store, updateStore } = useMockStore();
+  const { store, refresh } = useAppData();
 
   const feedback = store.feedback.find(
     (f) => f.id === feedbackId || f.receipt_code === feedbackId
@@ -51,23 +52,23 @@ export default function FeedbackDetailTriagePage({
     );
   }
 
-  const handleSaveTriage = (e: React.FormEvent) => {
+  const handleSaveTriage = async (e: React.FormEvent) => {
     e.preventDefault();
-
-    const updated = store.feedback.map((f) =>
-      f.id === feedback.id
-        ? {
-            ...f,
-            status: status as any,
-            routed_to_unit: routedUnit,
-            followup_notes: followupNotes,
-          }
-        : f
-    );
-
-    updateStore({ feedback: updated });
-    setNotice("Tindak lanjut disposisi aspirasi berhasil disimpan!");
-    setTimeout(() => setNotice(null), 3000);
+    try {
+      await apiFetch(`/api/v1/feedback/${encodeURIComponent(feedback.id)}`, {
+        method: "PATCH",
+        body: {
+          status,
+          routed_unit_name: routedUnit || null,
+          internal_notes: followupNotes || null,
+        },
+      });
+      await refresh();
+      setNotice("Tindak lanjut disposisi aspirasi berhasil disimpan!");
+      setTimeout(() => setNotice(null), 3000);
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Gagal menyimpan disposisi.");
+    }
   };
 
   return (

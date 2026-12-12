@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useMockStore, mutateStore, addActivityHistory } from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { ArticleItem } from "@/types/domain";
 import {
@@ -23,11 +23,10 @@ const STATUS_MAP: Record<string, { label: string; tone: string }> = {
 };
 
 export default function ArticlesManagementPage() {
-  const { store, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
+  const { store, currentUser, permissions, refresh } = useAppData();
 
-  const canCreate = permissions.canCreateContent || permissions.canPublishContent;
-  const canPublish = permissions.canPublishContent;
+  const canCreate = permissions?.canCreateContent || permissions?.canPublishContent;
+  const canPublish = permissions?.canPublishContent;
 
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -77,87 +76,69 @@ export default function ArticlesManagementPage() {
     setModalOpen(true);
   };
 
-  const handleSave = (nextStatus: "draft" | "review" | "published") => {
+  const handleSave = async (nextStatus: "draft" | "review" | "published") => {
     if (!title.trim()) return;
     if (nextStatus === "published" && !canPublish) return;
 
-    const slug = title
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "");
+    const payload = {
+      title: title.trim(),
+      category,
+      excerpt: excerpt.trim() || title.trim(),
+      content: body.trim() || excerpt.trim() || title.trim(),
+      publication_status: nextStatus,
+    };
 
-    mutateStore((draft) => {
+    try {
       if (editingArticle) {
-        const target = draft.articles.find((a) => a.id === editingArticle.id);
-        if (target) {
-          target.title = title.trim();
-          target.slug = slug;
-          target.category = category;
-          target.excerpt = excerpt.trim() || title.trim();
-          target.body = body.trim() || excerpt.trim();
-          target.cover_url = coverUrl.trim() || "/assets/assets_foto/hero_1.jpg";
-          target.status = nextStatus;
-          if (nextStatus === "published") target.published_at = new Date().toISOString();
-        }
-      } else {
-        draft.articles.unshift({
-          id: `art-${Date.now()}`,
-          title: title.trim(),
-          slug,
-          category,
-          excerpt: excerpt.trim() || title.trim(),
-          body: body.trim() || excerpt.trim(),
-          cover_url: coverUrl.trim() || "/assets/assets_foto/hero_1.jpg",
-          author_name: currentUser.name,
-          status: nextStatus,
-          published_at: nextStatus === "published" ? new Date().toISOString() : undefined,
-          created_at: new Date().toISOString(),
+        await apiFetch(`/api/v1/cms/articles/${encodeURIComponent(editingArticle.id)}`, {
+          method: "PATCH",
+          body: payload,
         });
+      } else {
+        await apiFetch("/api/v1/cms/articles", { method: "POST", body: payload });
       }
-      addActivityHistory(
-        currentUser.name,
+      await refresh();
+      setModalOpen(false);
+      setFeedback(
         nextStatus === "published"
-          ? "menerbitkan berita/artikel ke web publik"
-          : "menyimpan draf berita/artikel",
-        title.trim(),
-        "Berita & Artikel"
+          ? `Artikel "${title.trim()}" resmi tayang di portal Berita publik.`
+          : nextStatus === "review"
+          ? `Artikel "${title.trim()}" dikirim ke Publisher untuk peninjauan.`
+          : `Draf artikel "${title.trim()}" berhasil disimpan.`
       );
-    });
-
-    setModalOpen(false);
-    setFeedback(
-      nextStatus === "published"
-        ? `Artikel "${title.trim()}" resmi tayang di portal Berita publik.`
-        : nextStatus === "review"
-        ? `Artikel "${title.trim()}" dikirim ke Publisher untuk peninjauan.`
-        : `Draf artikel "${title.trim()}" berhasil disimpan.`
-    );
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : "Gagal menyimpan artikel.");
+    }
   };
 
-  const handleTogglePublish = (a: ArticleItem) => {
+  const handleTogglePublish = async (a: ArticleItem) => {
     if (!canPublish) return;
     const nextStatus = a.status === "published" ? "draft" : "published";
-    mutateStore((draft) => {
-      const target = draft.articles.find((item) => item.id === a.id);
-      if (target) {
-        target.status = nextStatus;
-        if (nextStatus === "published") target.published_at = new Date().toISOString();
-      }
-    });
-    setFeedback(
-      nextStatus === "published"
-        ? `Artikel "${a.title}" kini tayang di portal publik.`
-        : `Artikel "${a.title}" diturunkan kembali menjadi draf.`
-    );
+    try {
+      await apiFetch(`/api/v1/cms/articles/${encodeURIComponent(a.id)}`, {
+        method: "PATCH",
+        body: { publication_status: nextStatus },
+      });
+      await refresh();
+      setFeedback(
+        nextStatus === "published"
+          ? `Artikel "${a.title}" kini tayang di portal publik.`
+          : `Artikel "${a.title}" diturunkan kembali menjadi draf.`
+      );
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : "Gagal mengubah status artikel.");
+    }
   };
 
-  const handleDelete = (a: ArticleItem) => {
+  const handleDelete = async (a: ArticleItem) => {
     if (!canCreate) return;
-    mutateStore((draft) => {
-      draft.articles = draft.articles.filter((item) => item.id !== a.id);
-    });
-    setFeedback(`Artikel "${a.title}" dihapus.`);
+    try {
+      await apiFetch(`/api/v1/cms/articles/${encodeURIComponent(a.id)}`, { method: "DELETE" });
+      await refresh();
+      setFeedback(`Artikel "${a.title}" dihapus.`);
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : "Gagal menghapus artikel.");
+    }
   };
 
   return (
@@ -192,7 +173,7 @@ export default function ArticlesManagementPage() {
         <div className="p-3.5 rounded-2xl bg-amber-50/85 border border-amber-200/90 text-xs text-amber-950 flex items-center gap-2">
           <Eye className="w-4 h-4 text-amber-700 shrink-0" />
           <span>
-            Mode Pemantauan ({permissions.roleBadgeTitle}) — Pembuatan &amp; publikasi berita dikelola oleh unit Media Komunikasi dengan permission Content Creator / Publisher.
+            Mode Pemantauan ({(permissions?.orgRoleProfile || "Organisasi")}) — Pembuatan &amp; publikasi berita dikelola oleh unit Media Komunikasi dengan permission Content Creator / Publisher.
           </span>
         </div>
       )}

@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import {
   Globe,
   ChevronLeft,
@@ -16,7 +17,7 @@ import {
 } from "lucide-react";
 
 export default function MedpartPublicationDeskPage() {
-  const { store, updateStore } = useMockStore();
+  const { store, refresh } = useAppData();
 
   const approvedMedparts = store.medpart_submissions.filter(
     (m) => m.status === "approved" || m.status === "published"
@@ -24,43 +25,26 @@ export default function MedpartPublicationDeskPage() {
 
   const [notice, setNotice] = useState<string | null>(null);
 
-  const handleTogglePublish = (submissionId: string) => {
+  const handleTogglePublish = async (submissionId: string) => {
     const item = store.medpart_submissions.find((m) => m.id === submissionId);
     if (!item) return;
 
     const newStatus = item.status === "published" ? "approved" : "published";
-    const updated = store.medpart_submissions.map((m) =>
-      m.id === submissionId
-        ? {
-            ...m,
-            status: newStatus as any,
-            published_at: newStatus === "published" ? new Date().toISOString() : undefined,
-          }
-        : m
-    );
-
-    updateStore({
-      medpart_submissions: updated,
-      notifications: [
-        {
-          id: `notif-${Date.now()}`,
-          category: "cms",
-          title: `Medpart Dipublikasikan Manual: ${item.event_name}`,
-          message: `Materi promosi media partner telah ditayangkan resmi di feed/story Instagram oleh tim Medkom.`,
-          source_route: `/organization/cms/medpart/publication`,
-          read: false,
-          created_at: new Date().toISOString()
-        },
-        ...store.notifications
-      ]
-    });
-
-    setNotice(
-      newStatus === "published"
-        ? `Materi ${item.event_name} resmi DITAYANGKAN (Published) secara manual oleh Medkom!`
-        : `Materi ${item.event_name} ditarik kembali (Unpublished).`
-    );
-    setTimeout(() => setNotice(null), 3000);
+    try {
+      await apiFetch(`/api/v1/medpart/submissions/${encodeURIComponent(submissionId)}`, {
+        method: "PATCH",
+        body: { review_status: newStatus },
+      });
+      await refresh();
+      setNotice(
+        newStatus === "published"
+          ? `Materi ${item.event_name} resmi DITAYANGKAN (Published) secara manual oleh Medkom!`
+          : `Materi ${item.event_name} ditarik kembali (Unpublished).`
+      );
+      setTimeout(() => setNotice(null), 3000);
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Gagal memperbarui status tayang.");
+    }
   };
 
   return (

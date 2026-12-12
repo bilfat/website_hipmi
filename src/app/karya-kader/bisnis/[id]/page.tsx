@@ -4,7 +4,7 @@ import { use } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { PublicShell } from "@/components/layout/public-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 import {
   ArrowLeft,
   ArrowRight,
@@ -17,7 +17,7 @@ import {
   ShoppingBag,
   ExternalLink,
 } from "lucide-react";
-import { BUSINESS_CATALOG_DATA, BusinessCatalogItem } from "../../karya-kader-data";
+
 
 // Social Media Icons
 const InstagramIcon = ({ className = "w-4 h-4" }: { className?: string }) => (
@@ -38,24 +38,35 @@ export default function BusinessDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
-  const { store } = useMockStore();
+  const { store } = useAppData();
 
-  // Find in rich catalog or in store
-  const richBiz = BUSINESS_CATALOG_DATA.find((b: BusinessCatalogItem) => b.id === id);
   const storeBiz = store.businesses.find((b) => b.id === id) || store.businesses[0];
 
-  const biz = richBiz || {
+  if (!storeBiz) {
+    return (
+      <PublicShell>
+        <div className="max-w-xl mx-auto px-6 py-20 text-center space-y-4">
+          <h1 className="font-serif text-2xl font-bold text-wine-950">Bisnis Kader Tidak Ditemukan</h1>
+          <Link href="/karya-kader/bisnis" className="inline-block px-6 py-2.5 rounded-full bg-brand-burgundy text-white text-xs font-semibold">
+            Kembali ke Katalog Bisnis
+          </Link>
+        </div>
+      </PublicShell>
+    );
+  }
+
+  const biz = {
     id: storeBiz.id,
     name: storeBiz.name,
     category: storeBiz.category,
     owner_name: storeBiz.owner_name,
     faculty: "Telkom University",
     description: storeBiz.description,
-    image_url: "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=800&q=80",
+    image_url: (storeBiz as { image_url?: string }).image_url || "/assets/assets_logo/logo_hipmi.png",
     products: storeBiz.products_services || [],
-    contact_whatsapp: storeBiz.contact_public || "+62 812-9999-0001",
-    instagram: "@hipmitelkom",
-    tiktok: "@hipmitelkom",
+    contact_whatsapp: storeBiz.contact_public || "",
+    instagram: storeBiz.social_links?.find((s) => s.platform.toLowerCase().includes("instagram"))?.url || "",
+    tiktok: storeBiz.social_links?.find((s) => s.platform.toLowerCase().includes("tiktok"))?.url || "",
   };
 
   return (

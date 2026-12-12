@@ -12,7 +12,7 @@ import {
   Shield,
   Users,
 } from "lucide-react";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 
 interface NodeDetail {
   title: string;
@@ -144,7 +144,7 @@ const ORG_BIDANG: BidangSpec[] = [
 ];
 
 export const CabinetOrgChart: React.FC = () => {
-  const { store } = useMockStore();
+  const { store } = useAppData();
   const [activeFilter, setActiveFilter] = useState<string>("all");
   const [selectedNode, setSelectedNode] = useState<NodeDetail | null>(null);
 

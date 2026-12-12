@@ -3,7 +3,8 @@
 import { use, useState } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import {
   Share2,
   ChevronLeft,
@@ -23,7 +24,7 @@ export default function MedpartVerificationDetailPage({
   params: Promise<{ submissionId: string }>;
 }) {
   const { submissionId } = use(params);
-  const { store, updateStore } = useMockStore();
+  const { store, refresh } = useAppData();
 
   const submission = store.medpart_submissions.find(
     (m) => m.id === submissionId || m.tracking_code === submissionId
@@ -51,36 +52,22 @@ export default function MedpartVerificationDetailPage({
     );
   }
 
-  const handleUpdate = (newStatus: any) => {
-    const updated = store.medpart_submissions.map((m) =>
-      m.id === submission.id
-        ? {
-            ...m,
-            status: newStatus,
-            reviewer_notes: reviewerNotes,
-          }
-        : m
-    );
-
-    updateStore({
-      medpart_submissions: updated,
-      notifications: [
-        {
-          id: `notif-${Date.now()}`,
-          category: "cms",
-          title: `Status Medpart Diperbarui: ${submission.event_name}`,
-          message: `Pengajuan ${submission.tracking_code} kini berstatus: ${newStatus}.`,
-          source_route: `/organization/cms/medpart/${submission.id}`,
-          read: false,
-          created_at: new Date().toISOString()
+  const handleUpdate = async (newStatus: string) => {
+    try {
+      await apiFetch(`/api/v1/medpart/submissions/${encodeURIComponent(submission.id)}`, {
+        method: "PATCH",
+        body: {
+          review_status: newStatus,
+          reviewer_notes: reviewerNotes || null,
         },
-        ...store.notifications
-      ]
-    });
-
-    setStatus(newStatus);
-    setNotice(`Status pengajuan medpart berhasil diubah menjadi: ${newStatus}!`);
-    setTimeout(() => setNotice(null), 3000);
+      });
+      await refresh();
+      setStatus(newStatus as typeof status);
+      setNotice(`Status pengajuan medpart berhasil diubah menjadi: ${newStatus}!`);
+      setTimeout(() => setNotice(null), 3000);
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Gagal memperbarui status medpart.");
+    }
   };
 
   return (

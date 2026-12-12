@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 import {
   LayoutTemplate,
   ChevronLeft,
@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 
 export default function HomepageEditorPage() {
-  const { store } = useMockStore();
+  const { store } = useAppData();
 
   const [formData, setFormData] = useState({
     hero_badge: "KABINET ARTHAKARSA 2026/2027",

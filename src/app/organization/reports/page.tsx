@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 import { PROJECT_STATUS_LABELS } from "@/lib/personal/labels";
 import {
   Printer,
@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 
 export default function OrganizationReportsPage() {
-  const { store } = useMockStore();
+  const { store } = useAppData();
   const activeCab = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
 
   const [cabinetId, setCabinetId] = useState(activeCab?.id || "all");

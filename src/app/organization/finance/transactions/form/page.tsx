@@ -4,8 +4,8 @@ import { useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
-import { useMockStore } from "@/lib/mock/store";
-import { FinanceTransaction } from "@/types/domain";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import {
   DollarSign,
   ChevronLeft,
@@ -22,7 +22,7 @@ function FinanceTransactionFormContent() {
   const mode = searchParams.get("mode") || "create";
   const recordId = searchParams.get("recordId");
 
-  const { store, updateStore } = useMockStore();
+  const { store, refresh } = useAppData();
   const activeCab = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
   const existing = recordId ? store.finance_transactions.find((t) => t.id === recordId) : null;
 
@@ -40,56 +40,31 @@ function FinanceTransactionFormContent() {
 
   const [success, setSuccess] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-
-    if (existing) {
-      const updated = store.finance_transactions.map((t) =>
-        t.id === existing.id
-          ? {
-              ...t,
-              ...formData,
-              amount: Number(formData.amount),
-            }
-          : t
-      );
-      updateStore({ finance_transactions: updated });
-    } else {
-      const newTx: FinanceTransaction = {
-        id: `tx-${Date.now()}`,
-        cabinet_id: activeCab.id,
-        date: formData.date,
-        type: formData.type as "income" | "expense" | "transfer",
-        category: formData.category,
-        amount: Number(formData.amount),
-        description: formData.description,
-        source_account: formData.source_account,
-        destination_account: formData.destination_account || undefined,
-        status: formData.status as "draft" | "posted",
-        reference_id: formData.reference_id,
-      };
-
-      updateStore({
-        finance_transactions: [newTx, ...store.finance_transactions],
-        notifications: [
-          {
-            id: `notif-${Date.now()}`,
-            category: "finance",
-            title: `Transaksi Dicatat: Rp ${newTx.amount.toLocaleString("id-ID")}`,
-            message: `${newTx.description} (${newTx.category}) telah dibukukan oleh Bendum.`,
-            source_route: `/organization/finance/transactions`,
-            read: false,
-            created_at: new Date().toISOString()
-          },
-          ...store.notifications
-        ]
+    try {
+      await apiFetch("/api/v1/finance/transactions", {
+        method: "POST",
+        body: {
+          cabinet_id: activeCab?.id,
+          tx_date: formData.date,
+          type: formData.type as "income" | "expense" | "transfer",
+          category: formData.category,
+          amount: Number(formData.amount),
+          description: formData.description,
+          source_account: formData.source_account,
+          destination_account: formData.destination_account || null,
+          reference_code: formData.reference_id || null,
+        },
       });
+      await refresh();
+      setSuccess(true);
+      setTimeout(() => {
+        router.push("/organization/finance/transactions");
+      }, 600);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Gagal menyimpan transaksi.");
     }
-
-    setSuccess(true);
-    setTimeout(() => {
-      router.push("/organization/finance/transactions");
-    }, 1000);
   };
 
   return (

@@ -4,7 +4,7 @@ import { Suspense, useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { PublicShell } from "@/components/layout/public-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { MedpartSubmission } from "@/types/domain";
 import { Search, ArrowLeft, CheckCircle2, Clock, AlertTriangle, XCircle, FileText, ArrowRight } from "lucide-react";
@@ -13,7 +13,7 @@ function CheckMedpartContent() {
   const searchParams = useSearchParams();
   const initialCode = searchParams.get("code") || "";
 
-  const { store } = useMockStore();
+  const { store } = useAppData();
   const [trackingCode, setTrackingCode] = useState(initialCode);
   const [result, setResult] = useState<MedpartSubmission | null>(null);
   const [hasSearched, setHasSearched] = useState(false);
@@ -72,7 +72,7 @@ function CheckMedpartContent() {
               required
               value={trackingCode}
               onChange={(e) => setTrackingCode(e.target.value)}
-              placeholder="Contoh: MP-DEMO-0001"
+              placeholder="Contoh: MP-0001"
               className="w-full pl-10 pr-4 py-3 rounded-2xl bg-surface-ivory border border-neutral-light/40 text-xs sm:text-sm font-mono font-bold text-brand-burgundy placeholder-neutral-light/70 focus:outline-none focus:border-brand-burgundy"
             />
           </div>
@@ -91,12 +91,12 @@ function CheckMedpartContent() {
           </span>
           <div className="flex flex-wrap gap-2">
             {[
-              { code: "MP-DEMO-0001", label: "Submitted" },
-              { code: "MP-DEMO-0002", label: "Payment Pending" },
-              { code: "MP-DEMO-0003", label: "Approved" },
-              { code: "MP-DEMO-0004", label: "Published" },
-              { code: "MP-DEMO-0005", label: "Revision" },
-              { code: "MP-DEMO-0006", label: "Rejected" }
+              { code: "MP-0001", label: "Submitted" },
+              { code: "MP-0002", label: "Payment Pending" },
+              { code: "MP-0003", label: "Approved" },
+              { code: "MP-0004", label: "Published" },
+              { code: "MP-0005", label: "Revision" },
+              { code: "MP-0006", label: "Rejected" }
             ].map((chip) => (
               <button
                 key={chip.code}

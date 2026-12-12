@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import { PublicShell } from "@/components/layout/public-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 import {
   Award,
   ArrowRight,
@@ -22,10 +22,10 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { FallingConfetti } from "@/components/karya-kader/falling-confetti";
-import { getAchievementVisual } from "../karya-kader-data";
+import { getAchievementVisual } from "@/lib/ui/visuals";
 
 export default function CadreAchievementsPage() {
-  const { store } = useMockStore();
+  const { store } = useAppData();
   const [selectedLevel, setSelectedLevel] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [burstCount, setBurstCount] = useState(0);

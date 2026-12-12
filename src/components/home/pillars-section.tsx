@@ -5,10 +5,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowRight, Layers, ShieldCheck, Sparkles, ChevronRight, ExternalLink } from "lucide-react";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 
 export const PillarsSection: React.FC = () => {
-  const { store } = useMockStore();
+  const { store } = useAppData();
   const [selectedFieldCode, setSelectedFieldCode] = useState<string>("B-01");
 
   const assetMap: Record<string, string> = {
@@ -20,8 +20,21 @@ export const PillarsSection: React.FC = () => {
 
   const fields = store.fields;
   const activeField = fields.find((f) => f.code === selectedFieldCode) || fields[0];
-  const activeCompartments = store.compartments.filter((c) => c.field_id === activeField.id);
-  const activeAsset = assetMap[activeField.code] || "/assets/asset_bidang/01-bidang-okk.png";
+  const activeCompartments = activeField
+    ? store.compartments.filter((c) => c.field_id === activeField.id)
+    : [];
+  const activeAsset =
+    (activeField ? assetMap[activeField.code] : undefined) || "/assets/asset_bidang/01-bidang-okk.png";
+
+  if (!activeField) {
+    return (
+      <section className="py-12 sm:py-16 lg:py-24 bg-gradient-to-b from-white via-[#FCF8F6] to-[#F8EFF1] text-wine-950 relative overflow-hidden border-b border-wine-950/10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center text-sm text-neutral-dark">
+          Memuat pilar bidang organisasi...
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="py-12 sm:py-16 lg:py-24 bg-gradient-to-b from-white via-[#FCF8F6] to-[#F8EFF1] text-wine-950 relative overflow-hidden border-b border-wine-950/10">

@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useMockStore } from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
 import { RecordTransactionModal } from "@/components/organization/finance-modals";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { FinanceTransaction } from "@/types/domain";
@@ -20,8 +19,7 @@ import {
 } from "lucide-react";
 
 export default function FinanceTransactionsPage() {
-  const { store, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
+  const { store, currentUser, permissions } = useAppData();
 
   const [searchTerm, setSearchTerm] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
@@ -30,9 +28,9 @@ export default function FinanceTransactionsPage() {
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const canRecordTransaction =
-    permissions.isBendum ||
-    permissions.managedProjectIds.length > 0 ||
-    permissions.canCreateFundRequest;
+    permissions?.isBendum ||
+    ((permissions?.managedProjectIds.length ?? 0) > 0) ||
+    permissions?.canCreateFundRequest;
 
   const transactions = (store.finance_transactions || []).filter((t) => {
     if (typeFilter !== "all" && t.type !== typeFilter) return false;

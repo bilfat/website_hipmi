@@ -3,7 +3,8 @@
 import { use, useState } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import {
   Building2,
   ChevronLeft,
@@ -24,7 +25,7 @@ export default function CompanyDetailPage({
   params: Promise<{ companyId: string }>;
 }) {
   const { companyId } = use(params);
-  const { store, updateStore } = useMockStore();
+  const { store, refresh } = useAppData();
 
   const company = store.companies.find((c) => c.id === companyId);
 
@@ -58,16 +59,25 @@ export default function CompanyDetailPage({
     );
   }
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-
-    const updated = store.companies.map((c) =>
-      c.id === company.id ? { ...c, ...formData } : c
-    );
-
-    updateStore({ companies: updated });
-    setNotice("Data profil kemitraan perusahaan berhasil disimpan!");
-    setTimeout(() => setNotice(null), 3000);
+    try {
+      await apiFetch(`/api/v1/companies/${encodeURIComponent(company.id)}`, {
+        method: "PATCH",
+        body: {
+          company_name: formData.name,
+          industry: formData.industry,
+          partnership_type: formData.category,
+          pic_private_name: formData.pic_private_name || null,
+          pic_private_phone: formData.pic_private_contact || null,
+        },
+      });
+      await refresh();
+      setNotice("Data profil kemitraan perusahaan berhasil disimpan!");
+      setTimeout(() => setNotice(null), 3000);
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Gagal menyimpan profil perusahaan.");
+    }
   };
 
   return (

@@ -3,7 +3,7 @@
 import { use } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 import {
   BarChart3,
   ChevronLeft,
@@ -22,7 +22,7 @@ export default function EventSalesReportPage({
   params: Promise<{ eventId: string }>;
 }) {
   const { eventId } = use(params);
-  const { store } = useMockStore();
+  const { store } = useAppData();
 
   const event = store.events.find((e) => e.id === eventId);
   const ticketTypes = store.ticket_types.filter((t) => t.event_id === eventId);

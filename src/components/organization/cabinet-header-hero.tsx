@@ -8,10 +8,17 @@ import Link from "next/link";
 import { Cabinet } from "@/types/domain";
 
 interface CabinetHeaderHeroProps {
-  cabinet: Cabinet;
+  cabinet?: Cabinet;
 }
 
 export const CabinetHeaderHero: React.FC<CabinetHeaderHeroProps> = ({ cabinet }) => {
+  if (!cabinet) {
+    return (
+      <section className="relative w-full pt-8 pb-8 text-center text-sm text-neutral-dark">
+        Memuat profil kabinet aktif...
+      </section>
+    );
+  }
   return (
     <section className="relative w-full pt-4 pb-8 select-none">
       {/* Central Identity: Logo on Top, Name of Cabinet Below */}

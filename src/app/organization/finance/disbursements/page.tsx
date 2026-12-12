@@ -3,8 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
-import { useMockStore, addAuditEvent, addActivityHistory } from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import { DisbursementStatus } from "@/types/domain";
 import {
   DollarSign,
@@ -20,8 +20,7 @@ import {
 } from "lucide-react";
 
 export default function FinanceDisbursementsPage() {
-  const { store, updateStore, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
+  const { store, permissions, refresh } = useAppData();
 
   const approvedRequests = store.fund_requests.filter(
     (r) =>
@@ -33,130 +32,52 @@ export default function FinanceDisbursementsPage() {
 
   const [actionNotice, setActionNotice] = useState<string | null>(null);
 
-  const handleTransferTranche = (requestId: string, trancheIndex: number) => {
+  const handleTransferTranche = async (requestId: string, trancheIndex: number) => {
     const request = store.fund_requests.find((r) => r.id === requestId);
     if (!request) return;
-
-    const updatedTranches = [...request.tranches];
-    const tranche = updatedTranches[trancheIndex];
-    tranche.disbursement_status = "transferred";
-    tranche.transferred_at = new Date().toISOString();
-
-    const allTransferred = updatedTranches.every(
-      (t) => t.disbursement_status === "transferred" || t.disbursement_status === "confirmed"
-    );
-
-    const updatedRequests = store.fund_requests.map((r) =>
-      r.id === requestId
-        ? {
-            ...r,
-            tranches: updatedTranches,
-            status: allTransferred ? ("partially_disbursed" as const) : r.status,
-            updated_at: new Date().toISOString(),
-          }
-        : r
-    );
-
-    // Also automatically post expense transaction in general ledger
-    const newTx = {
-      id: `tx-disb-${Date.now()}`,
-      cabinet_id: request.cabinet_id,
-      date: new Date().toISOString().split("T")[0],
-      type: "expense" as const,
-      category: "Termin Proker",
-      amount: tranche.amount,
-      description: `Pencairan Termin #${tranche.tranche_number} - ${request.purpose}`,
-      source_account: "Bank Mandiri HIPMI (131-00-998822-1)",
-      status: "posted" as const,
-      reference_id: `DISB-${requestId.slice(-4)}-T${tranche.tranche_number}`,
-    };
-
-    updateStore({
-      fund_requests: updatedRequests,
-      finance_transactions: [newTx, ...store.finance_transactions],
-      notifications: [
-        {
-          id: `notif-${Date.now()}`,
-          category: "finance",
-          title: `Dana Dicairkan Bendum: Rp ${tranche.amount.toLocaleString("id-ID")}`,
-          message: `Pencairan termin #${tranche.tranche_number} untuk "${request.purpose}" telah ditransfer. Mohon unit terkait konfirmasi penerimaan.`,
-          source_route: `/organization/finance/disbursements`,
-          read: false,
-          created_at: new Date().toISOString()
-        },
-        ...store.notifications
-      ]
-    });
-
+    const tranche = request.tranches[trancheIndex];
+    if (!tranche) return;
     setActionNotice(
-      `Pencairan Termin #${tranche.tranche_number} sebesar Rp ${tranche.amount.toLocaleString("id-ID")} berhasil dibukukan!`
+      `Gunakan modal Detail Pengajuan Dana untuk mengunggah bukti transfer pencairan Termin #${tranche.tranche_number} ke Cloudflare R2.`
     );
-    setTimeout(() => setActionNotice(null), 4000);
   };
 
-  const handleConfirmReceipt = (requestId: string, trancheIndex: number) => {
+  const handleConfirmReceipt = async (requestId: string, trancheIndex: number) => {
     const request = store.fund_requests.find((r) => r.id === requestId);
-    if (!request) return;
-
-    const updatedTranches = [...request.tranches];
-    const tranche = updatedTranches[trancheIndex];
-    tranche.disbursement_status = "confirmed";
-    tranche.confirmed_at = new Date().toISOString();
-
-    const allConfirmed = updatedTranches.every((t) => t.disbursement_status === "confirmed");
-
-    const updatedRequests = store.fund_requests.map((r) =>
-      r.id === requestId
-        ? {
-            ...r,
-            tranches: updatedTranches,
-            status: allConfirmed ? ("fully_disbursed" as const) : ("partially_disbursed" as const),
-            updated_at: new Date().toISOString(),
-          }
-        : r
-    );
-
-    updateStore({ fund_requests: updatedRequests });
-    setActionNotice(
-      `Penerimaan dana termin #${tranche.tranche_number} telah dikonfirmasi oleh panitia pelaksana!`
-    );
-    setTimeout(() => setActionNotice(null), 4000);
+    if (!request) return; const tranche = request.tranches[trancheIndex] as
+      | (typeof request.tranches[number] & { id?: string })
+      | undefined;
+    if (!request || !tranche?.id) return;
+    try {
+      await apiFetch(`/api/v1/finance/fund-requests/${encodeURIComponent(requestId)}`, {
+        method: "PATCH",
+        body: { action: "confirm_tranche", tranche_id: tranche.id },
+      });
+      await refresh();
+      setActionNotice(
+        `Penerimaan dana termin #${tranche.tranche_number} telah dikonfirmasi oleh panitia pelaksana!`
+      );
+      setTimeout(() => setActionNotice(null), 4000);
+    } catch (err) {
+      setActionNotice(err instanceof Error ? err.message : "Gagal mengonfirmasi penerimaan dana.");
+    }
   };
 
-  // Decision #6: Explicit Bendum-only action to mark fully_disbursed -> settled
-  const handleMarkSettled = (requestId: string) => {
+  const handleMarkSettled = async (requestId: string) => {
     const request = store.fund_requests.find((r) => r.id === requestId);
-    if (!request || !permissions.isBendum) return;
+    if (!request || !permissions?.isBendum) return;
 
-    const updatedRequests = store.fund_requests.map((r) =>
-      r.id === requestId
-        ? {
-            ...r,
-            status: "settled" as const,
-            updated_at: new Date().toISOString(),
-          }
-        : r
-    );
-
-    addActivityHistory(
-      currentUser.name,
-      "menandai pengajuan dana tuntas (settled)",
-      request.purpose,
-      "Keuangan"
-    );
-    addAuditEvent(
-      currentUser.id,
-      currentUser.name,
-      "BENDUM_MARK_FUND_SETTLED",
-      "FundRequest",
-      request.id,
-      request.status,
-      "settled"
-    );
-
-    updateStore({ fund_requests: updatedRequests });
-    setActionNotice(`Pengajuan dana "${request.purpose}" resmi ditandai Tuntas (settled) oleh Bendum!`);
-    setTimeout(() => setActionNotice(null), 4000);
+    try {
+      await apiFetch(`/api/v1/finance/fund-requests/${encodeURIComponent(requestId)}`, {
+        method: "PATCH",
+        body: { action: "settle" },
+      });
+      await refresh();
+      setActionNotice(`Pengajuan dana "${request.purpose}" resmi ditandai Tuntas (settled) oleh Bendum!`);
+      setTimeout(() => setActionNotice(null), 4000);
+    } catch (err) {
+      setActionNotice(err instanceof Error ? err.message : "Gagal menandai pengajuan tuntas.");
+    }
   };
 
   return (
@@ -238,7 +159,7 @@ export default function FinanceDisbursementsPage() {
                         Rp {(req.approved_amount || req.requested_amount).toLocaleString("id-ID")}
                       </p>
                     </div>
-                    {permissions.isBendum && req.status === "fully_disbursed" && (
+                    {permissions?.isBendum && req.status === "fully_disbursed" && (
                       <button
                         type="button"
                         onClick={() => handleMarkSettled(req.id)}

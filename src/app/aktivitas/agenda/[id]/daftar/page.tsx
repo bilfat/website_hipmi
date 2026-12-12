@@ -4,7 +4,8 @@ import { use, useState, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { PublicShell } from "@/components/layout/public-shell";
-import { useMockStore, mutateStore, addActivityHistory } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import {
   ArrowLeft,
@@ -15,7 +16,6 @@ import {
   Clock,
   Sparkles
 } from "lucide-react";
-import { TicketReservation, IssuedTicket, PaymentStatus, RegistrationStatus } from "@/types/domain";
 
 export default function TicketRegistrationPage({
   params,
@@ -38,7 +38,7 @@ function TicketRegistrationContent({
   const searchParams = useSearchParams();
   const ticketTypeId = searchParams.get("ticket_type_id");
   const router = useRouter();
-  const { store, currentUser } = useMockStore();
+  const { store, currentUser, permissions, refresh } = useAppData();
 
   const evt = store.events.find((e) => e.id === id) || store.events[0];
   const ticketTypes = store.ticket_types.filter((tt) => tt.event_id === evt.id);
@@ -90,7 +90,7 @@ function TicketRegistrationContent({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg("");
 
@@ -104,76 +104,40 @@ function TicketRegistrationContent({
       return;
     }
 
+    if (!selectedTicket?.id) {
+      setErrorMsg("Jenis tiket belum tersedia.");
+      return;
+    }
+
     setIsSubmitting(true);
-
-    const isPaid = selectedTicket ? selectedTicket.price > 0 : false;
-    const reservationId = `res-${Date.now()}`;
-    const expiresAt = new Date(Date.now() + 180 * 1000).toISOString(); // 180 seconds countdown
-
-    const paymentStatus: PaymentStatus = isPaid ? "unpaid" : "not_required";
-    const regStatus: RegistrationStatus = isPaid ? "reserved" : "issued";
-
-    const newReservation: TicketReservation = {
-      id: reservationId,
-      event_id: evt.id,
-      ticket_type_id: selectedTicket.id,
-      participant_name: name.trim(),
-      participant_nim: nim.trim(),
-      participant_email: email.trim(),
-      participant_phone: phone.trim(),
-      participant_faculty: faculty,
-      participant_study_program: studyProgram,
-      amount: selectedTicket.price,
-      reservation_expires_at: expiresAt,
-      payment_status: paymentStatus,
-      registration_status: regStatus,
-      created_at: new Date().toISOString()
-    };
-
-    mutateStore((draft) => {
-      draft.reservations.unshift(newReservation);
-
-      // Increment quota_reserved or quota_sold on ticket type
-      const tt = draft.ticket_types.find((t) => t.id === selectedTicket.id);
-      if (tt) {
-        if (isPaid) {
-          tt.quota_reserved += 1;
-        } else {
-          tt.quota_sold += 1;
-        }
-      }
-
-      // If free ticket, issue ticket immediately
-      if (!isPaid) {
-        const newTicket: IssuedTicket = {
-          id: `tkt-${Date.now()}`,
-          reservation_id: reservationId,
+    try {
+      const res = await apiFetch<{
+        reservation: { reservation_id?: string; id?: string; status?: string };
+      }>("/api/v1/ticketing/reservations", {
+        method: "POST",
+        body: {
           event_id: evt.id,
           ticket_type_id: selectedTicket.id,
-          ticket_token: `DEMO-TKT-${Math.floor(1000 + Math.random() * 9000)}`,
           participant_name: name.trim(),
           participant_nim: nim.trim(),
           participant_email: email.trim(),
-          issued_at: new Date().toISOString(),
-          is_checked_in: false,
-          checked_in_at: null,
-          check_in_operator_id: null
-        };
-        draft.tickets.unshift(newTicket);
+          participant_phone: phone.trim(),
+          participant_faculty: faculty,
+          participant_study_program: studyProgram,
+        },
+      });
+      await refresh();
+      const reservationId = res.reservation.reservation_id || res.reservation.id || "";
+      const isPaid = selectedTicket.price > 0;
+      if (isPaid) {
+        router.push(`/pendaftaran/${reservationId}/bayar`);
+      } else {
+        router.push(`/pendaftaran/${reservationId}/status`);
       }
-
-      addActivityHistory(
-        name.trim(),
-        isPaid ? "membuat reservasi tiket berbayar" : "mendaftar tiket gratis",
-        `${evt.title} (${selectedTicket.name})`,
-        "Tiket & Agenda"
-      );
-    });
-
-    if (isPaid) {
-      router.push(`/pendaftaran/${reservationId}/bayar`);
-    } else {
-      router.push(`/pendaftaran/${reservationId}/status`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Gagal mendaftar tiket.");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 

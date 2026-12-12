@@ -4,7 +4,7 @@ import { use } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { PublicShell } from "@/components/layout/public-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 import {
   ArrowLeft,
   ArrowRight,
@@ -16,7 +16,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
-import { getAchievementVisual } from "../../karya-kader-data";
+import { getAchievementVisual } from "@/lib/ui/visuals";
 
 export default function AchievementDetailPage({
   params,
@@ -24,7 +24,7 @@ export default function AchievementDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
-  const { store } = useMockStore();
+  const { store } = useAppData();
 
   const ach = store.achievements.find((a) => a.id === id) || store.achievements[0];
   const visual = getAchievementVisual(ach?.id || "");

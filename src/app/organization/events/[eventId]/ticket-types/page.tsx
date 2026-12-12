@@ -3,7 +3,8 @@
 import { use, useState } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import { EventTicketType } from "@/types/domain";
 import {
   Ticket,
@@ -23,7 +24,7 @@ export default function TicketTypesManagementPage({
   params: Promise<{ eventId: string }>;
 }) {
   const { eventId } = use(params);
-  const { store, updateStore } = useMockStore();
+  const { store, refresh } = useAppData();
 
   const event = store.events.find((e) => e.id === eventId);
   const ticketTypes = store.ticket_types.filter((t) => t.event_id === eventId);
@@ -68,44 +69,39 @@ export default function TicketTypesManagementPage({
     });
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-
-    if (isEditing === "new") {
-      const newType: EventTicketType = {
-        id: `tt-${Date.now()}`,
-        event_id: eventId,
-        name: formData.name,
-        description: formData.description,
-        price: Number(formData.price),
-        quota_total: Number(formData.quota_total),
-        quota_reserved: 0,
-        quota_sold: 0,
-        sales_start: new Date(formData.sales_start).toISOString(),
-        sales_end: new Date(formData.sales_end).toISOString(),
-        status: formData.status,
-      };
-      updateStore({ ticket_types: [...store.ticket_types, newType] });
-      setNotice(`Jenis tiket "${newType.name}" berhasil ditambahkan!`);
-    } else {
-      const updated = store.ticket_types.map((tt) =>
-        tt.id === isEditing
-          ? {
-              ...tt,
-              ...formData,
-              price: Number(formData.price),
-              quota_total: Number(formData.quota_total),
-              sales_start: new Date(formData.sales_start).toISOString(),
-              sales_end: new Date(formData.sales_end).toISOString(),
-            }
-          : tt
-      );
-      updateStore({ ticket_types: updated });
-      setNotice("Pengaturan jenis tiket berhasil diperbarui (snapshot transaksi lama terjaga)!");
+    try {
+      if (isEditing === "new") {
+        await apiFetch(`/api/v1/events/${encodeURIComponent(eventId)}/ticket-types`, {
+          method: "POST",
+          body: {
+            name: formData.name,
+            price: Number(formData.price),
+            quota_total: Number(formData.quota_total),
+            status: formData.status,
+          },
+        });
+        setNotice(`Jenis tiket "${formData.name}" berhasil ditambahkan!`);
+      } else if (isEditing) {
+        await apiFetch(`/api/v1/events/${encodeURIComponent(eventId)}/ticket-types`, {
+          method: "PATCH",
+          body: {
+            id: isEditing,
+            name: formData.name,
+            price: Number(formData.price),
+            quota_total: Number(formData.quota_total),
+            status: formData.status,
+          },
+        });
+        setNotice("Pengaturan jenis tiket berhasil diperbarui!");
+      }
+      await refresh();
+      setIsEditing(null);
+      setTimeout(() => setNotice(null), 3000);
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Gagal menyimpan jenis tiket.");
     }
-
-    setIsEditing(null);
-    setTimeout(() => setNotice(null), 3000);
   };
 
   return (

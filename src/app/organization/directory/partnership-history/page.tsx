@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import {
   Building2,
   ChevronLeft,
@@ -16,7 +17,7 @@ import {
 } from "lucide-react";
 
 export default function PartnershipHistoryPage() {
-  const { store, updateStore } = useMockStore();
+  const { store, refresh } = useAppData();
 
   const companies = store.companies || [];
 
@@ -25,32 +26,25 @@ export default function PartnershipHistoryPage() {
   const [newProjectName, setNewProjectName] = useState("HIPMI Business Expo 2026");
   const [notice, setNotice] = useState<string | null>(null);
 
-  const handleAddHistoryNote = (e: React.FormEvent) => {
+  const handleAddHistoryNote = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newNote) return;
 
     const company = store.companies.find((c) => c.id === selectedCompanyId);
     if (!company) return;
 
-    const newHistory = {
-      date: new Date().toISOString().split("T")[0],
-      notes: newNote,
-      project_name: newProjectName,
-    };
-
-    const updated = store.companies.map((c) =>
-      c.id === selectedCompanyId
-        ? {
-            ...c,
-            history_notes: [newHistory, ...c.history_notes],
-          }
-        : c
-    );
-
-    updateStore({ companies: updated });
-    setNewNote("");
-    setNotice(`Catatan riwayat kerja sama dengan ${company.name} berhasil ditambahkan!`);
-    setTimeout(() => setNotice(null), 3000);
+    try {
+      await apiFetch(`/api/v1/companies/${encodeURIComponent(selectedCompanyId)}`, {
+        method: "PATCH",
+        body: { notes: `[${newProjectName}] ${newNote}` },
+      });
+      await refresh();
+      setNewNote("");
+      setNotice(`Catatan riwayat kerja sama dengan ${company.name} berhasil ditambahkan!`);
+      setTimeout(() => setNotice(null), 3000);
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Gagal menyimpan catatan.");
+    }
   };
 
   return (

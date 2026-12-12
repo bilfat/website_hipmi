@@ -3,7 +3,7 @@
 import { use, useState } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 import {
   Mail,
   ChevronLeft,
@@ -22,7 +22,7 @@ export default function TicketDeliveryHistoryPage({
   params: Promise<{ eventId: string }>;
 }) {
   const { eventId } = use(params);
-  const { store } = useMockStore();
+  const { store } = useAppData();
 
   const event = store.events.find((e) => e.id === eventId);
   const tickets = store.tickets.filter((t) => t.event_id === eventId);

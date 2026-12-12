@@ -4,12 +4,12 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PublicShell } from "@/components/layout/public-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 import { ArrowLeft, ArrowRight, Search, ShieldCheck, KeyRound, Sparkles } from "lucide-react";
 
 export default function CheckTicketLookupPage() {
   const router = useRouter();
-  const { store } = useMockStore();
+  const { store } = useAppData();
 
   const [nim, setNim] = useState("");
   const [errorMsg, setErrorMsg] = useState("");

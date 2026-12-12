@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useMockStore } from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
 import {
   CreateFundRequestModal,
   RecordTransactionModal,
@@ -24,8 +23,7 @@ const FUND_STATUS_MAP: Record<string, { label: string; tone: string }> = {
 };
 
 export default function FundRequestsListPage() {
-  const { store, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
+  const { store, currentUser, permissions } = useAppData();
 
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -50,9 +48,9 @@ export default function FundRequestsListPage() {
   });
 
   const canRecordTransaction =
-    permissions.isBendum ||
-    permissions.managedProjectIds.length > 0 ||
-    permissions.canCreateFundRequest;
+    permissions?.isBendum ||
+    ((permissions?.managedProjectIds.length ?? 0) > 0) ||
+    permissions?.canCreateFundRequest;
 
   return (
     <div className="space-y-6 pb-12">
@@ -71,7 +69,7 @@ export default function FundRequestsListPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {permissions.canCreateFundRequest && (
+          {permissions?.canCreateFundRequest && (
             <button
               type="button"
               onClick={() => setReqModalOpen(true)}
@@ -164,7 +162,7 @@ export default function FundRequestsListPage() {
                 </div>
 
                 <span className="px-4 py-2 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] text-xs font-semibold text-wine-950 shrink-0 self-start sm:self-center">
-                  {permissions.isBendum ? "Review / Cairkan" : "Rincian"}
+                  {permissions?.isBendum ? "Review / Cairkan" : "Rincian"}
                 </span>
               </div>
             );
@@ -182,7 +180,7 @@ export default function FundRequestsListPage() {
         onClose={() => setReqModalOpen(false)}
         store={store}
         currentUser={currentUser}
-        defaultUnitName={permissions.roleScopeSubtitle}
+        defaultUnitName={(permissions?.orgRoleProfile || "Organisasi")}
         onSuccess={(msg) => setFeedback(msg)}
       />
 
@@ -199,11 +197,10 @@ export default function FundRequestsListPage() {
         onClose={() => setSelectedRequest(null)}
         store={store}
         currentUser={currentUser}
-        isBendum={permissions.isBendum}
-        canConfirmReceipt={
-          !!selectedRequest &&
-          (selectedRequest.submitter_user_id === currentUser.id || permissions.isKakom)
-        }
+        isBendum={Boolean(permissions?.isBendum)}
+        canConfirmReceipt={Boolean(!!selectedRequest &&
+          (selectedRequest.submitter_user_id === currentUser?.id || permissions?.isKakom)
+        )}
         onUpdated={(msg) => setFeedback(msg)}
       />
     </div>

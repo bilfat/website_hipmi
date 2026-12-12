@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { useMockStore } from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
 import {
   CreateLetterModal,
   LetterDetailModal,
@@ -35,8 +34,7 @@ const LETTER_STATUS_MAP: Record<string, { label: string; tone: string }> = {
 };
 
 export default function CorrespondenceMultiUnitPage() {
-  const { store, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
+  const { store, currentUser, permissions } = useAppData();
 
   const [displayMode, setDisplayMode] = useState<"list" | "units">("list");
   const [filterField, setFilterField] = useState("");
@@ -124,7 +122,7 @@ export default function CorrespondenceMultiUnitPage() {
           </p>
         </div>
 
-        {permissions.canCreateLetter && (
+        {permissions?.canCreateLetter && (
           <button
             type="button"
             onClick={() => setCreateOpen(true)}
@@ -398,7 +396,7 @@ export default function CorrespondenceMultiUnitPage() {
                     type="button"
                     className="px-4 py-2 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-xs font-semibold text-wine-950 hover:text-brand-burgundy shrink-0 self-start sm:self-center transition-colors"
                   >
-                    {permissions.canReviewLetter ? "Ceklis & Review" : "Pantau Progres"}
+                    {permissions?.canReviewLetter ? "Ceklis & Review" : "Pantau Progres"}
                   </button>
                 </div>
               );
@@ -417,7 +415,7 @@ export default function CorrespondenceMultiUnitPage() {
         onClose={() => setCreateOpen(false)}
         store={store}
         currentUser={currentUser}
-        defaultUnitName={permissions.roleScopeSubtitle}
+        defaultUnitName={(permissions?.orgRoleProfile || "Organisasi")}
         onSuccess={(msg) => setFeedback(msg)}
       />
 
@@ -426,7 +424,7 @@ export default function CorrespondenceMultiUnitPage() {
         onClose={() => setSelectedLetter(null)}
         store={store}
         currentUser={currentUser}
-        canReviewLetter={permissions.canReviewLetter}
+        canReviewLetter={Boolean(permissions?.canReviewLetter)}
         onUpdated={(msg) => setFeedback(msg)}
       />
     </div>

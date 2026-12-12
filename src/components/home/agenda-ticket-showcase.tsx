@@ -4,11 +4,11 @@ import React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Calendar, MapPin, Ticket, ArrowRight, Clock } from "lucide-react";
-import { useMockStore } from "@/lib/mock/store";
-import { getEventVisual } from "@/app/aktivitas/aktivitas-data";
+import { useAppData } from "@/lib/client/app-data";
+import { getEventVisual } from "@/lib/ui/visuals";
 
 export const AgendaTicketShowcase: React.FC = () => {
-  const { store } = useMockStore();
+  const { store } = useAppData();
 
   const publishedEvents = store.events
     .filter((e) => e.status === "published" || e.status === "draft")

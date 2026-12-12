@@ -4,8 +4,8 @@ import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { PublicShell } from "@/components/layout/public-shell";
-import { useMockStore, addActivityHistory } from "@/lib/mock/store";
-import { MedpartSubmission } from "@/types/domain";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { Send, ArrowLeft, ArrowRight, CheckCircle2, Copy, AlertCircle, FileCheck } from "lucide-react";
 
@@ -13,7 +13,7 @@ function SubmitMedpartContent() {
   const searchParams = useSearchParams();
   const initialPackage = (searchParams.get("package") as any) || "Gratis";
 
-  const { store, saveStore } = useMockStore();
+  const { store, refresh } = useAppData();
 
   const [applicantName, setApplicantName] = useState("");
   const [organization, setOrganization] = useState("");
@@ -28,7 +28,7 @@ function SubmitMedpartContent() {
   const [copied, setCopied] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
 
@@ -37,35 +37,34 @@ function SubmitMedpartContent() {
       return;
     }
 
-    const uniqueCode = `MP-DEMO-${Math.floor(1000 + Math.random() * 9000)}`;
+    const pkg = store.medpart_packages?.find((p) => p.type === packageType) || store.medpart_packages?.[0];
+    if (!pkg?.id) {
+      setErrorMsg("Paket media partner belum tersedia di sistem.");
+      return;
+    }
 
-    const newMedpart: MedpartSubmission = {
-      id: `medpart-${Date.now()}`,
-      tracking_code: uniqueCode,
-      applicant_name: applicantName.trim(),
-      organization: organization.trim(),
-      contact_email: email.trim(),
-      contact_phone: phone.trim(),
-      event_name: eventName.trim(),
-      package_type: packageType,
-      package_name: packageType === "Gratis" ? "Paket Barter Media" : "Paket Premium Berbayar",
-      amount: packageType === "Gratis" ? 0 : 250000,
-      requested_publish_date: publishDate || "2026-12-01",
-      poster_url: posterUrl,
-      status: "submitted",
-      created_at: new Date().toISOString()
-    };
-
-    store.medpart_submissions.unshift(newMedpart);
-    addActivityHistory(
-      applicantName.trim(),
-      "mengajukan kerjasama media partner publik",
-      `${eventName.trim()} (${uniqueCode})`,
-      "Media Partner"
-    );
-    saveStore(store);
-
-    setSubmittedCode(uniqueCode);
+    try {
+      const res = await apiFetch<{ submission: { tracking_code: string } }>(
+        "/api/v1/medpart/submissions",
+        {
+          method: "POST",
+          body: {
+            package_id: pkg.id,
+            organization_name: organization.trim(),
+            event_name: eventName.trim(),
+            contact_name: applicantName.trim(),
+            contact_email: email.trim(),
+            contact_phone: phone.trim(),
+            event_date: publishDate || null,
+            material_link: posterUrl || null,
+          },
+        }
+      );
+      await refresh();
+      setSubmittedCode(res.submission.tracking_code);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Gagal mengirim pengajuan media partner.");
+    }
   };
 
   const handleCopy = () => {

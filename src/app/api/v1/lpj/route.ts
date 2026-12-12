@@ -1,0 +1,129 @@
+import { z } from "zod";
+import {
+  assertCabinetActive,
+  idParamSchema,
+  nullableTrimmed,
+  throwMappedDbError,
+} from "@/lib/server/admin-domain";
+import {
+  ApiError,
+  apiError,
+  apiOk,
+  parseJsonBody,
+  requireAuth,
+} from "@/lib/server/http";
+import { recordActivityLog } from "@/lib/server/logging";
+import { createSupabaseAdminClient } from "@/lib/server/supabase";
+import { resolveActorName } from "@/lib/server/workspace-domain";
+
+export const dynamic = "force-dynamic";
+
+const upsertLpjSchema = z
+  .object({
+    project_id: idParamSchema,
+    title: z.string().trim().min(2).max(200),
+    section_1_identity: z.string().trim().max(8000).optional().default(""),
+    section_2_summary: z.string().trim().max(8000).optional().default(""),
+    section_3_execution: z.string().trim().max(8000).optional().default(""),
+    section_4_attendance: z.string().trim().max(8000).optional().default(""),
+    section_5_finance: z.string().trim().max(8000).optional().default(""),
+    section_6_documentation: z.string().trim().max(8000).optional().default(""),
+    section_7_evaluation: z.string().trim().max(8000).optional().default(""),
+    attachment_key: nullableTrimmed(300).optional(),
+    status: z.enum(["draft", "submitted"]).optional().default("draft"),
+  })
+  .strict();
+
+export async function GET(request: Request) {
+  try {
+    const auth = await requireAuth(request);
+    if (!auth.perms.canAccessOrganization && !auth.perms.isSystemAdmin) {
+      throw new ApiError(403, "Akses laporan LPJ ditolak", "FORBIDDEN");
+    }
+
+    const { searchParams } = new URL(request.url);
+    const projectId = searchParams.get("project_id");
+
+    const admin = createSupabaseAdminClient();
+    let query = admin
+      .from("lpj_reports")
+      .select("*")
+      .order("updated_at", { ascending: false });
+    if (projectId) query = query.eq("project_id", projectId);
+
+    const { data, error } = await query;
+    if (error) {
+      throwMappedDbError(error, { defaultMessage: "Gagal memuat daftar LPJ" });
+    }
+
+    return apiOk({ lpjs: data ?? [] });
+  } catch (error) {
+    return apiError(error);
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const auth = await requireAuth(request);
+    if (!auth.perms.canAccessOrganization) {
+      throw new ApiError(403, "Anda tidak memiliki izin mengajukan LPJ", "FORBIDDEN");
+    }
+
+    const parsed = upsertLpjSchema.parse(await parseJsonBody(request));
+    const admin = createSupabaseAdminClient();
+    const { data: project } = await admin
+      .from("projects")
+      .select("id, cabinet_id, name")
+      .eq("id", parsed.project_id)
+      .maybeSingle();
+
+    if (!project) {
+      throw new ApiError(404, "Program kerja tidak ditemukan", "PROJECT_NOT_FOUND");
+    }
+
+    const cabinet = await assertCabinetActive(
+      admin,
+      (project as { cabinet_id: string }).cabinet_id,
+    );
+
+    const { data, error } = await admin
+      .from("lpj_reports")
+      .upsert(
+        {
+          cabinet_id: cabinet.id,
+          project_id: parsed.project_id,
+          submitter_user_id: auth.userId,
+          title: parsed.title,
+          section_1_identity: parsed.section_1_identity,
+          section_2_summary: parsed.section_2_summary,
+          section_3_execution: parsed.section_3_execution,
+          section_4_attendance: parsed.section_4_attendance,
+          section_5_finance: parsed.section_5_finance,
+          section_6_documentation: parsed.section_6_documentation,
+          section_7_evaluation: parsed.section_7_evaluation,
+          attachment_key: parsed.attachment_key ?? null,
+          status: parsed.status,
+        },
+        { onConflict: "project_id" },
+      )
+      .select("*")
+      .single();
+
+    if (error || !data) {
+      throwMappedDbError(error, { defaultMessage: "Gagal menyimpan LPJ" });
+    }
+
+    const actorName = await resolveActorName(admin, auth.userId, auth.email);
+    await recordActivityLog({
+      actorUserId: auth.userId,
+      actorName,
+      action: parsed.status === "submitted" ? "mengajukan LPJ 7-Bab" : "menyimpan draf LPJ",
+      target: parsed.title,
+      module: "Dokumen & LPJ",
+    });
+
+    return apiOk({ lpj: data }, 201);
+  } catch (error) {
+    return apiError(error);
+  }
+}

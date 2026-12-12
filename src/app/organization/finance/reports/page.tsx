@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 import { ChevronLeft, Printer, Download } from "lucide-react";
 
 export default function CentralFinanceReportPage() {
-  const { store } = useMockStore();
+  const { store } = useAppData();
   const activeCab = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
   const transactions = store.finance_transactions || [];
 
@@ -96,7 +96,7 @@ export default function CentralFinanceReportPage() {
             HIPMI PERGURUAN TINGGI UNIVERSITAS TELKOM
           </h2>
           <h3 className="font-serif text-lg font-bold text-brand-burgundy">
-            BENDAHARA UMUM — {activeCab.name.toUpperCase()} ({activeCab.period})
+            BENDAHARA UMUM — {(activeCab?.name || "KABINET AKTIF").toUpperCase()} ({activeCab?.period || "-"})
           </h3>
           <p className="text-[11px] font-mono text-neutral-dark">
             Laporan Realisasi Arus Kas &amp; Transaksi Tercatat

@@ -3,8 +3,8 @@
 import { use, useState } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
-import { useMockStore } from "@/lib/mock/store";
-import { IssuedTicket } from "@/types/domain";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import {
   CreditCard,
   ChevronLeft,
@@ -24,7 +24,7 @@ export default function EventPaymentsVerificationPage({
   params: Promise<{ eventId: string }>;
 }) {
   const { eventId } = use(params);
-  const { store, updateStore } = useMockStore();
+  const { store, refresh } = useAppData();
 
   const event = store.events.find((e) => e.id === eventId);
   const reservations = store.reservations.filter((r) => r.event_id === eventId);
@@ -41,91 +41,43 @@ export default function EventPaymentsVerificationPage({
 
   if (!event) return null;
 
-  const handleApprovePayment = (reservationId: string) => {
-    const reservation = reservations.find((r) => r.id === reservationId);
-    if (!reservation) return;
-
-    // 1. Issue Ticket
-    const newTicket: IssuedTicket = {
-      id: `tkt-${Date.now()}`,
-      reservation_id: reservation.id,
-      event_id: eventId,
-      ticket_type_id: reservation.ticket_type_id,
-      ticket_token: `HIPMI-${Date.now().toString().slice(-4)}`,
-      participant_name: reservation.participant_name,
-      participant_nim: reservation.participant_nim,
-      participant_email: reservation.participant_email,
-      issued_at: new Date().toISOString(),
-      is_checked_in: false,
-    };
-
-    // 2. Update reservation status
-    const updatedReservations = store.reservations.map((r) =>
-      r.id === reservationId
-        ? {
-            ...r,
-            payment_status: "paid" as const,
-            registration_status: "confirmed" as const,
-          }
-        : r
-    );
-
-    // 3. Update quota sold
-    const updatedTicketTypes = store.ticket_types.map((tt) =>
-      tt.id === reservation.ticket_type_id
-        ? {
-            ...tt,
-            quota_sold: tt.quota_sold + 1,
-            quota_reserved: Math.max(0, tt.quota_reserved - 1),
-          }
-        : tt
-    );
-
-    updateStore({
-      reservations: updatedReservations,
-      tickets: [newTicket, ...store.tickets],
-      ticket_types: updatedTicketTypes,
-      notifications: [
-        {
-          id: `notif-${Date.now()}`,
-          category: "event",
-          title: `Pembayaran Tiket Disetujui: ${newTicket.ticket_token}`,
-          message: `Pembayaran ${reservation.participant_name} telah diverifikasi panitia. E-tiket telah diterbitkan.`,
-          source_route: `/organization/events/${eventId}/participants`,
-          read: false,
-          created_at: new Date().toISOString()
-        },
-        ...store.notifications
-      ]
-    });
-
-    setActionNotice(
-      `Pembayaran peserta ${reservation.participant_name} disetujui! Token ${newTicket.ticket_token} resmi terbit.`
-    );
-    setTimeout(() => setActionNotice(null), 4000);
+  const handleApprovePayment = async (reservationId: string) => {
+    try {
+      const res = await apiFetch<{ ticket: { ticket_token: string }; email_delivery: { status: string } }>(
+        `/api/v1/events/${encodeURIComponent(eventId)}/payments/${encodeURIComponent(reservationId)}/verify`,
+        { method: "POST", body: { decision: "approve" } }
+      );
+      await refresh();
+      setActionNotice(
+        `Pembayaran disetujui! E-Tiket ${res.ticket.ticket_token} diterbitkan (Email: ${res.email_delivery.status}).`
+      );
+    } catch (err) {
+      setActionNotice(err instanceof Error ? err.message : "Gagal memverifikasi pembayaran.");
+    }
   };
 
-  const handleRejectPayment = (reservationId: string) => {
+  const handleRejectPayment = async (reservationId: string) => {
     if (!rejectReason) {
       alert("Alasan penolakan bukti transfer wajib disertakan.");
       return;
     }
 
-    const updatedReservations = store.reservations.map((r) =>
-      r.id === reservationId
-        ? {
-            ...r,
-            payment_status: "failed" as const,
-            registration_status: "cancelled" as const,
-          }
-        : r
-    );
-
-    updateStore({ reservations: updatedReservations });
-    setRejectId(null);
-    setRejectReason("");
-    setActionNotice("Pembayaran ditolak. Kuota telah dikembalikan.");
-    setTimeout(() => setActionNotice(null), 3000);
+    try {
+      await apiFetch(
+        `/api/v1/events/${encodeURIComponent(eventId)}/payments/${encodeURIComponent(reservationId)}/verify`,
+        {
+          method: "POST",
+          body: { decision: "reject", rejection_reason: rejectReason },
+        }
+      );
+      await refresh();
+      setRejectId(null);
+      setRejectReason("");
+      setActionNotice("Pembayaran ditolak. Kuota telah dikembalikan.");
+      setTimeout(() => setActionNotice(null), 3000);
+    } catch (err) {
+      setActionNotice(err instanceof Error ? err.message : "Gagal menolak pembayaran.");
+    }
   };
 
   return (

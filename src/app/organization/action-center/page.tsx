@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useMockStore } from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
 import { LetterDetailModal } from "@/components/organization/letter-modals";
 import { FundRequestDetailModal } from "@/components/organization/finance-modals";
 import { CorrespondenceRequest, FundRequest } from "@/types/domain";
@@ -22,8 +21,7 @@ import {
 type ActionTab = "all" | "surat" | "keuangan" | "lpj" | "tiket" | "layanan";
 
 export default function OrganizationActionCenterPage() {
-  const { store, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
+  const { store, currentUser, permissions } = useAppData();
 
   const [categoryFilter, setCategoryFilter] = useState<ActionTab>("all");
   const [selectedLetter, setSelectedLetter] = useState<CorrespondenceRequest | null>(null);
@@ -31,15 +29,15 @@ export default function OrganizationActionCenterPage() {
   const [feedback, setFeedback] = useState<string | null>(null);
 
   // Scope queues strictly by role/permission
-  const showLetters = permissions.isTopManagement || permissions.isSekum || permissions.canReviewLetter;
-  const showFunds = permissions.isTopManagement || permissions.isBendum || permissions.canApproveFundRequest;
-  const showLpjs = permissions.isTopManagement || permissions.canReviewLPJ || permissions.isSekum;
-  const showTickets = permissions.isTopManagement || permissions.canVerifyTicketPayment || permissions.canManageEvents;
+  const showLetters = permissions?.isTopManagement || permissions?.isSekum || permissions?.canReviewLetter;
+  const showFunds = permissions?.isTopManagement || permissions?.isBendum || permissions?.canApproveFundRequest;
+  const showLpjs = permissions?.isTopManagement || permissions?.canReviewLPJ || permissions?.isSekum;
+  const showTickets = permissions?.isTopManagement || permissions?.canVerifyTicketPayment || permissions?.canManageEvents;
   const showServices =
-    permissions.isTopManagement ||
-    permissions.canManagePartnerships ||
-    permissions.canReviewMedpart ||
-    permissions.canPublishMedpart;
+    permissions?.isTopManagement ||
+    permissions?.canManagePartnerships ||
+    permissions?.canReviewMedpart ||
+    permissions?.canPublishMedpart;
 
   const pendingLetters = showLetters
     ? (store.correspondence || []).filter((c) => ["submitted", "in_review"].includes(c.status))
@@ -54,11 +52,11 @@ export default function OrganizationActionCenterPage() {
     ? (store.reservations || []).filter((r) => r.payment_status === "pending_verification")
     : [];
   const pendingBusinesses =
-    permissions.isTopManagement || permissions.canManageBusinesses
+    permissions?.isTopManagement || permissions?.canManageBusinesses
       ? (store.businesses || []).filter((b) => b.review_status === "in_review")
       : [];
   const pendingMedparts =
-    permissions.isTopManagement || permissions.canReviewMedpart
+    permissions?.isTopManagement || permissions?.canReviewMedpart
       ? (store.medpart_submissions || []).filter((m) => m.status === "submitted")
       : [];
 
@@ -72,11 +70,11 @@ export default function OrganizationActionCenterPage() {
 
   const filterButtons: { id: ActionTab; label: string; count: number; visible: boolean }[] = [
     { id: "all", label: "Semua Antrean", count: totalPending, visible: true },
-    { id: "surat", label: "Persuratan", count: pendingLetters.length, visible: showLetters },
-    { id: "keuangan", label: "Keuangan & RAB", count: pendingFunds.length, visible: showFunds },
-    { id: "lpj", label: "Review LPJ", count: pendingLpjs.length, visible: showLpjs },
-    { id: "tiket", label: "Pembayaran Tiket", count: pendingTickets.length, visible: showTickets },
-    { id: "layanan", label: "Bisnis & Medpart", count: serviceCount, visible: showServices },
+    { id: "surat", label: "Persuratan", count: pendingLetters.length, visible: Boolean(showLetters) },
+    { id: "keuangan", label: "Keuangan & RAB", count: pendingFunds.length, visible: Boolean(showFunds) },
+    { id: "lpj", label: "Review LPJ", count: pendingLpjs.length, visible: Boolean(showLpjs) },
+    { id: "tiket", label: "Pembayaran Tiket", count: pendingTickets.length, visible: Boolean(showTickets) },
+    { id: "layanan", label: "Bisnis & Medpart", count: serviceCount, visible: Boolean(showServices) },
   ];
 
   return (
@@ -85,7 +83,7 @@ export default function OrganizationActionCenterPage() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-1">
           <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#AF7D66] font-bold">
-            Pusat Tindakan &amp; Approval • {permissions.roleBadgeTitle}
+            Pusat Tindakan &amp; Approval • {(permissions?.orgRoleProfile || "Organisasi")}
           </span>
           <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
             Action Center Organisasi
@@ -186,7 +184,7 @@ export default function OrganizationActionCenterPage() {
                         </span>
                       </div>
                       <span className="px-4 py-1.5 rounded-full bg-brand-burgundy text-white font-semibold shrink-0 self-start sm:self-center">
-                        {permissions.canReviewLetter ? "Ceklis & Review" : "Pantau Detail"}
+                        {permissions?.canReviewLetter ? "Ceklis & Review" : "Pantau Detail"}
                       </span>
                     </div>
                   );
@@ -232,7 +230,7 @@ export default function OrganizationActionCenterPage() {
                       </span>
                     </div>
                     <span className="px-4 py-1.5 rounded-full bg-brand-burgundy text-white font-semibold shrink-0 self-start sm:self-center">
-                      {permissions.isBendum ? "Review / Cairkan" : "Pantau Detail"}
+                      {permissions?.isBendum ? "Review / Cairkan" : "Pantau Detail"}
                     </span>
                   </div>
                 ))}
@@ -383,7 +381,7 @@ export default function OrganizationActionCenterPage() {
         onClose={() => setSelectedLetter(null)}
         store={store}
         currentUser={currentUser}
-        canReviewLetter={permissions.canReviewLetter}
+        canReviewLetter={Boolean(permissions?.canReviewLetter)}
         onUpdated={(msg) => setFeedback(msg)}
       />
 
@@ -392,7 +390,7 @@ export default function OrganizationActionCenterPage() {
         onClose={() => setSelectedFund(null)}
         store={store}
         currentUser={currentUser}
-        isBendum={permissions.isBendum}
+        isBendum={Boolean(permissions?.isBendum)}
         canConfirmReceipt={false}
         onUpdated={(msg) => setFeedback(msg)}
       />

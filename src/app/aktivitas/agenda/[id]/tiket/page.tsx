@@ -4,7 +4,7 @@ import { use, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PublicShell } from "@/components/layout/public-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 import { ArrowLeft, ArrowRight, Calendar, MapPin, Ticket, Check, ShieldAlert } from "lucide-react";
 
 export default function TicketSelectionPage({
@@ -14,7 +14,7 @@ export default function TicketSelectionPage({
 }) {
   const { id } = use(params);
   const router = useRouter();
-  const { store } = useMockStore();
+  const { store } = useAppData();
 
   const evt = store.events.find((e) => e.id === id) || store.events[0];
   const ticketTypes = store.ticket_types.filter((tt) => tt.event_id === evt.id);

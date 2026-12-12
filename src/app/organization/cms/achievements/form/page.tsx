@@ -4,7 +4,8 @@ import { useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import { AchievementItem } from "@/types/domain";
 import {
   Award,
@@ -22,7 +23,7 @@ function AchievementFormContent() {
   const mode = searchParams.get("mode") || "create";
   const recordId = searchParams.get("recordId");
 
-  const { store, updateStore } = useMockStore();
+  const { store, refresh } = useAppData();
   const existing = recordId ? store.achievements.find((a) => a.id === recordId) : null;
 
   const [formData, setFormData] = useState({
@@ -38,56 +39,40 @@ function AchievementFormContent() {
 
   const [notice, setNotice] = useState<string | null>(null);
 
-  const handleSave = (publishState: "draft" | "published") => {
+  const handleSave = async (publishState: "draft" | "published") => {
     if (!formData.title) {
       alert("Mohon isi judul kejuaraan/prestasi.");
       return;
     }
 
-    const cadresArray = formData.cadre_names_input
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-
-    if (existing) {
-      const updated = store.achievements.map((a) =>
-        a.id === existing.id
-          ? {
-              ...a,
-              ...formData,
-              cadre_names: cadresArray,
-              status: publishState,
-              published_at: publishState === "published" ? new Date().toISOString() : a.published_at,
-            }
-          : a
-      );
-      updateStore({ achievements: updated });
-    } else {
-      const newAch: AchievementItem = {
-        id: `ach-${Date.now()}`,
+    try {
+      const payload = {
         title: formData.title,
+        recipient_name: formData.cadre_names_input || "Kader HIPMI",
         category: formData.category,
-        level: formData.level,
-        year: formData.year,
+        award_level: formData.level,
+        year: Number(formData.year) || new Date().getFullYear(),
         description: formData.description,
-        linked_cadre_ids: ["usr-demo-01"],
-        cadre_names: cadresArray,
-        documentation_url: formData.documentation_url,
-        status: publishState,
-        published_at: publishState === "published" ? new Date().toISOString() : undefined,
+        publication_status: publishState,
       };
-      updateStore({ achievements: [newAch, ...store.achievements] });
+      if (existing) {
+        await apiFetch(`/api/v1/cms/achievements/${encodeURIComponent(existing.id)}`, {
+          method: "PATCH",
+          body: payload,
+        });
+      } else {
+        await apiFetch("/api/v1/cms/achievements", { method: "POST", body: payload });
+      }
+      await refresh();
+      setNotice(
+        publishState === "published"
+          ? "Prestasi kader berhasil diverifikasi dan DIPUBLIKASIKAN!"
+          : "Draft data prestasi kader berhasil disimpan!"
+      );
+      setTimeout(() => router.push("/organization/cms/achievements"), 600);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Gagal menyimpan prestasi.");
     }
-
-    setNotice(
-      publishState === "published"
-        ? "Prestasi kader berhasil diverifikasi dan DIPUBLIKASIKAN ke Beranda (PUB-01) & Showcase (PUB-20)!"
-        : "Draft data prestasi kader berhasil disimpan!"
-    );
-
-    setTimeout(() => {
-      router.push("/organization/cms/achievements");
-    }, 1200);
   };
 
   return (

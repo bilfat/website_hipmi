@@ -261,7 +261,7 @@ export default function MediaPartnerLandingPage() {
               </span>
               <strong className="block text-wine-950 font-serif text-sm">Dapatkan Kode Tracking</strong>
               <p className="text-neutral-dark text-[11px] leading-relaxed">
-                Simpan tanda terima kode unik (misal: <code className="font-mono text-brand-burgundy">MP-DEMO-0001</code>) untuk pelacakan.
+                Simpan tanda terima kode unik (misal: <code className="font-mono text-brand-burgundy">MP-0001</code>) untuk pelacakan.
               </p>
             </div>
 

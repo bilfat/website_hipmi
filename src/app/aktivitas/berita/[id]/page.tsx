@@ -4,9 +4,9 @@ import { use } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { PublicShell } from "@/components/layout/public-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 import { ArrowLeft, ArrowRight, Calendar, User, Share2, Clock, Sparkles } from "lucide-react";
-import { getArticleVisual } from "../../aktivitas-data";
+import { getArticleVisual } from "@/lib/ui/visuals";
 
 export default function ArticleDetailPage({
   params,
@@ -14,7 +14,7 @@ export default function ArticleDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
-  const { store } = useMockStore();
+  const { store } = useAppData();
 
   const article = store.articles.find((a) => a.id === id) || store.articles[0];
   const relatedArticles = store.articles

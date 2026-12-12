@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useMockStore, mutateStore, addActivityHistory } from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { AchievementItem } from "@/types/domain";
 import {
@@ -23,11 +23,10 @@ const STATUS_MAP: Record<string, { label: string; tone: string }> = {
 };
 
 export default function AchievementsManagementPage() {
-  const { store, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
+  const { store, currentUser, permissions, refresh } = useAppData();
 
-  const canCreate = permissions.canCreateContent || permissions.canPublishContent;
-  const canPublish = permissions.canPublishContent;
+  const canCreate = permissions?.canCreateContent || permissions?.canPublishContent;
+  const canPublish = permissions?.canPublishContent;
 
   const [searchTerm, setSearchTerm] = useState("");
   const [levelFilter, setLevelFilter] = useState("all");
@@ -79,70 +78,56 @@ export default function AchievementsManagementPage() {
     setModalOpen(true);
   };
 
-  const handleSave = (nextStatus: AchievementItem["status"]) => {
+  const handleSave = async (nextStatus: AchievementItem["status"]) => {
     if (!title.trim() || !cadreNamesInput.trim()) return;
     if (nextStatus === "published" && !canPublish) return;
 
-    const parsedNames = cadreNamesInput
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const pubStatus: "draft" | "published" | "archived" =
+      nextStatus === "published" ? "published" : "draft";
+    const payload = {
+      title: title.trim(),
+      recipient_name: cadreNamesInput.trim(),
+      category,
+      award_level: level,
+      year: Number(year) || new Date().getFullYear(),
+      description: description.trim() || title.trim(),
+      publication_status: pubStatus,
+    };
 
-    mutateStore((draft) => {
+    try {
       if (editingItem) {
-        const target = draft.achievements.find((a) => a.id === editingItem.id);
-        if (target) {
-          target.title = title.trim();
-          target.category = category;
-          target.level = level;
-          target.year = year;
-          target.cadre_names = parsedNames;
-          target.description = description.trim();
-          target.documentation_url = docUrl.trim() || "/assets/assets_foto/hero_2.jpg";
-          target.status = nextStatus;
-          if (nextStatus === "published") target.published_at = new Date().toISOString();
-        }
-      } else {
-        draft.achievements.unshift({
-          id: `ach-${Date.now()}`,
-          title: title.trim(),
-          category,
-          level,
-          year,
-          description: description.trim() || title.trim(),
-          linked_cadre_ids: [],
-          cadre_names: parsedNames,
-          documentation_url: docUrl.trim() || "/assets/assets_foto/hero_2.jpg",
-          status: nextStatus,
-          published_at: nextStatus === "published" ? new Date().toISOString() : undefined,
+        await apiFetch(`/api/v1/cms/achievements/${encodeURIComponent(editingItem.id)}`, {
+          method: "PATCH",
+          body: payload,
         });
+      } else {
+        await apiFetch("/api/v1/cms/achievements", { method: "POST", body: payload });
       }
-      addActivityHistory(
-        currentUser.name,
-        nextStatus === "published" ? "memublikasikan prestasi kader" : "mencatat prestasi kader",
-        title.trim(),
-        "Kader Berprestasi"
+      await refresh();
+      setModalOpen(false);
+      setFeedback(
+        nextStatus === "published"
+          ? `Prestasi "${title.trim()}" resmi tayang di portal publik Karya Kader.`
+          : `Data prestasi "${title.trim()}" berhasil disimpan (${nextStatus}).`
       );
-    });
-
-    setModalOpen(false);
-    setFeedback(
-      nextStatus === "published"
-        ? `Prestasi "${title.trim()}" resmi tayang di portal publik Karya Kader.`
-        : `Data prestasi "${title.trim()}" berhasil disimpan (${nextStatus}).`
-    );
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : "Gagal menyimpan prestasi.");
+    }
   };
 
-  const handleTogglePublish = (ach: AchievementItem) => {
+  const handleTogglePublish = async (ach: AchievementItem) => {
     if (!canPublish) return;
-    const nextStatus = ach.status === "published" ? "review" : "published";
-    mutateStore((draft) => {
-      const target = draft.achievements.find((a) => a.id === ach.id);
-      if (target) {
-        target.status = nextStatus;
-        if (nextStatus === "published") target.published_at = new Date().toISOString();
-      }
-    });
+    const nextStatus = ach.status === "published" ? "draft" : "published";
+    try {
+      await apiFetch(`/api/v1/cms/achievements/${encodeURIComponent(ach.id)}`, {
+        method: "PATCH",
+        body: { publication_status: nextStatus },
+      });
+      await refresh();
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : "Gagal mengubah status publikasi.");
+      return;
+    }
     setFeedback(
       nextStatus === "published"
         ? `Prestasi "${ach.title}" kini tayang di halaman Karya Kader.`
@@ -150,12 +135,15 @@ export default function AchievementsManagementPage() {
     );
   };
 
-  const handleDelete = (ach: AchievementItem) => {
+  const handleDelete = async (ach: AchievementItem) => {
     if (!canCreate) return;
-    mutateStore((draft) => {
-      draft.achievements = draft.achievements.filter((a) => a.id !== ach.id);
-    });
-    setFeedback(`Data prestasi "${ach.title}" berhasil dihapus.`);
+    try {
+      await apiFetch(`/api/v1/cms/achievements/${encodeURIComponent(ach.id)}`, { method: "DELETE" });
+      await refresh();
+      setFeedback(`Data prestasi "${ach.title}" berhasil dihapus.`);
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : "Gagal menghapus prestasi.");
+    }
   };
 
   return (
@@ -190,7 +178,7 @@ export default function AchievementsManagementPage() {
         <div className="p-3.5 rounded-2xl bg-amber-50/85 border border-amber-200/90 text-xs text-amber-950 flex items-center gap-2">
           <Eye className="w-4 h-4 text-amber-700 shrink-0" />
           <span>
-            Mode Pemantauan ({permissions.roleBadgeTitle}) — Penambahan &amp; publikasi prestasi kader dikelola oleh unit berwenang.
+            Mode Pemantauan ({(permissions?.orgRoleProfile || "Organisasi")}) — Penambahan &amp; publikasi prestasi kader dikelola oleh unit berwenang.
           </span>
         </div>
       )}

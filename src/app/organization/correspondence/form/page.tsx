@@ -4,8 +4,9 @@ import { useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
-import { useMockStore } from "@/lib/mock/store";
-import { CorrespondenceRequest, CorrespondenceType } from "@/types/domain";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
+import { CorrespondenceType } from "@/types/domain";
 import {
   FileText,
   ChevronLeft,
@@ -24,7 +25,7 @@ function CorrespondenceFormContent() {
   const mode = searchParams.get("mode") || "create";
   const recordId = searchParams.get("recordId");
 
-  const { store, updateStore, currentUser } = useMockStore();
+  const { store, currentUser, refresh } = useAppData();
 
   const existing = recordId ? store.correspondence.find((c) => c.id === recordId) : null;
   const activeCab = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
@@ -40,73 +41,46 @@ function CorrespondenceFormContent() {
 
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
-  const handleSubmit = (actionType: "draft" | "submitted") => {
+  const handleSubmit = async (actionType: "draft" | "submitted") => {
     if (!formData.title || !formData.purpose) {
       alert("Mohon lengkapi judul dan tujuan surat.");
       return;
     }
 
-    if (existing) {
-      const updated = store.correspondence.map((c) =>
-        c.id === existing.id
-          ? {
-              ...c,
-              ...formData,
-              status: actionType,
-              updated_at: new Date().toISOString(),
-            }
-          : c
-      );
-      updateStore({ correspondence: updated });
-    } else {
-      const newLetter: CorrespondenceRequest = {
-        id: `corr-${Date.now()}`,
-        cabinet_id: activeCab.id,
-        submitter_user_id: currentUser?.id || "usr-demo-01",
-        submitter_name: currentUser?.full_name || "Pengaju Surat Demo",
-        unit_name: formData.unit_name,
-        title: formData.title,
-        purpose: formData.purpose,
-        routing: formData.routing,
-        description: formData.description,
-        document_url: formData.document_url,
-        status: actionType,
-        checklist: [
-          { item: "Format proposal / isi surat sesuai template resmi HIPMI PT Telkom", checked: false },
-          { item: "Kop surat resmi Kabinet Arthakarsa terpasang benar", checked: false },
-          { item: "Tanda tangan Ketua Pelaksana / Kakom pengaju telah lengkap", checked: false },
-          { item: "Lampiran administrasi pendukung telah disematkan", checked: false }
-        ],
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      };
-
-      updateStore({
-        correspondence: [newLetter, ...store.correspondence],
-        notifications: [
-          {
-            id: `notif-${Date.now()}`,
-            category: "correspondence",
-            title: `Pengajuan Surat Baru: ${formData.title}`,
-            message: `${newLetter.submitter_name} (${formData.unit_name}) telah mengajukan surat untuk direview Sekum.`,
-            source_route: `/organization/correspondence/${newLetter.id}`,
-            read: false,
-            created_at: new Date().toISOString()
-          },
-          ...store.notifications
-        ]
+    try {
+      await apiFetch("/api/v1/correspondence", {
+        method: "POST",
+        body: {
+          cabinet_id: activeCab?.id,
+          unit_name: formData.unit_name,
+          title: formData.title,
+          destination_scope: "internal",
+          destination_target: formData.purpose,
+          event_name: formData.unit_name,
+          routing: formData.routing,
+          description: formData.description,
+          document_external_url: formData.document_url || null,
+          status: actionType,
+          checklists: [
+            "Format proposal / isi surat sesuai template resmi HIPMI PT Telkom",
+            "Kop surat resmi kabinet terpasang benar",
+            "Tanda tangan Ketua Pelaksana / Kakom pengaju telah lengkap",
+            "Lampiran administrasi pendukung telah disematkan",
+          ],
+        },
       });
+      await refresh();
+      setStatusMessage(
+        actionType === "submitted"
+          ? "Surat berhasil diajukan langsung ke Sekum! Mengalihkan..."
+          : "Draft surat berhasil disimpan!"
+      );
+      setTimeout(() => {
+        router.push("/organization/correspondence/requests");
+      }, 600);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Gagal menyimpan pengajuan surat.");
     }
-
-    setStatusMessage(
-      actionType === "submitted"
-        ? "Surat berhasil diajukan langsung ke Sekum! Mengalihkan..."
-        : "Draft surat berhasil disimpan!"
-    );
-
-    setTimeout(() => {
-      router.push("/organization/correspondence/requests");
-    }, 1200);
   };
 
   return (

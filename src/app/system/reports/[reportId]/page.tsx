@@ -3,7 +3,7 @@
 import { use } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 import {
   FileText,
   ChevronLeft,
@@ -21,7 +21,7 @@ export default function DetailedReportViewerPage({
   params: Promise<{ reportId: string }>;
 }) {
   const { reportId } = use(params);
-  const { store } = useMockStore();
+  const { store } = useAppData();
   const activeCab = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
 
   return (

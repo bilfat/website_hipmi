@@ -2,8 +2,8 @@
 
 import { use, useState } from "react";
 import Link from "next/link";
-import { useMockStore, mutateStore, addAuditEvent } from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import {
   ChevronLeft,
   Save,
@@ -32,8 +32,7 @@ export default function LPJDetailEditorPage({
   params: Promise<{ lpjId: string }>;
 }) {
   const { lpjId } = use(params);
-  const { store, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
+  const { store, currentUser, permissions, refresh } = useAppData();
 
   const lpj = store.lpjs.find((l) => l.id === lpjId);
   const project = lpj ? store.projects.find((p) => p.id === lpj.project_id) : null;
@@ -47,12 +46,11 @@ export default function LPJDetailEditorPage({
   const totalFundUsed = fundReqs.reduce((sum, r) => sum + (r.approved_amount || r.requested_amount), 0);
 
   const canEditLpj =
-    permissions.isKakom ||
-    permissions.managedProjectIds.includes(lpj?.project_id || "") ||
-    lpj?.submitter_user_id === currentUser.id;
+    Boolean(permissions?.isKakom) ||
+    Boolean(permissions?.managedProjectIds.includes(lpj?.project_id || "")) ||
+    lpj?.submitter_user_id === currentUser?.id;
 
-  // Enforce front_end.md line 17639: Bendum monitors finance only; LPJ approval is strictly by designated Reviewer!
-  const canApproveLpj = permissions.canReviewLPJ && !permissions.isBendum;
+  const canApproveLpj = Boolean(permissions?.canReviewLPJ) && !permissions?.isBendum;
 
   const [activeSection, setActiveSection] = useState<number>(1);
   const [formData, setFormData] = useState({
@@ -92,7 +90,7 @@ export default function LPJDetailEditorPage({
     );
   }
 
-  const updateLpjStatus = (
+  const updateLpjStatus = async (
     nextStatus: "draft" | "submitted" | "approved" | "revision_needed",
     msg: string
   ) => {
@@ -102,25 +100,37 @@ export default function LPJDetailEditorPage({
       return;
     }
 
-    mutateStore((draft) => {
-      const target = draft.lpjs.find((l) => l.id === lpj.id);
-      if (target) {
-        Object.assign(target, formData, {
-          status: nextStatus,
-          updated_at: new Date().toISOString(),
+    try {
+      if (nextStatus === "draft" || nextStatus === "submitted") {
+        await apiFetch("/api/v1/lpj", {
+          method: "POST",
+          body: {
+            project_id: lpj.project_id,
+            title: formData.title,
+            section_1_identity: formData.section_1_identity,
+            section_2_summary: formData.section_2_summary,
+            section_3_execution: formData.section_3_execution,
+            section_4_attendance: formData.section_4_attendance,
+            section_5_finance: formData.section_5_finance,
+            section_6_documentation: formData.section_6_documentation,
+            section_7_evaluation: formData.section_7_evaluation,
+            status: nextStatus,
+          },
+        });
+      } else {
+        await apiFetch(`/api/v1/lpj/${encodeURIComponent(lpj.id)}`, {
+          method: "PATCH",
+          body: {
+            status: nextStatus,
+            reviewer_notes: formData.reviewer_notes || null,
+          },
         });
       }
-      if (nextStatus === "approved" || nextStatus === "revision_needed") {
-        addAuditEvent(
-          currentUser.id,
-          currentUser.name,
-          nextStatus === "approved" ? "APPROVE_LPJ" : "REQUEST_LPJ_REVISION",
-          "LPJ",
-          lpj.id
-        );
-      }
-    });
-    setNotice(msg);
+      await refresh();
+      setNotice(msg);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Gagal memperbarui LPJ.");
+    }
   };
 
   const currentSectionObj = SECTIONS.find((s) => s.num === activeSection) || SECTIONS[0];
@@ -289,7 +299,7 @@ export default function LPJDetailEditorPage({
             <p className="text-[11px] text-neutral-dark">
               {canApproveLpj
                 ? "Anda memiliki kewenangan sebagai Reviewer LPJ untuk mengesahkan atau meminta revisi."
-                : permissions.isBendum
+                : permissions?.isBendum
                 ? "Bendahara Umum memantau ringkasan keuangan secara read-only; pengesahan LPJ dilakukan oleh Reviewer yang ditunjuk."
                 : "Catatan hasil pemeriksaan dari Reviewer organisasi akan tampil di bawah ini."}
             </p>

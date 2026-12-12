@@ -3,8 +3,7 @@
 import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMockStore } from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
 import { ProjectCardGrid } from "@/components/organization/project-card-grid";
 import { CreateProjectModal } from "@/components/organization/create-project-modal";
 import { LetterDetailModal } from "@/components/organization/letter-modals";
@@ -48,9 +47,8 @@ interface TimelineEntry {
 
 export default function OrganizationDashboardPage() {
   const router = useRouter();
-  const { store, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
-  const profile = permissions.orgRoleProfile;
+  const { store, currentUser, permissions } = useAppData();
+  const profile = permissions?.orgRoleProfile;
 
   // Modals
   const [createProjOpen, setCreateProjOpen] = useState(false);
@@ -66,24 +64,31 @@ export default function OrganizationDashboardPage() {
 
   // Pure Project Manager goes straight to their Project Workspace
   useEffect(() => {
-    if (permissions.isPureProjectManager && permissions.primaryWorkspaceHref) {
-      router.replace(permissions.primaryWorkspaceHref);
+    const primaryHref = permissions?.managedCompartmentId
+      ? `/workspace/${permissions.managedCompartmentId}`
+      : permissions?.managedFieldId
+      ? `/workspace/${permissions.managedFieldId}`
+      : permissions?.managedProjectIds?.[0]
+      ? `/workspace/projects/${permissions.managedProjectIds[0]}`
+      : null;
+    if (permissions?.isPureProjectManager && primaryHref) {
+      router.replace(primaryHref);
     }
-  }, [permissions.isPureProjectManager, permissions.primaryWorkspaceHref, router]);
+  }, [permissions, router]);
 
   const activeCab = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
   const allCabProjects = store.projects.filter((p) => p.cabinet_id === activeCab?.id);
 
   // Scope projects strictly by role
   const scopedProjects = useMemo(() => {
-    if (profile === "kabid" && permissions.managedFieldId) {
-      return allCabProjects.filter((p) => p.field_id === permissions.managedFieldId);
+    if (profile === "kabid" && permissions?.managedFieldId) {
+      return allCabProjects.filter((p) => p.field_id === permissions?.managedFieldId);
     }
-    if ((profile === "kakom" || profile === "staff") && permissions.managedCompartmentId) {
-      return allCabProjects.filter((p) => p.compartment_id === permissions.managedCompartmentId);
+    if ((profile === "kakom" || profile === "staff") && permissions?.managedCompartmentId) {
+      return allCabProjects.filter((p) => p.compartment_id === permissions?.managedCompartmentId);
     }
     return allCabProjects;
-  }, [allCabProjects, profile, permissions.managedFieldId, permissions.managedCompartmentId]);
+  }, [allCabProjects, profile, permissions?.managedFieldId, permissions?.managedCompartmentId]);
 
   const scopedProjectIds = useMemo(
     () => new Set(scopedProjects.map((p) => p.id)),
@@ -203,7 +208,7 @@ export default function OrganizationDashboardPage() {
         label: "Proker Berjalan",
         value: activeProjectsCount,
         sub: `Dari ${scopedProjects.length} total proker`,
-        href: permissions.primaryWorkspaceHref || "/organization/structure",
+        href: (permissions?.managedCompartmentId ? `/workspace/${permissions?.managedCompartmentId}` : permissions?.managedFieldId ? `/workspace/${permissions?.managedFieldId}` : null) || "/organization/structure",
         icon: FolderKanban,
       },
       {
@@ -242,7 +247,7 @@ export default function OrganizationDashboardPage() {
     store.users,
     store.compartments.length,
     calendarEvents.length,
-    permissions.primaryWorkspaceHref,
+    (permissions?.managedCompartmentId ? `/workspace/${permissions?.managedCompartmentId}` : permissions?.managedFieldId ? `/workspace/${permissions?.managedFieldId}` : null),
   ]);
 
   // ==================== BLOK 3: TIMELINE TINDAKAN & JADWAL (CeLOE TIMELINE STYLE) ====================
@@ -255,7 +260,7 @@ export default function OrganizationDashboardPage() {
         profile === "top_management" ||
         profile === "sekum" ||
         (l.project_id && scopedProjectIds.has(l.project_id)) ||
-        l.submitter_user_id === currentUser.id;
+        l.submitter_user_id === currentUser?.id;
       if (!inScope) return;
       if (!["submitted", "in_review", "revision_needed"].includes(l.status)) return;
 
@@ -278,7 +283,7 @@ export default function OrganizationDashboardPage() {
           l.status === "revision_needed"
             ? "bg-rose-50 text-rose-700 border-rose-200"
             : "bg-amber-50 text-amber-800 border-amber-200",
-        actionLabel: permissions.canReviewLetter ? "Ceklis & Review" : "Lihat Progres",
+        actionLabel: permissions?.canReviewLetter ? "Ceklis & Review" : "Lihat Progres",
         letterRef: l,
       });
     });
@@ -289,7 +294,7 @@ export default function OrganizationDashboardPage() {
         profile === "top_management" ||
         profile === "bendum" ||
         (f.project_id && scopedProjectIds.has(f.project_id)) ||
-        f.submitter_user_id === currentUser.id;
+        f.submitter_user_id === currentUser?.id;
       if (!inScope) return;
       if (!["submitted", "in_review", "approved", "partially_disbursed", "fully_disbursed", "revision_needed"].includes(f.status)) {
         return;
@@ -319,7 +324,7 @@ export default function OrganizationDashboardPage() {
           : f.status === "revision_needed"
           ? "bg-rose-50 text-rose-700 border-rose-200"
           : "bg-sky-50 text-sky-800 border-sky-200",
-        actionLabel: permissions.isBendum
+        actionLabel: permissions?.isBendum
           ? needsSettle
             ? "Tandai Settled"
             : "Review / Cairkan"
@@ -334,7 +339,7 @@ export default function OrganizationDashboardPage() {
     store.lpjs.forEach((lpj) => {
       const inScope =
         profile === "top_management" ||
-        permissions.canReviewLPJ ||
+        permissions?.canReviewLPJ ||
         scopedProjectIds.has(lpj.project_id);
       if (!inScope) return;
       if (!["submitted", "in_review", "revision_needed"].includes(lpj.status)) return;
@@ -406,10 +411,10 @@ export default function OrganizationDashboardPage() {
     calendarEvents,
     profile,
     scopedProjectIds,
-    currentUser.id,
-    permissions.canReviewLetter,
-    permissions.isBendum,
-    permissions.canReviewLPJ,
+    currentUser?.id,
+    permissions?.canReviewLetter,
+    permissions?.isBendum,
+    permissions?.canReviewLPJ,
     timelineRange,
     timelineSort,
     timelineSearch,
@@ -433,10 +438,10 @@ export default function OrganizationDashboardPage() {
         <div className="space-y-1">
           <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#AF7D66] font-bold">
             {activeCab?.name || "Kabinet Arthakarsa"} ({activeCab?.period || "2026/2027"}) •{" "}
-            {permissions.roleScopeSubtitle}
+            {(permissions?.orgRoleProfile || "Organisasi")}
           </span>
           <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
-            Selamat Datang, {currentUser.name.split(" ")[0]}
+            Selamat Datang, {(currentUser?.name || "").split(" ")[0]}
           </h1>
         </div>
 
@@ -591,7 +596,7 @@ export default function OrganizationDashboardPage() {
         projects={scopedProjects}
         showFieldFilter={profile === "top_management" || profile === "sekum" || profile === "bendum"}
         showCompartmentFilter={profile !== "kakom" && profile !== "staff"}
-        canCreateProject={permissions.isKakom}
+        canCreateProject={permissions?.isKakom}
         onCreateProject={() => setCreateProjOpen(true)}
         title={
           profile === "kakom"
@@ -759,23 +764,25 @@ export default function OrganizationDashboardPage() {
       </section>
 
       {/* ==================== MODALS ==================== */}
-      <CreateProjectModal
-        isOpen={createProjOpen}
-        onClose={() => setCreateProjOpen(false)}
-        store={store}
-        currentUser={currentUser}
-        defaultCompartmentId={permissions.managedCompartmentId}
-        onCreated={(name) =>
-          setToastMsg(`Draf Program Kerja "${name}" berhasil dibuat dan muncul di Overview Proker.`)
-        }
-      />
+      {currentUser && (
+        <CreateProjectModal
+          isOpen={createProjOpen}
+          onClose={() => setCreateProjOpen(false)}
+          store={store}
+          currentUser={currentUser}
+          defaultCompartmentId={permissions?.managedCompartmentId}
+          onCreated={(name) =>
+            setToastMsg(`Draf Program Kerja "${name}" berhasil dibuat dan muncul di Overview Proker.`)
+          }
+        />
+      )}
 
       <LetterDetailModal
         letter={selectedLetter}
         onClose={() => setSelectedLetter(null)}
         store={store}
         currentUser={currentUser}
-        canReviewLetter={permissions.canReviewLetter}
+        canReviewLetter={Boolean(permissions?.canReviewLetter)}
         onUpdated={(msg) => setToastMsg(msg)}
       />
 
@@ -784,11 +791,11 @@ export default function OrganizationDashboardPage() {
         onClose={() => setSelectedFund(null)}
         store={store}
         currentUser={currentUser}
-        isBendum={permissions.isBendum}
-        canConfirmReceipt={
-          !!selectedFund &&
-          (selectedFund.submitter_user_id === currentUser.id || permissions.isKakom)
-        }
+        isBendum={Boolean(permissions?.isBendum)}
+        canConfirmReceipt={Boolean(
+          selectedFund &&
+          (selectedFund.submitter_user_id === currentUser?.id || permissions?.isKakom)
+        )}
         onUpdated={(msg) => setToastMsg(msg)}
       />
 

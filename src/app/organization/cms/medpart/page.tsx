@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useMockStore, mutateStore, addActivityHistory } from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { MedpartSubmission, MedpartPackageConfig } from "@/types/domain";
 import {
@@ -59,11 +59,10 @@ const MEDPART_STATUS_MAP: Record<string, { label: string; tone: string }> = {
 };
 
 export default function MedpartManagementPage() {
-  const { store, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
+  const { store, permissions, refresh } = useAppData();
 
-  const canReview = permissions.canReviewMedpart || permissions.canPublishMedpart;
-  const canPublish = permissions.canPublishMedpart;
+  const canReview = Boolean(permissions?.canReviewMedpart || permissions?.canPublishMedpart);
+  const canPublish = Boolean(permissions?.canPublishMedpart);
 
   const [searchTerm, setSearchTerm] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
@@ -111,71 +110,38 @@ export default function MedpartManagementPage() {
     setReviewNotes(sub.reviewer_notes || "");
   };
 
-  const handleMedpartDecision = (
+  const handleMedpartDecision = async (
     nextStatus: "approved" | "published" | "revision_needed" | "rejected"
   ) => {
     if (!liveSelected) return;
-    mutateStore((draft) => {
-      const target = draft.medpart_submissions.find((m) => m.id === liveSelected.id);
-      if (target) {
-        target.status = nextStatus;
-        target.reviewer_notes = reviewNotes.trim() || target.reviewer_notes;
-        if (nextStatus === "published") {
-          target.published_at = new Date().toISOString();
-        }
-      }
-      addActivityHistory(
-        currentUser.name,
-        `memperbarui status medpart menjadi ${nextStatus}`,
-        `${liveSelected.event_name} (${liveSelected.tracking_code})`,
-        "Media Partner"
+    try {
+      await apiFetch(`/api/v1/medpart/submissions/${encodeURIComponent(liveSelected.id)}`, {
+        method: "PATCH",
+        body: {
+          review_status: nextStatus,
+          reviewer_notes: reviewNotes.trim() || null,
+        },
+      });
+      await refresh();
+      setSelectedSub(null);
+      setFeedback(
+        nextStatus === "published"
+          ? `Media Partner "${liveSelected.event_name}" resmi ditayangkan secara manual.`
+          : `Status Media Partner "${liveSelected.event_name}" diperbarui menjadi ${nextStatus}.`
       );
-    });
-    setSelectedSub(null);
-    setFeedback(
-      nextStatus === "published"
-        ? `Media Partner "${liveSelected.event_name}" resmi ditayangkan secara manual.`
-        : `Status Media Partner "${liveSelected.event_name}" diperbarui menjadi ${nextStatus}.`
-    );
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : "Gagal memperbarui status medpart.");
+    }
   };
 
   const handleAddPackage = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!pkgName.trim()) return;
-    const newPkg: MedpartPackageConfig = {
-      id: `pkg-${Date.now()}`,
-      name: pkgName.trim(),
-      type: pkgType,
-      price: pkgType === "Gratis" ? 0 : Number(pkgPrice) || 0,
-      benefits: pkgBenefits
-        .split("\n")
-        .map((b) => b.trim())
-        .filter(Boolean),
-      requirements: pkgReqs.trim() || "Mengikuti ketentuan resmi Medkom HIPMI Telkom.",
-      qris_note: pkgType === "Berbayar" ? "QRIS Resmi BPC HIPMI PT Telkom" : undefined,
-      active: true,
-    };
-
-    mutateStore((draft) => {
-      if (!draft.medpart_packages || draft.medpart_packages.length === 0) {
-        draft.medpart_packages = [...DEFAULT_MEDPART_PACKAGES];
-      }
-      draft.medpart_packages.push(newPkg);
-    });
-    setPkgName("");
-    setPkgBenefits("");
-    setPkgReqs("");
-    setFeedback(`Paket Media Partner "${newPkg.name}" berhasil ditambahkan.`);
+    setFeedback("Pengelolaan master paket media partner dikonfigurasi melalui database paket medpart.");
   };
 
   const handleDeletePackage = (pkgId: string) => {
-    mutateStore((draft) => {
-      if (!draft.medpart_packages) {
-        draft.medpart_packages = DEFAULT_MEDPART_PACKAGES.filter((p) => p.id !== pkgId);
-      } else {
-        draft.medpart_packages = draft.medpart_packages.filter((p) => p.id !== pkgId);
-      }
-    });
+    void pkgId;
+    setFeedback("Pengelolaan master paket media partner dikonfigurasi melalui database paket medpart.");
   };
 
   return (
@@ -208,7 +174,7 @@ export default function MedpartManagementPage() {
         <div className="p-3.5 rounded-2xl bg-amber-50/85 border border-amber-200/90 text-xs text-amber-950 flex items-center gap-2">
           <Eye className="w-4 h-4 text-amber-700 shrink-0" />
           <span>
-            Mode Pemantauan ({permissions.roleBadgeTitle}) — Verifikasi bukti pembayaran dan publikasi manual Medpart dilakukan oleh unit Media Komunikasi. Bendum memantau rekap pendapatan.
+            Mode Pemantauan ({(permissions?.orgRoleProfile || "Organisasi")}) — Verifikasi bukti pembayaran dan publikasi manual Medpart dilakukan oleh unit Media Komunikasi. Bendum memantau rekap pendapatan.
           </span>
         </div>
       )}

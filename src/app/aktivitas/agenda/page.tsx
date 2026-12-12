@@ -4,7 +4,7 @@ import { useState, useMemo } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { PublicShell } from "@/components/layout/public-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 import {
   Calendar,
   MapPin,
@@ -17,10 +17,10 @@ import {
   CheckCircle2,
   SlidersHorizontal,
 } from "lucide-react";
-import { getEventVisual } from "../aktivitas-data";
+import { getEventVisual } from "@/lib/ui/visuals";
 
 export default function PublicEventsPage() {
-  const { store } = useMockStore();
+  const { store } = useAppData();
   const [filterCategory, setFilterCategory] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
 

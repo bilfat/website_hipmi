@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useMockStore } from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
 import { RecordTransactionModal } from "@/components/organization/finance-modals";
 import {
   ChevronLeft,
@@ -23,8 +22,7 @@ import {
  *   "Catat Setoran Internal (income)" + transfer proof for reconciliation.
  */
 export default function FinanceRevenueMonitoringPage() {
-  const { store, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
+  const { store, currentUser, permissions } = useAppData();
 
   const [depositModalOpen, setDepositModalOpen] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -90,7 +88,7 @@ export default function FinanceRevenueMonitoringPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-          {permissions.isBendum && (
+          {permissions?.isBendum && (
             <button
               type="button"
               onClick={() => setDepositModalOpen(true)}
@@ -192,7 +190,7 @@ export default function FinanceRevenueMonitoringPage() {
         </div>
       </section>
 
-      {permissions.isBendum && (
+      {permissions?.isBendum && (
         <RecordTransactionModal
           isOpen={depositModalOpen}
           onClose={() => setDepositModalOpen(false)}

@@ -3,8 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
-import { useMockStore } from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
 import {
   Calendar,
   Ticket,
@@ -20,8 +19,7 @@ import {
 } from "lucide-react";
 
 export default function EventsDashboardPage() {
-  const { store, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
+  const { store, currentUser, permissions } = useAppData();
 
   const events = store.events || [];
   const tickets = store.tickets || [];

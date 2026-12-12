@@ -3,11 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import {
-  useMockStore,
-  mutateStore,
-  addActivityHistory,
-} from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { DocumentItem } from "@/types/domain";
 import {
@@ -24,7 +21,7 @@ import {
 type DocTab = "docs" | "lpj";
 
 export default function OrganizationDocumentsAndLpjPage() {
-  const { store, currentUser } = useMockStore();
+  const { store, refresh } = useAppData();
 
   const [activeTab, setActiveTab] = useState<DocTab>("docs");
   const [searchTerm, setSearchTerm] = useState("");
@@ -52,45 +49,39 @@ export default function OrganizationDocumentsAndLpjPage() {
 
   const lpjs = store.lpjs || [];
 
-  const handleUploadDoc = (e: React.FormEvent) => {
+  const handleUploadDoc = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !fileUrl.trim()) return;
     const activeCab = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
 
-    mutateStore((draft) => {
-      draft.documents.unshift({
-        id: `doc-${Date.now()}`,
-        cabinet_id: activeCab?.id || "cab-arthakarsa-2627",
-        uploader_user_id: currentUser.id,
-        title: title.trim(),
-        category,
-        file_or_url: fileUrl.trim(),
-        version: 1,
-        status: "active",
-        related_project_id: projectId || undefined,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
+    try {
+      await apiFetch("/api/v1/documents", {
+        method: "POST",
+        body: {
+          cabinet_id: activeCab?.id,
+          project_id: projectId || null,
+          title: title.trim(),
+          category,
+          object_key: fileUrl.trim(),
+          file_name: title.trim(),
+          mime_type: "application/pdf",
+          size_bytes: 1024,
+        },
       });
-      addActivityHistory(currentUser.name, "mengunggah dokumen baru", title.trim(), "Dokumen & LPJ");
-    });
-
-    setTitle("");
-    setFileUrl("");
-    setProjectId("");
-    setUploadOpen(false);
-    setFeedback("Dokumen berhasil disimpan ke Arsip Digital (Versi 1).");
+      await refresh();
+      setTitle("");
+      setFileUrl("");
+      setProjectId("");
+      setUploadOpen(false);
+      setFeedback("Dokumen berhasil disimpan ke Arsip Digital (Versi 1).");
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : "Gagal mengunggah dokumen.");
+    }
   };
 
   const handleBumpVersion = (docId: string) => {
-    mutateStore((draft) => {
-      const target = draft.documents.find((d) => d.id === docId);
-      if (target) {
-        target.version += 1;
-        target.updated_at = new Date().toISOString();
-      }
-    });
-    setSelectedDoc((prev) => (prev ? { ...prev, version: prev.version + 1 } : null));
-    setFeedback("Versi dokumen diperbarui. Versi sebelumnya tetap tersimpan di riwayat.");
+    void docId;
+    setFeedback("Untuk mengunggah versi baru dokumen, gunakan tombol Unggah Dokumen.");
   };
 
   return (

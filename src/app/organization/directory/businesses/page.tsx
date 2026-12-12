@@ -2,13 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import {
-  useMockStore,
-  mutateStore,
-  addActivityHistory,
-  addAuditEvent,
-} from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import { BUSINESS_REVIEW_LABELS } from "@/lib/personal/labels";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { CadreBusiness } from "@/types/domain";
@@ -25,9 +20,8 @@ import {
 } from "lucide-react";
 
 export default function CadreBusinessesManagementPage() {
-  const { store, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
-  const canCurate = permissions.canManagePartnerships || permissions.isSystemAdmin;
+  const { store, currentUser, permissions, refresh } = useAppData();
+  const canCurate = permissions?.canManagePartnerships || permissions?.isSystemAdmin;
 
   const [searchTerm, setSearchTerm] = useState("");
   const [reviewFilter, setReviewFilter] = useState("all");
@@ -51,67 +45,65 @@ export default function CadreBusinessesManagementPage() {
   });
 
   // Separate Approval vs Publication actions per front_end.md DIR-05!
-  const handleReviewAction = (status: "approved" | "revision_needed" | "rejected") => {
+  const handleReviewAction = async (status: "approved" | "revision_needed" | "rejected") => {
     if (!selectedBiz) return;
-    mutateStore((draft) => {
-      const target = draft.businesses.find((b) => b.id === selectedBiz.id);
-      if (target) {
-        target.review_status = status;
-        target.reviewer_notes = reviewerNote.trim() || undefined;
-        if (status !== "approved") {
-          target.publication_status = "unpublished";
-        }
-      }
-      addAuditEvent(
-        currentUser.id,
-        currentUser.name,
-        `BUSINESS_REVIEW_${status.toUpperCase()}`,
-        "CadreBusiness",
-        selectedBiz.id
+    try {
+      const nextPub =
+        status === "approved"
+          ? "published"
+          : status === "rejected"
+          ? "rejected"
+          : "pending_review";
+      await apiFetch(`/api/v1/businesses/${encodeURIComponent(selectedBiz.id)}`, {
+        method: "PATCH",
+        body: {
+          publication_status: nextPub,
+          reviewer_notes: reviewerNote.trim() || null,
+        },
+      });
+      await refresh();
+      setSelectedBiz((prev) =>
+        prev
+          ? {
+              ...prev,
+              review_status: status,
+              reviewer_notes: reviewerNote.trim() || undefined,
+              publication_status: status !== "approved" ? "unpublished" : "published",
+            }
+          : null
       );
-    });
-    setSelectedBiz((prev) =>
-      prev
-        ? {
-            ...prev,
-            review_status: status,
-            reviewer_notes: reviewerNote.trim() || undefined,
-            publication_status: status !== "approved" ? "unpublished" : prev.publication_status,
-          }
-        : null
-    );
-    setFeedback(
-      status === "approved"
-        ? "Usaha kader dinyatakan LOLOS KURASI. Anda dapat memublikasikannya ke portal publik secara terpisah."
-        : status === "revision_needed"
-        ? "Permintaan revisi dikirimkan kepada kader pemilik usaha."
-        : "Pengajuan usaha kader ditolak."
-    );
+      setFeedback(
+        status === "approved"
+          ? "Usaha kader dinyatakan LOLOS KURASI."
+          : status === "revision_needed"
+          ? "Permintaan revisi dikirimkan kepada kader pemilik usaha."
+          : "Pengajuan usaha kader ditolak."
+      );
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : "Gagal memperbarui kurasi bisnis.");
+    }
   };
 
-  const handleTogglePublish = () => {
-    if (!selectedBiz || selectedBiz.review_status !== "approved") return;
-    const nextPub = selectedBiz.publication_status === "published" ? "unpublished" : "published";
-
-    mutateStore((draft) => {
-      const target = draft.businesses.find((b) => b.id === selectedBiz.id);
-      if (target) {
-        target.publication_status = nextPub;
-      }
-      addActivityHistory(
-        currentUser.name,
-        nextPub === "published" ? "memublikasikan bisnis kader" : "menarik publikasi bisnis kader",
-        selectedBiz.name,
-        "Pengelolaan Bisnis Kader"
+  const handleTogglePublish = async () => {
+    if (!selectedBiz) return;
+    const nextPub = selectedBiz.publication_status === "published" ? "archived" : "published";
+    try {
+      await apiFetch(`/api/v1/businesses/${encodeURIComponent(selectedBiz.id)}`, {
+        method: "PATCH",
+        body: { publication_status: nextPub },
+      });
+      await refresh();
+      setSelectedBiz((prev) =>
+        prev ? { ...prev, publication_status: nextPub === "published" ? "published" : "unpublished" } : null
       );
-    });
-
-    setSelectedBiz((prev) => (prev ? { ...prev, publication_status: nextPub } : null));
-    setFeedback(
-      nextPub === "published"
-        ? `Usaha "${selectedBiz.name}" kini TAYANG di Direktori Bisnis Publik.`
-        : `Usaha "${selectedBiz.name}" ditarik dari tampilan publik.`
-    );
+      setFeedback(
+        nextPub === "published"
+          ? `Usaha "${selectedBiz.name}" kini TAYANG di Direktori Bisnis Publik.`
+          : `Usaha "${selectedBiz.name}" ditarik dari tampilan publik.`
+      );
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : "Gagal mengubah status publikasi.");
+    }
   };
 
   return (

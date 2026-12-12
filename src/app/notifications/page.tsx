@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import {
   Bell,
   CheckCircle2,
@@ -20,7 +21,7 @@ import {
 } from "lucide-react";
 
 export default function UniversalNotificationCenterPage() {
-  const { store, updateStore, currentUser } = useMockStore();
+  const { store, currentUser, permissions, refresh } = useAppData();
 
   const [categoryFilter, setCategoryFilter] = useState("all");
 
@@ -31,16 +32,14 @@ export default function UniversalNotificationCenterPage() {
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
-  const handleMarkAllRead = () => {
-    const updated = store.notifications.map((n) => ({ ...n, read: true }));
-    updateStore({ notifications: updated });
+  const handleMarkAllRead = async () => {
+    await apiFetch("/api/v1/notifications/read", { method: "POST", body: { all: true } });
+    await refresh();
   };
 
-  const handleToggleRead = (id: string) => {
-    const updated = store.notifications.map((n) =>
-      n.id === id ? { ...n, read: !n.read } : n
-    );
-    updateStore({ notifications: updated });
+  const handleToggleRead = async (id: string) => {
+    await apiFetch("/api/v1/notifications/read", { method: "POST", body: { id } });
+    await refresh();
   };
 
   return (

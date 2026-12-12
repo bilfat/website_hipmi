@@ -3,8 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
-import { useMockStore } from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
 import {
   ShieldCheck,
   CheckCircle2,
@@ -21,8 +20,7 @@ import {
 } from "lucide-react";
 
 export default function UniversalApprovalCenterPage() {
-  const { store, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
+  const { store, currentUser, permissions } = useAppData();
 
   // 1. Pending Letters
   const pendingLetters = store.correspondence.filter(

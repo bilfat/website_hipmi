@@ -463,7 +463,7 @@ function MyActivitiesContent() {
             <div className="space-y-4">
               {attendedTickets.map((ticket) => {
                 const evt = store.events.find((e) => e.id === ticket.event_id);
-                const certNumber = `CERT-HIPMI-${ticket.ticket_token.replace("DEMO-TKT-", "")}-2026`;
+                const certNumber = `CERT-HIPMI-${ticket.ticket_token.replace("EVT-", "")}-2026`;
 
                 return (
                   <div

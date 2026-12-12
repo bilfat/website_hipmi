@@ -3,7 +3,7 @@
 import { use } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 import {
   FileText,
   ChevronLeft,
@@ -23,7 +23,7 @@ export default function DocumentDetailPage({
   params: Promise<{ documentId: string }>;
 }) {
   const { documentId } = use(params);
-  const { store } = useMockStore();
+  const { store } = useAppData();
 
   const doc = store.documents.find((d) => d.id === documentId);
   const project = doc?.related_project_id

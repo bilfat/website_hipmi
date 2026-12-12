@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { PublicShell } from "@/components/layout/public-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 import {
   ArrowRight,
   Users,
@@ -15,10 +15,10 @@ import {
   ChevronRight,
   ExternalLink,
 } from "lucide-react";
-import { getFieldMeta } from "./bidang-data";
+import { getFieldMeta } from "@/lib/ui/visuals";
 
 export default function FieldsListPage() {
-  const { store } = useMockStore();
+  const { store } = useAppData();
 
   return (
     <PublicShell>

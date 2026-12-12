@@ -1,12 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import {
-  useMockStore,
-  mutateStore,
-  addActivityHistory,
-} from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { CompanyPartner } from "@/types/domain";
 import {
@@ -23,10 +19,9 @@ import {
 } from "lucide-react";
 
 export default function CompaniesAndSponsorsPage() {
-  const { store, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
+  const { store, currentUser, permissions, refresh } = useAppData();
 
-  const canManage = permissions.canManagePartnerships || permissions.isSystemAdmin;
+  const canManage = permissions?.canManagePartnerships || permissions?.isSystemAdmin;
 
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
@@ -55,69 +50,51 @@ export default function CompaniesAndSponsorsPage() {
     return true;
   });
 
-  const handleAddCompany = (e: React.FormEvent) => {
+  const handleAddCompany = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!compName.trim() || !compIndustry.trim()) return;
-
-    const newItem: CompanyPartner = {
-      id: `comp-partner-${Date.now()}`,
-      name: compName.trim(),
-      category: compCategory,
-      industry: compIndustry.trim(),
-      official_contact: officialContact.trim() || "partnership@perusahaan.co.id",
-      pic_private_name: picName.trim() || "PIC Partnership",
-      pic_private_contact: picContact.trim() || "0812-xxxx-xxxx",
-      relation_status: "Penjajakan",
-      history_notes: [
-        {
-          date: new Date().toISOString().split("T")[0],
-          notes: "Ditambahkan ke Database Sponsor & Mitra HIPMI PT Universitas Telkom.",
+    try {
+      await apiFetch("/api/v1/companies", {
+        method: "POST",
+        body: {
+          company_name: compName.trim(),
+          industry: compIndustry.trim(),
+          partnership_type: compCategory,
+          notes: officialContact.trim() || "",
+          pic_private_name: picName.trim() || null,
+          pic_private_phone: picContact.trim() || null,
         },
-      ],
-    };
-
-    mutateStore((draft) => {
-      draft.companies.unshift(newItem);
-      addActivityHistory(
-        currentUser.name,
-        "menambahkan perusahaan sponsor/mitra",
-        newItem.name,
-        "Direktori Sponsor & Mitra"
-      );
-    });
-
-    setCompName("");
-    setCompIndustry("");
-    setOfficialContact("");
-    setPicName("");
-    setPicContact("");
-    setAddModalOpen(false);
-    setFeedback(`Perusahaan "${newItem.name}" berhasil ditambahkan ke Direktori Sponsor & Mitra.`);
+      });
+      await refresh();
+      setFeedback(`Perusahaan "${compName.trim()}" berhasil ditambahkan ke Direktori Sponsor & Mitra.`);
+      setCompName("");
+      setCompIndustry("");
+      setOfficialContact("");
+      setPicName("");
+      setPicContact("");
+      setAddModalOpen(false);
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : "Gagal menambahkan mitra.");
+    }
   };
 
-  const handleAddInteraction = (e: React.FormEvent) => {
+  const handleAddInteraction = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedCompany || !newHistoryNote.trim()) return;
-
-    const noteEntry = {
-      date: new Date().toISOString().split("T")[0],
-      notes: newHistoryNote.trim(),
-      project_name: newHistoryProj.trim() || undefined,
-    };
-
-    mutateStore((draft) => {
-      const target = draft.companies.find((c) => c.id === selectedCompany.id);
-      if (target) {
-        target.history_notes.unshift(noteEntry);
-      }
-    });
-
-    setSelectedCompany((prev) =>
-      prev ? { ...prev, history_notes: [noteEntry, ...prev.history_notes] } : null
-    );
-    setNewHistoryNote("");
-    setNewHistoryProj("");
-    setFeedback("Catatan riwayat kerja sama berhasil ditambahkan.");
+    try {
+      await apiFetch(`/api/v1/companies/${encodeURIComponent(selectedCompany.id)}`, {
+        method: "PATCH",
+        body: {
+          notes: `${newHistoryProj.trim() ? `[${newHistoryProj.trim()}] ` : ""}${newHistoryNote.trim()}`,
+        },
+      });
+      await refresh();
+      setNewHistoryNote("");
+      setNewHistoryProj("");
+      setFeedback("Catatan riwayat kerja sama berhasil ditambahkan.");
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : "Gagal menambahkan catatan.");
+    }
   };
 
   return (
@@ -375,7 +352,7 @@ export default function CompaniesAndSponsorsPage() {
                   <Lock className="w-3 h-3" />
                   Kontak PIC Privat
                 </span>
-                {canManage || permissions.isTopManagement ? (
+                {canManage || permissions?.isTopManagement ? (
                   <strong className="text-wine-950 block mt-0.5">
                     {selectedCompany.pic_private_name} • {selectedCompany.pic_private_contact}
                   </strong>

@@ -4,8 +4,8 @@ import { use, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { OrganizationShell } from "@/components/layout/organization-shell";
-import { useMockStore } from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import {
   FileText,
   ChevronLeft,
@@ -31,8 +31,7 @@ export default function CorrespondenceDetailPage({
 }) {
   const { requestId } = use(params);
   const router = useRouter();
-  const { store, updateStore, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
+  const { store, refresh } = useAppData();
 
   const letter = store.correspondence.find((c) => c.id === requestId);
 
@@ -69,106 +68,76 @@ export default function CorrespondenceDetailPage({
 
   const allChecklistCompleted = checklist.every((c) => c.checked);
 
-  const toggleChecklistItem = (index: number) => {
+  const toggleChecklistItem = async (index: number) => {
     const updated = [...checklist];
-    updated[index].checked = !updated[index].checked;
+    updated[index] = { ...updated[index], checked: !updated[index].checked };
     setChecklist(updated);
-
-    const updatedLetters = store.correspondence.map((c) =>
-      c.id === letter.id ? { ...c, checklist: updated, updated_at: new Date().toISOString() } : c
-    );
-    updateStore({ correspondence: updatedLetters });
+    const targetId = (updated[index] as { id?: string }).id;
+    if (targetId) {
+      await apiFetch(`/api/v1/correspondence/${encodeURIComponent(letter.id)}`, {
+        method: "PATCH",
+        body: {
+          toggle_checklist_id: targetId,
+          toggle_checklist_checked: updated[index].checked,
+        },
+      });
+      await refresh();
+    }
   };
 
-  const handleApprove = () => {
+  const handleApprove = async () => {
     if (!allChecklistCompleted) {
-      alert("Seluruh 4 butir checklist kelengkapan administrasi wajib dicentang sebelum persetujuan Sekum.");
+      alert("Seluruh butir checklist kelengkapan administrasi wajib dicentang sebelum persetujuan Sekum.");
       return;
     }
 
-    const updatedLetters = store.correspondence.map((c) =>
-      c.id === letter.id
-        ? {
-            ...c,
-            status: "approved" as const,
-            checklist,
-            reviewer_notes: reviewerNotes,
-            updated_at: new Date().toISOString(),
-          }
-        : c
-    );
-    updateStore({
-      correspondence: updatedLetters,
-      notifications: [
-        {
-          id: `notif-${Date.now()}`,
-          category: "correspondence",
-          title: `Surat Disetujui Sekum: ${letter.title}`,
-          message: `Surat Anda telah disetujui dan siap untuk proses penomoran resmi (COR-05).`,
-          source_route: `/organization/correspondence/${letter.id}`,
-          read: false,
-          created_at: new Date().toISOString()
-        },
-        ...store.notifications
-      ]
-    });
-    setActionNotice("Surat berhasil disetujui! Anda dapat langsung menerbitkan nomor surat resmi.");
+    try {
+      await apiFetch(`/api/v1/correspondence/${encodeURIComponent(letter.id)}`, {
+        method: "PATCH",
+        body: { status: "approved", reviewer_notes: reviewerNotes || null },
+      });
+      await refresh();
+      setActionNotice("Surat berhasil disetujui oleh Sekum!");
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Gagal menyetujui surat.");
+    }
   };
 
-  const handleRequestRevision = () => {
+  const handleRequestRevision = async () => {
     if (!reviewerNotes) {
       alert("Mohon berikan catatan revisi agar pengaju memahami bagian yang harus diperbaiki.");
       return;
     }
 
-    const updatedLetters = store.correspondence.map((c) =>
-      c.id === letter.id
-        ? {
-            ...c,
-            status: "revision_needed" as const,
-            checklist,
-            reviewer_notes: reviewerNotes,
-            updated_at: new Date().toISOString(),
-          }
-        : c
-    );
-    updateStore({
-      correspondence: updatedLetters,
-      notifications: [
-        {
-          id: `notif-${Date.now()}`,
-          category: "correspondence",
-          title: `Revisi Surat Diperlukan: ${letter.title}`,
-          message: `Sekum meminta revisi: "${reviewerNotes}"`,
-          source_route: `/organization/correspondence/${letter.id}`,
-          read: false,
-          created_at: new Date().toISOString()
-        },
-        ...store.notifications
-      ]
-    });
-    setActionNotice("Permintaan revisi berhasil dikirim ke pengaju.");
+    try {
+      await apiFetch(`/api/v1/correspondence/${encodeURIComponent(letter.id)}`, {
+        method: "PATCH",
+        body: { status: "revision_needed", reviewer_notes: reviewerNotes },
+      });
+      await refresh();
+      setActionNotice("Permintaan revisi berhasil dikirim ke pengaju.");
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Gagal meminta revisi.");
+    }
   };
 
-  const handleReopen = () => {
+  const handleReopen = async () => {
     if (!reopenReason) {
       alert("Alasan pembukaan kembali (reopen) wajib diisi sesuai aturan audit persuratan.");
       return;
     }
 
-    const updatedLetters = store.correspondence.map((c) =>
-      c.id === letter.id
-        ? {
-            ...c,
-            status: "in_review" as const,
-            reopen_reason: reopenReason,
-            updated_at: new Date().toISOString(),
-          }
-        : c
-    );
-    updateStore({ correspondence: updatedLetters });
-    setShowReopenModal(false);
-    setActionNotice("Surat berhasil di-reopen untuk peninjauan ulang.");
+    try {
+      await apiFetch(`/api/v1/correspondence/${encodeURIComponent(letter.id)}`, {
+        method: "PATCH",
+        body: { status: "in_review", reviewer_notes: `REOPEN: ${reopenReason}` },
+      });
+      await refresh();
+      setShowReopenModal(false);
+      setActionNotice("Surat berhasil di-reopen untuk peninjauan ulang.");
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Gagal membuka kembali surat.");
+    }
   };
 
   return (

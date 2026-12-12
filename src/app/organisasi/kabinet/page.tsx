@@ -6,10 +6,10 @@ import { CabinetPresidiumSpotlight } from "@/components/organization/cabinet-pre
 import { CabinetLogoMindmap } from "@/components/organization/cabinet-logo-mindmap";
 import { CabinetOrgChart } from "@/components/organization/cabinet-org-chart";
 import { CabinetMembersDirectory } from "@/components/organization/cabinet-members-directory";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 
 export default function CabinetsListPage() {
-  const { store } = useMockStore();
+  const { store } = useAppData();
 
   const activeCab = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
 

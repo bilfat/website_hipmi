@@ -4,7 +4,7 @@ import { use } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { PublicShell } from "@/components/layout/public-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 import {
   ArrowLeft,
   ArrowRight,
@@ -16,7 +16,7 @@ import {
   Sparkles,
   TrendingUp,
 } from "lucide-react";
-import { BIDANG_ICONS, getProjectVisual } from "../../program-kerja/project-data";
+import { BIDANG_ICONS, getProjectVisual } from "@/lib/ui/visuals";
 
 export default function CompartmentDetailPage({
   params,
@@ -24,7 +24,7 @@ export default function CompartmentDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
-  const { store } = useMockStore();
+  const { store } = useAppData();
 
   const comp = store.compartments.find((c) => c.id === id) || store.compartments[0];
   const parentField = store.fields.find((f) => f.id === comp?.field_id);

@@ -4,7 +4,8 @@ import { useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import { ArticleItem } from "@/types/domain";
 import {
   Newspaper,
@@ -23,7 +24,7 @@ function ArticleFormContent() {
   const mode = searchParams.get("mode") || "create";
   const recordId = searchParams.get("recordId");
 
-  const { store, updateStore, currentUser } = useMockStore();
+  const { store, currentUser, permissions, refresh } = useAppData();
   const existing = recordId ? store.articles.find((a) => a.id === recordId) : null;
 
   const [formData, setFormData] = useState({
@@ -54,50 +55,41 @@ function ArticleFormContent() {
     });
   };
 
-  const handleSave = (publishMode: "draft" | "published") => {
+  const handleSave = async (publishMode: "draft" | "published") => {
     if (!formData.title || !formData.body) {
       alert("Mohon lengkapi judul dan isi badan artikel.");
       return;
     }
 
-    if (existing) {
-      const updated = store.articles.map((a) =>
-        a.id === existing.id
-          ? {
-              ...a,
-              ...formData,
-              status: publishMode,
-              published_at: publishMode === "published" ? new Date().toISOString() : a.published_at,
-            }
-          : a
-      );
-      updateStore({ articles: updated });
-    } else {
-      const newArt: ArticleItem = {
-        id: `art-${Date.now()}`,
+    try {
+      const payload = {
         title: formData.title,
-        slug: formData.slug || generateSlug(formData.title),
         excerpt: formData.excerpt,
-        body: formData.body,
-        cover_url: formData.cover_url,
+        content: formData.body,
         category: formData.category,
-        author_name: formData.author_name,
-        status: publishMode,
-        published_at: publishMode === "published" ? new Date().toISOString() : undefined,
-        created_at: new Date().toISOString(),
+        publication_status: publishMode,
       };
-      updateStore({ articles: [newArt, ...store.articles] });
+      if (existing) {
+        await apiFetch(`/api/v1/cms/articles/${encodeURIComponent(existing.id)}`, {
+          method: "PATCH",
+          body: payload,
+        });
+      } else {
+        await apiFetch("/api/v1/cms/articles", {
+          method: "POST",
+          body: { ...payload, slug: formData.slug || generateSlug(formData.title) },
+        });
+      }
+      await refresh();
+      setNotice(
+        publishMode === "published"
+          ? "Artikel resmi DIPUBLIKASIKAN ke portal publik!"
+          : "Draft artikel berhasil disimpan!"
+      );
+      setTimeout(() => router.push("/organization/cms/articles"), 600);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Gagal menyimpan artikel.");
     }
-
-    setNotice(
-      publishMode === "published"
-        ? "Artikel resmi DIPUBLIKASIKAN ke portal publik (PUB-13)!"
-        : "Draft artikel berhasil disimpan!"
-    );
-
-    setTimeout(() => {
-      router.push("/organization/cms/articles");
-    }, 1200);
   };
 
   return (

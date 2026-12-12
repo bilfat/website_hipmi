@@ -4,8 +4,8 @@ import { use, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { OrganizationShell } from "@/components/layout/organization-shell";
-import { useMockStore } from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import {
   DollarSign,
   ChevronLeft,
@@ -28,8 +28,7 @@ export default function FundRequestDetailPage({
 }) {
   const { requestId } = use(params);
   const router = useRouter();
-  const { store, updateStore, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
+  const { store, permissions, refresh } = useAppData();
 
   const request = store.fund_requests.find((r) => r.id === requestId);
 
@@ -57,77 +56,49 @@ export default function FundRequestDetailPage({
     );
   }
 
-  const handleApprove = () => {
+  const handleApprove = async () => {
     if (approvedAmount <= 0) {
       alert("Nominal yang disetujui harus lebih besar dari 0.");
       return;
     }
 
-    const updatedRequests = store.fund_requests.map((r) =>
-      r.id === request.id
-        ? {
-            ...r,
-            status: "approved" as const,
-            approved_amount: approvedAmount,
-            reviewer_notes: reviewerNotes,
-            updated_at: new Date().toISOString(),
-          }
-        : r
-    );
-
-    updateStore({
-      fund_requests: updatedRequests,
-      notifications: [
-        {
-          id: `notif-${Date.now()}`,
-          category: "finance",
-          title: `Pengajuan Dana Disetujui: Rp ${approvedAmount.toLocaleString("id-ID")}`,
-          message: `Pengajuan "${request.purpose}" telah disetujui Bendum sebesar Rp ${approvedAmount.toLocaleString("id-ID")}.`,
-          source_route: `/organization/finance/requests/${request.id}`,
-          read: false,
-          created_at: new Date().toISOString()
+    try {
+      await apiFetch(`/api/v1/finance/fund-requests/${encodeURIComponent(request.id)}`, {
+        method: "PATCH",
+        body: {
+          action: "review",
+          status: "approved",
+          approved_amount: approvedAmount,
+          reviewer_notes: reviewerNotes || null,
         },
-        ...store.notifications
-      ]
-    });
-
-    setFeedbackNotice("Pengajuan dana berhasil disetujui! Anda dapat mengelola pencairan termin pada modul FIN-07.");
+      });
+      await refresh();
+      setFeedbackNotice("Pengajuan dana berhasil disetujui!");
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Gagal menyetujui pengajuan dana.");
+    }
   };
 
-  const handleReject = () => {
+  const handleReject = async () => {
     if (!reviewerNotes) {
       alert("Catatan alasan penolakan wajib disertakan.");
       return;
     }
 
-    const updatedRequests = store.fund_requests.map((r) =>
-      r.id === request.id
-        ? {
-            ...r,
-            status: "rejected" as const,
-            reviewer_notes: reviewerNotes,
-            updated_at: new Date().toISOString(),
-          }
-        : r
-    );
-
-    updateStore({
-      fund_requests: updatedRequests,
-      notifications: [
-        {
-          id: `notif-${Date.now()}`,
-          category: "finance",
-          title: `Pengajuan Dana Ditolak: ${request.purpose}`,
-          message: `Catatan Bendum: "${reviewerNotes}"`,
-          source_route: `/organization/finance/requests/${request.id}`,
-          read: false,
-          created_at: new Date().toISOString()
+    try {
+      await apiFetch(`/api/v1/finance/fund-requests/${encodeURIComponent(request.id)}`, {
+        method: "PATCH",
+        body: {
+          action: "review",
+          status: "rejected",
+          reviewer_notes: reviewerNotes,
         },
-        ...store.notifications
-      ]
-    });
-
-    setFeedbackNotice("Pengajuan dana telah ditolak dan catatan dikirimkan ke pengaju.");
+      });
+      await refresh();
+      setFeedbackNotice("Pengajuan dana telah ditolak dan catatan dikirimkan ke pengaju.");
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Gagal menolak pengajuan dana.");
+    }
   };
 
   return (
