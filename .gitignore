@@ -59,6 +59,7 @@ coverage/
 
 # Superpowers SDD scratch
 .superpowers/
+supabase/.temp/
 
 # Logs
 *.log
