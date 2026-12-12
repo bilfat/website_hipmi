@@ -9,9 +9,11 @@ const updateArticleSchema = z
   .object({
     title: z.string().trim().min(2).max(200).optional(),
     excerpt: z.string().trim().max(1000).optional(),
+    body: z.string().trim().min(2).max(30000).optional(),
     content: z.string().trim().min(2).max(30000).optional(),
     category: z.string().trim().min(2).max(80).optional(),
     cover_key: nullableTrimmed(300).optional(),
+    status: z.enum(["draft", "published", "archived"]).optional(),
     publication_status: z.enum(["draft", "review", "published", "archived"]).optional(),
   })
   .strict();
@@ -30,13 +32,28 @@ export async function PATCH(
     assertValidId(id, "Article ID");
     const parsed = updateArticleSchema.parse(await parseJsonBody(request));
 
+    const updatePayload: Record<string, unknown> = {};
+    if (parsed.title !== undefined) updatePayload.title = parsed.title;
+    if (parsed.excerpt !== undefined) updatePayload.excerpt = parsed.excerpt;
+    if (parsed.body !== undefined || parsed.content !== undefined) {
+      updatePayload.body = parsed.body ?? parsed.content;
+    }
+    if (parsed.category !== undefined) updatePayload.category = parsed.category;
+    if (parsed.cover_key !== undefined) updatePayload.cover_key = parsed.cover_key;
+
+    const rawStatus = parsed.status ?? parsed.publication_status;
+    if (rawStatus !== undefined) {
+      const dbStatus = rawStatus === "review" ? "draft" : rawStatus;
+      updatePayload.status = dbStatus;
+      if (dbStatus === "published") {
+        updatePayload.published_at = new Date().toISOString();
+      }
+    }
+
     const admin = createSupabaseAdminClient();
     const { data, error } = await admin
       .from("articles")
-      .update({
-        ...parsed,
-        ...(parsed.publication_status === "published" ? { published_at: new Date().toISOString() } : {}),
-      })
+      .update(updatePayload)
       .eq("id", id)
       .select("*")
       .single();

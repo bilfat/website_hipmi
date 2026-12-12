@@ -33,7 +33,7 @@ export default function MedpartPublicationDeskPage() {
     try {
       await apiFetch(`/api/v1/medpart/submissions/${encodeURIComponent(submissionId)}`, {
         method: "PATCH",
-        body: { review_status: newStatus },
+        body: { status: newStatus },
       });
       await refresh();
       setNotice(

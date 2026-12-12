@@ -57,7 +57,7 @@ export default function MedpartVerificationDetailPage({
       await apiFetch(`/api/v1/medpart/submissions/${encodeURIComponent(submission.id)}`, {
         method: "PATCH",
         body: {
-          review_status: newStatus,
+          status: newStatus,
           reviewer_notes: reviewerNotes || null,
         },
       });
@@ -67,6 +67,22 @@ export default function MedpartVerificationDetailPage({
       setTimeout(() => setNotice(null), 3000);
     } catch (err) {
       setNotice(err instanceof Error ? err.message : "Gagal memperbarui status medpart.");
+    }
+  };
+
+  const handleOpenAsset = async (keyOrUrl: string) => {
+    if (!keyOrUrl) return;
+    if (/^https?:\/\//i.test(keyOrUrl)) {
+      window.open(keyOrUrl, "_blank", "noopener,noreferrer");
+      return;
+    }
+    try {
+      const res = await apiFetch<{ downloadUrl: string }>(
+        `/api/v1/storage/presign-download?key=${encodeURIComponent(keyOrUrl)}`,
+      );
+      if (res.downloadUrl) window.open(res.downloadUrl, "_blank", "noopener,noreferrer");
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Gagal membuka berkas R2.");
     }
   };
 
@@ -148,14 +164,13 @@ export default function MedpartVerificationDetailPage({
                 {submission.amount === 0 ? "GRATIS (Cross-Promotion)" : `Rp ${submission.amount.toLocaleString("id-ID")}`}
               </p>
               {submission.payment_proof_url && (
-                <a
-                  href={submission.payment_proof_url}
-                  target="_blank"
-                  rel="noreferrer"
+                <button
+                  type="button"
+                  onClick={() => void handleOpenAsset(submission.payment_proof_url!)}
                   className="text-brand-burgundy font-semibold hover:underline inline-flex items-center gap-1 text-[11px]"
                 >
                   <ExternalLink className="w-3 h-3" /> Lihat Bukti Transfer
-                </a>
+                </button>
               )}
             </div>
           </div>
@@ -163,14 +178,17 @@ export default function MedpartVerificationDetailPage({
           {/* Poster asset preview link */}
           <div className="p-4 rounded-xl border border-wine-100 bg-white flex items-center justify-between text-xs">
             <span className="text-wine-700 font-medium">Poster / Materi Siap Tayang:</span>
-            <a
-              href={submission.poster_url}
-              target="_blank"
-              rel="noreferrer"
-              className="text-brand-burgundy font-semibold hover:underline inline-flex items-center gap-1"
-            >
-              <ExternalLink className="w-3.5 h-3.5" /> Buka Poster Digital
-            </a>
+            {submission.poster_url ? (
+              <button
+                type="button"
+                onClick={() => void handleOpenAsset(submission.poster_url!)}
+                className="text-brand-burgundy font-semibold hover:underline inline-flex items-center gap-1"
+              >
+                <ExternalLink className="w-3.5 h-3.5" /> Buka Poster Digital
+              </button>
+            ) : (
+              <span className="text-wine-400">Belum diunggah</span>
+            )}
           </div>
 
           {/* Medkom Reviewer Desk */}
@@ -196,7 +214,7 @@ export default function MedpartVerificationDetailPage({
             <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => handleUpdate("rejected")}
+                onClick={() => void handleUpdate("rejected")}
                 className="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-semibold transition-all"
               >
                 Tolak Pengajuan
@@ -204,7 +222,25 @@ export default function MedpartVerificationDetailPage({
 
               <button
                 type="button"
-                onClick={() => handleUpdate("approved")}
+                onClick={() => void handleUpdate("revision_needed")}
+                className="px-4 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-semibold transition-all"
+              >
+                Minta Revisi
+              </button>
+
+              {submission.package_type === "Berbayar" && (
+                <button
+                  type="button"
+                  onClick={() => void handleUpdate("payment_verified")}
+                  className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs transition-all"
+                >
+                  <DollarSign className="w-4 h-4" /> Verifikasi Bayar
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => void handleUpdate("approved")}
                 className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs transition-all"
               >
                 <CheckCircle2 className="w-4 h-4" /> Setujui Pengajuan

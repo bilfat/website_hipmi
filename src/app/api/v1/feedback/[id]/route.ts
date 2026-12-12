@@ -8,7 +8,10 @@ export const dynamic = "force-dynamic";
 const updateFeedbackSchema = z
   .object({
     status: z.enum(["submitted", "under_review", "routed_to_unit", "in_progress", "closed"]).optional(),
+    routed_compartment_id: z.string().uuid().optional().nullable(),
+    routed_unit_label: nullableTrimmed(200).optional(),
     routed_unit_name: nullableTrimmed(200).optional(),
+    followup_notes: nullableTrimmed(2000).optional(),
     internal_notes: nullableTrimmed(2000).optional(),
   })
   .strict();
@@ -27,13 +30,24 @@ export async function PATCH(
     assertValidId(id, "Feedback ID");
     const parsed = updateFeedbackSchema.parse(await parseJsonBody(request));
 
+    const updatePayload: Record<string, unknown> = {
+      handled_by: auth.userId,
+    };
+    if (parsed.status !== undefined) updatePayload.status = parsed.status;
+    if (parsed.routed_compartment_id !== undefined) {
+      updatePayload.routed_compartment_id = parsed.routed_compartment_id;
+    }
+    if (parsed.routed_unit_label !== undefined || parsed.routed_unit_name !== undefined) {
+      updatePayload.routed_unit_label = parsed.routed_unit_label ?? parsed.routed_unit_name ?? null;
+    }
+    if (parsed.followup_notes !== undefined || parsed.internal_notes !== undefined) {
+      updatePayload.followup_notes = parsed.followup_notes ?? parsed.internal_notes ?? null;
+    }
+
     const admin = createSupabaseAdminClient();
     const { data, error } = await admin
       .from("feedback_submissions")
-      .update({
-        ...parsed,
-        handled_by: auth.userId,
-      })
+      .update(updatePayload)
       .eq("id", id)
       .select("*")
       .single();

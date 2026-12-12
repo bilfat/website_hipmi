@@ -67,9 +67,9 @@ function ArticleFormContent() {
       const payload = {
         title: formData.title,
         excerpt: formData.excerpt,
-        content: formData.body,
+        body: formData.body,
         category: formData.category,
-        publication_status: publishMode,
+        status: publishMode,
         ...(formData.cover_key ? { cover_key: formData.cover_key } : {}),
       };
       if (existing) {

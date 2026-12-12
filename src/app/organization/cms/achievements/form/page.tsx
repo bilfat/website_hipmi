@@ -48,15 +48,19 @@ function AchievementFormContent() {
     }
 
     try {
+      const cadreNames = formData.cadre_names_input
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
       const payload = {
         title: formData.title,
-        recipient_name: formData.cadre_names_input || "Kader HIPMI",
+        cadre_names: cadreNames.length > 0 ? cadreNames : ["Kader HIPMI"],
         category: formData.category,
-        award_level: formData.level,
-        year: Number(formData.year) || new Date().getFullYear(),
+        level: formData.level,
+        year: String(formData.year || new Date().getFullYear()),
         description: formData.description,
-        publication_status: publishState,
-        ...(formData.image_key ? { image_key: formData.image_key } : {}),
+        status: publishState,
+        ...(formData.image_key ? { documentation_key: formData.image_key } : {}),
       };
       if (existing) {
         await apiFetch(`/api/v1/cms/achievements/${encodeURIComponent(existing.id)}`, {
