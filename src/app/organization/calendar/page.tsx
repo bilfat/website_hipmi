@@ -2,12 +2,8 @@
 
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import {
-  useMockStore,
-  mutateStore,
-  addActivityHistory,
-} from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { CalendarEvent } from "@/types/domain";
 import {
@@ -55,8 +51,7 @@ const CATEGORY_STYLES: Record<string, { label: string; tone: string; dot: string
 };
 
 export default function OrganizationCalendarPage() {
-  const { store, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
+  const { store, currentUser, permissions, refresh } = useAppData();
 
   // Default List View on mobile, Month View on desktop (front_end.md CAL-01)
   const [viewMode, setViewMode] = useState<"month" | "list">("month");
@@ -118,47 +113,43 @@ export default function OrganizationCalendarPage() {
     ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
   ];
 
-  const handleCreateSchedule = (e: React.FormEvent) => {
+  const handleCreateSchedule = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !dateStr) return;
 
-    const newItem: CalendarEvent = {
-      id: `cal-${Date.now()}`,
-      cabinet_id: activeCab?.id || "cab-arthakarsa-2627",
-      title: title.trim(),
-      category,
-      start_time: `${dateStr}T${startTime}:00+07:00`,
-      end_time: `${dateStr}T${endTime}:00+07:00`,
-      location: location.trim() || "Telkom University",
-      description: description.trim() || "Jadwal kegiatan internal organisasi.",
-      visibility,
-      owner_user_id: currentUser.id,
-      created_at: new Date().toISOString(),
-    };
-
-    mutateStore((draft) => {
-      if (!draft.calendar_events) draft.calendar_events = [];
-      draft.calendar_events.push(newItem);
-      addActivityHistory(
-        currentUser.name,
-        "menambahkan jadwal ke Kalender Organisasi",
-        title.trim(),
-        "Kalender Organisasi"
-      );
-    });
-
-    setTitle("");
-    setDescription("");
-    setAddModalOpen(false);
-    setFeedback(`Jadwal "${newItem.title}" berhasil ditambahkan ke Kalender Organisasi.`);
+    try {
+      await apiFetch("/api/v1/calendar", {
+        method: "POST",
+        body: {
+          cabinet_id: activeCab?.id,
+          title: title.trim(),
+          category,
+          start_time: `${dateStr}T${startTime}:00+07:00`,
+          end_time: `${dateStr}T${endTime}:00+07:00`,
+          location: location.trim() || "Telkom University",
+          description: description.trim() || "Jadwal kegiatan internal organisasi.",
+          visibility,
+        },
+      });
+      await refresh();
+      setFeedback(`Jadwal "${title.trim()}" berhasil ditambahkan ke Kalender Organisasi.`);
+      setTitle("");
+      setDescription("");
+      setAddModalOpen(false);
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : "Gagal menambahkan jadwal.");
+    }
   };
 
-  const handleDeleteSchedule = (id: string) => {
-    mutateStore((draft) => {
-      draft.calendar_events = (draft.calendar_events || []).filter((ev) => ev.id !== id);
-    });
-    setSelectedEvent(null);
-    setFeedback("Jadwal berhasil dibatalkan dan dihapus dari kalender.");
+  const handleDeleteSchedule = async (id: string) => {
+    try {
+      await apiFetch(`/api/v1/calendar/${encodeURIComponent(id)}`, { method: "DELETE" });
+      await refresh();
+      setSelectedEvent(null);
+      setFeedback("Jadwal berhasil dibatalkan dan dihapus dari kalender.");
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : "Gagal menghapus jadwal.");
+    }
   };
 
   return (
@@ -561,9 +552,9 @@ export default function OrganizationCalendarPage() {
         maxWidth="sm"
         footer={
           <div className="flex items-center justify-between w-full gap-2">
-            {(permissions.isTopManagement ||
-              permissions.isSekum ||
-              selectedEvent?.owner_user_id === currentUser.id) &&
+            {(permissions?.isTopManagement ||
+              permissions?.isSekum ||
+              selectedEvent?.owner_user_id === currentUser?.id) &&
             selectedEvent ? (
               <button
                 type="button"

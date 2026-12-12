@@ -1,9 +1,9 @@
 "use client";
 
-import { use, useState } from "react";
+import { use, useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { useMockStore, mutateStore, addActivityHistory, addAuditEvent } from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import { CadreNimLookup } from "@/components/organization/cadre-nim-lookup";
 import { User } from "@/types/domain";
 import {
@@ -12,7 +12,18 @@ import {
   UserMinus,
   ShieldCheck,
   Eye,
+  AlertCircle,
 } from "lucide-react";
+
+interface ManagerRow {
+  id: string;
+  project_id: string;
+  user_id: string;
+  assigned_by: string;
+  status: string;
+  assigned_at: string;
+  ended_at: string | null;
+}
 
 export default function ProjectManagersPage({
   params,
@@ -20,108 +31,85 @@ export default function ProjectManagersPage({
   params: Promise<{ projectId: string }>;
 }) {
   const { projectId } = use(params);
-  const { store, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
+  const { store, permissions, refresh } = useAppData();
 
   const project = store.projects.find((p) => p.id === projectId) || store.projects[0];
-  const isOwnerKakom =
-    permissions.isKakom &&
-    (!permissions.managedCompartmentId ||
-      permissions.managedCompartmentId === project?.compartment_id);
-
-  const activeManagers = (project?.managers || []).filter((m) => m.status === "active");
+  const [managers, setManagers] = useState<ManagerRow[]>([]);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isBusy, setIsBusy] = useState(false);
 
-  const handleAssignManager = (candidate: User) => {
+  const loadManagers = useCallback(async () => {
+    if (!project?.id) return;
+    try {
+      const res = await apiFetch<{ managers: ManagerRow[] }>(
+        `/api/v1/projects/${encodeURIComponent(project.id)}/managers`,
+      );
+      setManagers(res.managers);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Gagal memuat pengelola proker.");
+    }
+  }, [project?.id]);
+
+  useEffect(() => {
+    void loadManagers();
+  }, [loadManagers]);
+
+  if (!project) {
+    return (
+      <div className="p-8 rounded-3xl bg-white border border-[#E9E1DC] text-center text-xs text-neutral-dark">
+        Program kerja tidak ditemukan.
+      </div>
+    );
+  }
+
+  const isOwnerKakom =
+    Boolean(permissions?.isKakom) &&
+    Boolean(permissions?.managedCompartmentIds.includes(project.compartment_id));
+
+  const activeManagers = managers.filter((m) => m.status === "active");
+
+  const handleAssignManager = async (candidate: User) => {
     if (!isOwnerKakom) return;
-    if (candidate.account_status !== "active" || candidate.cadre_status !== "verified") return;
-
-    mutateStore((draft) => {
-      const target = draft.projects.find((p) => p.id === project.id);
-      if (target) {
-        if (!target.managers) target.managers = [];
-        const existing = target.managers.find((m) => m.user_id === candidate.id);
-        if (existing) {
-          existing.status = "active";
-        } else {
-          target.managers.push({
-            user_id: candidate.id,
-            assigned_by: currentUser.id,
-            assigned_at: new Date().toISOString(),
-            status: "active",
-          });
-        }
-        target.lead_name = candidate.name;
-      }
-
-      const existingRoster = draft.roster.find(
-        (r) => r.project_id === project.id && r.user_id === candidate.id
+    setIsBusy(true);
+    setErrorMsg(null);
+    try {
+      await apiFetch(`/api/v1/projects/${encodeURIComponent(project.id)}/managers`, {
+        method: "POST",
+        body: { user_id: candidate.id },
+      });
+      await Promise.all([loadManagers(), refresh()]);
+      setFeedback(
+        `${candidate.name} (NIM: ${candidate.nim || "-"}) resmi ditunjuk sebagai Pengelola Proker.`,
       );
-      if (existingRoster) {
-        existingRoster.access_level = "Manager";
-      } else {
-        draft.roster.push({
-          id: `ros-${Date.now()}`,
-          project_id: project.id,
-          user_id: candidate.id,
-          name: candidate.name,
-          nim: candidate.nim,
-          role_title: "Pengelola Proker (Manager)",
-          access_level: "Manager",
-          status: "active",
-          is_cadre: true,
-          joined_at: new Date().toISOString(),
-        });
-      }
-
-      addActivityHistory(
-        currentUser.name,
-        "menunjuk pengelola proker baru",
-        `${candidate.name} (NIM: ${candidate.nim || "-"}) — ${project.name}`,
-        "Pengelola Proker"
-      );
-
-      addAuditEvent(
-        currentUser.id,
-        currentUser.name,
-        "ASSIGN_PROJECT_MANAGER",
-        "Project",
-        project.id,
-        undefined,
-        `${candidate.name} (NIM: ${candidate.nim || "-"})`
-      );
-    });
-
-    setFeedback(`${candidate.name} (NIM: ${candidate.nim || "-"}) resmi ditunjuk sebagai Pengelola Proker.`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Gagal menunjuk pengelola proker.");
+    } finally {
+      setIsBusy(false);
+    }
   };
 
-  const handleRevokeManager = (userId: string) => {
+  const handleRevokeManager = async (managerId: string) => {
     if (!isOwnerKakom) return;
-    const revokedUser = store.users.find((u) => u.id === userId);
-    mutateStore((draft) => {
-      const target = draft.projects.find((p) => p.id === project.id);
-      const mgr = target?.managers?.find((m) => m.user_id === userId);
-      if (mgr) mgr.status = "revoked";
-      const rosterTarget = draft.roster.find(
-        (r) => r.project_id === project.id && r.user_id === userId
-      );
-      if (rosterTarget) rosterTarget.access_level = "Member";
-      addAuditEvent(
-        currentUser.id,
-        currentUser.name,
-        "REVOKE_PROJECT_MANAGER",
-        "Project",
-        project.id,
-        "Active Manager",
-        revokedUser?.name || userId
-      );
-    });
-    setFeedback("Hak Pengelola Proker berhasil dicabut dan diturunkan ke Anggota Tim.");
+    if (!window.confirm("Cabut hak Pengelola Proker ini?")) return;
+    setIsBusy(true);
+    setErrorMsg(null);
+    try {
+      await apiFetch(`/api/v1/projects/${encodeURIComponent(project.id)}/managers`, {
+        method: "DELETE",
+        body: { manager_id: managerId },
+      });
+      await Promise.all([loadManagers(), refresh()]);
+      setFeedback("Hak Pengelola Proker berhasil dicabut.");
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Gagal mencabut pengelola proker.");
+    } finally {
+      setIsBusy(false);
+    }
   };
 
   return (
     <div className="space-y-6 pb-12 max-w-4xl mx-auto">
-      {/* Header */}
       <div className="space-y-1">
         <Link
           href={`/workspace/projects/${project.id}`}
@@ -137,7 +125,7 @@ export default function ProjectManagersPage({
           Pengelola Proker: {project.name}
         </h1>
         <p className="text-xs text-neutral-dark">
-          Cari kader berdasarkan NIM atau nama akun untuk melihat identitas &amp; status verifikasi, lalu tunjuk atau cabut hak Pengelola Proker.
+          Cari kader berdasarkan NIM atau nama akun untuk menunjuk atau mencabut hak Pengelola Proker.
         </p>
       </div>
 
@@ -147,6 +135,13 @@ export default function ProjectManagersPage({
           <span>
             Mode Pemantauan — Hanya Kepala Kompartemen pemilik yang berwenang menunjuk atau mencabut Pengelola Proker.
           </span>
+        </div>
+      )}
+
+      {errorMsg && (
+        <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span>{errorMsg}</span>
         </div>
       )}
 
@@ -166,7 +161,6 @@ export default function ProjectManagersPage({
         </div>
       )}
 
-      {/* Active Managers */}
       <section className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-4">
         <h2 className="font-serif text-lg font-bold text-wine-950 flex items-center gap-2">
           <ShieldCheck className="w-4 h-4 text-brand-burgundy" />
@@ -179,7 +173,7 @@ export default function ProjectManagersPage({
               const u = store.users.find((usr) => usr.id === m.user_id);
               return (
                 <div
-                  key={m.user_id}
+                  key={m.id}
                   className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] flex items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3 min-w-0">
@@ -201,8 +195,9 @@ export default function ProjectManagersPage({
                   {isOwnerKakom && (
                     <button
                       type="button"
-                      onClick={() => handleRevokeManager(m.user_id)}
-                      className="px-3 py-1.5 rounded-full border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-[11px] inline-flex items-center gap-1 shrink-0"
+                      disabled={isBusy}
+                      onClick={() => void handleRevokeManager(m.id)}
+                      className="px-3 py-1.5 rounded-full border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-[11px] inline-flex items-center gap-1 shrink-0 disabled:opacity-40"
                     >
                       <UserMinus className="w-3.5 h-3.5" />
                       <span>Cabut</span>
@@ -219,7 +214,6 @@ export default function ProjectManagersPage({
         )}
       </section>
 
-      {/* NIM / Name Lookup Assignment */}
       {isOwnerKakom && (
         <section className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-4">
           <div>
@@ -227,14 +221,14 @@ export default function ProjectManagersPage({
               Cari &amp; Tunjuk Kader Terverifikasi berdasarkan NIM
             </h2>
             <p className="text-xs text-neutral-dark">
-              Masukkan NIM atau nama kader; sistem langsung menampilkan identitas akun, email, prodi, dan status verifikasi kadernya.
+              Masukkan NIM atau nama kader; sistem langsung menampilkan identitas akun dan status verifikasi kadernya.
             </p>
           </div>
           <CadreNimLookup
             users={store.users}
             assignedUserIds={activeManagers.map((m) => m.user_id)}
             mode="assign"
-            onSelect={handleAssignManager}
+            onSelect={(candidate) => void handleAssignManager(candidate)}
           />
         </section>
       )}

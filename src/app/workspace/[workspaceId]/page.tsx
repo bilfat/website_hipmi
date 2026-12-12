@@ -3,13 +3,8 @@
 import { use, useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  useMockStore,
-  mutateStore,
-  addActivityHistory,
-  addAuditEvent,
-} from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import { ProjectCardGrid } from "@/components/organization/project-card-grid";
 import { CreateProjectModal } from "@/components/organization/create-project-modal";
 import { EditorialModal } from "@/components/ui/editorial-modal";
@@ -31,6 +26,7 @@ import {
   Users,
   UserPlus,
   UserMinus,
+  AlertCircle,
 } from "lucide-react";
 
 export default function WorkspaceOverviewPage({
@@ -40,19 +36,19 @@ export default function WorkspaceOverviewPage({
 }) {
   const { workspaceId } = use(params);
   const router = useRouter();
-  const { store, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
+  const { store, currentUser, permissions, refresh } = useAppData();
 
   const [createProjOpen, setCreateProjOpen] = useState(false);
   const [staffModalOpen, setStaffModalOpen] = useState(false);
   const [selectedStaffCandidate, setSelectedStaffCandidate] = useState<User | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isBusy, setIsBusy] = useState(false);
 
   const field = store.fields.find((f) => f.id === workspaceId);
   const compartment = store.compartments.find((c) => c.id === workspaceId);
   const project = store.projects.find((p) => p.id === workspaceId);
 
-  // If URL is a Project ID, redirect cleanly to Project 360
   useEffect(() => {
     if (project) {
       router.replace(`/workspace/projects/${project.id}`);
@@ -65,6 +61,14 @@ export default function WorkspaceOverviewPage({
 
   const contextType: "field" | "compartment" = field ? "field" : "compartment";
   const currentUnit = field || compartment || store.compartments[0];
+
+  if (!currentUnit) {
+    return (
+      <div className="p-8 rounded-3xl bg-white border border-[#E9E1DC] text-center text-xs text-neutral-dark">
+        Unit workspace tidak ditemukan.
+      </div>
+    );
+  }
 
   const unitProjects =
     contextType === "field" && field
@@ -83,140 +87,91 @@ export default function WorkspaceOverviewPage({
 
   const canManageCompartment =
     contextType === "compartment" &&
-    permissions.isKakom &&
-    (!permissions.managedCompartmentId || permissions.managedCompartmentId === compartment?.id);
+    Boolean(permissions?.isKakom) &&
+    (!permissions?.managedCompartmentId ||
+      permissions.managedCompartmentId === compartment?.id);
 
-  // Active Staff Kompartemen from canonical cabinet_assignments
   const activeCompartmentStaff = compartment
     ? (store.cabinet_assignments || []).filter(
         (a) =>
           a.cabinet_id === compartment.cabinet_id &&
           a.compartment_id === compartment.id &&
           a.base_role === "staff" &&
-          a.status === "active"
+          a.status === "active",
       )
     : [];
   const activeStaffUserIds = activeCompartmentStaff.map((a) => a.user_id);
 
-  const handleAppointStaff = () => {
+  const handleAppointStaff = async () => {
     if (!compartment || !selectedStaffCandidate) return;
-    if (
-      selectedStaffCandidate.account_status !== "active" ||
-      selectedStaffCandidate.cadre_status !== "verified"
-    ) {
-      return;
-    }
-
-    const now = new Date().toISOString();
-    mutateStore((draft) => {
-      if (!draft.cabinet_assignments) draft.cabinet_assignments = [];
-      const alreadyActive = draft.cabinet_assignments.some(
-        (a) =>
-          a.user_id === selectedStaffCandidate.id &&
-          a.cabinet_id === compartment.cabinet_id &&
-          a.compartment_id === compartment.id &&
-          a.base_role === "staff" &&
-          a.status === "active"
-      );
-      if (!alreadyActive) {
-        draft.cabinet_assignments.unshift({
-          id: `asg-stf-${Date.now()}`,
-          user_id: selectedStaffCandidate.id,
+    setIsBusy(true);
+    setErrorMsg(null);
+    try {
+      await apiFetch("/api/v1/assignments/staff", {
+        method: "POST",
+        body: {
           cabinet_id: compartment.cabinet_id,
-          master_position_id: "pos-staff",
-          base_role: "staff",
-          position_title: `Staff ${compartment.name}`,
-          field_id: compartment.field_id,
           compartment_id: compartment.id,
-          assigned_by: currentUser.id,
-          status: "active",
-          started_at: now,
-        });
-      }
-
-      const targetUser = draft.users.find((u) => u.id === selectedStaffCandidate.id);
-      if (targetUser && ["mahasiswa", "kader"].includes(targetUser.base_role)) {
-        targetUser.base_role = "staff";
-      }
-
-      addActivityHistory(
-        currentUser.name,
-        "menunjuk Staff Kompartemen",
-        `${selectedStaffCandidate.name} -> ${compartment.name}`,
-        "Workspace Kompartemen"
+          user_id: selectedStaffCandidate.id,
+        },
+      });
+      await refresh();
+      setToastMsg(
+        `${selectedStaffCandidate.name} resmi ditunjuk sebagai Staff ${compartment.name} (otomatis mewarisi paket layanan unit).`,
       );
-      addAuditEvent(
-        currentUser.id,
-        currentUser.name,
-        "KAKOM_APPOINT_STAFF",
-        "CabinetAssignment",
-        compartment.id,
-        undefined,
-        `${selectedStaffCandidate.name} (NIM: ${selectedStaffCandidate.nim || "-"})`
-      );
-    });
-
-    setToastMsg(
-      `${selectedStaffCandidate.name} resmi ditunjuk sebagai Staff ${compartment.name} (otomatis mewarisi paket layanan unit).`
-    );
-    setSelectedStaffCandidate(null);
-    setStaffModalOpen(false);
+      setSelectedStaffCandidate(null);
+      setStaffModalOpen(false);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Gagal menunjuk staff kompartemen.");
+    } finally {
+      setIsBusy(false);
+    }
   };
 
-  const handleRevokeStaff = (assignmentId: string, staffName: string, staffUserId: string) => {
+  const handleRevokeStaff = async (assignmentId: string, staffName: string) => {
     if (!compartment) return;
-    const now = new Date().toISOString();
-    mutateStore((draft) => {
-      const target = (draft.cabinet_assignments || []).find((a) => a.id === assignmentId);
-      if (target) {
-        target.status = "ended";
-        target.ended_at = now;
-      }
-
-      const stillHasOtherActiveAssignment = (draft.cabinet_assignments || []).some(
-        (a) =>
-          a.user_id === staffUserId &&
-          a.cabinet_id === compartment.cabinet_id &&
-          a.status === "active"
-      );
-      if (!stillHasOtherActiveAssignment) {
-        const usr = draft.users.find((u) => u.id === staffUserId);
-        if (usr && usr.base_role === "staff") {
-          usr.base_role = usr.cadre_status === "verified" ? "kader" : "mahasiswa";
-        }
-      }
-
-      addActivityHistory(
-        currentUser.name,
-        "mencabut penugasan Staff Kompartemen",
-        `${staffName} (${compartment.name})`,
-        "Workspace Kompartemen"
-      );
-      addAuditEvent(
-        currentUser.id,
-        currentUser.name,
-        "KAKOM_REVOKE_STAFF",
-        "CabinetAssignment",
-        assignmentId,
-        "active",
-        `ended (${staffName})`
-      );
-    });
-
-    setToastMsg(`Penugasan Staff ${staffName} pada ${compartment.name} telah diakhiri (riwayat tetap tersimpan).`);
+    if (!window.confirm(`Cabut penugasan Staff ${staffName} pada ${compartment.name}?`)) return;
+    setIsBusy(true);
+    setErrorMsg(null);
+    try {
+      await apiFetch(`/api/v1/assignments/${encodeURIComponent(assignmentId)}/end`, {
+        method: "POST",
+      });
+      await refresh();
+      setToastMsg(`Penugasan Staff ${staffName} pada ${compartment.name} telah diakhiri.`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Gagal mencabut penugasan staff.");
+    } finally {
+      setIsBusy(false);
+    }
   };
 
   const unitProjectIds = unitProjects.map((p) => p.id);
   const unitLettersCount = store.correspondence.filter(
-    (c) => c.project_id && unitProjectIds.includes(c.project_id)
+    (c) => c.project_id && unitProjectIds.includes(c.project_id),
   ).length;
   const unitFundsCount = store.fund_requests.filter(
-    (f) => f.project_id && unitProjectIds.includes(f.project_id)
+    (f) => f.project_id && unitProjectIds.includes(f.project_id),
   ).length;
 
   return (
     <div className="space-y-6 sm:space-y-8 pb-12">
-      {/* Feedback Toast */}
+      {errorMsg && (
+        <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setErrorMsg(null)}
+            className="text-[11px] font-semibold text-rose-700 hover:underline"
+          >
+            Tutup
+          </button>
+        </div>
+      )}
+
       {toastMsg && (
         <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
@@ -233,7 +188,6 @@ export default function WorkspaceOverviewPage({
         </div>
       )}
 
-      {/* Workspace Editorial Header */}
       <section className="p-5 sm:p-7 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-[0_10px_32px_rgba(61,15,22,0.05)] space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
           <div className="space-y-2">
@@ -265,7 +219,7 @@ export default function WorkspaceOverviewPage({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            {canManageCompartment && (
+            {canManageCompartment && currentUser && (
               <>
                 <button
                   type="button"
@@ -309,7 +263,6 @@ export default function WorkspaceOverviewPage({
           </div>
         </div>
 
-        {/* 4 Compact Unit Stats */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-4 border-t border-[#E9E1DC]">
           <div className="p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC]">
             <span className="text-[10px] font-semibold text-neutral-dark flex items-center gap-1.5">
@@ -357,7 +310,6 @@ export default function WorkspaceOverviewPage({
         </div>
       </section>
 
-      {/* For Workspace Kompartemen: Staff Kompartemen List (Managed by Kakom via cabinet_assignments) */}
       {contextType === "compartment" && compartment && (
         <section className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -406,8 +358,9 @@ export default function WorkspaceOverviewPage({
                     {canManageCompartment && (
                       <button
                         type="button"
-                        onClick={() => handleRevokeStaff(asg.id, usr.name, usr.id)}
-                        className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 shrink-0"
+                        disabled={isBusy}
+                        onClick={() => void handleRevokeStaff(asg.id, usr.name)}
+                        className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 shrink-0 disabled:opacity-40"
                         title="Cabut Penugasan Staff"
                       >
                         <UserMinus className="w-3.5 h-3.5" />
@@ -425,7 +378,6 @@ export default function WorkspaceOverviewPage({
         </section>
       )}
 
-      {/* For Workspace Bidang: Quick Compartment Cards */}
       {contextType === "field" && fieldComps.length > 0 && (
         <section className="space-y-3">
           <h2 className="font-serif text-lg font-bold text-wine-950 flex items-center gap-2">
@@ -466,7 +418,6 @@ export default function WorkspaceOverviewPage({
         </section>
       )}
 
-      {/* LMS-Style Project Cards Grid */}
       <ProjectCardGrid
         store={store}
         projects={unitProjects}
@@ -486,7 +437,6 @@ export default function WorkspaceOverviewPage({
         }
       />
 
-      {/* Sponsor & Mitra Quick Banner */}
       <section className="p-4 sm:p-5 rounded-3xl bg-white/90 border border-[#E9E1DC] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-2xl bg-emerald-500/10 text-emerald-700 flex items-center justify-center shrink-0">
@@ -510,7 +460,6 @@ export default function WorkspaceOverviewPage({
         </Link>
       </section>
 
-      {/* Modal Tunjuk Staff Kompartemen (Kakom Only — Wajib Kader Terverifikasi) */}
       {canManageCompartment && compartment && (
         <EditorialModal
           isOpen={staffModalOpen}
@@ -530,11 +479,11 @@ export default function WorkspaceOverviewPage({
               </button>
               <button
                 type="button"
-                disabled={!selectedStaffCandidate}
-                onClick={handleAppointStaff}
+                disabled={!selectedStaffCandidate || isBusy}
+                onClick={() => void handleAppointStaff()}
                 className="px-5 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine disabled:opacity-40 text-white text-xs font-semibold shadow-sm"
               >
-                Tetapkan Staff Kompartemen
+                {isBusy ? "Menyimpan..." : "Tetapkan Staff Kompartemen"}
               </button>
             </>
           }
@@ -550,14 +499,14 @@ export default function WorkspaceOverviewPage({
         </EditorialModal>
       )}
 
-      {/* Modal Buat Proker Baru (Kakom Only) */}
-      {canManageCompartment && (
+      {canManageCompartment && currentUser && (
         <CreateProjectModal
           isOpen={createProjOpen}
           onClose={() => setCreateProjOpen(false)}
           store={store}
           currentUser={currentUser}
           defaultCompartmentId={compartment?.id}
+          onRefresh={refresh}
           onCreated={(projName) =>
             setToastMsg(`Draf program kerja "${projName}" berhasil dibuat di ${compartment?.name}!`)
           }

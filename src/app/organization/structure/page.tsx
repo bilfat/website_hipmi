@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 import { formatRoleLabel } from "@/lib/personal/labels";
 import {
   Building,
@@ -14,12 +14,20 @@ import {
 const BPH_ORDER = ["ketum", "waketum", "sekjen", "sekum", "bendum"] as const;
 
 export default function OrganizationStructureOverviewPage() {
-  const { store } = useMockStore();
+  const { store } = useAppData();
 
   const activeCab = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
-  const fields = store.fields.filter((f) => f.cabinet_id === activeCab.id);
-  const compartments = store.compartments.filter((c) => c.cabinet_id === activeCab.id);
-  const projects = store.projects.filter((p) => p.cabinet_id === activeCab.id);
+  const fields = activeCab ? store.fields.filter((f) => f.cabinet_id === activeCab.id) : [];
+  const compartments = activeCab ? store.compartments.filter((c) => c.cabinet_id === activeCab.id) : [];
+  const projects = activeCab ? store.projects.filter((p) => p.cabinet_id === activeCab.id) : [];
+
+  if (!activeCab) {
+    return (
+      <div className="p-8 rounded-3xl bg-white border border-[#E9E1DC] text-center text-xs text-neutral-dark">
+        Belum ada data kabinet aktif.
+      </div>
+    );
+  }
 
   // Dynamically pull BPH from store.users
   const bphMembers = BPH_ORDER.map((roleKey) => {

@@ -3,7 +3,7 @@
 import { use } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 import {
   Layers,
   ArrowLeft,
@@ -22,7 +22,7 @@ export default function FieldMonitoringPage({
   params: Promise<{ fieldId: string }>;
 }) {
   const { fieldId } = use(params);
-  const { store } = useMockStore();
+  const { store } = useAppData();
 
   const field = store.fields.find((f) => f.id === fieldId) || store.fields[0];
   const fieldComps = store.compartments.filter((c) => c.field_id === field?.id);

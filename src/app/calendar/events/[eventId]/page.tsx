@@ -4,7 +4,8 @@ import { use, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { OrganizationShell } from "@/components/layout/organization-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
@@ -28,7 +29,7 @@ export default function EventDetailPage({
 }) {
   const { eventId } = use(params);
   const router = useRouter();
-  const { store, updateStore } = useMockStore();
+  const { store, refresh } = useAppData();
 
   const event = store.events.find((e) => e.id === eventId);
   const ticketTypes = store.ticket_types.filter((t) => t.event_id === eventId);
@@ -57,13 +58,18 @@ export default function EventDetailPage({
   const startDate = new Date(event.schedule_start);
   const endDate = new Date(event.schedule_end);
 
-  const handleToggleStatus = (newStatus: "draft" | "published" | "cancelled" | "completed") => {
-    const updatedEvents = store.events.map((e) =>
-      e.id === event.id ? { ...e, status: newStatus } : e
-    );
-    updateStore({ events: updatedEvents });
-    setNotification(`Status agenda berhasil diubah menjadi: ${newStatus}`);
-    setTimeout(() => setNotification(null), 3000);
+  const handleToggleStatus = async (newStatus: "draft" | "published" | "cancelled" | "completed") => {
+    try {
+      await apiFetch(`/api/v1/events/${encodeURIComponent(event.id)}`, {
+        method: "PATCH",
+        body: { status: newStatus },
+      });
+      await refresh();
+      setNotification(`Status agenda berhasil diubah menjadi: ${newStatus}`);
+      setTimeout(() => setNotification(null), 3000);
+    } catch (err) {
+      setNotification(err instanceof Error ? err.message : "Gagal mengubah status agenda.");
+    }
   };
 
   return (

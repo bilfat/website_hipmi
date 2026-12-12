@@ -1,11 +1,10 @@
 "use client";
 
-import { use, useState } from "react";
+import { use, useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { useMockStore, mutateStore, addActivityHistory } from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import { EditorialModal } from "@/components/ui/editorial-modal";
-import { PlenoNote } from "@/types/domain";
 import {
   ArrowLeft,
   Plus,
@@ -15,41 +14,23 @@ import {
   Clock,
   FileText,
   Trash2,
+  AlertCircle,
 } from "lucide-react";
 
-const DEFAULT_SEED_PLENO: PlenoNote[] = [
-  {
-    id: "pleno-seed-1",
-    workspace_id: "comp-demo-01",
-    title: "Rapat Pleno Koordinasi Awal Semester",
-    date: "2026-09-12",
-    leader: "Kepala Kompartemen",
-    summary: "Penyusunan linimasa program kerja utama dan penetapan pengelola proker.",
-    decisions: [
-      "Target pendaftaran proker disahkan bersama Bidang",
-      "Roster tim pelaksana dibuka untuk kader terverifikasi",
-      "RAB tahap awal segera diajukan ke Bendahara Umum",
-    ],
-    follow_ups: ["Finalisasi proposal & surat peminjaman ruangan ke Sekum"],
-    deadline: "2026-09-25",
-    created_at: "2026-09-12T10:00:00Z",
-  },
-  {
-    id: "pleno-seed-2",
-    workspace_id: "comp-demo-01",
-    title: "Evaluasi Progres Tengah Periode",
-    date: "2026-10-24",
-    leader: "Sekretaris Kompartemen",
-    summary: "Review capaian naratif proker dan kesiapan logistik jelang main event.",
-    decisions: [
-      "Percepatan publikasi media partner eksternal",
-      "Penyelarasan rundown acara dan pengantar ke Ditmawa",
-    ],
-    follow_ups: ["Koordinasi sponsor dari Direktori Mitra"],
-    deadline: "2026-11-05",
-    created_at: "2026-10-24T15:00:00Z",
-  },
-];
+interface PlenoApiNote {
+  id: string;
+  cabinet_id: string;
+  compartment_id: string;
+  calendar_event_id: string | null;
+  title: string;
+  meeting_date: string;
+  leader_name: string;
+  summary: string;
+  decisions: string[];
+  follow_ups: string[];
+  deadline: string | null;
+  created_at: string;
+}
 
 export default function WorkspacePlenoNotesPage({
   params,
@@ -57,33 +38,26 @@ export default function WorkspacePlenoNotesPage({
   params: Promise<{ workspaceId: string }>;
 }) {
   const { workspaceId } = use(params);
-  const { store, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
+  const { store, currentUser, permissions, refresh } = useAppData();
 
   const field = store.fields.find((f) => f.id === workspaceId);
   const compartment = store.compartments.find((c) => c.id === workspaceId);
   const unit = field || compartment || store.compartments[0];
 
   const canManagePleno =
-    permissions.isKakom || permissions.isTopManagement || permissions.isSekum;
+    Boolean(compartment) &&
+    Boolean(permissions?.isKakom || permissions?.isStaff) &&
+    Boolean(permissions?.managedCompartmentIds.includes(compartment!.id));
 
-  // Linked Pleno schedules from Organization Calendar (prevents duplicate scheduling per front_end.md!)
   const calendarPlenoSchedules = (store.calendar_events || []).filter(
     (ev) =>
       ev.category === "Pleno" ||
       ev.title.toLowerCase().includes("pleno") ||
-      ev.title.toLowerCase().includes("rapat")
+      ev.title.toLowerCase().includes("rapat"),
   );
 
-  // Combine persisted store notes with fallback seed notes if none created yet for demo
-  const storedNotes = (store.pleno_notes || []).filter(
-    (n) => n.workspace_id === workspaceId
-  );
-  const notes =
-    storedNotes.length > 0
-      ? storedNotes
-      : DEFAULT_SEED_PLENO.map((n) => ({ ...n, workspace_id: workspaceId }));
-
+  const [notes, setNotes] = useState<PlenoApiNote[]>([]);
+  const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
@@ -93,8 +67,30 @@ export default function WorkspacePlenoNotesPage({
   const [followUpsText, setFollowUpsText] = useState("");
   const [deadline, setDeadline] = useState("");
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const loadNotes = useCallback(async () => {
+    setLoading(true);
+    try {
+      const qs = compartment
+        ? `?compartment_id=${encodeURIComponent(compartment.id)}`
+        : "";
+      const res = await apiFetch<{ notes: PlenoApiNote[] }>(`/api/v1/pleno-notes${qs}`);
+      setNotes(res.notes);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Gagal memuat notulen pleno.");
+    } finally {
+      setLoading(false);
+    }
+  }, [compartment]);
+
+  useEffect(() => {
+    void loadNotes();
+  }, [loadNotes]);
 
   const handleOpenCreate = () => {
+    setErrorMsg(null);
     setTitle("");
     setDate(new Date().toISOString().split("T")[0]);
     setLinkedCalId("");
@@ -114,61 +110,59 @@ export default function WorkspacePlenoNotesPage({
     }
   };
 
-  const handleAddNote = (e: React.FormEvent) => {
+  const handleAddNote = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (!title.trim() || !compartment) return;
+    setIsSubmitting(true);
+    setErrorMsg(null);
 
-    const newEntry: PlenoNote = {
-      id: `pleno-${Date.now()}`,
-      workspace_id: workspaceId,
-      title: title.trim(),
-      date: date || new Date().toISOString().split("T")[0],
-      leader: currentUser.name,
-      summary: summary.trim() || "Rapat koordinasi dan evaluasi unit.",
-      decisions: decisionsText
-        .split("\n")
-        .map((d) => d.trim())
-        .filter(Boolean),
-      follow_ups: followUpsText
-        .split("\n")
-        .map((f) => f.trim())
-        .filter(Boolean),
-      deadline: deadline || undefined,
-      calendar_event_id: linkedCalId || undefined,
-      created_at: new Date().toISOString(),
-    };
-
-    mutateStore((draft) => {
-      if (!draft.pleno_notes) {
-        draft.pleno_notes = DEFAULT_SEED_PLENO.map((n) => ({
-          ...n,
-          workspace_id: workspaceId,
-        }));
-      }
-      draft.pleno_notes.unshift(newEntry);
-      addActivityHistory(
-        currentUser.name,
-        "mencatat notulensi rapat pleno baru",
-        `${title.trim()} (${unit?.name || "Unit"})`,
-        "Pleno Unit"
-      );
-    });
-
-    setModalOpen(false);
-    setFeedback(`Notulensi "${title.trim()}" berhasil disimpan ke riwayat pleno unit.`);
+    try {
+      await apiFetch("/api/v1/pleno-notes", {
+        method: "POST",
+        body: {
+          compartment_id: compartment.id,
+          calendar_event_id: linkedCalId || null,
+          title: title.trim(),
+          meeting_date: date || new Date().toISOString().split("T")[0],
+          leader_name: currentUser?.name || "Pimpinan Rapat",
+          summary: summary.trim() || "Rapat koordinasi dan evaluasi unit.",
+          decisions: decisionsText
+            .split("\n")
+            .map((d) => d.trim())
+            .filter(Boolean),
+          follow_ups: followUpsText
+            .split("\n")
+            .map((f) => f.trim())
+            .filter(Boolean),
+          deadline: deadline || null,
+        },
+      });
+      await Promise.all([loadNotes(), refresh()]);
+      setModalOpen(false);
+      setFeedback(`Notulensi "${title.trim()}" berhasil disimpan ke riwayat pleno unit.`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Gagal menyimpan notulensi pleno.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const handleDeleteNote = (id: string) => {
-    mutateStore((draft) => {
-      if (!draft.pleno_notes) return;
-      draft.pleno_notes = draft.pleno_notes.filter((n) => n.id !== id);
-    });
-    setFeedback("Notulensi pleno berhasil dihapus.");
+  const handleDeleteNote = async (id: string) => {
+    if (!window.confirm("Hapus notulensi rapat pleno ini?")) return;
+    setErrorMsg(null);
+    try {
+      await apiFetch(`/api/v1/pleno-notes/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+      await loadNotes();
+      setFeedback("Notulensi pleno berhasil dihapus.");
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Gagal menghapus notulensi pleno.");
+    }
   };
 
   return (
     <div className="space-y-6 pb-12">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
@@ -203,6 +197,13 @@ export default function WorkspacePlenoNotesPage({
         )}
       </div>
 
+      {errorMsg && (
+        <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
       {feedback && (
         <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
@@ -219,7 +220,6 @@ export default function WorkspacePlenoNotesPage({
         </div>
       )}
 
-      {/* Synced Calendar Pleno Schedule Strip */}
       <section className="p-5 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -247,9 +247,18 @@ export default function WorkspacePlenoNotesPage({
                 className="p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] text-xs space-y-1"
               >
                 <span className="text-[10px] font-mono font-bold text-brand-burgundy">
-                  {cal.start_time ? new Date(cal.start_time).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : "-"}{" "}
                   {cal.start_time
-                    ? `• ${new Date(cal.start_time).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })} WIB`
+                    ? new Date(cal.start_time).toLocaleDateString("id-ID", {
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                      })
+                    : "-"}{" "}
+                  {cal.start_time
+                    ? `• ${new Date(cal.start_time).toLocaleTimeString("id-ID", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })} WIB`
                     : ""}
                 </span>
                 <strong className="text-wine-950 block truncate">{cal.title}</strong>
@@ -266,86 +275,95 @@ export default function WorkspacePlenoNotesPage({
         )}
       </section>
 
-      {/* Pleno Notes Feed */}
       <div className="space-y-4">
-        {notes.map((note) => (
-          <article
-            key={note.id}
-            className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-4 text-xs"
-          >
-            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-3 border-b border-[#E9E1DC]">
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy">
-                    {note.date}
-                  </span>
-                  <span className="text-[10px] font-medium px-2.5 py-0.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] text-neutral-dark">
-                    Pimpinan / Notulis: {note.leader}
-                  </span>
-                  {note.deadline && (
-                    <span className="text-[10px] font-mono font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 inline-flex items-center gap-1">
-                      <Clock className="w-3 h-3" />
-                      Deadline: {note.deadline}
+        {loading ? (
+          <div className="p-8 rounded-3xl bg-white border border-[#E9E1DC] text-center text-xs text-neutral-dark">
+            Memuat notulensi rapat pleno...
+          </div>
+        ) : notes.length === 0 ? (
+          <div className="p-8 rounded-3xl bg-white border border-dashed border-[#E9E1DC] text-center text-xs text-neutral-dark">
+            Belum ada notulensi rapat pleno yang tercatat untuk unit ini.
+          </div>
+        ) : (
+          notes.map((note) => (
+            <article
+              key={note.id}
+              className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-4 text-xs"
+            >
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-3 border-b border-[#E9E1DC]">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy">
+                      {note.meeting_date}
                     </span>
-                  )}
+                    <span className="text-[10px] font-medium px-2.5 py-0.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] text-neutral-dark">
+                      Pimpinan / Notulis: {note.leader_name}
+                    </span>
+                    {note.deadline && (
+                      <span className="text-[10px] font-mono font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 inline-flex items-center gap-1">
+                        <Clock className="w-3 h-3" />
+                        Deadline: {note.deadline}
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="font-serif text-lg font-bold text-wine-950">{note.title}</h3>
                 </div>
-                <h3 className="font-serif text-lg font-bold text-wine-950">{note.title}</h3>
+
+                {Boolean(permissions?.isKakom) &&
+                  Boolean(permissions?.managedCompartmentIds.includes(note.compartment_id)) && (
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteNote(note.id)}
+                      className="p-2 rounded-xl text-neutral-light hover:text-rose-600 hover:bg-rose-50 transition-colors self-start"
+                      aria-label="Hapus notulensi"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
               </div>
 
-              {canManagePleno && !note.id.startsWith("pleno-seed-") && (
-                <button
-                  type="button"
-                  onClick={() => handleDeleteNote(note.id)}
-                  className="p-2 rounded-xl text-neutral-light hover:text-rose-600 hover:bg-rose-50 transition-colors self-start"
-                  aria-label="Hapus notulensi"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              )}
-            </div>
+              <p className="text-neutral-dark leading-relaxed">{note.summary}</p>
 
-            <p className="text-neutral-dark leading-relaxed">{note.summary}</p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {note.decisions?.length > 0 && (
+                  <div className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-2">
+                    <strong className="text-wine-950 flex items-center gap-1.5">
+                      <ClipboardList className="w-3.5 h-3.5 text-brand-burgundy" />
+                      <span>Keputusan Rapat</span>
+                    </strong>
+                    <ul className="space-y-1.5">
+                      {note.decisions.map((d, idx) => (
+                        <li key={idx} className="flex items-start gap-2 text-wine-950">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                          <span>{d}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {note.decisions.length > 0 && (
-                <div className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-2">
-                  <strong className="text-wine-950 flex items-center gap-1.5">
-                    <ClipboardList className="w-3.5 h-3.5 text-brand-burgundy" />
-                    <span>Keputusan Rapat</span>
-                  </strong>
-                  <ul className="space-y-1.5">
-                    {note.decisions.map((d, idx) => (
-                      <li key={idx} className="flex items-start gap-2 text-wine-950">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                        <span>{d}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {note.follow_ups && note.follow_ups.length > 0 && (
-                <div className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-2">
-                  <strong className="text-wine-950 flex items-center gap-1.5">
-                    <FileText className="w-3.5 h-3.5 text-[#AF7D66]" />
-                    <span>Tindak Lanjut</span>
-                  </strong>
-                  <ul className="space-y-1.5">
-                    {note.follow_ups.map((f, idx) => (
-                      <li key={idx} className="flex items-start gap-2 text-neutral-dark">
-                        <span className="font-mono text-brand-burgundy font-bold">•</span>
-                        <span>{f}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          </article>
-        ))}
+                {note.follow_ups?.length > 0 && (
+                  <div className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-2">
+                    <strong className="text-wine-950 flex items-center gap-1.5">
+                      <FileText className="w-3.5 h-3.5 text-[#AF7D66]" />
+                      <span>Tindak Lanjut</span>
+                    </strong>
+                    <ul className="space-y-1.5">
+                      {note.follow_ups.map((f, idx) => (
+                        <li key={idx} className="flex items-start gap-2 text-neutral-dark">
+                          <span className="font-mono text-brand-burgundy font-bold">•</span>
+                          <span>{f}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            </article>
+          ))
+        )}
       </div>
 
-      {/* Modal Tambah Notulensi Pleno */}
       <EditorialModal
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
@@ -365,9 +383,10 @@ export default function WorkspacePlenoNotesPage({
             <button
               type="submit"
               form="add-pleno-form"
-              className="px-6 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm"
+              disabled={isSubmitting}
+              className="px-6 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine disabled:opacity-50 text-white text-xs font-semibold shadow-sm"
             >
-              Simpan Notulensi
+              {isSubmitting ? "Menyimpan..." : "Simpan Notulensi"}
             </button>
           </>
         }
@@ -376,7 +395,7 @@ export default function WorkspacePlenoNotesPage({
           {calendarPlenoSchedules.length > 0 && (
             <div className="space-y-1">
               <label className="font-semibold text-wine-950">
-                Tautkan Jadwal Pleno dari Kalender (Opsional — cegah duplikasi)
+                Tautkan Jadwal Pleno dari Kalender (Opsional)
               </label>
               <select
                 value={linkedCalId}

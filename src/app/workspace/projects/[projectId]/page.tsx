@@ -4,13 +4,8 @@ import { use, useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import {
-  useMockStore,
-  mutateStore,
-  addActivityHistory,
-  addAuditEvent,
-} from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import { PROJECT_STATUS_LABELS } from "@/lib/personal/labels";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import {
@@ -81,8 +76,7 @@ export default function Project360Page({
 }) {
   const { projectId } = use(params);
   const router = useRouter();
-  const { store, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
+  const { store, currentUser, permissions, refresh } = useAppData();
 
   const project = store.projects.find((p) => p.id === projectId) || store.projects[0];
   const compartment = store.compartments.find((c) => c.id === project?.compartment_id);
@@ -91,12 +85,13 @@ export default function Project360Page({
 
   const isClosed = project?.operational_status === "archived";
   const isOwnerKakom =
-    permissions.isKakom &&
-    (!permissions.managedCompartmentId ||
+    Boolean(permissions?.isKakom) &&
+    (!permissions?.managedCompartmentId ||
       permissions.managedCompartmentId === project?.compartment_id);
-  const isAssignedManager = (project?.managers || []).some(
-    (m) => m.user_id === currentUser.id && m.status === "active"
-  );
+  const isAssignedManager =
+    (project?.managers || []).some(
+      (m) => m.user_id === currentUser?.id && m.status === "active"
+    ) || (project ? Boolean(permissions?.managedProjectIds.includes(project.id)) : false);
   const canOperate = !isClosed && (isOwnerKakom || isAssignedManager);
 
   const [activeTab, setActiveTab] = useState<ProjectTab>("overview");
@@ -230,11 +225,10 @@ export default function Project360Page({
     setEditInfoOpen(true);
   };
 
-  const handleSaveInfo = (e: React.FormEvent) => {
+  const handleSaveInfo = async (e: React.FormEvent) => {
     e.preventDefault();
     setEditError("");
 
-    // Enforce WRK-04 rule: Logo is mandatory before Ongoing or Published!
     if ((editOpStatus === "ongoing" || editPubStatus === "published") && !editLogoUrl.trim()) {
       setEditError(
         "Sesuai aturan sistem, Logo Proker wajib diisi sebelum status berubah menjadi Sedang Berjalan (Ongoing) atau Terpublikasi."
@@ -242,58 +236,48 @@ export default function Project360Page({
       return;
     }
 
-    mutateStore((draft) => {
-      const target = draft.projects.find((p) => p.id === project.id);
-      if (target) {
-        target.name = editName.trim();
-        target.purpose = editPurpose.trim();
-        target.location = editLocation.trim();
-        target.logo_url = editLogoUrl.trim();
-        target.operational_status = editOpStatus;
-        target.publication_status = editPubStatus;
-      }
-      addActivityHistory(
-        currentUser.name,
-        "memperbarui identitas program kerja",
-        editName.trim(),
-        "Workspace Proker"
-      );
-    });
-
-    setEditInfoOpen(false);
-    setFeedback("Identitas dan status program kerja berhasil diperbarui.");
+    try {
+      await apiFetch(`/api/v1/projects/${encodeURIComponent(project.id)}`, {
+        method: "PATCH",
+        body: {
+          name: editName.trim(),
+          purpose: editPurpose.trim(),
+          location: editLocation.trim(),
+          operational_status: editOpStatus === "archived" ? "post_event" : editOpStatus,
+          publication_status: editPubStatus,
+        },
+      });
+      await refresh();
+      setEditInfoOpen(false);
+      setFeedback("Identitas dan status program kerja berhasil diperbarui.");
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : "Gagal memperbarui program kerja.");
+    }
   };
 
-  const handleSaveProgress = (e: React.FormEvent) => {
+  const handleSaveProgress = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!progAchievements.trim()) return;
 
-    mutateStore((draft) => {
-      const target = draft.projects.find((p) => p.id === project.id);
-      if (target) {
-        if (!target.progress_notes) target.progress_notes = [];
-        target.progress_notes.unshift({
-          id: `prog-${Date.now()}`,
+    try {
+      await apiFetch(`/api/v1/projects/${encodeURIComponent(project.id)}/progress`, {
+        method: "POST",
+        body: {
           stage: progStage.trim() || "Tahap Pelaksanaan",
           achievements: progAchievements.trim(),
           obstacles: progObstacles.trim() || "Tidak ada kendala berarti.",
           plans: progPlans.trim() || "Lanjut sesuai linimasa.",
-          created_at: new Date().toISOString(),
-        });
-      }
-      addActivityHistory(
-        currentUser.name,
-        "mencatat perkembangan naratif proker",
-        project.name,
-        "Workspace Proker"
-      );
-    });
-
-    setProgAchievements("");
-    setProgObstacles("");
-    setProgPlans("");
-    setProgressModalOpen(false);
-    setFeedback("Catatan perkembangan naratif berhasil ditambahkan.");
+        },
+      });
+      await refresh();
+      setProgAchievements("");
+      setProgObstacles("");
+      setProgPlans("");
+      setProgressModalOpen(false);
+      setFeedback("Catatan perkembangan naratif berhasil ditambahkan.");
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : "Gagal menyimpan catatan progres.");
+    }
   };
 
   const openCreateRoster = () => {
@@ -314,198 +298,140 @@ export default function Project360Page({
     setRosterModalOpen(true);
   };
 
-  const handleSaveRoster = (e: React.FormEvent) => {
+  const handleSaveRoster = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!rosterName.trim()) return;
 
-    mutateStore((draft) => {
-      const matchedUser = draft.users.find(
+    try {
+      const matchedUser = store.users.find(
         (u) => rosterNim.trim() && u.nim === rosterNim.trim()
       );
       if (editingRosterId) {
-        const target = draft.roster.find((r) => r.id === editingRosterId);
-        if (target) {
-          target.name = rosterName.trim();
-          target.nim = rosterNim.trim() || null;
-          target.role_title = rosterRole.trim() || "Anggota Tim";
-          if (matchedUser) {
-            target.user_id = matchedUser.id;
-            target.is_cadre = matchedUser.cadre_status === "verified";
+        await apiFetch(
+          `/api/v1/projects/${encodeURIComponent(project.id)}/roster/${encodeURIComponent(editingRosterId)}`,
+          {
+            method: "PATCH",
+            body: { role_title: rosterRole.trim() || "Anggota Tim" },
           }
-        }
-        addActivityHistory(
-          currentUser.name,
-          "memperbarui anggota roster proker",
-          `${rosterName.trim()} (${rosterRole.trim()})`,
-          project.name
         );
       } else {
-        draft.roster.push({
-          id: `ros-${Date.now()}`,
-          project_id: project.id,
-          user_id: matchedUser?.id || null,
-          name: rosterName.trim(),
-          nim: rosterNim.trim() || null,
-          role_title: rosterRole.trim() || "Anggota Tim",
-          access_level: "Member",
-          status: "active",
-          is_cadre: matchedUser?.cadre_status === "verified",
-          joined_at: new Date().toISOString(),
+        await apiFetch(`/api/v1/projects/${encodeURIComponent(project.id)}/roster`, {
+          method: "POST",
+          body: {
+            user_id: matchedUser?.id || null,
+            name: rosterName.trim(),
+            nim: rosterNim.trim() || null,
+            role_title: rosterRole.trim() || "Anggota Tim",
+            access_level: "Member",
+            is_cadre: matchedUser?.cadre_status === "verified",
+          },
         });
-        addActivityHistory(
-          currentUser.name,
-          "menambahkan anggota roster proker",
-          `${rosterName.trim()} (${rosterRole.trim()})`,
-          project.name
-        );
       }
-    });
-
-    setEditingRosterId(null);
-    setRosterName("");
-    setRosterNim("");
-    setRosterRole("Staff Acara");
-    setRosterModalOpen(false);
-    setFeedback(
-      editingRosterId
-        ? "Data anggota roster berhasil diperbarui."
-        : "Anggota baru berhasil ditambahkan ke daftar roster panitia."
-    );
-  };
-
-  const handleDeleteRoster = (memberId: string, memberName: string) => {
-    mutateStore((draft) => {
-      draft.roster = draft.roster.filter((r) => r.id !== memberId);
-      addActivityHistory(
-        currentUser.name,
-        "menghapus anggota dari roster proker",
-        memberName,
-        project.name
+      await refresh();
+      const wasEditing = Boolean(editingRosterId);
+      setEditingRosterId(null);
+      setRosterName("");
+      setRosterNim("");
+      setRosterRole("Staff Acara");
+      setRosterModalOpen(false);
+      setFeedback(
+        wasEditing
+          ? "Data anggota roster berhasil diperbarui."
+          : "Anggota baru berhasil ditambahkan ke daftar roster panitia."
       );
-    });
-    setFeedback(`${memberName} dihapus dari daftar roster panitia.`);
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : "Gagal menyimpan anggota roster.");
+    }
   };
 
-  const handleDemoteManagerToMember = (memberId: string, userId: string | null, memberName: string) => {
-    mutateStore((draft) => {
-      const rosterTarget = draft.roster.find((r) => r.id === memberId);
-      if (rosterTarget) {
-        rosterTarget.access_level = "Member";
-      }
+  const handleDeleteRoster = async (memberId: string, memberName: string) => {
+    try {
+      await apiFetch(
+        `/api/v1/projects/${encodeURIComponent(project.id)}/roster/${encodeURIComponent(memberId)}`,
+        { method: "DELETE" }
+      );
+      await refresh();
+      setFeedback(`${memberName} dihapus dari daftar roster panitia.`);
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : "Gagal menghapus anggota roster.");
+    }
+  };
+
+  const handleDemoteManagerToMember = async (
+    memberId: string,
+    userId: string | null,
+    memberName: string
+  ) => {
+    try {
+      await apiFetch(
+        `/api/v1/projects/${encodeURIComponent(project.id)}/roster/${encodeURIComponent(memberId)}`,
+        { method: "PATCH", body: { access_level: "Member" } }
+      );
       if (userId) {
-        const projTarget = draft.projects.find((p) => p.id === project.id);
-        const mgr = projTarget?.managers?.find((m) => m.user_id === userId);
-        if (mgr) mgr.status = "revoked";
-      }
-      addAuditEvent(
-        currentUser.id,
-        currentUser.name,
-        "DEMOTE_MANAGER_TO_MEMBER",
-        "Project",
-        project.id,
-        "Manager",
-        `${memberName} -> Member`
-      );
-    });
-    setFeedback(`${memberName} diturunkan dari Pengelola menjadi Anggota Tim dan dicatat dalam audit.`);
-  };
-
-  const handleAssignManagerUser = (candidate: User) => {
-    if (candidate.account_status !== "active" || candidate.cadre_status !== "verified") return;
-
-    mutateStore((draft) => {
-      const target = draft.projects.find((p) => p.id === project.id);
-      if (target) {
-        if (!target.managers) target.managers = [];
-        const existing = target.managers.find((m) => m.user_id === candidate.id);
-        if (existing) {
-          existing.status = "active";
-        } else {
-          target.managers.push({
-            user_id: candidate.id,
-            assigned_by: currentUser.id,
-            assigned_at: new Date().toISOString(),
-            status: "active",
+        const mgrRes = await apiFetch<{ managers: Array<{ id: string; user_id: string; status: string }> }>(
+          `/api/v1/projects/${encodeURIComponent(project.id)}/managers`
+        );
+        const activeMgr = mgrRes.managers.find((m) => m.user_id === userId && m.status === "active");
+        if (activeMgr) {
+          await apiFetch(`/api/v1/projects/${encodeURIComponent(project.id)}/managers`, {
+            method: "DELETE",
+            body: { manager_id: activeMgr.id },
           });
         }
-        target.lead_name = candidate.name;
       }
-      const existingRoster = draft.roster.find(
-        (r) => r.project_id === project.id && r.user_id === candidate.id
+      await refresh();
+      setFeedback(`${memberName} diturunkan dari Pengelola menjadi Anggota Tim dan dicatat dalam audit.`);
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : "Gagal menurunkan pengelola proker.");
+    }
+  };
+
+  const handleAssignManagerUser = async (candidate: User) => {
+    if (candidate.account_status !== "active" || candidate.cadre_status !== "verified") return;
+    try {
+      await apiFetch(`/api/v1/projects/${encodeURIComponent(project.id)}/managers`, {
+        method: "POST",
+        body: { user_id: candidate.id },
+      });
+      await refresh();
+      setFeedback(`${candidate.name} (NIM: ${candidate.nim || "-"}) resmi ditunjuk sebagai Pengelola Proker.`);
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : "Gagal menunjuk pengelola proker.");
+    }
+  };
+
+  const handleRevokeManager = async (userId: string) => {
+    try {
+      const mgrRes = await apiFetch<{ managers: Array<{ id: string; user_id: string; status: string }> }>(
+        `/api/v1/projects/${encodeURIComponent(project.id)}/managers`
       );
-      if (existingRoster) {
-        existingRoster.access_level = "Manager";
-      } else {
-        draft.roster.push({
-          id: `ros-${Date.now()}`,
-          project_id: project.id,
-          user_id: candidate.id,
-          name: candidate.name,
-          nim: candidate.nim,
-          role_title: "Pengelola Proker (Manager)",
-          access_level: "Manager",
-          status: "active",
-          is_cadre: true,
-          joined_at: new Date().toISOString(),
+      const activeMgr = mgrRes.managers.find((m) => m.user_id === userId && m.status === "active");
+      if (activeMgr) {
+        await apiFetch(`/api/v1/projects/${encodeURIComponent(project.id)}/managers`, {
+          method: "DELETE",
+          body: { manager_id: activeMgr.id },
         });
       }
-      addAuditEvent(
-        currentUser.id,
-        currentUser.name,
-        "ASSIGN_PROJECT_MANAGER",
-        "Project",
-        project.id,
-        undefined,
-        `${candidate.name} (NIM: ${candidate.nim || "-"})`
-      );
-    });
-
-    setFeedback(`${candidate.name} (NIM: ${candidate.nim || "-"}) resmi ditunjuk sebagai Pengelola Proker.`);
+      await refresh();
+      setFeedback("Hak Pengelola Proker berhasil dicabut dan dicatat dalam histori audit.");
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : "Gagal mencabut pengelola proker.");
+    }
   };
 
-  const handleRevokeManager = (userId: string) => {
-    const revokedUser = store.users.find((u) => u.id === userId);
-    mutateStore((draft) => {
-      const target = draft.projects.find((p) => p.id === project.id);
-      const mgr = target?.managers?.find((m) => m.user_id === userId);
-      if (mgr) mgr.status = "revoked";
-      const rosterTarget = draft.roster.find(
-        (r) => r.project_id === project.id && r.user_id === userId
-      );
-      if (rosterTarget) rosterTarget.access_level = "Member";
-      addAuditEvent(
-        currentUser.id,
-        currentUser.name,
-        "REVOKE_PROJECT_MANAGER",
-        "Project",
-        project.id,
-        "Active Manager",
-        revokedUser?.name || userId
-      );
-    });
-    setFeedback("Hak Pengelola Proker berhasil dicabut dan dicatat dalam histori audit.");
-  };
-
-  const handleCloseProject = () => {
+  const handleCloseProject = async () => {
     if (!canCloseProject) return;
-    mutateStore((draft) => {
-      const target = draft.projects.find((p) => p.id === project.id);
-      if (target) {
-        target.operational_status = "archived";
-        (target.managers || []).forEach((m) => {
-          if (m.status === "active") m.status = "ended";
-        });
-      }
-      addAuditEvent(
-        currentUser.id,
-        currentUser.name,
-        "CLOSE_AND_ARCHIVE_PROJECT",
-        "Project",
-        project.id
-      );
-    });
-    setClosureModalOpen(false);
-    setFeedback("Program kerja berhasil ditutup dan diarsipkan dalam mode Read-Only.");
+    try {
+      await apiFetch(`/api/v1/projects/${encodeURIComponent(project.id)}/archive`, {
+        method: "POST",
+        body: { confirmation: "ARSIPKAN" },
+      });
+      await refresh();
+      setClosureModalOpen(false);
+      setFeedback("Program kerja berhasil ditutup dan diarsipkan dalam mode Read-Only.");
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : "Gagal menutup program kerja.");
+    }
   };
 
   const tabs: {
@@ -534,7 +460,7 @@ export default function Project360Page({
   ];
 
   const handleGoBack = () => {
-    if (permissions.isPureProjectManager) {
+    if (permissions?.isPureProjectManager) {
       router.push("/personal/dashboard");
     } else if (compartment) {
       router.push(`/workspace/${compartment.id}`);
@@ -548,7 +474,7 @@ export default function Project360Page({
       {/* Breadcrumb & Back */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          {!permissions.isPureProjectManager && (
+          {!permissions?.isPureProjectManager && (
             <button
               type="button"
               onClick={handleGoBack}
@@ -601,7 +527,7 @@ export default function Project360Page({
           <span>
             {isClosed
               ? "Program kerja ini telah ditutup & diarsipkan (Read-Only). Seluruh histori roster, surat, keuangan, dan dokumen tetap tersimpan."
-              : `Mode Pemantauan (${permissions.roleBadgeTitle}) — Anda dapat memantau seluruh progres, surat, keuangan, dan LPJ secara transparan tanpa mengubah data operasional pengelola.`}
+              : `Mode Pemantauan (${permissions?.orgRoleProfile || "Observer"}) — Anda dapat memantau seluruh progres, surat, keuangan, dan LPJ secara transparan tanpa mengubah data operasional pengelola.`}
           </span>
         </div>
       )}
@@ -1112,7 +1038,7 @@ export default function Project360Page({
                       }}
                       className="px-3.5 py-1.5 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 font-semibold inline-flex items-center gap-1 shrink-0 self-start sm:self-center"
                     >
-                      <span>{permissions.canReviewLetter ? "Ceklis & Review" : "Lihat Progres"}</span>
+                      <span>{permissions?.canReviewLetter ? "Ceklis & Review" : "Lihat Progres"}</span>
                     </button>
                   </div>
                 );
@@ -1794,55 +1720,58 @@ export default function Project360Page({
       </EditorialModal>
 
       {/* MODAL 5 & 5B: Ajukan Surat Baru (Poin Kebutuhan Fleksibel) & Detail/Ceklis Sekum */}
-      <CreateLetterModal
-        isOpen={letterModalOpen}
-        onClose={() => setLetterModalOpen(false)}
-        store={store}
-        currentUser={currentUser}
-        defaultUnitName={`${compartment?.name || "Unit"} • ${project.name}`}
-        lockedProjectId={project.id}
-        onSuccess={(msg) => setFeedback(msg)}
-      />
+      {currentUser && (
+        <>
+          <CreateLetterModal
+            isOpen={letterModalOpen}
+            onClose={() => setLetterModalOpen(false)}
+            store={store}
+            currentUser={currentUser}
+            defaultUnitName={`${compartment?.name || "Unit"} • ${project.name}`}
+            lockedProjectId={project.id}
+            onSuccess={(msg) => setFeedback(msg)}
+          />
 
-      <LetterDetailModal
-        letter={selectedLetter}
-        onClose={() => setSelectedLetter(null)}
-        store={store}
-        currentUser={currentUser}
-        canReviewLetter={permissions.canReviewLetter}
-        onUpdated={(msg) => setFeedback(msg)}
-      />
+          <LetterDetailModal
+            letter={selectedLetter}
+            onClose={() => setSelectedLetter(null)}
+            store={store}
+            currentUser={currentUser}
+            canReviewLetter={Boolean(permissions?.canReviewLetter)}
+            onUpdated={(msg) => setFeedback(msg)}
+          />
 
-      {/* MODAL 6, 6B & 6C: Ajukan Dana RAB, Catat Transaksi Wajib Bukti, & Rincian/Konfirmasi RAB */}
-      <CreateFundRequestModal
-        isOpen={fundModalOpen}
-        onClose={() => setFundModalOpen(false)}
-        store={store}
-        currentUser={currentUser}
-        defaultUnitName={`${compartment?.name || "Unit"} • ${project.name}`}
-        lockedProjectId={project.id}
-        onSuccess={(msg) => setFeedback(msg)}
-      />
+          <CreateFundRequestModal
+            isOpen={fundModalOpen}
+            onClose={() => setFundModalOpen(false)}
+            store={store}
+            currentUser={currentUser}
+            defaultUnitName={`${compartment?.name || "Unit"} • ${project.name}`}
+            lockedProjectId={project.id}
+            onSuccess={(msg) => setFeedback(msg)}
+          />
 
-      <RecordTransactionModal
-        isOpen={txModalOpen}
-        onClose={() => setTxModalOpen(false)}
-        store={store}
-        currentUser={currentUser}
-        lockedProjectId={project.id}
-        sourceAccountLabel={`Kas Proker: ${project.name}`}
-        onSuccess={(msg) => setFeedback(msg)}
-      />
+          <RecordTransactionModal
+            isOpen={txModalOpen}
+            onClose={() => setTxModalOpen(false)}
+            store={store}
+            currentUser={currentUser}
+            lockedProjectId={project.id}
+            sourceAccountLabel={`Kas Proker: ${project.name}`}
+            onSuccess={(msg) => setFeedback(msg)}
+          />
 
-      <FundRequestDetailModal
-        request={selectedFund}
-        onClose={() => setSelectedFund(null)}
-        store={store}
-        currentUser={currentUser}
-        isBendum={permissions.isBendum}
-        canConfirmReceipt={canOperate}
-        onUpdated={(msg) => setFeedback(msg)}
-      />
+          <FundRequestDetailModal
+            request={selectedFund}
+            onClose={() => setSelectedFund(null)}
+            store={store}
+            currentUser={currentUser}
+            isBendum={Boolean(permissions?.isBendum)}
+            canConfirmReceipt={canOperate}
+            onUpdated={(msg) => setFeedback(msg)}
+          />
+        </>
+      )}
 
       {/* MODAL 7: Tutup & Arsipkan Proker (Khusus Kakom — 3-Requirement Checklist WRK-10) */}
       <EditorialModal

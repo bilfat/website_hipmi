@@ -3,10 +3,12 @@
 import { use, useState, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMockStore, mutateStore, addActivityHistory, addAuditEvent } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import { BrandLoader } from "@/components/ui/brand-loader";
-import { ArrowLeft, Save, FolderKanban, AlertCircle, CheckCircle2 } from "lucide-react";
-import { Project, ProjectOperationalStatus, ProjectPublicationStatus } from "@/types/domain";
+import { FileUploadField } from "@/components/shared/file-upload-field";
+import { ArrowLeft, Save, AlertCircle } from "lucide-react";
+import { ProjectOperationalStatus, ProjectPublicationStatus } from "@/types/domain";
 
 export default function ProjectFormPage({
   params,
@@ -31,31 +33,40 @@ function ProjectFormContent({
   const mode = searchParams.get("mode") || "create";
   const recordId = searchParams.get("recordId") || "";
 
-  const { store, currentUser } = useMockStore();
+  const { store, refresh } = useAppData();
 
   const existingProject = recordId ? store.projects.find((p) => p.id === recordId) : null;
   const compartment = store.compartments.find((c) => c.id === workspaceId);
-  const fieldId = compartment?.field_id || "field-internal";
 
   const [name, setName] = useState(existingProject?.name || "");
   const [purpose, setPurpose] = useState(existingProject?.purpose || "");
   const [description, setDescription] = useState(existingProject?.description || "");
-  const [startDate, setStartDate] = useState(existingProject?.start_date || "2026-09-01");
-  const [mainEventDate, setMainEventDate] = useState(existingProject?.main_event_date || "2026-11-20");
-  const [targetDate, setTargetDate] = useState(existingProject?.target_date || "2026-12-15");
-  const [hideMainEvent, setHideMainEvent] = useState(existingProject?.hide_main_event_date_public || false);
-  const [location, setLocation] = useState(existingProject?.location || "Auditorium Telkom University");
+  const [startDate, setStartDate] = useState(
+    existingProject?.start_date || new Date().toISOString().slice(0, 10),
+  );
+  const [mainEventDate, setMainEventDate] = useState(existingProject?.main_event_date || "");
+  const [targetDate, setTargetDate] = useState(existingProject?.target_date || "");
+  const [hideMainEvent, setHideMainEvent] = useState(
+    existingProject?.hide_main_event_date_public || false,
+  );
+  const [location, setLocation] = useState(existingProject?.location || "");
+  const [logoKey, setLogoKey] = useState("");
+  const [logoPreview, setLogoPreview] = useState(existingProject?.logo_url || "");
+  const [coverKey, setCoverKey] = useState("");
+  const [coverPreview, setCoverPreview] = useState("");
   const [operationalStatus, setOperationalStatus] = useState<ProjectOperationalStatus>(
-    existingProject?.operational_status || "planned"
+    existingProject?.operational_status && existingProject.operational_status !== "archived"
+      ? existingProject.operational_status
+      : "draft",
   );
   const [publicationStatus, setPublicationStatus] = useState<ProjectPublicationStatus>(
-    existingProject?.publication_status || "draft"
+    existingProject?.publication_status || "unpublished",
   );
 
   const [isSaving, setIsSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg("");
 
@@ -65,75 +76,48 @@ function ProjectFormContent({
     }
 
     setIsSaving(true);
-
-    mutateStore((draft) => {
-      const activeCab = draft.cabinets.find((c) => c.status === "active") || draft.cabinets[0];
+    try {
+      const payload = {
+        name: name.trim(),
+        purpose: purpose.trim() || name.trim(),
+        description: description.trim(),
+        start_date: startDate,
+        main_event_date: mainEventDate || null,
+        target_date: targetDate || mainEventDate || null,
+        hide_main_event_date_public: hideMainEvent,
+        location: location.trim(),
+        operational_status:
+          operationalStatus === "archived" ? "post_event" : operationalStatus,
+        publication_status: publicationStatus,
+        ...(logoKey ? { logo_key: logoKey } : {}),
+        ...(coverKey ? { cover_key: coverKey } : {}),
+      };
 
       if (mode === "edit" && existingProject) {
-        const p = draft.projects.find((item) => item.id === existingProject.id);
-        if (p) {
-          p.name = name.trim();
-          p.purpose = purpose.trim();
-          p.description = description.trim();
-          p.start_date = startDate;
-          p.main_event_date = mainEventDate;
-          p.target_date = targetDate;
-          p.hide_main_event_date_public = hideMainEvent;
-          p.location = location.trim();
-          p.operational_status = operationalStatus;
-          p.publication_status = publicationStatus;
-        }
-
-        addActivityHistory(
-          currentUser.name,
-          "memperbarui data program kerja",
-          name.trim(),
-          "Program Kerja"
-        );
+        await apiFetch(`/api/v1/projects/${encodeURIComponent(existingProject.id)}`, {
+          method: "PATCH",
+          body: payload,
+        });
       } else {
-        const newProj: Project = {
-          id: `proj-${name.toLowerCase().replace(/\s+/g, "-")}-${Date.now().toString().slice(-4)}`,
-          compartment_id: compartment?.id || workspaceId,
-          field_id: fieldId,
-          cabinet_id: activeCab.id,
-          name: name.trim(),
-          purpose: purpose.trim() || name.trim(),
-          description: description.trim(),
-          start_date: startDate,
-          main_event_date: mainEventDate,
-          target_date: targetDate,
-          hide_main_event_date_public: hideMainEvent,
-          location: location.trim(),
-          operational_status: operationalStatus,
-          publication_status: publicationStatus
-        };
-
-        draft.projects.push(newProj);
-
-        addActivityHistory(
-          currentUser.name,
-          "membuat program kerja baru",
-          name.trim(),
-          "Program Kerja"
-        );
-
-        addAuditEvent(
-          currentUser.id,
-          currentUser.name,
-          "CREATE_PROJECT",
-          "Project",
-          newProj.id
-        );
+        await apiFetch("/api/v1/projects", {
+          method: "POST",
+          body: {
+            ...payload,
+            compartment_id: compartment?.id || workspaceId,
+          },
+        });
       }
-    });
-
-    setIsSaving(false);
-    router.push(`/workspace/${workspaceId}/projects`);
+      await refresh();
+      router.push(`/workspace/${workspaceId}/projects`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Gagal menyimpan program kerja.");
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
     <div className="max-w-3xl mx-auto space-y-8 pb-16">
-      {/* Navigation Breadcrumb */}
       <Link
         href={`/workspace/${workspaceId}/projects`}
         className="inline-flex items-center gap-1.5 text-xs text-neutral-dark hover:text-brand-burgundy transition-colors"
@@ -142,7 +126,6 @@ function ProjectFormContent({
         <span>Kembali ke Daftar Proker</span>
       </Link>
 
-      {/* Header Section */}
       <div className="space-y-1">
         <div className="flex items-center gap-2">
           <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-brand-burgundy/10 text-brand-burgundy">
@@ -153,10 +136,12 @@ function ProjectFormContent({
           </span>
         </div>
         <h1 className="font-serif text-3xl font-bold text-wine-950">
-          {mode === "edit" ? `Ubah Proker: ${existingProject?.name}` : "Formulir Program Kerja Baru"}
+          {mode === "edit"
+            ? `Ubah Proker: ${existingProject?.name}`
+            : "Formulir Program Kerja Baru"}
         </h1>
         <p className="text-xs text-neutral-dark">
-          Tentukan identitas proker, jadwal pelaksanaan, lokasi, serta status operasional dan publikasi.
+          Tentukan identitas proker, jadwal pelaksanaan, lokasi, logo/cover, serta status operasional dan publikasi.
         </p>
       </div>
 
@@ -167,11 +152,9 @@ function ProjectFormContent({
         </div>
       )}
 
-      {/* Form Container */}
       <form onSubmit={handleSubmit} className="space-y-6">
         <div className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-lg space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-            {/* Nama Proker */}
             <div className="space-y-1.5 sm:col-span-2">
               <label className="text-xs font-semibold text-wine-950">
                 Nama Program Kerja <span className="text-red-500">*</span>
@@ -186,7 +169,6 @@ function ProjectFormContent({
               />
             </div>
 
-            {/* Tujuan */}
             <div className="space-y-1.5 sm:col-span-2">
               <label className="text-xs font-semibold text-wine-950">
                 Tujuan / Output Utama Proker
@@ -200,7 +182,6 @@ function ProjectFormContent({
               />
             </div>
 
-            {/* Deskripsi */}
             <div className="space-y-1.5 sm:col-span-2">
               <label className="text-xs font-semibold text-wine-950">
                 Deskripsi Lengkap Program Kerja
@@ -213,13 +194,11 @@ function ProjectFormContent({
               />
             </div>
 
-            {/* Jadwal Pelaksanaan */}
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-wine-950">
-                Tanggal Mulai Kerja
-              </label>
+              <label className="text-xs font-semibold text-wine-950">Tanggal Mulai Kerja</label>
               <input
                 type="date"
+                required
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
                 className="w-full px-4 py-2 rounded-xl bg-white border border-wine-950/15 text-xs text-wine-950"
@@ -227,9 +206,7 @@ function ProjectFormContent({
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-wine-950">
-                Tanggal Main Event
-              </label>
+              <label className="text-xs font-semibold text-wine-950">Tanggal Main Event</label>
               <input
                 type="date"
                 value={mainEventDate}
@@ -238,7 +215,16 @@ function ProjectFormContent({
               />
             </div>
 
-            {/* Checkbox Sembunyikan Tanggal Main Event (Coming Soon logic) */}
+            <div className="space-y-1.5 sm:col-span-2">
+              <label className="text-xs font-semibold text-wine-950">Target Selesai</label>
+              <input
+                type="date"
+                value={targetDate}
+                onChange={(e) => setTargetDate(e.target.value)}
+                className="w-full px-4 py-2 rounded-xl bg-white border border-wine-950/15 text-xs text-wine-950"
+              />
+            </div>
+
             <div className="sm:col-span-2 pt-1">
               <label className="flex items-center gap-2.5 text-xs text-neutral-dark cursor-pointer">
                 <input
@@ -248,16 +234,13 @@ function ProjectFormContent({
                   className="rounded border-wine-950/20 text-brand-burgundy"
                 />
                 <span>
-                  Sembunyikan tanggal main event dari publik (Tampilkan status &quot;Coming Soon&quot; pada katalog publik)
+                  Sembunyikan tanggal main event dari publik (Tampilkan status &quot;Coming Soon&quot;)
                 </span>
               </label>
             </div>
 
-            {/* Lokasi */}
             <div className="space-y-1.5 sm:col-span-2">
-              <label className="text-xs font-semibold text-wine-950">
-                Lokasi / Venue Acara
-              </label>
+              <label className="text-xs font-semibold text-wine-950">Lokasi / Venue Acara</label>
               <input
                 type="text"
                 value={location}
@@ -267,11 +250,34 @@ function ProjectFormContent({
               />
             </div>
 
-            {/* Status Operasional */}
+            <FileUploadField
+              category="project_logo"
+              entityId={existingProject?.id || workspaceId}
+              label="Logo Proker (maks. 5 MB → ≤ 1 MB)"
+              previewUrl={logoPreview || undefined}
+              value={logoKey || undefined}
+              disabled={isSaving}
+              onUploaded={(res) => {
+                setLogoKey(res.objectKey);
+                setLogoPreview(res.publicUrl || "");
+              }}
+            />
+
+            <FileUploadField
+              category="project_cover"
+              entityId={existingProject?.id || workspaceId}
+              label="Cover Proker (maks. 5 MB → ≤ 1 MB)"
+              previewUrl={coverPreview || undefined}
+              value={coverKey || undefined}
+              disabled={isSaving}
+              onUploaded={(res) => {
+                setCoverKey(res.objectKey);
+                setCoverPreview(res.publicUrl || "");
+              }}
+            />
+
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-wine-950">
-                Status Operasional
-              </label>
+              <label className="text-xs font-semibold text-wine-950">Status Operasional</label>
               <select
                 value={operationalStatus}
                 onChange={(e) => setOperationalStatus(e.target.value as ProjectOperationalStatus)}
@@ -280,16 +286,12 @@ function ProjectFormContent({
                 <option value="draft">Draft</option>
                 <option value="planned">Planned (Terencana)</option>
                 <option value="ongoing">Ongoing (Sedang Berjalan)</option>
-                <option value="completed">Completed (Selesai)</option>
-                <option value="cancelled">Cancelled (Dibatalkan)</option>
+                <option value="post_event">Post Event (Pasca Acara)</option>
               </select>
             </div>
 
-            {/* Status Publikasi */}
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-wine-950">
-                Status Publikasi
-              </label>
+              <label className="text-xs font-semibold text-wine-950">Status Publikasi</label>
               <select
                 value={publicationStatus}
                 onChange={(e) => setPublicationStatus(e.target.value as ProjectPublicationStatus)}
@@ -304,7 +306,6 @@ function ProjectFormContent({
           </div>
         </div>
 
-        {/* Buttons */}
         <div className="flex items-center justify-end gap-3">
           <Link
             href={`/workspace/${workspaceId}/projects`}

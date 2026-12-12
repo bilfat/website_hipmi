@@ -1,18 +1,15 @@
 "use client";
 
-import { use, useState } from "react";
+import { use, useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { useMockStore, mutateStore, addActivityHistory, addAuditEvent } from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import {
-  Users,
   ArrowLeft,
   UserPlus,
   Trash2,
   CheckCircle2,
-  ShieldCheck,
-  AlertTriangle,
-  ChevronRight
+  AlertCircle,
 } from "lucide-react";
 import { RosterMember } from "@/types/domain";
 
@@ -22,93 +19,92 @@ export default function ProjectTeamRosterPage({
   params: Promise<{ projectId: string }>;
 }) {
   const { projectId } = use(params);
-  const { store, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
+  const { store, currentUser, permissions, refresh } = useAppData();
 
   const project = store.projects.find((p) => p.id === projectId) || store.projects[0];
-  const projectRoster = store.roster.filter((r) => r.project_id === project?.id);
-
-  // Check if current user is manager or higher in this project
-  const myRoster = projectRoster.find((r) => r.user_id === currentUser.id);
-  const canManageRoster =
-    currentUser.base_role === "system_admin" ||
-    currentUser.base_role === "ketum" ||
-    currentUser.base_role === "sekum" ||
-    currentUser.base_role === "kakom" ||
-    myRoster?.access_level === "Manager";
-
-  // Form states for adding member
+  const [roster, setRoster] = useState<RosterMember[]>([]);
   const [selectedUserId, setSelectedUserId] = useState(store.users[0]?.id || "");
   const [roleTitle, setRoleTitle] = useState("Staff Divisi");
   const [accessLevel, setAccessLevel] = useState<"Manager" | "Member">("Member");
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const handleAddMember = (e: React.FormEvent) => {
+  const loadRoster = useCallback(async () => {
+    if (!project?.id) return;
+    try {
+      const res = await apiFetch<{ roster: RosterMember[] }>(
+        `/api/v1/projects/${encodeURIComponent(project.id)}/roster`,
+      );
+      setRoster(res.roster);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Gagal memuat daftar panitia.");
+    }
+  }, [project?.id]);
+
+  useEffect(() => {
+    void loadRoster();
+  }, [loadRoster]);
+
+  if (!project) {
+    return (
+      <div className="p-8 rounded-3xl bg-white border border-[#E9E1DC] text-center text-xs text-neutral-dark">
+        Program kerja tidak ditemukan.
+      </div>
+    );
+  }
+
+  const isOwnerKakom =
+    Boolean(permissions?.isKakom) &&
+    Boolean(permissions?.managedCompartmentIds.includes(project.compartment_id));
+  const isAssignedManager = Boolean(permissions?.managedProjectIds.includes(project.id));
+  const canManageRoster =
+    (isOwnerKakom || isAssignedManager) && project.operational_status !== "archived";
+
+  const handleAddMember = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canManageRoster) return;
-
     const user = store.users.find((u) => u.id === selectedUserId);
     if (!user) return;
+    setErrorMsg(null);
 
-    const newMember: RosterMember = {
-      id: `ros-${Date.now()}`,
-      project_id: project.id,
-      user_id: user.id,
-      name: user.name,
-      nim: user.nim || null,
-      role_title: roleTitle.trim(),
-      access_level: accessLevel,
-      status: "active",
-      is_cadre: user.cadre_status === "verified",
-      joined_at: new Date().toISOString()
-    };
-
-    mutateStore((draft) => {
-      draft.roster.push(newMember);
-
-      addActivityHistory(
-        currentUser.name,
-        "menambahkan anggota tim pelaksana proker",
-        `${user.name} sebagai ${roleTitle} (${project.name})`,
-        "Roster Proker"
-      );
-
-      addAuditEvent(
-        currentUser.id,
-        currentUser.name,
-        "ADD_PROJECT_ROSTER",
-        "RosterMember",
-        newMember.id
-      );
-    });
-
-    setFeedback(`Anggota ${user.name} berhasil ditambahkan ke tim!`);
+    try {
+      await apiFetch(`/api/v1/projects/${encodeURIComponent(project.id)}/roster`, {
+        method: "POST",
+        body: {
+          user_id: user.id,
+          name: user.name,
+          nim: user.nim || null,
+          role_title: roleTitle.trim(),
+          access_level: accessLevel,
+          is_cadre: user.cadre_status === "verified",
+        },
+      });
+      await Promise.all([loadRoster(), refresh()]);
+      setFeedback(`Anggota ${user.name} berhasil ditambahkan ke tim!`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Gagal menambahkan anggota tim.");
+    }
   };
 
-  const handleRemoveMember = (rosterId: string) => {
+  const handleRemoveMember = async (rosterId: string) => {
     if (!canManageRoster) return;
+    if (!window.confirm("Keluarkan anggota ini dari kepanitiaan?")) return;
+    setErrorMsg(null);
 
-    mutateStore((draft) => {
-      const idx = draft.roster.findIndex((r) => r.id === rosterId);
-      if (idx !== -1) {
-        const removed = draft.roster[idx];
-        draft.roster.splice(idx, 1);
-
-        addActivityHistory(
-          currentUser.name,
-          "menghapus anggota tim pelaksana",
-          `${removed.name} (${removed.role_title})`,
-          "Roster Proker"
-        );
-      }
-    });
-
-    setFeedback("Anggota tim berhasil dikeluarkan dari roster.");
+    try {
+      await apiFetch(
+        `/api/v1/projects/${encodeURIComponent(project.id)}/roster/${encodeURIComponent(rosterId)}`,
+        { method: "DELETE" },
+      );
+      await Promise.all([loadRoster(), refresh()]);
+      setFeedback("Anggota tim berhasil dikeluarkan dari roster.");
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Gagal mengeluarkan anggota tim.");
+    }
   };
 
   return (
     <div className="max-w-5xl mx-auto space-y-8 pb-16">
-      {/* Navigation Breadcrumb */}
       <Link
         href={`/workspace/projects/${project.id}`}
         className="inline-flex items-center gap-1.5 text-xs text-neutral-dark hover:text-brand-burgundy transition-colors"
@@ -117,7 +113,6 @@ export default function ProjectTeamRosterPage({
         <span>Kembali ke Overview {project.name}</span>
       </Link>
 
-      {/* Header Section */}
       <div className="space-y-1">
         <div className="flex items-center gap-2">
           <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-brand-burgundy/10 text-brand-burgundy">
@@ -135,6 +130,13 @@ export default function ProjectTeamRosterPage({
         </p>
       </div>
 
+      {errorMsg && (
+        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
       {feedback && (
         <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -142,8 +144,7 @@ export default function ProjectTeamRosterPage({
         </div>
       )}
 
-      {/* Add Member Form (Only if authorized) */}
-      {canManageRoster && (
+      {canManageRoster && currentUser && (
         <div className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-lg space-y-4">
           <h2 className="font-serif text-lg font-bold text-wine-950 flex items-center gap-2">
             <UserPlus className="w-5 h-5 text-brand-burgundy" />
@@ -160,7 +161,7 @@ export default function ProjectTeamRosterPage({
               >
                 {store.users.map((u) => (
                   <option key={u.id} value={u.id}>
-                    {u.name} ({u.demo_id})
+                    {u.name} {u.nim ? `(${u.nim})` : ""}
                   </option>
                 ))}
               </select>
@@ -203,10 +204,9 @@ export default function ProjectTeamRosterPage({
         </div>
       )}
 
-      {/* Roster Table */}
       <div className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-lg space-y-4">
         <h2 className="font-serif text-lg font-bold text-wine-950">
-          Daftar Anggota Tim ({projectRoster.length})
+          Daftar Anggota Tim ({roster.length})
         </h2>
 
         <div className="overflow-x-auto">
@@ -222,14 +222,10 @@ export default function ProjectTeamRosterPage({
               </tr>
             </thead>
             <tbody className="divide-y divide-wine-950/5">
-              {projectRoster.map((r) => (
+              {roster.map((r) => (
                 <tr key={r.id} className="hover:bg-wine-950/5">
-                  <td className="py-2.5 px-3 font-semibold text-wine-950">
-                    {r.name}
-                  </td>
-                  <td className="py-2.5 px-3 font-mono text-neutral-dark">
-                    {r.nim || "-"}
-                  </td>
+                  <td className="py-2.5 px-3 font-semibold text-wine-950">{r.name}</td>
+                  <td className="py-2.5 px-3 font-mono text-neutral-dark">{r.nim || "-"}</td>
                   <td className="py-2.5 px-3 font-serif font-medium text-brand-burgundy">
                     {r.role_title}
                   </td>
@@ -252,7 +248,8 @@ export default function ProjectTeamRosterPage({
                   {canManageRoster && (
                     <td className="py-2.5 px-3 text-right">
                       <button
-                        onClick={() => handleRemoveMember(r.id)}
+                        type="button"
+                        onClick={() => void handleRemoveMember(r.id)}
                         className="p-1 rounded text-red-600 hover:bg-red-50 transition-colors"
                         title="Hapus Anggota"
                       >

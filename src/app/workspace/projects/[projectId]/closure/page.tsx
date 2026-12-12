@@ -1,9 +1,9 @@
 "use client";
 
-import { use, useState } from "react";
+import { use, useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { useMockStore, mutateStore, addActivityHistory, addAuditEvent } from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import { PROJECT_STATUS_LABELS } from "@/lib/personal/labels";
 import {
   Archive,
@@ -15,86 +15,96 @@ import {
   CheckSquare,
   Square,
   Info,
+  AlertCircle,
 } from "lucide-react";
 
-/**
- * WRK-10 Canonical Project Closure (Unified with WRK-05 Project 360):
- * - Operational flow: draft -> planned -> ongoing -> post_event -> archived (Kakom only)
- * - 3 Hard Blockers: (1) LPJ approved, (2) All project letters issued/completed/rejected, (3) All fund requests settled/rejected
- * - Soft Indicator (non-blocking): Task Board Done progress
- * - Final Status: archived (Read-Only workspace, permanent history & roster)
- */
+interface ClosureReadinessResponse {
+  ready: boolean;
+  blockers: string[];
+  warnings: string[];
+  summary: {
+    lpj_status: string | null;
+    lpj_approved: boolean;
+    total_letters: number;
+    blocking_letters_count: number;
+    total_fund_requests: number;
+    blocking_fund_requests_count: number;
+    total_tasks: number;
+    incomplete_tasks_count: number;
+  };
+}
+
 export default function ProjectClosurePage({
   params,
 }: {
   params: Promise<{ projectId: string }>;
 }) {
   const { projectId } = use(params);
-  const { store, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
+  const { store, permissions, refresh } = useAppData();
 
   const project = store.projects.find((p) => p.id === projectId) || store.projects[0];
-  const projectTasks = store.tasks.filter((t) => t.project_id === project?.id);
-  const projectLPJ = store.lpjs.find((l) => l.project_id === project?.id);
-  const projectLetters = store.correspondence.filter((c) => c.project_id === project?.id);
-  const projectFunds = store.fund_requests.filter((f) => f.project_id === project?.id);
+  const [readiness, setReadiness] = useState<ClosureReadinessResponse | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isClosing, setIsClosing] = useState(false);
+
+  const loadReadiness = useCallback(async () => {
+    if (!project?.id) return;
+    try {
+      const data = await apiFetch<ClosureReadinessResponse>(
+        `/api/v1/projects/${encodeURIComponent(project.id)}/closure-readiness`,
+      );
+      setReadiness(data);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Gagal memeriksa kesiapan arsip.");
+    }
+  }, [project?.id]);
+
+  useEffect(() => {
+    void loadReadiness();
+  }, [loadReadiness]);
+
+  if (!project) {
+    return (
+      <div className="p-8 rounded-3xl bg-white border border-[#E9E1DC] text-center text-xs text-neutral-dark">
+        Program kerja tidak ditemukan.
+      </div>
+    );
+  }
 
   const isOwnerKakom =
-    permissions.isKakom &&
-    (!permissions.managedCompartmentId ||
-      permissions.managedCompartmentId === project?.compartment_id);
+    Boolean(permissions?.isKakom) &&
+    Boolean(permissions?.managedCompartmentIds.includes(project.compartment_id));
 
-  // 3 Canonical Hard Blockers
-  const isLpjApproved = projectLPJ?.status === "approved";
-  const allLettersDone =
-    projectLetters.length === 0 ||
-    projectLetters.every((l) =>
-      ["issued", "completed", "rejected", "archived"].includes(l.status)
-    );
-  const allFundsSettled =
-    projectFunds.length === 0 ||
-    projectFunds.every((f) => ["settled", "rejected"].includes(f.status));
-
-  const canCloseProject = isOwnerKakom && isLpjApproved && allLettersDone && allFundsSettled;
-
-  // Soft Indicator (non-blocking)
-  const remainingTasksCount = projectTasks.filter((t) => t.status !== "Done").length;
-  const allTasksDone = projectTasks.length === 0 || remainingTasksCount === 0;
   const isArchived = project.operational_status === "archived";
+  const isLpjApproved = readiness?.summary.lpj_approved ?? false;
+  const allLettersDone = (readiness?.summary.blocking_letters_count ?? 1) === 0;
+  const allFundsSettled = (readiness?.summary.blocking_fund_requests_count ?? 1) === 0;
+  const remainingTasksCount = readiness?.summary.incomplete_tasks_count ?? 0;
+  const allTasksDone = remainingTasksCount === 0;
+  const canCloseProject = isOwnerKakom && Boolean(readiness?.ready) && !isArchived;
 
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const handleCloseProject = async () => {
+    if (!canCloseProject) return;
+    const confirmed = window.confirm(
+      `Tutup & arsipkan program kerja "${project.name}"? Setelah diarsipkan, workspace akan dikunci menjadi Read-Only.`,
+    );
+    if (!confirmed) return;
 
-  const handleCloseProject = () => {
-    if (!canCloseProject || isArchived) return;
-
-    mutateStore((draft) => {
-      const p = draft.projects.find((item) => item.id === project.id);
-      if (p) {
-        p.operational_status = "archived";
-        (p.managers || []).forEach((m) => {
-          if (m.status === "active") m.status = "ended";
-        });
-
-        addActivityHistory(
-          currentUser.name,
-          "menutup & mengarsipkan program kerja secara resmi",
-          p.name,
-          "Penutupan Proker"
-        );
-
-        addAuditEvent(
-          currentUser.id,
-          currentUser.name,
-          "CLOSE_AND_ARCHIVE_PROJECT",
-          "Project",
-          p.id,
-          project.operational_status,
-          "archived"
-        );
-      }
-    });
-
-    setFeedback(`Program kerja ${project.name} resmi ditutup & diarsipkan (Mode Read-Only)!`);
+    setIsClosing(true);
+    setErrorMsg(null);
+    try {
+      await apiFetch(`/api/v1/projects/${encodeURIComponent(project.id)}/archive`, {
+        method: "POST",
+        body: { confirmation: "ARSIPKAN" },
+      });
+      await Promise.all([refresh(), loadReadiness()]);
+      setFeedback(`Program kerja ${project.name} resmi ditutup & diarsipkan (Mode Read-Only)!`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Gagal menutup program kerja.");
+    } finally {
+      setIsClosing(false);
+    }
   };
 
   const statusInfo =
@@ -123,9 +133,16 @@ export default function ProjectClosurePage({
           Penutupan &amp; Arsip Proker: {project.name}
         </h1>
         <p className="text-xs text-neutral-dark">
-          Validasi 3 syarat wajib (LPJ Approved, Surat Tuntas, Dana Settled) oleh Kepala Kompartemen sebelum Proker dikunci ke status Arsip (`archived`).
+          Validasi 3 syarat wajib (LPJ Approved, Surat Tuntas, Dana Settled) oleh Kepala Kompartemen sebelum Proker dikunci ke status Arsip (archived).
         </p>
       </div>
+
+      {errorMsg && (
+        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
 
       {feedback && (
         <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center gap-2">
@@ -138,12 +155,12 @@ export default function ProjectClosurePage({
         <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-950 flex items-center gap-2.5">
           <Lock className="w-4 h-4 text-amber-700 shrink-0" />
           <span>
-            Penutupan &amp; pengarsipan resmi program kerja merupakan kewenangan eksklusif <strong>Kepala Kompartemen</strong> pemilik unit.
+            Penutupan &amp; pengarsipan resmi program kerja merupakan kewenangan eksklusif{" "}
+            <strong>Kepala Kompartemen</strong> pemilik unit.
           </span>
         </div>
       )}
 
-      {/* Status Banner */}
       <div
         className={`p-6 rounded-3xl border shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
           isArchived
@@ -154,7 +171,9 @@ export default function ProjectClosurePage({
         <div className="flex items-center gap-4">
           <div
             className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${
-              isArchived ? "bg-emerald-200 text-emerald-800" : "bg-brand-burgundy/10 text-brand-burgundy"
+              isArchived
+                ? "bg-emerald-200 text-emerald-800"
+                : "bg-brand-burgundy/10 text-brand-burgundy"
             }`}
           >
             {isArchived ? <Lock className="w-6 h-6" /> : <Clock className="w-6 h-6" />}
@@ -172,17 +191,16 @@ export default function ProjectClosurePage({
         {!isArchived && isOwnerKakom && (
           <button
             type="button"
-            disabled={!canCloseProject}
-            onClick={handleCloseProject}
+            disabled={!canCloseProject || isClosing}
+            onClick={() => void handleCloseProject()}
             className="px-6 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-md transition-all flex items-center gap-2"
           >
             <Archive className="w-4 h-4" />
-            <span>Tutup &amp; Arsipkan Proker</span>
+            <span>{isClosing ? "Mengarsipkan..." : "Tutup & Arsipkan Proker"}</span>
           </button>
         )}
       </div>
 
-      {/* 3 Hard Blocker Requirements */}
       <div className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-lg space-y-6">
         <h2 className="font-serif text-lg font-bold text-wine-950">
           3 Syarat Wajib Penutupan Program Kerja (Hard Blocker)
@@ -202,7 +220,7 @@ export default function ProjectClosurePage({
               <p className="text-neutral-dark">
                 {isLpjApproved
                   ? "Dokumen LPJ proker telah resmi disetujui oleh Reviewer LPJ."
-                  : `Syarat belum terpenuhi (Status LPJ saat ini: ${projectLPJ?.status || "Belum dibuat"}).`}
+                  : `Syarat belum terpenuhi (Status LPJ saat ini: ${readiness?.summary.lpj_status || "Belum dibuat"}).`}
               </p>
             </div>
           </div>
@@ -215,12 +233,12 @@ export default function ProjectClosurePage({
             )}
             <div className="space-y-0.5">
               <strong className="text-wine-950 font-serif text-sm block">
-                2. Seluruh Pengajuan Surat Proker Tuntas (`issued` / `completed` / `rejected`)
+                2. Seluruh Pengajuan Surat Proker Tuntas (completed / rejected)
               </strong>
               <p className="text-neutral-dark">
                 {allLettersDone
-                  ? `Seluruh ${projectLetters.length} surat proker telah tuntas.`
-                  : "Masih terdapat pengajuan surat yang belum selesai diproses Sekum."}
+                  ? `Seluruh ${readiness?.summary.total_letters ?? 0} surat proker telah tuntas.`
+                  : `${readiness?.summary.blocking_letters_count} pengajuan surat belum selesai diproses Sekum.`}
               </p>
             </div>
           </div>
@@ -233,18 +251,17 @@ export default function ProjectClosurePage({
             )}
             <div className="space-y-0.5">
               <strong className="text-wine-950 font-serif text-sm block">
-                3. Seluruh Pengajuan Dana Proker Berstatus `settled` / `rejected`
+                3. Seluruh Pengajuan Dana Proker Berstatus settled / rejected
               </strong>
               <p className="text-neutral-dark">
                 {allFundsSettled
-                  ? `Seluruh ${projectFunds.length} pengajuan dana proker telah dituntaskan Bendum.`
-                  : "Masih terdapat pengajuan dana yang belum ditandai tuntas (settled) oleh Bendum."}
+                  ? `Seluruh ${readiness?.summary.total_fund_requests ?? 0} pengajuan dana proker telah dituntaskan Bendum.`
+                  : `${readiness?.summary.blocking_fund_requests_count} pengajuan dana belum ditandai tuntas (settled) oleh Bendum.`}
               </p>
             </div>
           </div>
         </div>
 
-        {/* Soft Indicator: Task Board */}
         <div className="pt-4 border-t border-wine-950/10 space-y-2 text-xs">
           <div className="flex items-center gap-2 font-semibold text-wine-950">
             <Info className="w-4 h-4 text-amber-600" />

@@ -2,7 +2,7 @@
 
 import { use } from "react";
 import Link from "next/link";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 import {
   FolderKanban,
   ArrowLeft,
@@ -10,8 +10,6 @@ import {
   ChevronRight,
   Calendar,
   MapPin,
-  ExternalLink,
-  ShieldCheck
 } from "lucide-react";
 
 export default function WorkspaceProjectsListPage({
@@ -20,28 +18,26 @@ export default function WorkspaceProjectsListPage({
   params: Promise<{ workspaceId: string }>;
 }) {
   const { workspaceId } = use(params);
-  const { store } = useMockStore();
+  const { store } = useAppData();
 
   const field = store.fields.find((f) => f.id === workspaceId);
   const compartment = store.compartments.find((c) => c.id === workspaceId);
   const unit = field || compartment || store.compartments[0];
 
   const projects = store.projects.filter(
-    (p) => p.compartment_id === workspaceId || p.field_id === workspaceId
+    (p) => p.compartment_id === workspaceId || p.field_id === workspaceId,
   );
 
   return (
     <div className="max-w-5xl mx-auto space-y-8 pb-16">
-      {/* Navigation Breadcrumb */}
       <Link
         href={`/workspace/${workspaceId}`}
         className="inline-flex items-center gap-1.5 text-xs text-neutral-dark hover:text-brand-burgundy transition-colors"
       >
         <ArrowLeft className="w-3.5 h-3.5" />
-        <span>Kembali ke Overview {unit.name}</span>
+        <span>Kembali ke Overview {unit?.name || "Workspace"}</span>
       </Link>
 
-      {/* Header Section */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
@@ -53,7 +49,7 @@ export default function WorkspaceProjectsListPage({
             </span>
           </div>
           <h1 className="font-serif text-3xl font-bold text-wine-950">
-            Program Kerja {unit.name}
+            Program Kerja {unit?.name || "Unit"}
           </h1>
           <p className="text-xs text-neutral-dark">
             Seluruh inisiatif dan agenda kerja yang dikelola dalam naungan ruang kerja ini.
@@ -69,7 +65,6 @@ export default function WorkspaceProjectsListPage({
         </Link>
       </div>
 
-      {/* Projects List */}
       <div className="space-y-4">
         {projects.length > 0 ? (
           <div className="grid grid-cols-1 gap-4">
@@ -94,18 +89,13 @@ export default function WorkspaceProjectsListPage({
                     </span>
                   </div>
 
-                  <h3 className="font-serif text-xl font-bold text-wine-950">
-                    {p.name}
-                  </h3>
-
-                  <p className="text-xs text-neutral-dark line-clamp-2">
-                    {p.description}
-                  </p>
+                  <h3 className="font-serif text-xl font-bold text-wine-950">{p.name}</h3>
+                  <p className="text-xs text-neutral-dark line-clamp-2">{p.description}</p>
 
                   <div className="flex flex-wrap items-center gap-4 text-xs text-neutral-light font-mono pt-1">
                     <span className="flex items-center gap-1.5">
                       <Calendar className="w-3.5 h-3.5 text-brand-burgundy" />
-                      <span>Target: {p.target_date || "2026"}</span>
+                      <span>Target: {p.target_date || "-"}</span>
                     </span>
                     <span className="flex items-center gap-1.5">
                       <MapPin className="w-3.5 h-3.5 text-gold-600" />

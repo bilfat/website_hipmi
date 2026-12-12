@@ -3,7 +3,7 @@
 import { use } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 import {
   Building,
   ArrowLeft,
@@ -23,7 +23,7 @@ export default function CompartmentMonitoringPage({
   params: Promise<{ compartmentId: string }>;
 }) {
   const { compartmentId } = use(params);
-  const { store } = useMockStore();
+  const { store } = useAppData();
 
   const comp = store.compartments.find((c) => c.id === compartmentId) || store.compartments[0];
   const field = store.fields.find((f) => f.id === comp?.field_id);

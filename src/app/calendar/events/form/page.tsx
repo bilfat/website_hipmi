@@ -4,8 +4,8 @@ import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
-import { useMockStore } from "@/lib/mock/store";
-import { AppEvent } from "@/types/domain";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
@@ -26,7 +26,7 @@ function AgendaFormContent() {
   const workspaceId = searchParams.get("workspaceId");
   const source = searchParams.get("source");
 
-  const { store, updateStore, currentUser } = useMockStore();
+  const { store, refresh } = useAppData();
 
   // Find workspace context if provided
   const field = store.fields.find((f) => f.id === workspaceId);
@@ -63,65 +63,57 @@ function AgendaFormContent() {
     return formDate === eventDate;
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const startIso = new Date(formData.schedule_start).toISOString();
+    const endIso = new Date(formData.schedule_end).toISOString();
+    const activeCab = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
 
-    if (existingEvent) {
-      const updated = store.events.map((evt) =>
-        evt.id === existingEvent.id
-          ? {
-              ...evt,
-              ...formData,
-              schedule_start: new Date(formData.schedule_start).toISOString(),
-              schedule_end: new Date(formData.schedule_end).toISOString(),
-            }
-          : evt
-      );
-      updateStore({ events: updated });
-    } else {
-      const newEvent: AppEvent = {
-        id: `evt-${Date.now()}`,
-        project_id: formData.project_id,
-        title: formData.title,
-        description: formData.description,
-        organizer_unit: formData.organizer_unit,
-        lead_organizer_user_id: currentUser?.id || "usr-pres-01",
-        poster_url: "https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=1200&q=80",
-        category: formData.category as "gratis" | "berbayar",
-        schedule_start: new Date(formData.schedule_start).toISOString(),
-        schedule_end: new Date(formData.schedule_end).toISOString(),
-        location: formData.location,
-        public_terms: formData.public_terms,
-        visibility: formData.visibility,
-        status: "published"
-      };
-      updateStore({
-        events: [newEvent, ...store.events],
-        notifications: [
-          {
-            id: `notif-${Date.now()}`,
-            category: "event",
-            title: `Jadwal Baru Diterbitkan: ${formData.title}`,
-            message: `Agenda baru telah dijadwalkan oleh ${formData.organizer_unit} pada ${formData.schedule_start}.`,
-            source_route: `/calendar/events/${newEvent.id}`,
-            read: false,
-            created_at: new Date().toISOString()
+    try {
+      if (existingEvent) {
+        await apiFetch(`/api/v1/calendar/${encodeURIComponent(existingEvent.id)}`, {
+          method: "PATCH",
+          body: {
+            title: formData.title,
+            description: formData.description,
+            start_time: startIso,
+            end_time: endIso,
+            location: formData.location,
+            visibility: formData.visibility,
           },
-          ...store.notifications
-        ]
-      });
-    }
-
-    setSavedSuccess(true);
-    setTimeout(() => {
-      if (source === "events") {
-        router.push("/organization/events");
-      } else if (workspaceId) {
-        router.push(`/workspace/${workspaceId}/calendar`);
+        });
       } else {
-        router.push("/organization/calendar");
+        await apiFetch("/api/v1/calendar", {
+          method: "POST",
+          body: {
+            cabinet_id: activeCab?.id,
+            title: formData.title,
+            category: "Event Formal",
+            description: formData.description,
+            start_time: startIso,
+            end_time: endIso,
+            location: formData.location,
+            visibility: formData.visibility,
+            field_id: field?.id || null,
+            compartment_id: compartment?.id || null,
+            project_id: formData.project_id || null,
+          },
+        });
       }
-    }, 1000);
+      await refresh();
+      setSavedSuccess(true);
+      setTimeout(() => {
+        if (source === "events") {
+          router.push("/organization/events");
+        } else if (workspaceId) {
+          router.push(`/workspace/${workspaceId}/calendar`);
+        } else {
+          router.push("/organization/calendar");
+        }
+      }, 600);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Gagal menyimpan jadwal.");
+    }
   };
 
   return (

@@ -2,18 +2,13 @@
 
 import { use } from "react";
 import Link from "next/link";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
   Plus,
   Clock,
   MapPin,
-  Users,
-  AlertTriangle,
-  FolderKanban,
-  Layers,
-  ArrowRight
 } from "lucide-react";
 
 export default function WorkspaceCalendarPage({
@@ -22,26 +17,35 @@ export default function WorkspaceCalendarPage({
   params: Promise<{ workspaceId: string }>;
 }) {
   const { workspaceId } = use(params);
-  const { store } = useMockStore();
+  const { store } = useAppData();
 
-  // Find workspace context (Field, Compartment, or Project)
   const field = store.fields.find((f) => f.id === workspaceId);
   const compartment = store.compartments.find((c) => c.id === workspaceId);
   const project = store.projects.find((p) => p.id === workspaceId);
 
-  const unitName = project ? project.name : compartment ? compartment.name : field ? field.name : "Workspace Unit";
+  const unitName = project
+    ? project.name
+    : compartment
+    ? compartment.name
+    : field
+    ? field.name
+    : "Workspace Unit";
 
-  // Filter events belonging to or matching this unit or project
-  const workspaceEvents = store.events.filter(
-    (e) =>
-      e.project_id === workspaceId ||
-      e.organizer_unit.toLowerCase().includes(unitName.toLowerCase()) ||
-      (project && e.project_id === project.id)
-  );
+  const workspaceCalendarEvents = (store.calendar_events || []).filter((e) => {
+    const evt = e as typeof e & {
+      project_id?: string | null;
+      compartment_id?: string | null;
+      field_id?: string | null;
+    };
+    return (
+      evt.project_id === workspaceId ||
+      evt.compartment_id === workspaceId ||
+      evt.field_id === workspaceId
+    );
+  });
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-wine-100 pb-5">
         <div>
           <div className="flex items-center gap-2 mb-1">
@@ -76,8 +80,7 @@ export default function WorkspaceCalendarPage({
         </div>
       </div>
 
-      {/* Events List or Empty State */}
-      {workspaceEvents.length === 0 ? (
+      {workspaceCalendarEvents.length === 0 ? (
         <div className="p-12 text-center rounded-2xl bg-white border border-wine-100 space-y-4">
           <div className="w-12 h-12 mx-auto rounded-full bg-wine-50 flex items-center justify-center text-wine-400">
             <CalendarIcon className="w-6 h-6" />
@@ -100,9 +103,8 @@ export default function WorkspaceCalendarPage({
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {workspaceEvents.map((evt) => {
-            const startDate = new Date(evt.schedule_start);
-            const endDate = new Date(evt.schedule_end);
+          {workspaceCalendarEvents.map((evt) => {
+            const startDate = new Date(evt.start_time);
             return (
               <div
                 key={evt.id}
@@ -116,9 +118,9 @@ export default function WorkspaceCalendarPage({
                         : "bg-slate-100 text-slate-700 border border-slate-200"
                     }`}
                   >
-                    {evt.visibility === "public" ? "🌐 Publik" : "🔒 Internal Unit"}
+                    {evt.visibility === "public" ? "Publik" : "Internal Unit"}
                   </span>
-                  <span className="text-xs text-wine-400 capitalize">{evt.status}</span>
+                  <span className="text-xs text-wine-400">{evt.category}</span>
                 </div>
 
                 <div>
@@ -133,14 +135,14 @@ export default function WorkspaceCalendarPage({
                       {startDate.toLocaleDateString("id-ID", {
                         weekday: "short",
                         day: "numeric",
-                        month: "short"
+                        month: "short",
                       })}
                       , {startDate.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })} WIB
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
                     <MapPin className="w-4 h-4 text-wine-500" />
-                    <span>{evt.location}</span>
+                    <span>{evt.location || "Lokasi menyusul"}</span>
                   </div>
                 </div>
 
@@ -149,7 +151,7 @@ export default function WorkspaceCalendarPage({
                     href={`/calendar/events/${evt.id}`}
                     className="px-3 py-1.5 rounded-lg border border-wine-200 hover:bg-wine-50 text-wine-800 text-xs font-medium transition-all"
                   >
-                    Detail Agenda (CAL-03)
+                    Detail Agenda
                   </Link>
                   <Link
                     href={`/calendar/events/form?mode=edit&recordId=${evt.id}`}

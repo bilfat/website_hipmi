@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { MockStoreData, Project, User } from "@/types/domain";
-import { mutateStore, addActivityHistory, addAuditEvent } from "@/lib/mock/store";
+import { MockStoreData, User } from "@/types/domain";
+import { apiFetch } from "@/lib/client/api";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { CadreNimLookup } from "@/components/organization/cadre-nim-lookup";
+import { FileUploadField } from "@/components/shared/file-upload-field";
 import { Save, AlertCircle, Info } from "lucide-react";
 
 interface CreateProjectModalProps {
@@ -14,6 +15,7 @@ interface CreateProjectModalProps {
   currentUser: User;
   defaultCompartmentId?: string | null;
   onCreated?: (projectName: string) => void;
+  onRefresh?: () => Promise<void> | void;
 }
 
 export function CreateProjectModal({
@@ -23,15 +25,14 @@ export function CreateProjectModal({
   currentUser,
   defaultCompartmentId,
   onCreated,
+  onRefresh,
 }: CreateProjectModalProps) {
-  const activeCab = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
-  const compId = defaultCompartmentId || store.compartments[0]?.id || "comp-demo-01";
+  const compId = defaultCompartmentId || store.compartments[0]?.id || "";
   const comp = store.compartments.find((c) => c.id === compId) || store.compartments[0];
   const field = store.fields.find((f) => f.id === comp?.field_id);
 
-  // Only verified cadres can be assigned as Project Manager (front_end.md WRK-06)
   const verifiedCadres = store.users.filter(
-    (u) => u.account_status === "active" && u.cadre_status === "verified"
+    (u) => u.account_status === "active" && u.cadre_status === "verified",
   );
 
   const [name, setName] = useState("");
@@ -40,7 +41,12 @@ export function CreateProjectModal({
   const [startDate, setStartDate] = useState("");
   const [mainEventDate, setMainEventDate] = useState("");
   const [location, setLocation] = useState("Universitas Telkom, Bandung");
+  const [logoKey, setLogoKey] = useState("");
+  const [logoPreview, setLogoPreview] = useState("");
+  const [coverKey, setCoverKey] = useState("");
+  const [coverPreview, setCoverPreview] = useState("");
   const [managerUserId, setManagerUserId] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
   useEffect(() => {
@@ -51,11 +57,15 @@ export function CreateProjectModal({
     setStartDate(new Date().toISOString().split("T")[0]);
     setMainEventDate("");
     setLocation("Universitas Telkom, Bandung");
+    setLogoKey("");
+    setLogoPreview("");
+    setCoverKey("");
+    setCoverPreview("");
     setManagerUserId("");
     setErrorMsg("");
   }, [isOpen]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg("");
 
@@ -63,76 +73,68 @@ export function CreateProjectModal({
       setErrorMsg("Mohon lengkapi nama program kerja dan tujuan utamanya.");
       return;
     }
+    if (!comp?.id) {
+      setErrorMsg("Kompartemen pemilik program kerja tidak ditemukan.");
+      return;
+    }
 
-    const managerUser = verifiedCadres.find((u) => u.id === managerUserId);
-    const newProjectId = `proj-${Date.now()}`;
+    setIsSubmitting(true);
+    try {
+      const created = await apiFetch<{ project: { id: string; name: string } }>(
+        "/api/v1/projects",
+        {
+          method: "POST",
+          body: {
+            compartment_id: comp.id,
+            name: name.trim(),
+            purpose: purpose.trim(),
+            description: description.trim() || purpose.trim(),
+            start_date: startDate || new Date().toISOString().split("T")[0],
+            main_event_date: mainEventDate || null,
+            target_date: mainEventDate || startDate || null,
+            hide_main_event_date_public: !mainEventDate,
+            location: location.trim() || "Universitas Telkom",
+            logo_key: logoKey || null,
+            cover_key: coverKey || null,
+            operational_status: "draft",
+            publication_status: "unpublished",
+          },
+        },
+      );
 
-    mutateStore((draft) => {
-      const newProj: Project = {
-        id: newProjectId,
-        cabinet_id: activeCab?.id || "cab-arthakarsa-2627",
-        field_id: comp?.field_id || "field-demo-01",
-        compartment_id: comp?.id || "comp-demo-01",
-        name: name.trim(),
-        purpose: purpose.trim(),
-        description: description.trim() || purpose.trim(),
-        lead_name: managerUser?.name || currentUser.name,
-        start_date: startDate || new Date().toISOString().split("T")[0],
-        main_event_date: mainEventDate || startDate || new Date().toISOString().split("T")[0],
-        target_date: mainEventDate || startDate || new Date().toISOString().split("T")[0],
-        hide_main_event_date_public: !mainEventDate,
-        location: location.trim() || "Universitas Telkom",
-        logo_url: "",
-        operational_status: "draft",
-        publication_status: "unpublished",
-        managers: managerUser
-          ? [
-              {
-                user_id: managerUser.id,
-                assigned_by: currentUser.id,
-                assigned_at: new Date().toISOString(),
-                status: "active",
-              },
-            ]
-          : [],
-        progress_notes: [],
-      };
-
-      draft.projects.unshift(newProj);
-
+      const managerUser = verifiedCadres.find((u) => u.id === managerUserId);
       if (managerUser) {
-        draft.roster.push({
-          id: `ros-${Date.now()}`,
-          project_id: newProjectId,
-          user_id: managerUser.id,
-          name: managerUser.name,
-          nim: managerUser.nim,
-          role_title: "Ketua Pelaksana (Manager)",
-          access_level: "Manager",
-          status: "active",
-          is_cadre: true,
-          joined_at: new Date().toISOString(),
+        await apiFetch(`/api/v1/projects/${encodeURIComponent(created.project.id)}/managers`, {
+          method: "POST",
+          body: { user_id: managerUser.id },
+        });
+        await apiFetch(`/api/v1/projects/${encodeURIComponent(created.project.id)}/roster`, {
+          method: "POST",
+          body: {
+            user_id: managerUser.id,
+            name: managerUser.name,
+            nim: managerUser.nim || null,
+            role_title: "Ketua Pelaksana (Manager)",
+            access_level: "Manager",
+            is_cadre: true,
+          },
         });
       }
 
-      addActivityHistory(
-        currentUser.name,
-        "membuat draf program kerja baru",
-        name.trim(),
-        comp?.name || "Workspace Kompartemen"
+      if (onRefresh) {
+        await onRefresh();
+      }
+      onCreated?.(created.project.name);
+      onClose();
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : `Gagal menyimpan draf program kerja (${currentUser.name}).`,
       );
-
-      addAuditEvent(
-        currentUser.id,
-        currentUser.name,
-        "CREATE_PROJECT",
-        "Project",
-        newProjectId
-      );
-    });
-
-    onCreated?.(name.trim());
-    onClose();
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -155,10 +157,11 @@ export function CreateProjectModal({
           <button
             type="submit"
             form="create-project-modal-form"
-            className="px-6 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm inline-flex items-center gap-1.5"
+            disabled={isSubmitting}
+            className="px-6 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine disabled:opacity-50 text-white text-xs font-semibold shadow-sm inline-flex items-center gap-1.5"
           >
             <Save className="w-3.5 h-3.5" />
-            <span>Simpan Draf Proker</span>
+            <span>{isSubmitting ? "Menyimpan..." : "Simpan Draf Proker"}</span>
           </button>
         </>
       }
@@ -233,7 +236,7 @@ export function CreateProjectModal({
             />
           </div>
 
-          <div className="space-y-1.5">
+          <div className="sm:col-span-2 space-y-1.5">
             <label className="text-xs font-semibold text-wine-950">Lokasi Rencana</label>
             <input
               type="text"
@@ -241,6 +244,36 @@ export function CreateProjectModal({
               onChange={(e) => setLocation(e.target.value)}
               placeholder="Gedung / Aula / Online"
               className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] focus:outline-none focus:ring-2 focus:ring-brand-burgundy/25 text-xs sm:text-sm text-wine-950"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <FileUploadField
+              category="project_logo"
+              entityId={comp?.id || "new-project"}
+              label="Logo Proker (opsional, maks. 5 MB → ≤ 1 MB)"
+              previewUrl={logoPreview || undefined}
+              value={logoKey || undefined}
+              disabled={isSubmitting}
+              onUploaded={(res) => {
+                setLogoKey(res.objectKey);
+                setLogoPreview(res.publicUrl || "");
+              }}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <FileUploadField
+              category="project_cover"
+              entityId={comp?.id || "new-project"}
+              label="Banner / Cover Proker (opsional, maks. 5 MB → ≤ 1 MB)"
+              previewUrl={coverPreview || undefined}
+              value={coverKey || undefined}
+              disabled={isSubmitting}
+              onUploaded={(res) => {
+                setCoverKey(res.objectKey);
+                setCoverPreview(res.publicUrl || "");
+              }}
             />
           </div>
 
@@ -261,7 +294,7 @@ export function CreateProjectModal({
         <div className="p-3.5 rounded-2xl bg-amber-50/75 border border-amber-200/80 flex items-start gap-2.5 text-[11px] text-amber-950">
           <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
           <span>
-            Proker dibuat sebagai <strong>Draf</strong> terlebih dahulu. Pengelola Proker (Manager) wajib melengkapi detail dan mengunggah <strong>Logo Proker</strong> sebelum status dinaikkan menjadi <em>Sedang Berjalan</em> atau <em>Publikasi</em>.
+            Proker dibuat sebagai <strong>Draf</strong> terlebih dahulu. Pengelola Proker (Manager) dapat melengkapi detail, logo, dan daftar panitia sebelum status dinaikkan menjadi <em>Sedang Berjalan</em>.
           </span>
         </div>
       </form>
