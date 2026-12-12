@@ -18,8 +18,17 @@ export function isProtectedPath(pathname: string): boolean {
   );
 }
 
-function sanitizeNextPath(path: string): string {
-  if (path.startsWith("/") && !path.startsWith("//") && !path.startsWith("/\\")) {
+/**
+ * Sanitize redirect `next` target to a safe internal relative path without control chars.
+ */
+export function sanitizeNextPath(path: string): string {
+  if (
+    typeof path === "string" &&
+    path.startsWith("/") &&
+    !path.startsWith("//") &&
+    !path.startsWith("/\\") &&
+    !/[\u0000-\u001f\u007f]/.test(path)
+  ) {
     return path;
   }
   return "/";
@@ -68,11 +77,21 @@ export async function proxy(request: NextRequest) {
         return request.cookies.getAll();
       },
       setAll(cookiesToSet, headers) {
+        const previousResponse = response;
         cookiesToSet.forEach(({ name, value }) => {
           request.cookies.set(name, value);
         });
         response = NextResponse.next({
           request,
+        });
+        previousResponse.headers.forEach((value, key) => {
+          const lower = key.toLowerCase();
+          if (lower !== "set-cookie" && !lower.startsWith("x-middleware-")) {
+            response.headers.set(key, value);
+          }
+        });
+        previousResponse.cookies.getAll().forEach((cookie) => {
+          response.cookies.set(cookie);
         });
         cookiesToSet.forEach(({ name, value, options }) => {
           response.cookies.set(name, value, options);

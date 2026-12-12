@@ -609,6 +609,12 @@ export function canUploadCategory(
   }
 }
 
+function isInvalidUuidError(
+  error: { code?: string | null } | null | undefined,
+): boolean {
+  return error?.code === "22P02";
+}
+
 async function fetchProjectOwnership(
   projectId: string,
 ): Promise<PrivateObjectOwnership> {
@@ -620,6 +626,9 @@ async function fetchProjectOwnership(
     .maybeSingle();
 
   if (error) {
+    if (isInvalidUuidError(error)) {
+      return {};
+    }
     throw new Error(`Failed to resolve project ownership: ${error.message}`);
   }
   if (!data) {
@@ -723,6 +732,9 @@ export async function resolvePrivateObjectOwnership(
       .maybeSingle();
 
     if (error) {
+      if (isInvalidUuidError(error)) {
+        return {};
+      }
       throw new Error(
         `Failed to resolve correspondence ownership: ${error.message}`,
       );
@@ -756,6 +768,9 @@ export async function resolvePrivateObjectOwnership(
       .maybeSingle();
 
     if (resError) {
+      if (isInvalidUuidError(resError)) {
+        return {};
+      }
       throw new Error(
         `Failed to resolve ticket reservation ownership: ${resError.message}`,
       );
@@ -771,6 +786,9 @@ export async function resolvePrivateObjectOwnership(
       .maybeSingle();
 
     if (eventError) {
+      if (isInvalidUuidError(eventError)) {
+        return {};
+      }
       throw new Error(`Failed to resolve event ownership: ${eventError.message}`);
     }
 

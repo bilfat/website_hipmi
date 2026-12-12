@@ -231,32 +231,7 @@ export function computeServerPermissions(
   input: PermissionContextInput,
 ): ServerPermissions {
   const isAccountActive = input.accountStatus === "active";
-  const isVerifiedCadre = input.cadreStatus === "verified";
-  const isSystemAdmin = Boolean(input.isSystemAdmin);
   const lpjReviewerScope = normalizeLpjReviewerScope(input.lpjReviewerScope);
-
-  const activeAssignments: ServerCabinetAssignment[] =
-    input.activeCabinetId === null
-      ? []
-      : input.assignments
-          .filter(
-            (a) =>
-              a.cabinet_id === input.activeCabinetId &&
-              (a.status ?? "active") === "active",
-          )
-          .map((a) => ({
-            id:
-              a.id ??
-              `${a.cabinet_id}:${a.base_role}:${a.compartment_id ?? a.field_id ?? "unit"}`,
-            user_id: a.user_id ?? input.userId,
-            cabinet_id: a.cabinet_id,
-            master_position_id: a.master_position_id ?? null,
-            base_role: a.base_role,
-            position_title: a.position_title ?? a.base_role,
-            field_id: a.field_id ?? null,
-            compartment_id: a.compartment_id ?? null,
-            status: "active",
-          }));
 
   if (!isAccountActive) {
     return {
@@ -264,9 +239,9 @@ export function computeServerPermissions(
       email: input.email ?? null,
       accountStatus: input.accountStatus,
       cadreStatus: input.cadreStatus,
-      isSystemAdmin,
+      isSystemAdmin: false,
       activeCabinetId: input.activeCabinetId,
-      activeAssignments,
+      activeAssignments: [],
       managedFieldId: null,
       managedFieldIds: [],
       managedCompartmentId: null,
@@ -319,6 +294,32 @@ export function computeServerPermissions(
       canReviewLPJ: false,
     };
   }
+
+  const isVerifiedCadre = input.cadreStatus === "verified";
+  const isSystemAdmin = Boolean(input.isSystemAdmin);
+
+  const activeAssignments: ServerCabinetAssignment[] =
+    input.activeCabinetId === null
+      ? []
+      : input.assignments
+          .filter(
+            (a) =>
+              a.cabinet_id === input.activeCabinetId &&
+              (a.status ?? "active") === "active",
+          )
+          .map((a) => ({
+            id:
+              a.id ??
+              `${a.cabinet_id}:${a.base_role}:${a.compartment_id ?? a.field_id ?? "unit"}`,
+            user_id: a.user_id ?? input.userId,
+            cabinet_id: a.cabinet_id,
+            master_position_id: a.master_position_id ?? null,
+            base_role: a.base_role,
+            position_title: a.position_title ?? a.base_role,
+            field_id: a.field_id ?? null,
+            compartment_id: a.compartment_id ?? null,
+            status: "active",
+          }));
 
   const activeRoles = new Set<BaseRole>(
     activeAssignments.map((a) => a.base_role),

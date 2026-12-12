@@ -193,6 +193,8 @@ describe("computeServerPermissions — Account Status Gate", () => {
         }),
       );
 
+      expect(perms.isSystemAdmin).toBe(false);
+      expect(perms.activeAssignments).toEqual([]);
       expect(perms.canAccessPersonal).toBe(false);
       expect(perms.canAccessKeanggotaan).toBe(false);
       expect(perms.canAccessOrganization).toBe(false);
@@ -1048,6 +1050,21 @@ describe("http helpers — apiOk, apiError & requireAuth", () => {
     expect(unknownText).not.toContain("supersecret");
     expect(unknownText).not.toContain("postgres://");
     expect(unknownText).not.toContain("permissions.test.ts");
+
+    // ApiError non-JSON-error status clamping (e.g. 204/304/200/999 -> 500)
+    for (const invalidStatus of [200, 204, 304, 999, NaN]) {
+      const clampedRes = apiError(
+        new ApiError(invalidStatus, "Clamped error", "CLAMPED_ERROR"),
+      );
+      expect(clampedRes.status).toBe(500);
+      await expect(clampedRes.json()).resolves.toEqual({
+        ok: false,
+        error: {
+          code: "CLAMPED_ERROR",
+          message: "Clamped error",
+        },
+      });
+    }
   });
 
   it("requireAuth throws ApiError(401, UNAUTHORIZED) when unauthenticated or auth returns error", async () => {

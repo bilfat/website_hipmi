@@ -309,9 +309,17 @@ describe("0002 RLS policies & Segregation of Duties invariants", () => {
     expect(selectPolicies.length).toBe(1);
     expect(updatePolicies.length).toBe(1);
 
-    for (const p of [...selectPolicies, ...updatePolicies]) {
+    for (const p of selectPolicies) {
       expect(p).toMatch(/owns_special_service\s*\(\s*'feedback'\s*\)/i);
       expect(p).toMatch(/has_active_role\s*\(\s*ARRAY\[\s*'ketum'\s*,\s*'waketum'\s*,\s*'sekjen'\s*,\s*'sekum'\s*\]/i);
+      expect(p).not.toMatch(/is_system_admin/i);
+      expect(p).not.toMatch(/USING\s*\(\s*true\s*\)/i);
+      expect(p).not.toMatch(/TO\s+anon\b/i);
+    }
+
+    for (const p of updatePolicies) {
+      expect(p).toMatch(/owns_special_service\s*\(\s*'feedback'\s*\)/i);
+      expect(p).not.toMatch(/has_active_role|ketum|waketum|sekjen|sekum/i);
       expect(p).not.toMatch(/is_system_admin/i);
       expect(p).not.toMatch(/USING\s*\(\s*true\s*\)/i);
       expect(p).not.toMatch(/TO\s+anon\b/i);
@@ -407,6 +415,77 @@ describe("0002 RLS policies & Segregation of Duties invariants", () => {
     expect(insertPolicy!).toMatch(/project_id\s+IS\s+NULL\s+AND\s+public\.has_active_role\s*\(\s*ARRAY\[\s*'kakom'\s*\]/i);
     expect(insertPolicy!).toMatch(/project_id\s+IS\s+NOT\s+NULL\s+AND\s+public\.can_mutate_project\s*\(\s*project_id\s*\)/i);
   });
+
+  it("restricts profiles_update_cadre_service via can_cadre_service_update_profile immutable columns guard", () => {
+    const sql = rlsSql();
+    const fns = extractFunctions(sql);
+    const guardFn = fns.find((f) => f.name === "can_cadre_service_update_profile")?.body;
+    expect(guardFn, "Missing helper public.can_cadre_service_update_profile").toBeDefined();
+    expect(guardFn!).toMatch(/public\.owns_special_service\s*\(\s*'cadres'\s*\)/i);
+    for (const col of ["nim", "email", "account_status", "is_system_admin", "two_factor_enabled"]) {
+      expect(guardFn!).toMatch(new RegExp(`cur\\.${col}\\s+IS\\s+NOT\\s+DISTINCT\\s+FROM\\s+p_${col}`, "i"));
+    }
+
+    const profilePolicies = extractPoliciesForTable(sql, "profiles");
+    const cadreUpdatePolicy = profilePolicies.find((p) => /profiles_update_cadre_service/i.test(p));
+    expect(cadreUpdatePolicy).toBeDefined();
+    expect(cadreUpdatePolicy!).toMatch(/WITH CHECK[\s\S]*public\.can_cadre_service_update_profile\s*\(/i);
+  });
+
+  it("excludes bendum and unrelated staff from ticket_reservations and issued_tickets SELECT policies", () => {
+    const sql = rlsSql();
+    for (const table of ["ticket_reservations", "issued_tickets"]) {
+      const policies = extractPoliciesForTable(sql, table);
+      const selectPolicies = policies.filter((p) => /\bFOR\s+SELECT\b/i.test(p));
+      expect(selectPolicies).toHaveLength(1);
+      const policy = selectPolicies[0];
+
+      expect(policy).not.toMatch(/public\.is_cabinet_member\s*\(/i);
+      expect(policy).toMatch(/NOT\s+public\.has_active_role\s*\(\s*ARRAY\[\s*'bendum'\s*\]::public\.base_role_enum\[\]\s*\)/i);
+      expect(policy).toMatch(/public\.has_active_role\s*\(\s*ARRAY\[\s*'ketum'\s*,\s*'waketum'\s*,\s*'sekjen'\s*,\s*'sekum'\s*\]::public\.base_role_enum\[\]\s*\)/i);
+      expect(policy).toMatch(/e\.lead_organizer_user_id\s*=\s*auth\.uid\(\)/i);
+      expect(policy).toMatch(/public\.manages_project\s*\(\s*e\.project_id\s*\)/i);
+      expect(policy).toMatch(/user_id\s*=\s*auth\.uid\(\)/i);
+    }
+  });
+
+  it("gates SECURITY DEFINER RPC helpers against unauthenticated boolean-oracle probing", () => {
+    const sql = rlsSql();
+    const fns = extractFunctions(sql);
+
+    const adminFlagFn = fns.find((f) => f.name === "is_profile_admin_flag_unchanged")?.body;
+    expect(adminFlagFn).toBeDefined();
+    expect(adminFlagFn!).toMatch(/IF\s+NOT\s+\(\s*public\.owns_special_service\s*\(\s*'cadres'\s*\)\s+OR\s+public\.is_system_admin\(\)\s*\)\s+THEN\s+RETURN\s+false\s*;/i);
+
+    const bendumSekumFn = fns.find((f) => f.name === "no_bendum_sekum_conflict")?.body;
+    expect(bendumSekumFn).toBeDefined();
+    expect(bendumSekumFn!).toMatch(/IF\s+NOT\s+public\.is_system_admin\(\)\s+THEN\s+RETURN\s+false\s*;/i);
+
+    const projectMutableFn = fns.find((f) => f.name === "is_project_mutable")?.body;
+    expect(projectMutableFn).toBeDefined();
+    expect(projectMutableFn!).toMatch(/IF\s+NOT\s+\(\s*public\.is_cabinet_member\(\)\s+OR\s+public\.manages_project\s*\(\s*p_project_id\s*\)\s*\)\s+THEN\s+RETURN\s+false\s*;/i);
+  });
+
+  it("enforces anti-self-approval on tranche INSERT and immutable ownership fields on projects UPDATE", () => {
+    const sql = rlsSql();
+    const tranchePolicies = extractPoliciesForTable(sql, "fund_disbursement_tranches");
+    const trancheInsert = tranchePolicies.find((p) => /fund_disbursement_tranches_insert_bendum/i.test(p));
+    expect(trancheInsert).toBeDefined();
+    expect(trancheInsert!).toMatch(/FROM\s+public\.fund_requests\s+fr[\s\S]*fr\.id\s*=\s*fund_request_id[\s\S]*fr\.submitter_user_id\s*<>\s*auth\.uid\(\)/i);
+
+    const fns = extractFunctions(sql);
+    const immutableProjFn = fns.find((f) => f.name === "can_update_project_immutable_fields")?.body;
+    expect(immutableProjFn, "Missing helper public.can_update_project_immutable_fields").toBeDefined();
+    expect(immutableProjFn!).toMatch(/public\.can_mutate_project\s*\(\s*p_id\s*\)/i);
+    for (const col of ["cabinet_id", "field_id", "compartment_id", "created_by", "closed_by", "closed_at"]) {
+      expect(immutableProjFn!).toMatch(new RegExp(`cur\\.${col}\\s+IS\\s+NOT\\s+DISTINCT\\s+FROM\\s+p_${col}`, "i"));
+    }
+
+    const projectPolicies = extractPoliciesForTable(sql, "projects");
+    const projectUpdate = projectPolicies.find((p) => /projects_update_managers/i.test(p));
+    expect(projectUpdate).toBeDefined();
+    expect(projectUpdate!).toMatch(/WITH CHECK[\s\S]*public\.can_update_project_immutable_fields\s*\(/i);
+  });
 });
 
 describe("0003 atomic RPC functions", () => {
@@ -469,6 +548,7 @@ describe("0003 atomic RPC functions", () => {
     expect(sql).not.toMatch(/GRANT\s+EXECUTE\s+ON\s+FUNCTION\s+public\.reserve_event_ticket\b[^;]*\b(anon|authenticated)\b/i);
     expect(reserveFn).toMatch(/auth\.uid\(\)\s+IS\s+NULL\s+AND\s+p_user_id\s+IS\s+NOT\s+NULL/i);
     expect(reserveFn).toMatch(/v_event\.visibility\s*=\s*'internal'/i);
+    expect(reserveFn).toMatch(/'TKT-'\s*\|\|\s*upper\(\s*substr\(\s*replace\(\s*gen_random_uuid\(\)::text\s*,\s*'-'\s*,\s*''\s*\)\s*,\s*1\s*,\s*16\s*\)\s*\)/i);
 
     // Important #1: deterministic ORDER BY id FOR UPDATE on event_ticket_types before locking ticket_reservations
     const lockAllTiersMatch = reserveFn.match(/FROM\s+public\.event_ticket_types[\s\S]*?WHERE\s+event_id\s*=\s*p_event_id[\s\S]*?ORDER\s+BY\s+id[\s\S]*?FOR\s+UPDATE/i);

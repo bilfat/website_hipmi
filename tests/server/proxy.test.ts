@@ -64,7 +64,7 @@ vi.mock("next/headers", () => ({
   cookies: mockCookies,
 }));
 
-import { config, isProtectedPath, proxy } from "@/proxy";
+import { config, isProtectedPath, proxy, sanitizeNextPath } from "@/proxy";
 import {
   createSupabaseAdminClient,
   createSupabaseBrowserClient,
@@ -99,6 +99,29 @@ describe("isProtectedPath", () => {
     "/workspaces",
   ])("returns false for non-protected path %s", (pathname) => {
     expect(isProtectedPath(pathname)).toBe(false);
+  });
+});
+
+describe("sanitizeNextPath", () => {
+  it("allows safe internal relative paths", () => {
+    expect(sanitizeNextPath("/")).toBe("/");
+    expect(sanitizeNextPath("/personal/dashboard?tab=1")).toBe("/personal/dashboard?tab=1");
+    expect(sanitizeNextPath("/admin/cabinets#section")).toBe("/admin/cabinets#section");
+  });
+
+  it.each([
+    "https://evil.com",
+    "http://evil.com/personal",
+    "//evil.com",
+    "//evil.com/personal",
+    "/\\evil.com",
+    "javascript:alert(1)",
+    "personal/dashboard",
+    "",
+    "/personal\r\nLocation: https://evil.com",
+    "/personal\t/dashboard",
+  ])("blocks open-redirect or unsafe path %j by returning '/'", (unsafePath) => {
+    expect(sanitizeNextPath(unsafePath)).toBe("/");
   });
 });
 
@@ -154,6 +177,45 @@ describe("proxy", () => {
     expect(response.headers.get("location")).toBeNull();
     expect(response.cookies.get("sb-access-token")?.value).toBe("refreshed");
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+  });
+
+  it("preserves previously-set cookies and custom headers across multiple setAll calls", async () => {
+    mockCreateServerClient.mockImplementationOnce((_url, _key, options) => {
+      mockGetUser.mockImplementationOnce(async () => {
+        await options.cookies.setAll(
+          [
+            { name: "sb-access-token", value: "token-v1", options: { path: "/" } },
+            { name: "sb-keep", value: "keep-me", options: { path: "/" } },
+          ],
+          {
+            "Cache-Control": "private, no-store",
+            "X-First-Header": "first-val",
+          },
+        );
+        await options.cookies.setAll(
+          [{ name: "sb-access-token", value: "token-v2", options: { path: "/" } }],
+          { "X-Second-Header": "second-val" },
+        );
+        return { data: { user: { id: "user-123" } }, error: null };
+      });
+      return {
+        auth: {
+          getUser: mockGetUser,
+        },
+      };
+    });
+
+    const request = new NextRequest("http://localhost:3000/personal/dashboard");
+    const response = await proxy(request);
+
+    expect(response.status).toBe(200);
+    expect(response.cookies.get("sb-keep")?.value).toBe("keep-me");
+    expect(response.cookies.get("sb-access-token")?.value).toBe("token-v2");
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(response.headers.get("X-First-Header")).toBe("first-val");
+    expect(response.headers.get("X-Second-Header")).toBe("second-val");
+    expect(response.headers.get("x-middleware-request-cookie")).toContain("sb-keep=keep-me");
+    expect(response.headers.get("x-middleware-request-cookie")).toContain("sb-access-token=token-v2");
   });
 
   it("lets public path / pass through without redirect", async () => {

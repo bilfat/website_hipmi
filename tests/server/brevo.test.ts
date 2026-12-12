@@ -124,6 +124,7 @@ describe("Brevo transactional email service", () => {
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("https://api.brevo.com/v3/smtp/email");
     expect(init.method).toBe("POST");
+    expect(init.signal).toBeInstanceOf(AbortSignal);
 
     const headers = new Headers(init.headers);
     expect(headers.get("api-key")).toBe(TEST_SECRETS.BREVO_API_KEY);
@@ -300,6 +301,60 @@ describe("Brevo transactional email service", () => {
     ).rejects.toBeInstanceOf(ConfigError);
 
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("sendIssuedTicketEmail accepts uppercase HTTPS:// ticketUrl and strips CRLF from toName", async () => {
+    process.env.BREVO_API_KEY = TEST_SECRETS.BREVO_API_KEY;
+    process.env.BREVO_SENDER_EMAIL = TEST_SECRETS.BREVO_SENDER_EMAIL;
+    process.env.BREVO_SENDER_NAME = TEST_SECRETS.BREVO_SENDER_NAME;
+
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ messageId: "<upper-proto@brevo>" }), { status: 201 }),
+    );
+    global.fetch = fetchMock as typeof fetch;
+
+    await sendIssuedTicketEmail({
+      toEmail: "raka@example.com",
+      participantName: "Raka\r\nBcc: attacker@evil.com",
+      eventTitle: "HIPMI Summit",
+      ticketToken: "TKT-998877",
+      scheduleLabel: "Besok",
+      location: "Kampus",
+      ticketUrl: "HTTPS://hipmi.test/tickets/TKT-998877",
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const parsedBody = JSON.parse(String(init.body));
+    expect(parsedBody.to).toEqual([
+      {
+        email: "raka@example.com",
+        name: "Raka Bcc: attacker@evil.com",
+      },
+    ]);
+    expect(parsedBody.to[0].name).not.toMatch(/[\r\n]/);
+    expect(parsedBody.htmlContent).toContain('href="HTTPS://hipmi.test/tickets/TKT-998877"');
+  });
+
+  it("throws ApiError(502) when fetch aborts on timeout", async () => {
+    process.env.BREVO_API_KEY = TEST_SECRETS.BREVO_API_KEY;
+    process.env.BREVO_SENDER_EMAIL = TEST_SECRETS.BREVO_SENDER_EMAIL;
+    process.env.BREVO_SENDER_NAME = TEST_SECRETS.BREVO_SENDER_NAME;
+
+    global.fetch = vi
+      .fn()
+      .mockRejectedValue(new DOMException("The operation was aborted due to timeout", "TimeoutError")) as typeof fetch;
+
+    await expect(
+      sendBrevoEmail({
+        toEmail: "raka@example.com",
+        subject: "Test",
+        htmlContent: "<p>Hello</p>",
+      }),
+    ).rejects.toMatchObject({
+      status: 502,
+      code: "EMAIL_DELIVERY_FAILED",
+    });
   });
 });
 

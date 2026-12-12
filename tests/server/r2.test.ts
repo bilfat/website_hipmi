@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-type QueryResult = { data: unknown; error: { message: string } | null };
+type QueryResult = { data: unknown; error: { message: string; code?: string } | null };
 
 interface QueryCall {
   table: string;
@@ -1649,5 +1649,92 @@ describe("Storage Route Handlers — POST /presign-upload & GET /presign-downloa
         "proj-bisnis",
       ),
     ).toBeUndefined();
+  });
+
+  it("handles Postgres 22P02 invalid UUID syntax errors cleanly by failing closed with 403 instead of 500", async () => {
+    const invalidUuidErr = (id: unknown) => ({
+      data: null,
+      error: {
+        code: "22P02",
+        message: `invalid input syntax for type uuid: "${String(id)}"`,
+      },
+    });
+
+    setupAuthenticatedUser({
+      userId: "kakom-bisnis",
+      assignments: [{ base_role: "kakom", compartment_id: "comp-bisnis" }],
+    });
+
+    setTableResponder("projects", (call) => {
+      const id = call.filters.find((f) => f.op === "eq" && f.col === "id")?.val;
+      return invalidUuidErr(id);
+    });
+    setTableResponder("correspondence_requests", (call) => {
+      const id = call.filters.find((f) => f.op === "eq" && f.col === "id")?.val;
+      return invalidUuidErr(id);
+    });
+    setTableResponder("ticket_reservations", (call) => {
+      const id = call.filters.find((f) => f.op === "eq" && f.col === "id")?.val;
+      return invalidUuidErr(id);
+    });
+    setTableResponder("events", (call) => {
+      const id = call.filters.find((f) => f.op === "eq" && f.col === "id")?.val;
+      return invalidUuidErr(id);
+    });
+
+    expect(
+      (
+        await presignDownloadGet(
+          new NextRequest("http://localhost/api/v1/storage/presign-download?key=finance/not-a-uuid/rab.pdf"),
+        )
+      ).status,
+    ).toBe(403);
+
+    expect(
+      (
+        await presignDownloadGet(
+          new NextRequest("http://localhost/api/v1/storage/presign-download?key=correspondence/not-a-uuid/surat.pdf"),
+        )
+      ).status,
+    ).toBe(403);
+
+    expect(
+      (
+        await presignDownloadGet(
+          new NextRequest("http://localhost/api/v1/storage/presign-download?key=tickets/not-a-uuid/proof.jpg"),
+        )
+      ).status,
+    ).toBe(403);
+
+    expect(
+      (
+        await presignUploadPost(
+          new NextRequest("http://localhost/api/v1/storage/presign-upload", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              category: "lpj_attachment",
+              entityId: "not-a-uuid",
+              mimeType: "application/pdf",
+              sizeBytes: 1000,
+              fileName: "lpj.pdf",
+            }),
+          }),
+        )
+      ).status,
+    ).toBe(403);
+
+    // Genuine non-22P02 DB errors must still bubble to 500
+    setTableResponder("projects", () => ({
+      data: null,
+      error: { code: "57014", message: "canceling statement due to statement timeout" },
+    }));
+    expect(
+      (
+        await presignDownloadGet(
+          new NextRequest("http://localhost/api/v1/storage/presign-download?key=finance/proj-bisnis/rab.pdf"),
+        )
+      ).status,
+    ).toBe(500);
   });
 });

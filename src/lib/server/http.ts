@@ -24,7 +24,7 @@ export function apiOk<T>(data: T, status = 200): NextResponse {
 export function apiError(err: unknown): NextResponse {
   if (err instanceof ApiError) {
     const status =
-      Number.isInteger(err.status) && err.status >= 100 && err.status <= 599
+      Number.isInteger(err.status) && err.status >= 400 && err.status <= 599
         ? err.status
         : 500;
     return NextResponse.json(

@@ -17,7 +17,7 @@ function escapeHtml(value: string): string {
 
 function validateHttpUrl(rawUrl: string): string {
   const trimmed = rawUrl.trim();
-  if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) {
+  if (!/^https?:\/\//i.test(trimmed)) {
     throw new ApiError(400, "Invalid ticket URL protocol", "INVALID_TICKET_URL");
   }
 
@@ -77,7 +77,7 @@ export async function sendBrevoEmail(
 ): Promise<{ messageId: string }> {
   const { apiKey, senderEmail, senderName } = getBrevoEnv();
 
-  const recipientName = input.toName?.trim();
+  const recipientName = input.toName?.replace(/[\r\n]+/g, " ").trim();
   const recipient = recipientName
     ? { email: input.toEmail.trim(), name: recipientName }
     : { email: input.toEmail.trim() };
@@ -99,6 +99,7 @@ export async function sendBrevoEmail(
         subject: sanitizedSubject,
         htmlContent: input.htmlContent,
       }),
+      signal: AbortSignal.timeout(10_000),
     });
   } catch {
     throw new ApiError(

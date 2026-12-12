@@ -204,7 +204,7 @@ BEGIN
 
   IF v_is_free THEN
     v_expires_at := now();
-    v_ticket_token := 'TKT-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 10));
+    v_ticket_token := 'TKT-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 16));
 
     INSERT INTO public.ticket_reservations (
       event_id,

@@ -268,12 +268,17 @@ $$;
 
 CREATE OR REPLACE FUNCTION public.is_project_mutable(p_project_id uuid)
 RETURNS boolean
-LANGUAGE sql
+LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
 SET search_path = public
 AS $$
-  SELECT
+BEGIN
+  IF NOT (public.is_cabinet_member() OR public.manages_project(p_project_id)) THEN
+    RETURN false;
+  END IF;
+
+  RETURN (
     p_project_id IS NOT NULL
     AND EXISTS (
       SELECT 1
@@ -282,7 +287,9 @@ AS $$
       WHERE pr.id = p_project_id
         AND c.status = 'active'
         AND pr.operational_status <> 'archived'
-    );
+    )
+  );
+END;
 $$;
 
 CREATE OR REPLACE FUNCTION public.can_mutate_project(p_project_id uuid)
@@ -425,17 +432,55 @@ CREATE OR REPLACE FUNCTION public.is_profile_admin_flag_unchanged(
   p_is_system_admin boolean
 )
 RETURNS boolean
-LANGUAGE sql
+LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
 SET search_path = public
 AS $$
-  SELECT EXISTS (
+BEGIN
+  IF NOT (public.owns_special_service('cadres') OR public.is_system_admin()) THEN
+    RETURN false;
+  END IF;
+
+  RETURN EXISTS (
     SELECT 1
     FROM public.profiles cur
     WHERE cur.id = p_id
       AND cur.is_system_admin = p_is_system_admin
   );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.can_cadre_service_update_profile(
+  p_id uuid,
+  p_nim text,
+  p_email text,
+  p_account_status public.account_status_enum,
+  p_is_system_admin boolean,
+  p_two_factor_enabled boolean
+)
+RETURNS boolean
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF NOT public.owns_special_service('cadres') THEN
+    RETURN false;
+  END IF;
+
+  RETURN EXISTS (
+    SELECT 1
+    FROM public.profiles cur
+    WHERE cur.id = p_id
+      AND cur.nim IS NOT DISTINCT FROM p_nim
+      AND cur.email IS NOT DISTINCT FROM p_email
+      AND cur.account_status IS NOT DISTINCT FROM p_account_status
+      AND cur.is_system_admin IS NOT DISTINCT FROM p_is_system_admin
+      AND cur.two_factor_enabled IS NOT DISTINCT FROM p_two_factor_enabled
+  );
+END;
 $$;
 
 CREATE OR REPLACE FUNCTION public.is_achievement_recipient(p_achievement_id uuid)
@@ -462,12 +507,17 @@ CREATE OR REPLACE FUNCTION public.no_bendum_sekum_conflict(
   p_status public.assignment_status_enum
 )
 RETURNS boolean
-LANGUAGE sql
+LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
 SET search_path = public
 AS $$
-  SELECT
+BEGIN
+  IF NOT public.is_system_admin() THEN
+    RETURN false;
+  END IF;
+
+  RETURN (
     p_status <> 'active'
     OR p_base_role NOT IN ('bendum', 'sekum')
     OR NOT EXISTS (
@@ -480,7 +530,43 @@ AS $$
           (p_base_role = 'bendum' AND ca.base_role = 'sekum')
           OR (p_base_role = 'sekum' AND ca.base_role = 'bendum')
         )
-    );
+    )
+  );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.can_update_project_immutable_fields(
+  p_id uuid,
+  p_cabinet_id uuid,
+  p_field_id uuid,
+  p_compartment_id uuid,
+  p_created_by uuid,
+  p_closed_by uuid,
+  p_closed_at timestamptz
+)
+RETURNS boolean
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF NOT public.can_mutate_project(p_id) THEN
+    RETURN false;
+  END IF;
+
+  RETURN EXISTS (
+    SELECT 1
+    FROM public.projects cur
+    WHERE cur.id = p_id
+      AND cur.cabinet_id IS NOT DISTINCT FROM p_cabinet_id
+      AND cur.field_id IS NOT DISTINCT FROM p_field_id
+      AND cur.compartment_id IS NOT DISTINCT FROM p_compartment_id
+      AND cur.created_by IS NOT DISTINCT FROM p_created_by
+      AND cur.closed_by IS NOT DISTINCT FROM p_closed_by
+      AND cur.closed_at IS NOT DISTINCT FROM p_closed_at
+  );
+END;
 $$;
 
 -- ============================================================================
@@ -615,7 +701,14 @@ CREATE POLICY profiles_update_cadre_service
   USING (public.owns_special_service('cadres'))
   WITH CHECK (
     public.owns_special_service('cadres')
-    AND public.is_profile_admin_flag_unchanged(id, is_system_admin)
+    AND public.can_cadre_service_update_profile(
+      id,
+      nim,
+      email,
+      account_status,
+      is_system_admin,
+      two_factor_enabled
+    )
   );
 
 CREATE POLICY profiles_update_admin
@@ -829,6 +922,15 @@ CREATE POLICY projects_update_managers
   WITH CHECK (
     public.can_mutate_project(id)
     AND operational_status <> 'archived'
+    AND public.can_update_project_immutable_fields(
+      id,
+      cabinet_id,
+      field_id,
+      compartment_id,
+      created_by,
+      closed_by,
+      closed_at
+    )
   );
 
 CREATE POLICY projects_delete_kakom_draft
@@ -1094,15 +1196,20 @@ CREATE POLICY ticket_reservations_select_authorized
   TO authenticated
   USING (
     user_id = auth.uid()
-    OR public.is_cabinet_member()
-    OR EXISTS (
-      SELECT 1
-      FROM public.events e
-      WHERE e.id = event_id
-        AND (
-          e.lead_organizer_user_id = auth.uid()
-          OR (e.project_id IS NOT NULL AND public.manages_project(e.project_id))
+    OR (
+      NOT public.has_active_role(ARRAY['bendum']::public.base_role_enum[])
+      AND (
+        public.has_active_role(ARRAY['ketum', 'waketum', 'sekjen', 'sekum']::public.base_role_enum[])
+        OR EXISTS (
+          SELECT 1
+          FROM public.events e
+          WHERE e.id = event_id
+            AND (
+              e.lead_organizer_user_id = auth.uid()
+              OR (e.project_id IS NOT NULL AND public.manages_project(e.project_id))
+            )
         )
+      )
     )
   );
 
@@ -1146,15 +1253,20 @@ CREATE POLICY issued_tickets_select_authorized
       WHERE tr.id = reservation_id
         AND tr.user_id = auth.uid()
     )
-    OR public.is_cabinet_member()
-    OR EXISTS (
-      SELECT 1
-      FROM public.events e
-      WHERE e.id = event_id
-        AND (
-          e.lead_organizer_user_id = auth.uid()
-          OR (e.project_id IS NOT NULL AND public.manages_project(e.project_id))
+    OR (
+      NOT public.has_active_role(ARRAY['bendum']::public.base_role_enum[])
+      AND (
+        public.has_active_role(ARRAY['ketum', 'waketum', 'sekjen', 'sekum']::public.base_role_enum[])
+        OR EXISTS (
+          SELECT 1
+          FROM public.events e
+          WHERE e.id = event_id
+            AND (
+              e.lead_organizer_user_id = auth.uid()
+              OR (e.project_id IS NOT NULL AND public.manages_project(e.project_id))
+            )
         )
+      )
     )
   );
 
@@ -1455,7 +1567,15 @@ CREATE POLICY fund_disbursement_tranches_select_authorized
 CREATE POLICY fund_disbursement_tranches_insert_bendum
   ON public.fund_disbursement_tranches FOR INSERT
   TO authenticated
-  WITH CHECK (public.has_active_role(ARRAY['bendum']::public.base_role_enum[]));
+  WITH CHECK (
+    public.has_active_role(ARRAY['bendum']::public.base_role_enum[])
+    AND EXISTS (
+      SELECT 1
+      FROM public.fund_requests fr
+      WHERE fr.id = fund_request_id
+        AND fr.submitter_user_id <> auth.uid()
+    )
+  );
 
 CREATE POLICY fund_disbursement_tranches_update_bendum
   ON public.fund_disbursement_tranches FOR UPDATE
@@ -1884,14 +2004,8 @@ CREATE POLICY feedback_submissions_select_authorized
 CREATE POLICY feedback_submissions_update_authorized
   ON public.feedback_submissions FOR UPDATE
   TO authenticated
-  USING (
-    public.owns_special_service('feedback')
-    OR public.has_active_role(ARRAY['ketum', 'waketum', 'sekjen', 'sekum']::public.base_role_enum[])
-  )
-  WITH CHECK (
-    public.owns_special_service('feedback')
-    OR public.has_active_role(ARRAY['ketum', 'waketum', 'sekjen', 'sekum']::public.base_role_enum[])
-  );
+  USING (public.owns_special_service('feedback'))
+  WITH CHECK (public.owns_special_service('feedback'));
 
 CREATE POLICY cms_site_settings_select_public
   ON public.cms_site_settings FOR SELECT
