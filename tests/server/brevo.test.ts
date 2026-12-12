@@ -16,8 +16,10 @@ vi.mock("@/lib/server/supabase", () => ({
 
 import {
   maskEmail,
+  sendAccountVerificationEmail,
   sendBrevoEmail,
   sendIssuedTicketEmail,
+  sendPasswordResetEmail,
   sendTicketOtpEmail,
 } from "@/lib/server/brevo";
 import { GET as getHealth } from "@/app/api/v1/health/route";
@@ -608,5 +610,54 @@ describe("GET /api/v1/health", () => {
     expect(body.services.supabase).toEqual({ configured: true, reachable: false });
     expect(rawText).not.toContain("ECONNREFUSED");
     expect(rawText).not.toContain("secret-stack");
+  });
+
+  it("sendAccountVerificationEmail & sendPasswordResetEmail render branded Burgundy-Gold HTML with dual logos & escaped content", async () => {
+    process.env.BREVO_API_KEY = TEST_SECRETS.BREVO_API_KEY;
+    process.env.BREVO_SENDER_EMAIL = TEST_SECRETS.BREVO_SENDER_EMAIL;
+    process.env.BREVO_SENDER_NAME = TEST_SECRETS.BREVO_SENDER_NAME;
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ messageId: "<verify-1@brevo>" }), { status: 201 }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ messageId: "<reset-1@brevo>" }), { status: 201 }),
+      );
+    global.fetch = fetchMock as typeof fetch;
+
+    await sendAccountVerificationEmail({
+      toEmail: "mhs@gmail.com",
+      recipientName: "Rian <script>alert(1)</script>",
+      nim: "1301220001",
+      cabinetName: "ARTHAKARSA",
+      hipmiLogoUrl: "https://hipmicentral.test/assets/assets_logo/logo_hipmi.png",
+      cabinetLogoUrl: "https://hipmicentral.test/assets/assets_logo/logo_ARTHAKARSA.PNG",
+      verificationUrl: "https://hipmicentral.test/verifikasi-email/konfirmasi?token_hash=abc123&type=signup",
+    });
+
+    await sendPasswordResetEmail({
+      toEmail: "mhs@gmail.com",
+      recipientName: "Rian",
+      cabinetName: "ARTHAKARSA",
+      hipmiLogoUrl: "https://hipmicentral.test/assets/assets_logo/logo_hipmi.png",
+      cabinetLogoUrl: "https://hipmicentral.test/assets/assets_logo/logo_ARTHAKARSA.PNG",
+      resetUrl: "https://hipmicentral.test/reset-password?token_hash=rec123&type=recovery",
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const verifyBody = JSON.parse(String((fetchMock.mock.calls[0] as [string, RequestInit])[1].body));
+    expect(verifyBody.htmlContent).toContain("#5A1722");
+    expect(verifyBody.htmlContent).toContain("#E8B577");
+    expect(verifyBody.htmlContent).toContain("logo_hipmi.png");
+    expect(verifyBody.htmlContent).toContain("logo_ARTHAKARSA.PNG");
+    expect(verifyBody.htmlContent).toContain("Verifikasi Email Sekarang");
+    expect(verifyBody.htmlContent).toContain("1301220001");
+    expect(verifyBody.htmlContent).not.toContain("<script>");
+
+    const resetBody = JSON.parse(String((fetchMock.mock.calls[1] as [string, RequestInit])[1].body));
+    expect(resetBody.htmlContent).toContain("Atur Ulang Kata Sandi");
+    expect(resetBody.htmlContent).toContain("/reset-password?token_hash=rec123&amp;type=recovery");
   });
 });

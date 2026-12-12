@@ -43,32 +43,40 @@ export default function CadreVerificationDeskPage() {
   });
 
   const [newNim, setNewNim] = useState("");
-  const [newName, setNewName] = useState("");
-  const [newCohort, setNewCohort] = useState("DPO 2026");
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
 
   const handleAddRegistryNim = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!canVerify || !currentUser || !newNim.trim() || !newName.trim()) return;
+    if (!canVerify || !currentUser || !newNim.trim()) return;
 
     const cleanNim = newNim.trim();
-    const cleanName = newName.trim();
     setIsBusy(true);
     try {
-      await apiFetch("/api/v1/cadres/registry", {
+      const res = await apiFetch<{
+        saved: boolean;
+        autoVerifiedCount?: number;
+        validation?: { issues?: Array<{ message: string }> };
+      }>("/api/v1/cadres/registry", {
         method: "POST",
         body: {
-          nim: cleanNim,
-          name: cleanName,
-          cohort_label: newCohort.trim() || "DPO 2026",
+          nims: [cleanNim],
+          strictDuplicateCheck: true,
         },
       });
+      if (!res.saved) {
+        setActionNotice(
+          res.validation?.issues?.[0]?.message ||
+            `NIM ${cleanNim} duplikat atau tidak valid.`
+        );
+        return;
+      }
       await refresh();
       setNewNim("");
-      setNewName("");
       setActionNotice(
-        `NIM resmi ${cleanNim} (${cleanName}) disimpan ke Database Kader. Akun mahasiswa dengan NIM cocok otomatis ditandai untuk konfirmasi.`
+        res.autoVerifiedCount && res.autoVerifiedCount > 0
+          ? `NIM resmi ${cleanNim} disimpan & akun mahasiswa yang cocok langsung otomatis menjadi Kader Terverifikasi + e-KTA!`
+          : `NIM resmi ${cleanNim} disimpan ke Database Kader. Akun mahasiswa dengan NIM cocok akan otomatis terverifikasi saat mendaftar & konfirmasi email.`
       );
     } catch (err) {
       setActionNotice(err instanceof ClientApiError ? err.message : "Gagal menyimpan NIM resmi.");
@@ -162,36 +170,22 @@ export default function CadreVerificationDeskPage() {
               <span className="text-xs text-wine-500">Auto-match saat registrasi mahasiswa</span>
             </div>
 
-            <form onSubmit={(e) => void handleAddRegistryNim(e)} className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+            <form onSubmit={(e) => void handleAddRegistryNim(e)} className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
               <input
                 type="text"
                 required
                 value={newNim}
                 onChange={(e) => setNewNim(e.target.value)}
                 placeholder="NIM Resmi (mis. 1301220123)"
-                className="px-3.5 py-2.5 rounded-xl border border-wine-200 font-mono text-wine-950"
-              />
-              <input
-                type="text"
-                required
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                placeholder="Nama Lengkap Kader"
-                className="px-3.5 py-2.5 rounded-xl border border-wine-200 text-wine-950"
-              />
-              <input
-                type="text"
-                value={newCohort}
-                onChange={(e) => setNewCohort(e.target.value)}
-                placeholder="Angkatan DPO (mis. DPO 2026)"
-                className="px-3.5 py-2.5 rounded-xl border border-wine-200 text-wine-950"
+                className="sm:col-span-2 px-3.5 py-2.5 rounded-xl border border-wine-200 font-mono text-wine-950"
               />
               <button
                 type="submit"
-                className="px-4 py-2.5 rounded-xl bg-brand-burgundy hover:bg-brand-darkWine text-white font-semibold inline-flex items-center justify-center gap-1.5"
+                disabled={isBusy}
+                className="px-4 py-2.5 rounded-xl bg-brand-burgundy hover:bg-brand-darkWine disabled:opacity-60 text-white font-semibold inline-flex items-center justify-center gap-1.5"
               >
                 <Plus className="w-4 h-4" />
-                <span>Simpan NIM Resmi</span>
+                <span>Simpan NIM &amp; Auto-Verif</span>
               </button>
             </form>
           </div>

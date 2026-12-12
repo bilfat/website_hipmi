@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
+import { apiFetch, ClientApiError } from "@/lib/client/api";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { MailCheck, AlertCircle, CheckCircle2, RotateCw, ArrowLeft } from "lucide-react";
 
@@ -31,22 +31,20 @@ function EmailVerificationContent() {
     setStatusMsg(null);
     setIsResending(true);
     try {
-      const supabase = createSupabaseBrowserClient();
-      const { error } = await supabase.auth.resend({
-        type: "signup",
-        email: emailParam,
-        options: {
-          emailRedirectTo: `${window.location.origin}/api/v1/auth/callback`,
-        },
+      await apiFetch("/api/v1/auth/resend-verification", {
+        method: "POST",
+        body: { email: emailParam },
       });
-      if (error) {
-        setErrorMsg(error.message || "Gagal mengirim ulang email verifikasi.");
+      setStatusMsg(
+        "Email verifikasi baru telah dikirim via Brevo. Periksa kotak masuk atau folder spam Anda."
+      );
+      setTimer(60);
+    } catch (err) {
+      if (err instanceof ClientApiError) {
+        setErrorMsg(err.message);
       } else {
-        setStatusMsg("Email verifikasi baru telah dikirim. Periksa kotak masuk atau folder spam.");
-        setTimer(60);
+        setErrorMsg("Gagal mengirim ulang email verifikasi.");
       }
-    } catch {
-      setErrorMsg("Gagal menghubungi layanan verifikasi email.");
     } finally {
       setIsResending(false);
     }

@@ -339,3 +339,175 @@ export async function sendIssuedTicketEmail(
       : undefined,
   });
 }
+
+export interface BrandedAuthEmailBase {
+  toEmail: string;
+  recipientName: string;
+  cabinetName?: string | null;
+  hipmiLogoUrl?: string | null;
+  cabinetLogoUrl?: string | null;
+}
+
+export interface SendAccountVerificationEmailInput extends BrandedAuthEmailBase {
+  nim?: string | null;
+  verificationUrl: string;
+}
+
+export interface SendPasswordResetEmailInput extends BrandedAuthEmailBase {
+  resetUrl: string;
+}
+
+function buildBrandedAuthEmailLayout(params: {
+  badgeText: string;
+  headingText: string;
+  cabinetName?: string | null;
+  hipmiLogoUrl?: string | null;
+  cabinetLogoUrl?: string | null;
+  bodyHtml: string;
+  ctaLabel: string;
+  ctaUrl: string;
+  footnoteText: string;
+}): string {
+  const safeCabinet = escapeHtml(formatCabinetHeaderLabel(params.cabinetName));
+  const safeBadge = escapeHtml(params.badgeText);
+  const safeHeading = escapeHtml(params.headingText);
+  const safeCtaLabel = escapeHtml(params.ctaLabel);
+  const safeCtaUrl = escapeHtml(validateHttpUrl(params.ctaUrl));
+  const safeFootnote = escapeHtml(params.footnoteText);
+
+  const hipmiLogo = params.hipmiLogoUrl?.trim()
+    ? validateHttpUrl(params.hipmiLogoUrl)
+    : null;
+  const cabLogo = params.cabinetLogoUrl?.trim()
+    ? validateHttpUrl(params.cabinetLogoUrl)
+    : null;
+
+  const logosRow =
+    hipmiLogo || cabLogo
+      ? [
+          '    <table role="presentation" style="margin:0 auto 14px;border-collapse:collapse;"><tr>',
+          hipmiLogo
+            ? `<td style="padding:0 8px;"><img src="${escapeHtml(hipmiLogo)}" alt="Logo HIPMI PT Telkom" width="44" height="44" style="display:block;width:44px;height:44px;object-fit:contain;background:#ffffff;border-radius:10px;padding:4px;border:1px solid #E8B577;" /></td>`
+            : "",
+          cabLogo
+            ? `<td style="padding:0 8px;"><img src="${escapeHtml(cabLogo)}" alt="Logo Kabinet" width="44" height="44" style="display:block;width:44px;height:44px;object-fit:contain;background:#ffffff;border-radius:10px;padding:4px;border:1px solid #E8B577;" /></td>`
+            : "",
+          "    </tr></table>",
+        ]
+          .filter(Boolean)
+          .join("\n")
+      : "";
+
+  return [
+    '<div style="background:#F8EFF1;padding:28px 16px;font-family:Arial,Helvetica,sans-serif;color:#171313;">',
+    '  <div style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #E9E1DC;border-radius:16px;overflow:hidden;box-shadow:0 8px 24px rgba(90,23,34,0.08);">',
+    '    <div style="background:linear-gradient(135deg,#3D0F16 0%,#5A1722 60%,#7A2030 100%);background-color:#5A1722;padding:28px 24px 22px;text-align:center;border-bottom:4px solid #E8B577;">',
+    logosRow,
+    '      <div style="font-size:17px;font-weight:800;letter-spacing:0.8px;color:#ffffff;text-transform:uppercase;">HIPMI PT UNIVERSITAS TELKOM</div>',
+    `      <div style="margin-top:4px;font-size:12px;font-weight:700;letter-spacing:1.2px;color:#E8B577;text-transform:uppercase;">${safeCabinet}</div>`,
+    "    </div>",
+    '    <div style="padding:28px 28px 24px;">',
+    `      <div style="margin:0 0 14px;"><span style="display:inline-block;padding:5px 12px;border-radius:999px;background:#FDF6EC;border:1px solid #E8B577;color:#5A1722;font-size:11px;font-weight:800;letter-spacing:0.7px;text-transform:uppercase;">${safeBadge}</span></div>`,
+    `      <h1 style="margin:0 0 12px;font-size:22px;line-height:1.3;color:#26090E;">${safeHeading}</h1>`,
+    params.bodyHtml,
+    '      <div style="margin:24px 0 22px;text-align:center;">',
+    `        <a href="${safeCtaUrl}" style="display:inline-block;padding:14px 28px;background-color:#5A1722;color:#ffffff;text-decoration:none;border-radius:12px;font-weight:700;font-size:14px;letter-spacing:0.3px;border:1px solid #E8B577;">${safeCtaLabel}</a>`,
+    "      </div>",
+    '      <div style="padding:14px 16px;border-radius:10px;background:#FCF8F6;border:1px solid #E9E1DC;font-size:12px;line-height:1.6;color:#5C524F;">',
+    '        <div style="font-weight:700;color:#26090E;margin-bottom:4px;">Tombol tidak dapat diklik?</div>',
+    '        <div>Salin dan buka tautan verifikasi resmi berikut di browser Anda:</div>',
+    `        <div style="margin-top:6px;word-break:break-all;font-family:monospace;font-size:11px;color:#5A1722;">${safeCtaUrl}</div>`,
+    "      </div>",
+    `      <p style="margin:18px 0 0;font-size:12px;line-height:1.5;color:#6B6260;">${safeFootnote}</p>`,
+    "    </div>",
+    '    <div style="background:#FCF8F6;border-top:1px solid #E9E1DC;padding:16px 24px;text-align:center;font-size:11px;color:#7D726F;">',
+    '      <div><strong>HIPMI CENTRAL</strong> • Portal Resmi HIPMI Perguruan Tinggi Universitas Telkom</div>',
+    '      <div style="margin-top:3px;">Email ini dikirim otomatis oleh sistem. Mohon tidak membalas email ini.</div>',
+    "    </div>",
+    "  </div>",
+    "</div>",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+/**
+ * Send branded account verification email via Brevo (2-step safe web confirmation).
+ */
+export async function sendAccountVerificationEmail(
+  input: SendAccountVerificationEmailInput,
+): Promise<{ messageId: string }> {
+  const safeName = escapeHtml(input.recipientName.trim() || "Mahasiswa");
+  const safeNim = input.nim?.trim() ? escapeHtml(input.nim.trim()) : null;
+
+  const infoBox = safeNim
+    ? [
+        '      <table role="presentation" style="width:100%;border-collapse:collapse;margin:14px 0;background:#FCF8F6;border:1px solid #E9E1DC;border-radius:10px;font-size:13px;">',
+        `        <tr><td style="padding:10px 14px;color:#6B6260;width:130px;">Nama Pendaftar</td><td style="padding:10px 14px;font-weight:700;color:#26090E;">${safeName}</td></tr>`,
+        `        <tr><td style="padding:8px 14px 10px;color:#6B6260;border-top:1px solid #EFE7E2;">NIM Terdaftar</td><td style="padding:8px 14px 10px;font-weight:700;font-family:monospace;color:#5A1722;border-top:1px solid #EFE7E2;">${safeNim}</td></tr>`,
+        "      </table>",
+      ].join("\n")
+    : "";
+
+  const bodyHtml = [
+    `      <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#3B3331;">Halo <strong>${safeName}</strong>,</p>`,
+    '      <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#3B3331;">Ini adalah <strong>tautan verifikasi email resmi</strong> untuk pendaftaran akun Anda di <strong>HIPMI CENTRAL Universitas Telkom</strong>. Setelah membuka tautan di bawah, Anda cukup menekan tombol konfirmasi di halaman web — tanpa perlu memasukkan kode OTP secara manual.</p>',
+    infoBox,
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const htmlContent = buildBrandedAuthEmailLayout({
+    badgeText: "Verifikasi Alamat Email",
+    headingText: "Konfirmasi & Aktifkan Akun HIPMI CENTRAL Anda",
+    cabinetName: input.cabinetName,
+    hipmiLogoUrl: input.hipmiLogoUrl,
+    cabinetLogoUrl: input.cabinetLogoUrl,
+    bodyHtml,
+    ctaLabel: "Verifikasi Email Sekarang",
+    ctaUrl: input.verificationUrl,
+    footnoteText:
+      "Demi keamanan, tautan verifikasi ini hanya berlaku sementara. Jika Anda tidak merasa mendaftar akun di HIPMI CENTRAL, silakan abaikan email ini.",
+  });
+
+  return sendBrevoEmail({
+    toEmail: input.toEmail,
+    toName: input.recipientName,
+    subject: "Verifikasi Email Akun Anda — HIPMI PT Universitas Telkom",
+    htmlContent,
+  });
+}
+
+/**
+ * Send branded password reset email via Brevo (2-step safe web confirmation).
+ */
+export async function sendPasswordResetEmail(
+  input: SendPasswordResetEmailInput,
+): Promise<{ messageId: string }> {
+  const safeName = escapeHtml(input.recipientName.trim() || "Pengguna");
+
+  const bodyHtml = [
+    `      <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#3B3331;">Halo <strong>${safeName}</strong>,</p>`,
+    '      <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#3B3331;">Kami menerima permintaan <strong>pengaturan ulang kata sandi (Reset Password)</strong> untuk akun <strong>HIPMI CENTRAL Universitas Telkom</strong> Anda. Klik tombol di bawah untuk membuka halaman konfirmasi dan membuat kata sandi baru.</p>',
+  ].join("\n");
+
+  const htmlContent = buildBrandedAuthEmailLayout({
+    badgeText: "Reset Kata Sandi",
+    headingText: "Atur Ulang Kata Sandi Akun Anda",
+    cabinetName: input.cabinetName,
+    hipmiLogoUrl: input.hipmiLogoUrl,
+    cabinetLogoUrl: input.cabinetLogoUrl,
+    bodyHtml,
+    ctaLabel: "Atur Ulang Kata Sandi",
+    ctaUrl: input.resetUrl,
+    footnoteText:
+      "Jika Anda tidak pernah meminta pengaturan ulang kata sandi, abaikan email ini. Kata sandi akun Anda tetap aman dan tidak berubah.",
+  });
+
+  return sendBrevoEmail({
+    toEmail: input.toEmail,
+    toName: input.recipientName,
+    subject: "Reset Kata Sandi — HIPMI PT Universitas Telkom",
+    htmlContent,
+  });
+}

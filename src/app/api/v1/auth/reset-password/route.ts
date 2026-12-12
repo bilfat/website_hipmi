@@ -5,6 +5,8 @@ import { createSupabaseServerClient } from "@/lib/server/supabase";
 
 const resetPasswordSchema = z.object({
   password: z.string().min(8, "Kata sandi minimal 8 karakter").max(128),
+  token_hash: z.string().trim().min(10).optional(),
+  type: z.enum(["recovery"]).optional(),
 });
 
 export async function POST(request: Request) {
@@ -13,6 +15,22 @@ export async function POST(request: Request) {
     const parsed = resetPasswordSchema.parse(rawBody);
 
     const supabase = await createSupabaseServerClient();
+
+    if (parsed.token_hash) {
+      const { error: verifyErr } = await supabase.auth.verifyOtp({
+        token_hash: parsed.token_hash,
+        type: parsed.type ?? "recovery",
+      });
+
+      if (verifyErr) {
+        throw new ApiError(
+          401,
+          "Tautan reset kata sandi tidak valid atau telah kedaluwarsa. Silakan ajukan permintaan reset baru.",
+          "INVALID_RECOVERY_TOKEN",
+        );
+      }
+    }
+
     const { data: sessionUser, error: userError } = await supabase.auth.getUser();
 
     if (userError || !sessionUser?.user) {

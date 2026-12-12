@@ -14,6 +14,7 @@ import {
   PROFILE_SELECT_COLUMNS,
   type RawProfileRow,
 } from "@/lib/server/bootstrap";
+import { syncProfileWithCadreRegistry } from "@/lib/server/cadre-registry-sync";
 import {
   ApiError,
   apiError,
@@ -192,7 +193,53 @@ export async function PATCH(
       });
     }
 
-    const updated = updatedRow as RawProfileRow;
+    let updated = updatedRow as RawProfileRow;
+
+    // Option B auto-verify: if Admin updated NIM and it now matches cadre_registry
+    if (
+      parsed.nim !== undefined &&
+      parsed.nim !== null &&
+      parsed.cadre_status === undefined
+    ) {
+      const { data: matchedReg } = await admin
+        .from("cadre_registry")
+        .select("id, preset_member_id")
+        .ilike("nim", escapeLikePattern(parsed.nim))
+        .limit(1)
+        .maybeSingle();
+
+      if (matchedReg) {
+        await admin
+          .from("cadre_registry")
+          .update({ matched_profile_id: id })
+          .eq("id", (matchedReg as { id: string }).id)
+          .is("matched_profile_id", null);
+
+        const syncRes = await syncProfileWithCadreRegistry(
+          admin,
+          {
+            id,
+            nim: updated.nim,
+            account_status: updated.account_status,
+            cadre_status: updated.cadre_status,
+            cadre_level: updated.cadre_level,
+            member_id: updated.member_id,
+          },
+          parsed.nim,
+          (matchedReg as { preset_member_id?: string | null }).preset_member_id,
+        );
+
+        if (syncRes.outcome === "auto_verified") {
+          updated = {
+            ...updated,
+            cadre_status: "verified",
+            cadre_level: updated.cadre_level ?? 1,
+            member_id: syncRes.memberId ?? updated.member_id,
+          };
+        }
+      }
+    }
+
     const actorName = await resolveActorName(admin, auth.userId, auth.email);
 
     await recordAuditLog({

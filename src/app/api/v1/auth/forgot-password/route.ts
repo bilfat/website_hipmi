@@ -1,7 +1,11 @@
 import { z } from "zod";
-import { getAppUrl } from "@/lib/server/env";
+import {
+  buildPasswordResetConfirmUrl,
+  loadActiveCabinetEmailBranding,
+} from "@/lib/server/auth-email";
+import { sendPasswordResetEmail } from "@/lib/server/brevo";
 import { apiError, apiOk, parseJsonBody } from "@/lib/server/http";
-import { createSupabaseServerClient } from "@/lib/server/supabase";
+import { createSupabaseAdminClient } from "@/lib/server/supabase";
 
 const forgotPasswordSchema = z.object({
   email: z
@@ -16,14 +20,46 @@ export async function POST(request: Request) {
     const rawBody = await parseJsonBody(request);
     const parsed = forgotPasswordSchema.parse(rawBody);
 
-    const supabase = await createSupabaseServerClient();
-    const { error } = await supabase.auth.resetPasswordForEmail(parsed.email, {
-      redirectTo: `${getAppUrl()}/api/v1/auth/callback?next=/reset-password`,
+    const admin = createSupabaseAdminClient();
+    const { data: profile } = await admin
+      .from("profiles")
+      .select("name, email")
+      .ilike("email", parsed.email.replace(/[\\%_]/g, "\\$&"))
+      .limit(1)
+      .maybeSingle();
+
+    const prof = profile as { name?: string | null; email?: string | null } | null;
+
+    const { data, error } = await admin.auth.admin.generateLink({
+      type: "recovery",
+      email: parsed.email,
     });
 
     if (error) {
       // Anti-enumeration: log internally, still return 200 to caller.
       console.warn("[auth/forgot-password] reset request warning:", error.message);
+    } else if (data?.properties?.hashed_token) {
+      const branding = await loadActiveCabinetEmailBranding();
+      const resetUrl = buildPasswordResetConfirmUrl({
+        tokenHash: data.properties.hashed_token,
+        email: parsed.email,
+      });
+
+      try {
+        await sendPasswordResetEmail({
+          toEmail: parsed.email,
+          recipientName: prof?.name?.trim() || "Pengguna HIPMI CENTRAL",
+          cabinetName: branding.cabinetName,
+          hipmiLogoUrl: branding.hipmiLogoUrl,
+          cabinetLogoUrl: branding.cabinetLogoUrl,
+          resetUrl,
+        });
+      } catch (mailError) {
+        console.error(
+          "[auth/forgot-password] Failed to send Brevo reset email:",
+          mailError,
+        );
+      }
     }
 
     return apiOk({ sent: true }, 200);

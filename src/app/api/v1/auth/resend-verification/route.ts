@@ -1,0 +1,87 @@
+import { z } from "zod";
+import {
+  buildEmailVerificationConfirmUrl,
+  loadActiveCabinetEmailBranding,
+} from "@/lib/server/auth-email";
+import { sendAccountVerificationEmail } from "@/lib/server/brevo";
+import { apiError, apiOk, parseJsonBody } from "@/lib/server/http";
+import { createSupabaseAdminClient } from "@/lib/server/supabase";
+
+export const dynamic = "force-dynamic";
+
+const resendSchema = z
+  .object({
+    email: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .pipe(z.email("Format email tidak valid")),
+  })
+  .strict();
+
+export async function POST(request: Request) {
+  try {
+    const rawBody = await parseJsonBody(request);
+    const parsed = resendSchema.parse(rawBody);
+
+    const admin = createSupabaseAdminClient();
+    const { data: profile } = await admin
+      .from("profiles")
+      .select("id, name, email, nim, account_status")
+      .ilike("email", parsed.email.replace(/[\\%_]/g, "\\$&"))
+      .limit(1)
+      .maybeSingle();
+
+    const prof = profile as {
+      id: string;
+      name: string;
+      email: string;
+      nim: string | null;
+      account_status: string;
+    } | null;
+
+    // Anti-enumeration: only send if pending verification, always return 200.
+    if (prof && prof.account_status === "verification_pending") {
+      const { data, error } = await admin.auth.admin.generateLink({
+        type: "magiclink",
+        email: prof.email,
+      });
+
+      const hashedToken = data?.properties?.hashed_token;
+      if (!error && hashedToken) {
+        const branding = await loadActiveCabinetEmailBranding();
+        const verificationUrl = buildEmailVerificationConfirmUrl({
+          tokenHash: hashedToken,
+          type: "magiclink",
+          email: prof.email,
+        });
+
+        try {
+          await sendAccountVerificationEmail({
+            toEmail: prof.email,
+            recipientName: prof.name,
+            nim: prof.nim,
+            cabinetName: branding.cabinetName,
+            hipmiLogoUrl: branding.hipmiLogoUrl,
+            cabinetLogoUrl: branding.cabinetLogoUrl,
+            verificationUrl,
+          });
+        } catch (mailError) {
+          console.error(
+            "[auth/resend-verification] Failed to dispatch Brevo email:",
+            mailError,
+          );
+        }
+      } else if (error) {
+        console.warn(
+          "[auth/resend-verification] generateLink warning:",
+          error.message,
+        );
+      }
+    }
+
+    return apiOk({ sent: true }, 200);
+  } catch (error) {
+    return apiError(error);
+  }
+}

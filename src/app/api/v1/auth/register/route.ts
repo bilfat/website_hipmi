@@ -1,11 +1,12 @@
 import { z } from "zod";
-import { getAppUrl } from "@/lib/server/env";
+import {
+  buildEmailVerificationConfirmUrl,
+  loadActiveCabinetEmailBranding,
+} from "@/lib/server/auth-email";
+import { sendAccountVerificationEmail } from "@/lib/server/brevo";
 import { ApiError, apiError, apiOk, parseJsonBody } from "@/lib/server/http";
 import { recordActivityLog } from "@/lib/server/logging";
-import {
-  createSupabaseAdminClient,
-  createSupabaseServerClient,
-} from "@/lib/server/supabase";
+import { createSupabaseAdminClient } from "@/lib/server/supabase";
 
 const optionalUuid = z.preprocess(
   (val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
@@ -71,25 +72,26 @@ export async function POST(request: Request) {
       );
     }
 
-    const supabase = await createSupabaseServerClient();
-    const { data, error } = await supabase.auth.signUp({
+    const userMetadata = {
+      name: parsed.name,
+      nim: parsed.nim,
+      ...(parsed.phone ? { phone: parsed.phone } : {}),
+      ...(parsed.faculty_id ? { faculty_id: parsed.faculty_id } : {}),
+      ...(parsed.study_program_id
+        ? { study_program_id: parsed.study_program_id }
+        : {}),
+      ...(parsed.study_program
+        ? { study_program: parsed.study_program }
+        : {}),
+      ...(parsed.batch_year ? { batch_year: parsed.batch_year } : {}),
+    };
+
+    const { data, error } = await admin.auth.admin.generateLink({
+      type: "signup",
       email: parsed.email,
       password: parsed.password,
       options: {
-        emailRedirectTo: `${getAppUrl()}/api/v1/auth/callback`,
-        data: {
-          name: parsed.name,
-          nim: parsed.nim,
-          ...(parsed.phone ? { phone: parsed.phone } : {}),
-          ...(parsed.faculty_id ? { faculty_id: parsed.faculty_id } : {}),
-          ...(parsed.study_program_id
-            ? { study_program_id: parsed.study_program_id }
-            : {}),
-          ...(parsed.study_program
-            ? { study_program: parsed.study_program }
-            : {}),
-          ...(parsed.batch_year ? { batch_year: parsed.batch_year } : {}),
-        },
+        data: userMetadata,
       },
     });
 
@@ -108,15 +110,44 @@ export async function POST(request: Request) {
       );
     }
 
-    if (
-      !data.user ||
-      (Array.isArray(data.user.identities) && data.user.identities.length === 0)
-    ) {
+    if (!data?.user) {
       throw new ApiError(
-        409,
-        "Email ini sudah terdaftar dalam sistem",
-        "EMAIL_ALREADY_EXISTS",
+        500,
+        "Gagal membuat akun pengguna baru",
+        "SIGNUP_FAILED",
       );
+    }
+
+    const hashedToken = data.properties?.hashed_token;
+    if (!hashedToken) {
+      throw new ApiError(
+        500,
+        "Gagal membuat tautan verifikasi email",
+        "VERIFICATION_LINK_FAILED",
+      );
+    }
+
+    const branding = await loadActiveCabinetEmailBranding();
+    const verificationUrl = buildEmailVerificationConfirmUrl({
+      tokenHash: hashedToken,
+      type: "signup",
+      email: parsed.email,
+    });
+
+    let emailSent = true;
+    try {
+      await sendAccountVerificationEmail({
+        toEmail: parsed.email,
+        recipientName: parsed.name,
+        nim: parsed.nim,
+        cabinetName: branding.cabinetName,
+        hipmiLogoUrl: branding.hipmiLogoUrl,
+        cabinetLogoUrl: branding.cabinetLogoUrl,
+        verificationUrl,
+      });
+    } catch (mailError) {
+      emailSent = false;
+      console.error("[auth/register] Failed to send Brevo verification email:", mailError);
     }
 
     await recordActivityLog({
@@ -130,7 +161,8 @@ export async function POST(request: Request) {
     return apiOk(
       {
         user: data.user,
-        requiresEmailVerification: !data.session,
+        requiresEmailVerification: true,
+        emailSent,
       },
       201,
     );
