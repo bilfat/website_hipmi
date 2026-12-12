@@ -676,3 +676,66 @@ VALUES
     ]'::jsonb
   )
 ON CONFLICT (key) DO NOTHING;
+
+-- ============================================================================
+-- 8. MEDPART PACKAGES (3 CANONICAL PACKAGES)
+-- ============================================================================
+
+INSERT INTO public.medpart_packages (
+  id,
+  name,
+  type,
+  price,
+  benefits,
+  requirements,
+  qris_image_key,
+  qris_note,
+  is_active
+)
+VALUES
+  (
+    '30000000-0000-4000-8000-000000000001',
+    'Paket Komunitas',
+    'Gratis',
+    0,
+    '[
+      "Penayangan 1x Instagram Story resmi @hipmitelkom",
+      "Pencantuman logo HIPMI PT Telkom University pada poster & media publikasi",
+      "Barter promosi silang antar kanal organisasi mahasiswa"
+    ]'::jsonb,
+    'Khusus Ormawa, BEM, Himpunan, atau UKM Telkom University; wajib follow akun resmi HIPMI Telkom dan melakukan barter publikasi.',
+    NULL,
+    NULL,
+    true
+  ),
+  (
+    '30000000-0000-4000-8000-000000000002',
+    'Paket Reguler',
+    'Berbayar',
+    150000,
+    '[
+      "Penayangan 2x Instagram Story & 1x Instagram Feed resmi @hipmitelkom",
+      "Penayangan agenda acara pada portal publik HIPMI CENTRAL",
+      "Prioritas review konten maksimal 1x24 jam oleh tim Medkom"
+    ]'::jsonb,
+    'Melampirkan poster kegiatan siap tayang dan bukti transfer pembayaran QRIS resmi HIPMI PT Telkom University.',
+    NULL,
+    'QRIS Resmi HIPMI PT Telkom University — Sertakan kode tracking pada berita transfer',
+    true
+  ),
+  (
+    '30000000-0000-4000-8000-000000000003',
+    'Paket Eksklusif',
+    'Berbayar',
+    300000,
+    '[
+      "Penayangan 3x Instagram Story, 2x Feed Utama, & 1x Reels Teaser",
+      "Artikel liputan eksklusif di laman Warta HIPMI CENTRAL",
+      "Broadcast informasi ke jaringan komunitas wirausaha muda kampus"
+    ]'::jsonb,
+    'Melampirkan poster kegiatan, press release atau materi publikasi, serta bukti pembayaran QRIS minimal H-5 tanggal tayang.',
+    NULL,
+    'QRIS Resmi HIPMI PT Telkom University — Paket Prioritas Eksklusif',
+    true
+  )
+ON CONFLICT (id) DO NOTHING;

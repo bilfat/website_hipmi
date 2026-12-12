@@ -70,6 +70,7 @@ import {
   createSupabaseBrowserClient,
   createSupabaseServerClient,
 } from "@/lib/server/supabase";
+import { createSupabaseBrowserClient as createDirectBrowserClient } from "@/lib/supabase/browser";
 
 describe("isProtectedPath", () => {
   it.each([
@@ -328,12 +329,22 @@ describe("supabase client factories", () => {
     );
   });
 
-  it("createSupabaseBrowserClient uses public env vars", () => {
-    createSupabaseBrowserClient();
+  it("createSupabaseBrowserClient uses public env vars and is client-safe re-exported", () => {
+    expect(createSupabaseBrowserClient).toBe(createDirectBrowserClient);
+    createDirectBrowserClient();
 
     expect(mockCreateBrowserClient).toHaveBeenCalledWith(
       "https://demo.supabase.co",
       "anon-key",
     );
+  });
+
+  it("createSupabaseBrowserClient throws when public env vars are missing", () => {
+    delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    expect(() => createDirectBrowserClient()).toThrow(/NEXT_PUBLIC_SUPABASE_URL/);
+
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "https://demo.supabase.co";
+    delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    expect(() => createDirectBrowserClient()).toThrow(/NEXT_PUBLIC_SUPABASE_ANON_KEY/);
   });
 });

@@ -1,7 +1,8 @@
-import { createBrowserClient, createServerClient } from "@supabase/ssr";
+import { createServerClient } from "@supabase/ssr";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { getSupabasePublicEnv, getSupabaseServiceEnv } from "./env";
+export { createSupabaseBrowserClient } from "../supabase/browser";
 
 /**
  * Create a per-request Supabase SSR client for Server Components, Route Handlers,
@@ -42,12 +43,4 @@ export function createSupabaseAdminClient(): SupabaseClient {
       persistSession: false,
     },
   });
-}
-
-/**
- * Create a Supabase SSR browser client using public environment variables.
- */
-export function createSupabaseBrowserClient(): SupabaseClient {
-  const { url, anonKey } = getSupabasePublicEnv();
-  return createBrowserClient(url, anonKey);
 }

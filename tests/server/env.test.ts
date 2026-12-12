@@ -1,5 +1,14 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { getSupabasePublicEnv, getSupabaseServiceEnv, getR2Env, getBrevoEnv, ConfigError } from "@/lib/server/env";
+import {
+  getAppUrl,
+  getSupabasePublicEnv,
+  getSupabaseServiceEnv,
+  getR2Env,
+  getBrevoEnv,
+  ConfigError,
+} from "@/lib/server/env";
 
 describe("server env validation", () => {
   const originalEnv = { ...process.env };
@@ -127,5 +136,30 @@ describe("server env validation", () => {
       senderEmail: "noreply@hipmi.test",
       senderName: "HIPMI PT",
     });
+  });
+
+  it("getAppUrl defaults to http://localhost:3000 when unset or blank", () => {
+    delete process.env.NEXT_PUBLIC_APP_URL;
+    expect(getAppUrl()).toBe("http://localhost:3000");
+
+    process.env.NEXT_PUBLIC_APP_URL = "   ";
+    expect(getAppUrl()).toBe("http://localhost:3000");
+  });
+
+  it("getAppUrl trims whitespace and strips trailing slashes", () => {
+    process.env.NEXT_PUBLIC_APP_URL = "  https://central.hipmitelkom.org///  ";
+    expect(getAppUrl()).toBe("https://central.hipmitelkom.org");
+  });
+
+  it("keeps src/lib/supabase/browser.ts strictly client-safe without next/headers or server imports", () => {
+    const browserFile = fs.readFileSync(
+      path.join(process.cwd(), "src/lib/supabase/browser.ts"),
+      "utf8",
+    );
+    expect(browserFile).toContain("createSupabaseBrowserClient");
+    expect(browserFile).not.toMatch(/next\/headers/);
+    expect(browserFile).not.toMatch(/lib\/server/);
+    expect(browserFile).not.toMatch(/\.\/env/);
+    expect(browserFile).not.toMatch(/SUPABASE_SERVICE_ROLE_KEY/);
   });
 });

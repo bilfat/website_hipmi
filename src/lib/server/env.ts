@@ -76,6 +76,13 @@ function parseEnv<T extends z.ZodRawShape>(
 // Lazy getters — each one validates only when called, never on import
 // ---------------------------------------------------------------------------
 
+export function getAppUrl(): string {
+  return (process.env.NEXT_PUBLIC_APP_URL?.trim() || "http://localhost:3000").replace(
+    /\/+$/,
+    "",
+  );
+}
+
 export function getSupabasePublicEnv(): {
   url: string;
   anonKey: string;

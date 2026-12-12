@@ -231,10 +231,10 @@ const extractFunctions = (sql: string) =>
   ).map((m) => ({ name: m[1], body: m[0] }));
 
 describe("supabase/config.toml configuration", () => {
-  it("configures project_id, Postgres 15, and seed.sql path", () => {
+  it("configures project_id, Postgres 17, and seed.sql path", () => {
     const config = readRepoFile("supabase/config.toml");
     expect(config).toMatch(/project_id\s*=\s*"hipmi-central"/);
-    expect(config).toMatch(/\[db\][\s\S]*major_version\s*=\s*15/);
+    expect(config).toMatch(/\[db\][\s\S]*major_version\s*=\s*17/);
     expect(config).toMatch(/\[db\.seed\][\s\S]*enabled\s*=\s*true/);
     expect(config).toMatch(/sql_paths\s*=\s*\[\s*['"]\.\/seed\.sql['"]\s*\]/);
   });
@@ -636,5 +636,74 @@ describe("supabase/seed.sql initial idempotent seed", () => {
     for (const key of ["homepage", "about_history", "kader_stages", "benefits"]) {
       expect(sql).toMatch(new RegExp(`'${key}'`));
     }
+  });
+
+  it("seeds 3 idempotent medpart_packages rows matching 0001 columns and enum values", () => {
+    const sql = seedSql();
+    expect(sql).toMatch(/INSERT\s+INTO\s+public\.medpart_packages\s*\(/i);
+    expect(sql).toMatch(/'Paket Komunitas'[\s\S]*'Gratis'[\s\S]*\b0\b/);
+    expect(sql).toMatch(/'Paket Reguler'[\s\S]*'Berbayar'[\s\S]*\b150000\b/);
+    expect(sql).toMatch(/'Paket Eksklusif'[\s\S]*'Berbayar'[\s\S]*\b300000\b/);
+  });
+});
+
+describe("0004 phase 1.5 ticket token and RLS fixes", () => {
+  const migration0004Sql = () =>
+    readRepoFile("supabase/migrations/202612120004_phase_1_5_ticket_token_and_rls_fixes.sql");
+
+  it("drops and recreates ticket_delivery_logs_select_authorized excluding bendum and unrelated staff", () => {
+    const sql = migration0004Sql();
+    expect(sql).toMatch(
+      /DROP\s+POLICY\s+IF\s+EXISTS\s+ticket_delivery_logs_select_authorized\s+ON\s+public\.ticket_delivery_logs\s*;/i,
+    );
+
+    const policies = extractPoliciesForTable(sql, "ticket_delivery_logs");
+    expect(policies).toHaveLength(1);
+    const policy = policies[0];
+
+    expect(policy).toMatch(/\bFOR\s+SELECT\b/i);
+    expect(policy).toMatch(/\bTO\s+authenticated\b/i);
+    expect(policy).not.toMatch(/public\.is_cabinet_member\s*\(/i);
+    expect(policy).toMatch(
+      /NOT\s+public\.has_active_role\s*\(\s*ARRAY\[\s*'bendum'\s*\]::public\.base_role_enum\[\]\s*\)/i,
+    );
+    expect(policy).toMatch(
+      /public\.has_active_role\s*\(\s*ARRAY\[\s*'ketum'\s*,\s*'waketum'\s*,\s*'sekjen'\s*,\s*'sekum'\s*\]::public\.base_role_enum\[\]\s*\)/i,
+    );
+    expect(policy).toMatch(/FROM\s+public\.issued_tickets\s+it/i);
+    expect(policy).toMatch(/JOIN\s+public\.events\s+e\s+ON\s+e\.id\s*=\s*it\.event_id/i);
+    expect(policy).toMatch(/it\.id\s*=\s*ticket_delivery_logs\.ticket_id/i);
+    expect(policy).toMatch(/e\.lead_organizer_user_id\s*=\s*auth\.uid\(\)/i);
+    expect(policy).toMatch(/public\.manages_project\s*\(\s*e\.project_id\s*\)/i);
+  });
+
+  it("updates reserve_event_ticket free ticket token to EVT-<EVENT6>-<RAND12> while preserving signature, locks, and service_role grant", () => {
+    const sql = migration0004Sql();
+    const fns = extractFunctions(sql);
+    const reserveFn = fns.find((f) => f.name === "reserve_event_ticket")?.body;
+    expect(reserveFn, "Missing CREATE OR REPLACE FUNCTION public.reserve_event_ticket in 0004").toBeDefined();
+
+    expect(reserveFn!).toMatch(/RETURNS\s+jsonb/i);
+    expect(reserveFn!).toMatch(/SECURITY DEFINER[\s\S]*SET\s+search_path\s*=\s*public/i);
+    expect(reserveFn!).not.toMatch(/'TKT-'/);
+    expect(reserveFn!).toMatch(
+      /'EVT-'\s*\|\|\s*upper\(\s*substr\(\s*replace\(\s*p_event_id::text\s*,\s*'-'\s*,\s*''\s*\)\s*,\s*1\s*,\s*6\s*\)\s*\)\s*\|\|\s*'-'\s*\|\|\s*upper\(\s*substr\(\s*replace\(\s*gen_random_uuid\(\)::text\s*,\s*'-'\s*,\s*''\s*\)\s*,\s*1\s*,\s*12\s*\)\s*\)/i,
+    );
+
+    const lockAllTiersMatch = reserveFn!.match(
+      /FROM\s+public\.event_ticket_types[\s\S]*?WHERE\s+event_id\s*=\s*p_event_id[\s\S]*?ORDER\s+BY\s+id[\s\S]*?FOR\s+UPDATE/i,
+    );
+    const lockResMatch = reserveFn!.match(/FROM\s+public\.ticket_reservations[\s\S]*?FOR\s+UPDATE/i);
+    expect(lockAllTiersMatch).not.toBeNull();
+    expect(lockResMatch).not.toBeNull();
+    expect(lockAllTiersMatch!.index!).toBeLessThan(lockResMatch!.index!);
+
+    expect(sql).toMatch(
+      /REVOKE\s+ALL\s+ON\s+FUNCTION\s+public\.reserve_event_ticket\s*\(\s*uuid\s*,\s*uuid\s*,\s*uuid\s*,\s*text\s*,\s*text\s*,\s*text\s*,\s*text\s*,\s*text\s*,\s*text\s*\)\s+FROM\s+PUBLIC\s*,\s*anon\s*,\s*authenticated\s*;/i,
+    );
+    expect(sql).toMatch(
+      /GRANT\s+EXECUTE\s+ON\s+FUNCTION\s+public\.reserve_event_ticket\s*\(\s*uuid\s*,\s*uuid\s*,\s*uuid\s*,\s*text\s*,\s*text\s*,\s*text\s*,\s*text\s*,\s*text\s*,\s*text\s*\)\s+TO\s+service_role\s*;/i,
+    );
+    expect(sql).not.toMatch(/GRANT\s+EXECUTE\s+ON\s+FUNCTION\s+public\.reserve_event_ticket\b[^;]*\b(anon|authenticated)\b/i);
   });
 });
