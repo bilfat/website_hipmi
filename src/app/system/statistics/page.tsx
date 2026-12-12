@@ -27,7 +27,9 @@ export default function SystemStatisticsPage() {
   const ongoingProjects = store.projects.filter((p) => p.operational_status === "ongoing");
 
   const totalFundApproved = store.fund_requests
-    .filter((r) => r.status === "approved" || r.status === "fully_disbursed")
+    .filter((r) =>
+      ["approved", "partially_disbursed", "fully_disbursed", "settled"].includes(r.status),
+    )
     .reduce((sum, r) => sum + (r.approved_amount || r.requested_amount), 0);
 
   return (

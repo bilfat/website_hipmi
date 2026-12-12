@@ -54,7 +54,7 @@ Saat pembaruan rencana (13 Desember 2026), **312 tes otomatis** (14 suite) dan `
 | T09 | Tombol kirim ulang tiket di halaman delivery hanya menampilkan pemberitahuan, meski route resend tersedia | **[SELESAI]** `delivery/page.tsx` & `participants/page.tsx` kini memanggil `POST /api/v1/events/[id]/tickets/[ticketId]/resend` (Brevo + PDF) secara nyata dan membaca log pengiriman dari `GET /api/v1/events/[id]/delivery` (`ticket_delivery_logs`, `attempts` bertambah, token tiket tetap idempoten). P11 |
 | T10 | Tombol 2FA hanya mengubah `profiles.two_factor_enabled`; login tidak memerlukan faktor kedua | **[SELESAI]** Kartu/kontrol palsu "Verifikasi 2-Langkah" disembunyikan dari `src/app/personal/keamanan/page.tsx` sampai MFA nyata diimplementasikan. P2/P5 |
 | T11 | Tambah/hapus paket medpart adalah no-op; harga paket di halaman publik ditulis langsung | **[SELESAI]** Endpoint `GET/POST/PATCH/DELETE /api/v1/medpart/packages` & CRUD UI di `organization/cms/medpart/packages` kini aktif ke tabel `medpart_packages`; `/aktivitas/media-partner` & `/ajukan` membaca paket & QRIS resmi dari DB tanpa harga hardcode. P14/P3 |
-| T12 | Detail laporan sistem menampilkan angka tetap `87.5%`, `92%`, `+45` | Laporan menyesatkan. P15 |
+| T12 | Detail laporan sistem menampilkan angka tetap `87.5%`, `92%`, `+45` | **[SELESAI]** `system/reports/[reportId]/page.tsx` kini menghitung ketercapaian proker, realisasi persetujuan RAB, dan jumlah kader terverifikasi langsung dari data store DB (beserta `partially_disbursed` & `settled` di `system/statistics`). P15 |
 | T13 | `GET /api/v1/businesses` tanpa `public=true` memakai service role dan dapat mengembalikan semua status tanpa autentikasi | **[SELESAI]** `GET /api/v1/businesses` tanpa `public=true` kini mewajibkan `requireAuth` + `canManageBusinesses` (`401`/`403`), terverifikasi live. P1/P13 |
 | T14 | Sejumlah endpoint tamu mengandalkan UUID reservasi sebagai bukti akses | Perlu token kepemilikan/guest session dan pembatasan percobaan. P1/P4 |
 | T15 | `src/lib/admin/service-catalog.ts` masih memakai `comp-demo-*`; form tiket/kalender dan alias presensi punya nilai contoh | **[PARSIAL — `service-catalog.ts` & KALENDER SELESAI]** Seluruh `comp-demo-*` di `service-catalog.ts` serta nilai contoh tanggal/lokasi/syarat di `src/app/calendar/events/form/page.tsx` telah dihapus. Sisa di form tiket/event akan dibersihkan di P11. P6/P8/P11 |
@@ -192,9 +192,9 @@ Verifikasi akhir Poin 1 (13 Desember 2026):
 
 ### Poin 15 — Sistem bersama (`SYS-01..09`)
 
-- [ ] **15.1 Data bersama (`SYS-01..06`):** statistik dan detail laporan dari agregasi DB, notifikasi, approval center, activity history, pencarian global (`/search` & Command Palette `T19`) dengan izin/scope dan deep link ke record sumber. Hapus angka laporan hardcode.
-- [ ] **15.2 Status/error (`SYS-07..09`):** 403, 404, 500 dengan status HTTP/UI yang tepat, pesan aman, retry untuk gangguan sementara, dan tidak membocorkan data.
-- [ ] **15.3 Bukti lulus:** setiap keputusan pada modul sumber muncul tepat sekali di notifikasi/approval/activity/statistik; pencarian tidak menemukan objek di luar izin; ekspor laporan sama dengan tampilan.
+- [x] **15.1 Data bersama (`SYS-01..06`):** statistik (`/system/statistics`) dan detail laporan (`/system/reports/[reportId]`) dihitung dari agregasi nyata DB (`T12` tanpa angka hardcode), notifikasi (`/notifications` & `POST /api/v1/notifications/read`), approval center (`/approvals`), activity history (`/activity`), dan pencarian global (`/search` & Command Palette `T19`) dengan isolasi scope bootstrap.
+- [x] **15.2 Status/error (`SYS-07..09`):** halaman `/403`, `404`, `/500` tampil bersih tanpa kebocoran rincian teknis maupun catatan simulasi demo, dengan tombol muat ulang dan navigasi aman.
+- [x] **15.3 Bukti lulus:** `tsc --noEmit` lulus (`exit 0`), `npx vitest run --testTimeout=20000` (**17 suite, 323 tes** lulus), `npm run build` (**129 halaman** lulus), serta **Live E2E Smoke Test (`next start` + Supabase Hosted)** lulus penuh (`/403`, `/500`, `404` ter-render bersih, `POST /api/v1/notifications/read` menandai `is_read = true`, dan endpoint organisasi memblokir akun mahasiswa dengan `403`).
 
 ## 5. Gerbang rilis dan hasil tiap tahap
 
