@@ -24,7 +24,7 @@ export const SPECIAL_SERVICES_CATALOG: SpecialServiceMeta[] = [
       "Verifikasi NIM & terbit nomor e-KTA",
       "Lihat rekam jejak lengkap 7-tab kader",
     ],
-    defaultCompartmentId: "comp-demo-01", // Kaderisasi / PSDM
+    defaultCompartmentId: "", // Kaderisasi / PSDM
     monitoringNote: "Dipantau (Read-Only) oleh Pimpinan Kabinet, Sekum, & Kabid induk",
   },
   {
@@ -39,7 +39,7 @@ export const SPECIAL_SERVICES_CATALOG: SpecialServiceMeta[] = [
       "Verifikasi & Publish langsung ke portal publik",
       "Penautan prestasi ke banyak kader sekaligus",
     ],
-    defaultCompartmentId: "comp-demo-02", // Medkom / Publikasi
+    defaultCompartmentId: "", // Medkom / Publikasi
     monitoringNote: "Dipantau (Read-Only) oleh Pimpinan Kabinet & Kabid induk",
   },
   {
@@ -54,7 +54,7 @@ export const SPECIAL_SERVICES_CATALOG: SpecialServiceMeta[] = [
       "Review pengajuan & verifikasi bukti bayar eksternal",
       "Publikasi manual materi Media Partner",
     ],
-    defaultCompartmentId: "comp-demo-02",
+    defaultCompartmentId: "",
     monitoringNote: "Dipantau oleh Pimpinan Kabinet & Bendum (rekap pendapatan)",
   },
   {
@@ -69,7 +69,7 @@ export const SPECIAL_SERVICES_CATALOG: SpecialServiceMeta[] = [
       "Atur kategori, ringkasan & gambar cover",
       "Publish & Unpublish ke portal Berita publik",
     ],
-    defaultCompartmentId: "comp-demo-02",
+    defaultCompartmentId: "",
     monitoringNote: "Dipantau (Read-Only) oleh Pimpinan Kabinet, Sekum, & Kabid induk",
   },
   {
@@ -84,7 +84,7 @@ export const SPECIAL_SERVICES_CATALOG: SpecialServiceMeta[] = [
       "Arahkan tiket aspirasi ke unit berwenang",
       "Catat tindak lanjut internal & tutup tiket",
     ],
-    defaultCompartmentId: "comp-demo-01",
+    defaultCompartmentId: "",
     monitoringNote: "Dipantau (Read-Only) oleh Pimpinan Kabinet & Sekum",
   },
   {
@@ -99,7 +99,7 @@ export const SPECIAL_SERVICES_CATALOG: SpecialServiceMeta[] = [
       "Minta revisi atau setujui kelayakan usaha",
       "Publish & Unpublish etalase Bisnis Kader",
     ],
-    defaultCompartmentId: "comp-demo-03", // Eksternal / Kewirausahaan
+    defaultCompartmentId: "", // Eksternal / Kewirausahaan
     monitoringNote: "Dipantau (Read-Only) oleh Pimpinan Kabinet & Kabid induk",
   },
   {
@@ -114,7 +114,7 @@ export const SPECIAL_SERVICES_CATALOG: SpecialServiceMeta[] = [
       "Kelola kontak PIC privat & catatan interaksi",
       "Referensi daftar sponsor terbuka (Read-Only) untuk seluruh pengurus & Proker",
     ],
-    defaultCompartmentId: "comp-demo-03",
+    defaultCompartmentId: "",
     monitoringNote: "Daftar referensi terbuka (Read-Only) bagi semua pengurus & Pengelola Proker",
   },
 ];
@@ -127,7 +127,7 @@ export function getCabinetServiceAssignment(
     (cabinetId ? store.cabinets.find((c) => c.id === cabinetId) : null) ||
     store.cabinets.find((c) => c.status === "active") ||
     store.cabinets[0];
-  const resolvedCabId = activeCab?.id || "cab-arthakarsa-2627";
+  const resolvedCabId = activeCab?.id || "";
 
   const existing = (store.cabinet_service_assignments || []).find(
     (a) => a.cabinet_id === resolvedCabId
@@ -140,7 +140,7 @@ export function getCabinetServiceAssignment(
     comps[fallbackIdx]?.id ||
     comps[0]?.id ||
     store.compartments[0]?.id ||
-    "comp-demo-01";
+    "";
 
   const compKaderisasi = findComp("kaderisasi", 0);
   const compMedia = findComp("media", 6);

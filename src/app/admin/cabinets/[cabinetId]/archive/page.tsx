@@ -32,6 +32,14 @@ export default function CabinetArchivePage({
   const [confirmText, setConfirmText] = useState("");
   const [feedback, setFeedback] = useState<string | null>(null);
 
+  if (!cab) {
+    return (
+      <div className="p-8 rounded-3xl bg-white border border-[#E9E1DC] text-center text-xs text-neutral-dark">
+        Data kabinet belum tersedia.
+      </div>
+    );
+  }
+
   // Scope items to this cabinet
   const projects = store.projects.filter((p) => p.cabinet_id === cab.id);
   const unfinishedProjects = projects.filter(

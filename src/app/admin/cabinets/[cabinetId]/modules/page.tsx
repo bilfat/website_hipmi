@@ -26,10 +26,18 @@ export default function AdminSpecialServicesDistributionPage({
   const { store, refresh } = useAppData();
 
   const cabinet = store.cabinets.find((c) => c.id === cabinetId) || store.cabinets[0];
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  if (!cabinet) {
+    return (
+      <div className="p-8 rounded-3xl bg-white border border-[#E9E1DC] text-center text-xs text-neutral-dark">
+        Data kabinet belum tersedia.
+      </div>
+    );
+  }
+
   const compartments = store.compartments.filter((c) => c.cabinet_id === cabinet.id);
   const currentAssignment = getCabinetServiceAssignment(store, cabinet.id);
-
-  const [feedback, setFeedback] = useState<string | null>(null);
 
   const handleAssignServiceOwner = async (serviceKey: SpecialServiceKey, nextCompId: string) => {
     const svc = SPECIAL_SERVICES_CATALOG.find((s) => s.key === serviceKey);
