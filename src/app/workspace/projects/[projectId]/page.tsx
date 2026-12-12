@@ -19,6 +19,7 @@ import {
 } from "@/components/organization/finance-modals";
 import { CadreNimLookup } from "@/components/organization/cadre-nim-lookup";
 import {
+  Project,
   ProjectOperationalStatus,
   CorrespondenceRequest,
   FundRequest,
@@ -75,10 +76,30 @@ export default function Project360Page({
   params: Promise<{ projectId: string }>;
 }) {
   const { projectId } = use(params);
+  const { store } = useAppData();
+  const project = store.projects.find((p) => p.id === projectId);
+
+  if (!project) {
+    return (
+      <div className="p-8 rounded-3xl bg-white border border-[#E9E1DC] text-center space-y-3 text-xs text-neutral-dark">
+        <p className="font-serif text-lg font-bold text-wine-950">Program Kerja Tidak Ditemukan</p>
+        <p>Program kerja tidak tersedia atau berada di luar cakupan akses Anda.</p>
+        <Link
+          href="/organization/dashboard"
+          className="inline-block px-5 py-2 rounded-full bg-brand-burgundy text-white font-semibold"
+        >
+          Kembali ke Dashboard Organisasi
+        </Link>
+      </div>
+    );
+  }
+
+  return <Project360Content project={project} />;
+}
+
+function Project360Content({ project }: { project: Project }) {
   const router = useRouter();
   const { store, currentUser, permissions, refresh } = useAppData();
-
-  const project = store.projects.find((p) => p.id === projectId) || store.projects[0];
   const compartment = store.compartments.find((c) => c.id === project?.compartment_id);
   const field = store.fields.find((f) => f.id === project?.field_id);
   const cabinet = store.cabinets.find((c) => c.id === project?.cabinet_id);
@@ -120,7 +141,7 @@ export default function Project360Page({
       window.removeEventListener("popstate", syncFromUrl);
       window.removeEventListener("hipmi-project-tab-change", handleSidebarTab);
     };
-  }, [projectId]);
+  }, [project.id]);
 
   const handleSelectTab = (tab: ProjectTab) => {
     setActiveTab(tab);

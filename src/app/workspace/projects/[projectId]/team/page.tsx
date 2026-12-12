@@ -21,7 +21,7 @@ export default function ProjectTeamRosterPage({
   const { projectId } = use(params);
   const { store, currentUser, permissions, refresh } = useAppData();
 
-  const project = store.projects.find((p) => p.id === projectId) || store.projects[0];
+  const project = store.projects.find((p) => p.id === projectId);
   const [roster, setRoster] = useState<RosterMember[]>([]);
   const [selectedUserId, setSelectedUserId] = useState(store.users[0]?.id || "");
   const [roleTitle, setRoleTitle] = useState("Staff Divisi");

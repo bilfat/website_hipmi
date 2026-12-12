@@ -33,7 +33,7 @@ export default function ProjectManagersPage({
   const { projectId } = use(params);
   const { store, permissions, refresh } = useAppData();
 
-  const project = store.projects.find((p) => p.id === projectId) || store.projects[0];
+  const project = store.projects.find((p) => p.id === projectId);
   const [managers, setManagers] = useState<ManagerRow[]>([]);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);

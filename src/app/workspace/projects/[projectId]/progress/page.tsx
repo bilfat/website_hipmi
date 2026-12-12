@@ -15,7 +15,7 @@ export default function ProjectTaskBoardPage({
   const { projectId } = use(params);
   const { store, refresh } = useAppData();
 
-  const project = store.projects.find((p) => p.id === projectId) || store.projects[0];
+  const project = store.projects.find((p) => p.id === projectId);
   const [tasks, setTasks] = useState<ProjectTask[]>([]);
   const [newTitle, setNewTitle] = useState("");
   const [newDesc, setNewDesc] = useState("");

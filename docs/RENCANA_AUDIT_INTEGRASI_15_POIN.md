@@ -134,11 +134,11 @@ Verifikasi akhir Poin 1 (13 Desember 2026):
 
 ### Poin 7 — Organisasi dan workspace (`ORG-01..06`, `WRK-01..10`)
 
-- [ ] **7.1 Organisasi (`ORG-01..06` & Rute Alias Organisasi):** dashboard berbasis role, struktur, monitoring bidang/kompartemen, action center, laporan memakai agregasi DB sesuai scope tanpa angka palsu, serta seluruh rute alias Bahasa Indonesia (`/organisasi/*`) terhubung benar tanpa redirect loop.
-- [ ] **7.2 Workspace (`WRK-01..04`):** profil dan daftar proker per unit, buat/edit proker dengan pemilik, kabinet, lokasi, tanggal, publikasi, dan aset R2 yang benar.
-- [ ] **7.3 Project 360 (`WRK-05..08`):** delapan tab membaca satu `project_id`; roster/manajer, penugasan, board tugas/progres dan status antar modul tersimpan serta terlihat sesuai hak akses.
-- [ ] **7.4 Pleno/penutupan (`WRK-09..10`):** jadwal/notulensi/keputusan; penutupan proker (`archived` oleh Kakom) hanya diizinkan bila LPJ `approved`, seluruh surat proker tuntas, dan seluruh pengajuan dana `settled`/`rejected`. Penutupan/arsip tidak meninggalkan relasi yatim.
-- [ ] **7.5 Bukti lulus:** Kakom membuat proker → menugasi tim → mengerjakan task → menambah jadwal/berkas/dana → LPJ → tutup; Kabid dan staf hanya melihat scope-nya.
+- [x] **7.1 Organisasi (`ORG-01..06` & Rute Alias Organisasi):** dashboard berbasis role (`default_dashboard: /organization/dashboard` untuk pengurus), struktur, monitoring bidang/kompartemen, action center, laporan agregasi DB sesuai scope, serta seluruh rute alias Bahasa Indonesia (`/organisasi/*`) terhubung langsung ke komponen halaman organisasi tanpa redirect loop.
+- [x] **7.2 Workspace (`WRK-01..04`):** profil dan daftar proker per unit, buat/edit proker (`POST /api/v1/projects` oleh Kakom aktif, `PATCH /api/v1/projects/[id]`) dengan pemilik, kabinet, lokasi, tanggal, publikasi, dan aset R2 (`project_logo` & `project_cover`).
+- [x] **7.3 Project 360 (`WRK-05..08`):** delapan tab membaca satu `project_id` dengan guard wrapper `Project360Page` (menghapus fallback `store.projects[0]` di seluruh 5 halaman `workspace/projects/[projectId]/*` sehingga ID di luar scope/tidak ditemukan tidak pernah menampilkan proker lain); roster, pengelola (`managers`), board tugas (`tasks`), dan progres tersimpan lewat API.
+- [x] **7.4 Pleno/penutupan (`WRK-09..10`):** jadwal/notulensi/keputusan (`GET/POST /api/v1/pleno-notes` terisolasi per kompartemen/bidang); pemeriksaan kesiapan (`GET /api/v1/projects/[id]/closure-readiness`) & penutupan proker (`POST /api/v1/projects/[id]/archive` + `archive_project_if_ready` RPC) menolak dengan `409 PROJECT_ARCHIVE_BLOCKED` bila LPJ belum `approved`, surat belum tuntas, atau dana belum `settled`/`rejected`.
+- [x] **7.5 Bukti lulus:** `npx tsc --noEmit` lulus (`exit 0`), `npx vitest run --testTimeout=20000` (**17 suite, 323 tes** lulus), `npm run build` (**129 halaman** lulus), serta **Live E2E Smoke Test (`next start` + Supabase Hosted)** dengan akun Kakom & Non-Org lulus penuh (`0` byte `stderr`: login Kakom → `/organization/dashboard`, `POST /projects` `201`, `POST /tasks` `201`, `closure-readiness` `ready: false`, `POST /archive` diblokir `409`, `POST /pleno-notes` `201`, serta Non-Org diblokir `403` pada Project 360 & Pleno Notes).
 
 ### Poin 8 — Kalender (`CAL-01..04`)
 

@@ -42,7 +42,7 @@ export default function ProjectClosurePage({
   const { projectId } = use(params);
   const { store, permissions, refresh } = useAppData();
 
-  const project = store.projects.find((p) => p.id === projectId) || store.projects[0];
+  const project = store.projects.find((p) => p.id === projectId);
   const [readiness, setReadiness] = useState<ClosureReadinessResponse | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
