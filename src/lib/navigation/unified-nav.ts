@@ -69,7 +69,7 @@ export function buildUnifiedTopNav(permissions: ResolvedPermissions): TopNavItem
 
   // 2. Pengelola Proker Murni (Isolated from Organization Operational Menus)
   if (permissions.isPureProjectManager || profile === "project_manager") {
-    const firstProjId = permissions.managedProjectIds[0] || "proj-business-expo";
+    const firstProjId = permissions.managedProjectIds[0] ?? null;
     const projWorkspaces = permissions.assignedWorkspaces.filter((w) => w.type === "project");
 
     const prokerItem: TopNavItem =
@@ -86,12 +86,16 @@ export function buildUnifiedTopNav(permissions: ResolvedPermissions): TopNavItem
         : {
             id: "proker-saya",
             label: "Proker Saya",
-            href: `/workspace/projects/${firstProjId}`,
+            href: firstProjId ? `/workspace/projects/${firstProjId}` : "/personal/dashboard",
           };
 
     return [
       prokerItem,
-      { id: "kalender", label: "Kalender", href: `/workspace/${firstProjId}/calendar` },
+      {
+        id: "kalender",
+        label: "Kalender",
+        href: firstProjId ? `/workspace/${firstProjId}/calendar` : "/organization/calendar",
+      },
       {
         id: "mitra",
         label: "Sponsor & Mitra",
@@ -175,10 +179,14 @@ export function buildUnifiedTopNav(permissions: ResolvedPermissions): TopNavItem
 
   // 6. Kepala Bidang (Kabid)
   if (profile === "kabid") {
-    const fieldId = permissions.managedFieldId || "field-demo-01";
+    const fieldId = permissions.managedFieldId;
     return [
       { id: "dashboard", label: "Dashboard", href: "/organization/dashboard" },
-      { id: "bidang-proker", label: "Bidang & Proker", href: `/workspace/${fieldId}` },
+      {
+        id: "bidang-proker",
+        label: "Bidang & Proker",
+        href: fieldId ? `/workspace/${fieldId}` : "/organization/structure",
+      },
       { id: "persuratan", label: "Persuratan", href: "/organization/correspondence" },
       { id: "keuangan", label: "Keuangan", href: "/organization/finance" },
       {
@@ -197,14 +205,18 @@ export function buildUnifiedTopNav(permissions: ResolvedPermissions): TopNavItem
 
   // 7. Kepala Kompartemen (Kakom — Automatically gets assigned Special Service(s) from Admin!)
   if (profile === "kakom") {
-    const compId = permissions.managedCompartmentId || "comp-demo-01";
+    const compId = permissions.managedCompartmentId;
     const ownedServices = SPECIAL_SERVICES_CATALOG.filter((s) =>
       permissions.assignedSpecialServices.includes(s.key)
     );
 
     const kakomItems: TopNavItem[] = [
       { id: "dashboard", label: "Dashboard", href: "/organization/dashboard" },
-      { id: "proker-pleno", label: "Proker & Pleno", href: `/workspace/${compId}` },
+      {
+        id: "proker-pleno",
+        label: "Proker & Pleno",
+        href: compId ? `/workspace/${compId}` : "/organization/structure",
+      },
       { id: "persuratan", label: "Persuratan", href: "/organization/correspondence" },
       { id: "keuangan", label: "Keuangan", href: "/organization/finance" },
     ];
@@ -231,7 +243,15 @@ export function buildUnifiedTopNav(permissions: ResolvedPermissions): TopNavItem
       id: "kalender-event-kakom",
       label: "Kalender & Event",
       children: [
-        { label: "Pleno & Notulensi Unit", href: `/workspace/${compId}/pleno`, description: "Notulensi rapat pleno kompartemen" },
+        ...(compId
+          ? [
+              {
+                label: "Pleno & Notulensi Unit",
+                href: `/workspace/${compId}/pleno`,
+                description: "Notulensi rapat pleno kompartemen",
+              },
+            ]
+          : []),
         { label: "Kalender Organisasi", href: "/organization/calendar", description: "Jadwal pleno & agenda bertingkat" },
         { label: "Agenda & Event Unit", href: "/organization/events", description: "Buat & kelola event publik/internal" },
         { label: "Dokumen & LPJ", href: "/organization/documents", description: "Arsip & LPJ 7-bab proker" },

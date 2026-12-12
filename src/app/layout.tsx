@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Poppins, Playfair_Display } from "next/font/google";
 import "./globals.css";
-import { DemoControlCenter } from "@/components/demo/demo-control-center";
+import { AppDataProvider } from "@/lib/client/app-data";
 
 const poppins = Poppins({
   weight: ["300", "400", "500", "600", "700"],
@@ -39,12 +39,8 @@ export default function RootLayout({
   return (
     <html lang="id" className={`${poppins.variable} ${playfair.variable}`}>
       <body className="font-ui bg-white min-h-screen text-neutral-black antialiased selection:bg-brand-burgundy selection:text-white">
-        {children}
-        <DemoControlCenter />
-      {/* impeccable-live-start */}
-<script src="http://localhost:8400/live.js?token=4c2d2dce-8409-409f-b9f4-287962bfef50"></script>
-{/* impeccable-live-end */}
-</body>
+        <AppDataProvider>{children}</AppDataProvider>
+      </body>
     </html>
   );
 }

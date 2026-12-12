@@ -3,8 +3,9 @@
 import { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
-import { useMockStore, mutateStore, addActivityHistory } from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch, ClientApiError } from "@/lib/client/api";
+import { FileUploadField } from "@/components/shared/file-upload-field";
 import {
   formatRoleLabel,
   formatCadreStatus,
@@ -39,17 +40,18 @@ export default function PersonalProfilePage() {
 function PersonalProfileContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { store, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
+  const { store, currentUser, uiPermissions: permissions, refresh } = useAppData();
 
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Edit form states
-  const [name, setName] = useState(currentUser.name);
-  const [phone, setPhone] = useState(currentUser.phone || "");
-  const [facultyId, setFacultyId] = useState(currentUser.faculty_id || store.faculties[0]?.id || "");
-  const [studyProgramId, setStudyProgramId] = useState(currentUser.study_program_id || "");
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [facultyId, setFacultyId] = useState("");
+  const [studyProgramId, setStudyProgramId] = useState("");
+  const [avatarKey, setAvatarKey] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
   // Open edit modal automatically when navigated via ?edit=true
@@ -62,12 +64,15 @@ function PersonalProfileContent() {
   }, [searchParams]);
 
   const openEditModal = () => {
+    if (!currentUser) return;
     const facId = currentUser.faculty_id || store.faculties[0]?.id || "";
     const facObj = store.faculties.find((f) => f.id === facId) || store.faculties[0];
     setName(currentUser.name);
     setPhone(currentUser.phone || "");
     setFacultyId(facId);
     setStudyProgramId(currentUser.study_program_id || facObj?.study_programs?.[0]?.id || "");
+    setAvatarKey(currentUser.avatar_key || null);
+    setErrorMsg(null);
     setEditModalOpen(true);
   };
 
@@ -84,31 +89,36 @@ function PersonalProfileContent() {
     }
   };
 
-  const handleSaveProfile = (e: React.FormEvent) => {
+  const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!currentUser || !name.trim()) return;
     setIsSaving(true);
+    setErrorMsg(null);
 
-    mutateStore((draft) => {
-      const user = draft.users.find((u) => u.id === currentUser.id);
-      if (user) {
-        user.name = name.trim();
-        user.phone = phone.trim();
-        user.faculty_id = facultyId;
-        user.study_program_id = studyProgramId;
-      }
-      addActivityHistory(
-        name.trim(),
-        "memperbarui data profil pribadi",
-        `Akun ${currentUser.demo_id}`,
-        "Profil Saya"
-      );
-    });
-
-    setIsSaving(false);
-    setEditModalOpen(false);
-    setFeedback("Data profil pribadi berhasil diperbarui.");
+    try {
+      await apiFetch("/api/v1/me/profile", {
+        method: "PATCH",
+        body: {
+          name: name.trim(),
+          phone: phone.trim(),
+          faculty_id: facultyId || null,
+          study_program_id: studyProgramId || null,
+          ...(avatarKey ? { avatar_key: avatarKey } : {}),
+        },
+      });
+      await refresh();
+      setEditModalOpen(false);
+      setFeedback("Data profil pribadi berhasil diperbarui.");
+    } catch (err) {
+      setErrorMsg(err instanceof ClientApiError ? err.message : "Gagal menyimpan profil.");
+    } finally {
+      setIsSaving(false);
+    }
   };
+
+  if (!currentUser) {
+    return <BrandLoader message="Memuat profil pribadi..." />;
+  }
 
   const userFaculty = store.faculties.find((f) => f.id === currentUser.faculty_id);
   const userStudyProgram = userFaculty?.study_programs?.find(
@@ -172,8 +182,16 @@ function PersonalProfileContent() {
       <div className="p-5 sm:p-8 rounded-3xl bg-white/95 backdrop-blur-sm border border-[#E9E1DC] shadow-[0_10px_34px_rgba(61,15,22,0.06)] space-y-6">
         {/* Identity Header */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 pb-6 border-b border-[#E9E1DC]">
-          <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-gradient-to-br from-[#3D0F16] to-[#5A1722] text-[#F5D6A8] font-serif text-3xl sm:text-4xl font-bold flex items-center justify-center border-2 border-[#E8B577]/45 shadow-lg shrink-0">
-            {currentUser.name.charAt(0)}
+          <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-gradient-to-br from-[#3D0F16] to-[#5A1722] text-[#F5D6A8] font-serif text-3xl sm:text-4xl font-bold flex items-center justify-center border-2 border-[#E8B577]/45 shadow-lg shrink-0 overflow-hidden">
+            {currentUser.avatar_url ? (
+              <img
+                src={currentUser.avatar_url}
+                alt={`Foto profil ${currentUser.name}`}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              currentUser.name.charAt(0)
+            )}
           </div>
 
           <div className="space-y-2 flex-1 min-w-0">
@@ -330,7 +348,23 @@ function PersonalProfileContent() {
           </>
         }
       >
-        <form id="edit-profile-modal-form" onSubmit={handleSaveProfile} className="space-y-4">
+        <form id="edit-profile-modal-form" onSubmit={(e) => void handleSaveProfile(e)} className="space-y-4">
+          {errorMsg && (
+            <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">
+              {errorMsg}
+            </div>
+          )}
+
+          <FileUploadField
+            category="avatar"
+            entityId={currentUser.id}
+            label="Foto Profil"
+            value={avatarKey}
+            previewUrl={currentUser.avatar_url || null}
+            onUploaded={(res) => setAvatarKey(res.objectKey)}
+            helperText="Maks. 5 MB • Foto otomatis dikompres ≤ 1 MB (JPG, PNG, WebP)"
+          />
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2 space-y-1.5">
               <label className="text-xs font-semibold text-wine-950">

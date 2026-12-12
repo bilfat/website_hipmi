@@ -5,8 +5,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { useMockStore, setCurrentUserId, mutateStore } from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import { buildUnifiedTopNav, buildAdminCabinetTopNav, TopNavItem } from "@/lib/navigation/unified-nav";
 import { CommandPalette } from "@/components/layout/command-palette";
 import {
@@ -49,8 +49,7 @@ export function DashboardTopbar({
 }: DashboardTopbarProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { store, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
+  const { store, currentUser, uiPermissions: permissions, markNotificationsRead, refresh } = useAppData();
 
   const isAdminArea = currentArea === "admin";
   const showGlobalSearch = permissions.canAccessOrganization || permissions.isPureProjectManager || isAdminArea;
@@ -189,9 +188,9 @@ export function DashboardTopbar({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [showGlobalSearch]);
 
-  const userNotifications = store.notifications.filter(
-    (n) => !n.user_id || n.user_id === currentUser.id
-  );
+  const userNotifications = currentUser
+    ? store.notifications.filter((n) => !n.user_id || n.user_id === currentUser.id)
+    : [];
   const unreadNotifications = userNotifications.filter((n) => !n.read);
   const unreadNotificationsCount = unreadNotifications.length;
   const previewNotifications =
@@ -200,20 +199,24 @@ export function DashboardTopbar({
       : userNotifications.slice(0, 4);
 
   const handleMarkSingleRead = (notifId: string, sourceRoute?: string) => {
-    mutateStore((draft) => {
-      const target = draft.notifications.find((n) => n.id === notifId);
-      if (target) target.read = true;
-    });
+    void markNotificationsRead([notifId]);
     setNotifMenuOpen(false);
     if (sourceRoute) router.push(sourceRoute);
   };
 
   const handleMarkAllRead = () => {
-    mutateStore((draft) => {
-      draft.notifications.forEach((n) => {
-        if (!n.user_id || n.user_id === currentUser.id) n.read = true;
-      });
-    });
+    void markNotificationsRead();
+  };
+
+  const handleLogout = async () => {
+    try {
+      await apiFetch("/api/v1/auth/logout", { method: "POST" });
+    } catch {
+      // Proceed to clear client state even if session already expired
+    }
+    setProfileMenuOpen(false);
+    await refresh();
+    router.push("/masuk");
   };
 
   const isRouteActive = (href: string) => {
@@ -251,14 +254,14 @@ export function DashboardTopbar({
   }));
   const displayRecent = recentPages.length > 0 ? recentPages : fallbackRecent;
 
-  const userInitials = currentUser.name
+  const userInitials = (currentUser?.name || "U")
     .split(" ")
     .slice(0, 2)
     .map((w) => w.charAt(0).toUpperCase())
     .join("");
 
   const homeDashboardHref = permissions.isPureProjectManager
-    ? permissions.primaryWorkspaceHref || "/workspace/projects/proj-business-expo"
+    ? permissions.primaryWorkspaceHref || "/personal/dashboard"
     : permissions.canAccessOrganization
     ? "/organization/dashboard"
     : "/personal/dashboard";
@@ -276,8 +279,8 @@ export function DashboardTopbar({
         : null) ||
       store.cabinets.find((c) => c.status === "active") ||
       store.cabinets[0];
-    const cabId = activeCab?.id || "cab-arthakarsa-2627";
-    const adminNavItems = buildAdminCabinetTopNav(cabId);
+    const cabId = activeCab?.id || "";
+    const adminNavItems = cabId ? buildAdminCabinetTopNav(cabId) : [];
 
     const isAdminRouteActive = (href: string) => {
       if (pathname === href) return true;
@@ -515,7 +518,7 @@ export function DashboardTopbar({
 
           {/* Right: Global Users Shortcut (on Cabinet Center) + Quick Search + Back to Dashboard */}
           <div className="flex items-center gap-2 shrink-0">
-            {isCabinetCenter && (
+            {isCabinetCenter && cabId && (
               <Link
                 href={`/admin/cabinets/${cabId}/users`}
                 className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-xs font-semibold text-wine-950 hover:text-brand-burgundy transition-colors whitespace-nowrap"
@@ -923,8 +926,8 @@ export function DashboardTopbar({
                 >
                   {/* Identity & Active Role Scope */}
                   <div className="p-3 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] mb-1.5 space-y-1">
-                    <p className="text-xs font-bold text-wine-950 truncate">{currentUser.name}</p>
-                    <p className="text-[11px] text-neutral-dark truncate">{currentUser.email}</p>
+                    <p className="text-xs font-bold text-wine-950 truncate">{currentUser?.name || "Pengguna"}</p>
+                    <p className="text-[11px] text-neutral-dark truncate">{currentUser?.email || ""}</p>
                     <div className="pt-1 flex flex-wrap items-center gap-1.5">
                       <span className="text-[10px] px-2 py-0.5 rounded-full bg-brand-burgundy text-[#F5D6A8] font-semibold">
                         {permissions.roleBadgeTitle}
@@ -1015,25 +1018,12 @@ export function DashboardTopbar({
                         <span>Portal Web Publik</span>
                       </span>
                     </Link>
-
-                    <Link
-                      href="/__demo"
-                      onClick={() => setProfileMenuOpen(false)}
-                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-neutral-dark hover:bg-[#FCF8F6] hover:text-brand-burgundy transition-colors"
-                    >
-                      <Sparkles className="w-4 h-4 text-[#AF7D66]" />
-                      <span>Ganti Akun Demo</span>
-                    </Link>
                   </div>
 
                   <div className="border-t border-[#E9E1DC] mt-1.5 pt-1.5">
                     <button
                       type="button"
-                      onClick={() => {
-                        setCurrentUserId("usr-demo-01");
-                        setProfileMenuOpen(false);
-                        router.push("/masuk");
-                      }}
+                      onClick={() => void handleLogout()}
                       className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-rose-700 hover:bg-rose-50 transition-colors"
                     >
                       <LogOut className="w-4 h-4" />

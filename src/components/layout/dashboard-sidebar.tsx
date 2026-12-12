@@ -5,8 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { useMockStore } from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
 import { formatRoleLabel } from "@/lib/personal/labels";
 import {
   LayoutDashboard,
@@ -68,8 +67,12 @@ export function DashboardSidebar({
   isMobileDrawer,
 }: DashboardSidebarProps) {
   const pathname = usePathname();
-  const { store, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
+  const {
+    data,
+    currentUser,
+    uiPermissions: permissions,
+    activeCabinet,
+  } = useAppData();
   const [collapsed, setCollapsed] = useState(false);
   const [contextMenuOpen, setContextMenuOpen] = useState(false);
   const [activeQueryTab, setActiveQueryTab] = useState<string>("overview");
@@ -89,29 +92,32 @@ export function DashboardSidebar({
     };
   }, [pathname]);
 
-  const activeCab = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
-  const cabId = activeCab?.id || "cab-arthakarsa-2627";
+  if (!currentUser) {
+    return null;
+  }
 
+  const cabId = activeCabinet?.id ?? null;
   const isCollapsed = !isMobileDrawer && collapsed;
 
   // Detect active workspace entity from pathname if inside /workspace/*
   const projectMatch = pathname.match(/^\/workspace\/projects\/([^/]+)/);
   const unitMatch = pathname.match(/^\/workspace\/(?!projects\/)([^/]+)/);
-  const activeProjectId = projectMatch?.[1] || (permissions.isPureProjectManager ? permissions.managedProjectIds[0] : null);
+  const activeProjectId =
+    projectMatch?.[1] ||
+    (permissions.isPureProjectManager ? permissions.managedProjectIds[0] : null);
   const activeUnitId = unitMatch?.[1] || null;
 
   const activeProject = activeProjectId
-    ? store.projects.find((p) => p.id === activeProjectId)
+    ? data.projects.find((p) => p.id === activeProjectId)
     : null;
   const activeField = activeUnitId
-    ? store.fields.find((f) => f.id === activeUnitId)
+    ? data.fields.find((f) => f.id === activeUnitId)
     : null;
   const activeCompartment = activeUnitId
-    ? store.compartments.find((c) => c.id === activeUnitId)
+    ? data.compartments.find((c) => c.id === activeUnitId)
     : null;
 
-  // Should we show a compact Context Switcher in the sidebar?
-  // Only when user has multiple contexts (e.g., Staff/Kakom who also manages projects, or Pure Manager with >1 project)
+  // Compact Context Switcher in the sidebar when user holds >1 context
   const switcherOptions: { label: string; sub: string; href: string; type: string }[] = [];
   if (currentArea === "organization" || currentArea === "workspace") {
     if (!permissions.isPureProjectManager) {
@@ -182,15 +188,10 @@ export function DashboardSidebar({
         pathname === "/admin/cabinets/form"
       );
     }
-    if (cleanHref === `/admin/cabinets/${cabId}` || cleanHref === "/admin/cabinets/cab-arthakarsa-2627") {
-      return (
-        pathname === `/admin/cabinets/${cabId}` ||
-        pathname === "/admin/cabinets/cab-arthakarsa-2627" ||
-        pathname === "/admin/dashboard"
-      );
+    if (cabId && cleanHref === `/admin/cabinets/${cabId}`) {
+      return pathname === `/admin/cabinets/${cabId}` || pathname === "/admin/dashboard";
     }
 
-    // Avoid prefix collisions on workspace root links
     if (cleanHref.startsWith("/workspace/")) {
       return pathname === cleanHref;
     }
@@ -202,9 +203,7 @@ export function DashboardSidebar({
     return false;
   };
 
-  // Build dynamic role-based navigation sections strictly following Master Blueprint
   const getNavSections = (): NavSection[] => {
-    // 1. PERSONAL AREA (Baseline 06.4.2: 4 menus Mahasiswa Biasa / 5 menus Kader)
     if (currentArea === "personal") {
       const items: NavItem[] = [
         { label: "Dashboard Saya", href: "/personal/dashboard", icon: LayoutDashboard },
@@ -222,18 +221,21 @@ export function DashboardSidebar({
 
       items.push(
         { label: "Aktivitas Saya", href: "/personal/aktivitas", icon: Compass },
-        { label: "Pengaturan Akun", href: "/personal/keamanan", icon: SlidersHorizontal }
+        { label: "Pengaturan Akun", href: "/personal/keamanan", icon: SlidersHorizontal },
       );
 
       const sections: NavSection[] = [{ title: "Personal Area", items }];
 
       const extraAccess: NavItem[] = [];
       if (permissions.canAccessOrganization) {
+        const orgHref = permissions.isPureProjectManager
+          ? permissions.primaryWorkspaceHref || "/personal/dashboard"
+          : "/organization/dashboard";
         extraAccess.push({
-          label: permissions.isPureProjectManager ? "Ruang Kerja Proker" : "Organization Management",
-          href: permissions.isPureProjectManager
-            ? permissions.primaryWorkspaceHref || "/workspace/projects/proj-business-expo"
-            : "/organization/dashboard",
+          label: permissions.isPureProjectManager
+            ? "Ruang Kerja Proker"
+            : "Organization Management",
+          href: orgHref,
           icon: permissions.isPureProjectManager ? FolderKanban : Building,
         });
       }
@@ -251,12 +253,28 @@ export function DashboardSidebar({
       return sections;
     }
 
-    // 2. PURE PROJECT MANAGER OR ACTIVE PROJECT WORKSPACE SIDEBAR
     if (
       (currentArea === "workspace" && activeProject) ||
-      (permissions.isPureProjectManager && (currentArea === "organization" || currentArea === "workspace"))
+      (permissions.isPureProjectManager &&
+        (currentArea === "organization" || currentArea === "workspace"))
     ) {
-      const projId = activeProject?.id || permissions.managedProjectIds[0] || "proj-business-expo";
+      const projId = activeProject?.id || permissions.managedProjectIds[0] || null;
+      if (!projId) {
+        return [
+          {
+            title: "Workspace Proker",
+            items: [
+              { label: "Dashboard Pribadi", href: "/personal/dashboard", icon: LayoutDashboard },
+              {
+                label: "Direktori Sponsor & Mitra",
+                href: "/organization/directory/companies",
+                icon: Handshake,
+              },
+            ],
+          },
+        ];
+      }
+
       const projSections: NavSection[] = [
         {
           title: "Workspace Proker",
@@ -284,11 +302,10 @@ export function DashboardSidebar({
         },
       ];
 
-      // Kakom gets Manager Assignment & Proker Closure shortcuts when inspecting their own project
       if (permissions.isKakom) {
         projSections[0].items.push(
           { label: "Atur Pengelola Proker", href: `/workspace/projects/${projId}/managers`, icon: Briefcase },
-          { label: "Penutupan & Arsip", href: `/workspace/projects/${projId}/closure`, icon: Shield }
+          { label: "Penutupan & Arsip", href: `/workspace/projects/${projId}/closure`, icon: Shield },
         );
       }
 
@@ -304,11 +321,9 @@ export function DashboardSidebar({
       return projSections;
     }
 
-    // 3. ORGANIZATION & UNIT WORKSPACE SIDEBAR (Dynamic across 6 Organizational Role Profiles — ZERO generic "CMS"!)
     if (currentArea === "organization" || currentArea === "workspace") {
       const profile = permissions.orgRoleProfile;
 
-      // 3A. TOP MANAGEMENT (Ketum, Waketum, Sekjen -> 1 unified executive profile)
       if (profile === "top_management") {
         return [
           {
@@ -345,7 +360,6 @@ export function DashboardSidebar({
         ];
       }
 
-      // 3B. SEKRETARIS UMUM (Sekum)
       if (profile === "sekum") {
         return [
           {
@@ -371,7 +385,6 @@ export function DashboardSidebar({
         ];
       }
 
-      // 3C. BENDAHARA UMUM (Bendum)
       if (profile === "bendum") {
         return [
           {
@@ -396,15 +409,18 @@ export function DashboardSidebar({
         ];
       }
 
-      // 3D. KEPALA BIDANG (Kabid)
       if (profile === "kabid") {
-        const fId = activeField?.id || permissions.managedFieldId || "field-demo-01";
+        const fId = activeField?.id || permissions.managedFieldId || null;
         return [
           {
             title: "Monitoring Bidang",
             items: [
               { label: "Dashboard Bidang", href: "/organization/dashboard", icon: LayoutDashboard },
-              { label: "Kompartemen & Proker", href: `/workspace/${fId}`, icon: Layers },
+              {
+                label: "Kompartemen & Proker",
+                href: fId ? `/workspace/${fId}` : "/organization/structure",
+                icon: Layers,
+              },
               { label: "Kalender Bertingkat", href: "/organization/calendar", icon: Calendar },
               { label: "Struktur Kabinet", href: "/organization/structure", icon: Building },
             ],
@@ -422,18 +438,29 @@ export function DashboardSidebar({
         ];
       }
 
-      // 3E. KEPALA KOMPARTEMEN (Kakom)
       if (profile === "kakom") {
-        const cId = activeCompartment?.id || permissions.managedCompartmentId || "comp-demo-01";
+        const cId = activeCompartment?.id || permissions.managedCompartmentId || null;
+        const unitItems: NavItem[] = [
+          { label: "Dashboard Kompartemen", href: "/organization/dashboard", icon: LayoutDashboard },
+          {
+            label: "Program Kerja Unit",
+            href: cId ? `/workspace/${cId}` : "/organization/structure",
+            icon: FolderKanban,
+          },
+        ];
+        if (cId) {
+          unitItems.push({
+            label: "Pleno & Aktivitas Unit",
+            href: `/workspace/${cId}/pleno`,
+            icon: ClipboardList,
+          });
+        }
+        unitItems.push({ label: "Kalender Bertingkat", href: "/organization/calendar", icon: Calendar });
+
         return [
           {
             title: "Workspace Kompartemen",
-            items: [
-              { label: "Dashboard Kompartemen", href: "/organization/dashboard", icon: LayoutDashboard },
-              { label: "Program Kerja Unit", href: `/workspace/${cId}`, icon: FolderKanban },
-              { label: "Pleno & Aktivitas Unit", href: `/workspace/${cId}/pleno`, icon: ClipboardList },
-              { label: "Kalender Bertingkat", href: "/organization/calendar", icon: Calendar },
-            ],
+            items: unitItems,
           },
           {
             title: "Operasional & Pengajuan",
@@ -448,7 +475,6 @@ export function DashboardSidebar({
         ];
       }
 
-      // 3F. STAFF ORGANISASI (Dynamic Service Modules strictly assigned by Admin!)
       const staffCore: NavItem[] = [
         { label: "Dashboard Tugas", href: "/organization/dashboard", icon: LayoutDashboard },
         { label: "Kalender Organisasi", href: "/organization/calendar", icon: Calendar },
@@ -476,7 +502,7 @@ export function DashboardSidebar({
           icon: Users,
         });
       }
-      if (permissions.canManagePartnerships) {
+      if (permissions.canManageBusinesses) {
         staffServices.push({
           label: "Pengelolaan Bisnis Kader",
           href: "/organization/directory/businesses",
@@ -493,7 +519,7 @@ export function DashboardSidebar({
       if (permissions.canCreateContent || permissions.canPublishContent) {
         staffServices.push(
           { label: "Berita & Artikel", href: "/organization/cms/articles", icon: Newspaper },
-          { label: "Kader Berprestasi", href: "/organization/cms/achievements", icon: Award }
+          { label: "Kader Berprestasi", href: "/organization/cms/achievements", icon: Award },
         );
       }
       if (permissions.canManageFeedback) {
@@ -504,10 +530,15 @@ export function DashboardSidebar({
         });
       }
       if (permissions.canManageEvents || permissions.canVerifyTicketPayment || permissions.canScanAttendance) {
-        staffServices.push(
-          { label: "Agenda & Event", href: "/organization/events", icon: CalendarCheck },
-          { label: "Presensi & Scanner QR", href: "/organization/events/evt-business-expo/check-in", icon: QrCode }
-        );
+        staffServices.push({ label: "Agenda & Event", href: "/organization/events", icon: CalendarCheck });
+        const firstEventId = data.events[0]?.id;
+        if (firstEventId) {
+          staffServices.push({
+            label: "Presensi & Scanner QR",
+            href: `/organization/events/${firstEventId}/check-in`,
+            icon: QrCode,
+          });
+        }
       }
       if (permissions.canCreateLetter) {
         staffServices.push({
@@ -537,8 +568,15 @@ export function DashboardSidebar({
       ];
     }
 
-    // 4. ADMIN PANEL
     if (currentArea === "admin") {
+      if (!cabId) {
+        return [
+          {
+            title: "Kabinet & Struktur",
+            items: [{ label: "Pusat Kabinet", href: "/admin/cabinets", icon: Building }],
+          },
+        ];
+      }
       return [
         {
           title: "Kabinet & Struktur",
@@ -650,7 +688,7 @@ export function DashboardSidebar({
         )}
       </div>
 
-      {/* Role Identity & Scope Card (Shown in Organization & Workspace contexts) */}
+      {/* Role Identity & Scope Card */}
       {!isCollapsed && (currentArea === "organization" || currentArea === "workspace") && (
         <div className="px-3 pt-3 pb-1 shrink-0 space-y-2">
           <div className="p-3 rounded-2xl bg-white/[0.06] border border-[#E8B577]/25 space-y-1">
@@ -668,7 +706,6 @@ export function DashboardSidebar({
             </span>
           </div>
 
-          {/* Compact Context Switcher inside Sidebar (ONLY when user holds >1 context) */}
           {showContextSwitcher && (
             <div className="relative">
               <button
@@ -734,7 +771,7 @@ export function DashboardSidebar({
         </div>
       )}
 
-      {/* Navigation Sections with Framer Motion Sliding Active Indicator */}
+      {/* Navigation Sections */}
       <nav
         className="flex-1 px-3 py-3 space-y-5 overflow-y-auto min-h-0"
         aria-label="Navigasi Dashboard"
@@ -764,7 +801,7 @@ export function DashboardSidebar({
                         if (typeof window !== "undefined") {
                           window.history.replaceState(null, "", item.href);
                           window.dispatchEvent(
-                            new CustomEvent("hipmi-project-tab-change", { detail: targetTab })
+                            new CustomEvent("hipmi-project-tab-change", { detail: targetTab }),
                           );
                         }
                       }
@@ -778,11 +815,7 @@ export function DashboardSidebar({
                     {isActive && (
                       <motion.div
                         layoutId={`${layoutPrefix}-active-pill`}
-                        transition={{
-                          type: "spring",
-                          stiffness: 420,
-                          damping: 34,
-                        }}
+                        transition={{ type: "spring", stiffness: 420, damping: 34 }}
                         className="absolute inset-0 rounded-xl bg-gradient-to-r from-[#E8B577]/22 via-[#E8B577]/14 to-transparent border border-[#E8B577]/35 shadow-[0_4px_16px_rgba(0,0,0,0.2)]"
                         aria-hidden="true"
                       />
@@ -791,11 +824,7 @@ export function DashboardSidebar({
                     {isActive && (
                       <motion.span
                         layoutId={`${layoutPrefix}-active-rail`}
-                        transition={{
-                          type: "spring",
-                          stiffness: 460,
-                          damping: 34,
-                        }}
+                        transition={{ type: "spring", stiffness: 460, damping: 34 }}
                         className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-[#E8B577] shadow-[0_0_10px_rgba(232,181,119,0.75)]"
                         aria-hidden="true"
                       />
@@ -846,9 +875,17 @@ export function DashboardSidebar({
             isCollapsed ? "justify-center" : ""
           }`}
         >
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-burgundy to-[#6E1F2D] text-[#F5D6A8] font-serif font-bold text-sm flex items-center justify-center shrink-0 border border-[#E8B577]/40 shadow-sm">
-            {currentUser.name.charAt(0)}
-          </div>
+          {currentUser.avatar_url ? (
+            <img
+              src={currentUser.avatar_url}
+              alt={currentUser.name}
+              className="w-9 h-9 rounded-xl object-cover shrink-0 border border-[#E8B577]/40 shadow-sm"
+            />
+          ) : (
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-burgundy to-[#6E1F2D] text-[#F5D6A8] font-serif font-bold text-sm flex items-center justify-center shrink-0 border border-[#E8B577]/40 shadow-sm">
+              {currentUser.name.charAt(0)}
+            </div>
+          )}
           {!isCollapsed && (
             <div className="flex flex-col truncate min-w-0">
               <span className="text-xs font-semibold text-white truncate">

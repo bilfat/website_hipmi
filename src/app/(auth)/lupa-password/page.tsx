@@ -1,31 +1,37 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useMockStore } from "@/lib/mock/store";
-import { KeyRound, ArrowRight, ArrowLeft, Mail, AlertCircle } from "lucide-react";
+import { apiFetch, ClientApiError } from "@/lib/client/api";
+import { KeyRound, ArrowRight, ArrowLeft, Mail, AlertCircle, CheckCircle2 } from "lucide-react";
 
 export default function ForgotPasswordPage() {
-  const router = useRouter();
-  const { store } = useMockStore();
   const [email, setEmail] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    setSent(false);
+    setIsSubmitting(true);
 
-    const user = store.users.find(
-      (u) => u.email.toLowerCase() === email.trim().toLowerCase()
-    );
-
-    if (!user) {
-      setErrorMsg("Alamat email tidak terdaftar dalam sistem akun demo.");
-      return;
+    try {
+      await apiFetch("/api/v1/auth/forgot-password", {
+        method: "POST",
+        body: { email: email.trim() },
+      });
+      setSent(true);
+    } catch (err) {
+      if (err instanceof ClientApiError) {
+        setErrorMsg(err.message);
+      } else {
+        setErrorMsg("Gagal mengirim tautan pemulihan. Silakan coba lagi.");
+      }
+    } finally {
+      setIsSubmitting(false);
     }
-
-    router.push(`/reset-password?email=${encodeURIComponent(user.email)}`);
   };
 
   return (
@@ -39,9 +45,18 @@ export default function ForgotPasswordPage() {
           Lupa Kata Sandi?
         </h1>
         <p className="text-xs sm:text-sm text-neutral-dark">
-          Masukkan alamat email akun Anda. Kami akan mengirimkan instruksi kode verifikasi untuk mengatur ulang kata sandi.
+          Masukkan alamat email akun Anda. Jika terdaftar, kami akan mengirimkan tautan pemulihan kata sandi ke email tersebut.
         </p>
       </div>
+
+      {sent && (
+        <div className="mb-6 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-start gap-2.5">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />
+          <span>
+            Jika email <strong>{email}</strong> terdaftar, tautan atur ulang kata sandi telah dikirimkan. Periksa kotak masuk atau folder spam Anda.
+          </span>
+        </div>
+      )}
 
       {errorMsg && (
         <div className="mb-6 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs flex items-center gap-2.5">
@@ -50,9 +65,9 @@ export default function ForgotPasswordPage() {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         <div>
-          <label className="block text-xs font-medium text-neutral-black mb-1.5">
+          <label htmlFor="forgot-email" className="block text-xs font-medium text-neutral-black mb-1.5">
             Email Akun Terdaftar
           </label>
           <div className="relative">
@@ -60,11 +75,13 @@ export default function ForgotPasswordPage() {
               <Mail className="w-4 h-4" />
             </div>
             <input
+              id="forgot-email"
               type="email"
+              autoComplete="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="contoh: demo.mahasiswa@example.test"
+              placeholder="nama@email.com"
               className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-xs sm:text-sm text-neutral-black placeholder-neutral-light/70 focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy"
             />
           </div>
@@ -72,9 +89,10 @@ export default function ForgotPasswordPage() {
 
         <button
           type="submit"
-          className="w-full py-3 rounded-xl bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs sm:text-sm font-semibold tracking-wide shadow-md transition-all flex items-center justify-center gap-2 group mt-2"
+          disabled={isSubmitting}
+          className="w-full py-3 rounded-xl bg-brand-burgundy hover:bg-brand-darkWine disabled:opacity-60 text-white text-xs sm:text-sm font-semibold tracking-wide shadow-md transition-all flex items-center justify-center gap-2 group mt-2"
         >
-          <span>Kirim Kode Pemulihan</span>
+          <span>{isSubmitting ? "Mengirim Tautan..." : "Kirim Tautan Pemulihan"}</span>
           <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
         </button>
       </form>

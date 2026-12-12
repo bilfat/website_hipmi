@@ -3,8 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
-import { useMockStore, mutateStore, addAuditEvent, addActivityHistory } from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch, ClientApiError } from "@/lib/client/api";
 import {
   UserCheck,
   ChevronLeft,
@@ -25,8 +25,7 @@ import {
  *   so PSDM/Admin clicks "Jadikan Akun Kader" -> status `verified`, e-KTA issued, Keanggotaan unlocked.
  */
 export default function CadreVerificationDeskPage() {
-  const { store, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
+  const { store, currentUser, uiPermissions: permissions, refresh } = useAppData();
   const canVerify = permissions.canVerifyCadres;
 
   const registry = store.cadre_registry || [];
@@ -47,129 +46,69 @@ export default function CadreVerificationDeskPage() {
   const [newName, setNewName] = useState("");
   const [newCohort, setNewCohort] = useState("DPO 2026");
   const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [isBusy, setIsBusy] = useState(false);
 
-  const handleAddRegistryNim = (e: React.FormEvent) => {
+  const handleAddRegistryNim = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!canVerify || !newNim.trim() || !newName.trim()) return;
+    if (!canVerify || !currentUser || !newNim.trim() || !newName.trim()) return;
 
     const cleanNim = newNim.trim();
     const cleanName = newName.trim();
-    let matchedUserName: string | null = null;
-
-    mutateStore((draft) => {
-      if (!draft.cadre_registry) draft.cadre_registry = [];
-      const exists = draft.cadre_registry.some(
-        (r) => r.nim.trim().toLowerCase() === cleanNim.toLowerCase()
-      );
-      if (!exists) {
-        draft.cadre_registry.unshift({
-          id: `creg-${Date.now()}`,
+    setIsBusy(true);
+    try {
+      await apiFetch("/api/v1/cadres/registry", {
+        method: "POST",
+        body: {
           nim: cleanNim,
           name: cleanName,
           cohort_label: newCohort.trim() || "DPO 2026",
-          imported_by: currentUser.id,
-          imported_at: new Date().toISOString(),
-        });
-      }
-
-      // Auto-flag existing registered mahasiswa account with matching NIM as pending_verification
-      const matchedUser = draft.users.find(
-        (u) =>
-          u.nim &&
-          u.nim.trim().toLowerCase() === cleanNim.toLowerCase() &&
-          u.cadre_status === "not_verified"
-      );
-      if (matchedUser) {
-        matchedUser.cadre_status = "pending_verification";
-        matchedUserName = matchedUser.name;
-      }
-
-      addActivityHistory(
-        currentUser.name,
-        "menginput NIM kader resmi ke Database Kader",
-        `${cleanName} (NIM: ${cleanNim})`,
-        "Verifikasi Kader"
-      );
-    });
-
-    setNewNim("");
-    setNewName("");
-    setActionNotice(
-      matchedUserName
-        ? `NIM ${cleanNim} ditambahkan & langsung cocok dengan akun terdaftar "${matchedUserName}" (ditandai Menunggu Konfirmasi).`
-        : `NIM resmi ${cleanNim} (${cleanName}) disimpan. Saat mahasiswa mendaftar dengan NIM ini, sistem otomatis menandai untuk konfirmasi.`
-    );
-  };
-
-  const handleVerifyCadre = (userId: string) => {
-    if (!canVerify) return;
-    const user = store.users.find((u) => u.id === userId);
-    if (!user) return;
-
-    const displayName = user.name || user.full_name || "Kader";
-    const matchedReg = registry.find(
-      (r) => user.nim && r.nim.trim().toLowerCase() === user.nim.trim().toLowerCase()
-    );
-    const nimPrefix = user.nim ? user.nim.slice(0, 4) : "2026";
-    const newMemberId =
-      matchedReg?.member_id ||
-      user.member_id ||
-      `HIPMI-PT-${nimPrefix}-${Math.floor(1000 + Math.random() * 9000)}`;
-
-    mutateStore((draft) => {
-      const target = draft.users.find((u) => u.id === userId);
-      if (target) {
-        target.cadre_status = "verified";
-        target.member_id = newMemberId;
-        if (target.base_role === "mahasiswa") {
-          target.base_role = "kader";
-        }
-      }
-      draft.notifications.unshift({
-        id: `notif-${Date.now()}`,
-        user_id: user.id,
-        category: "cadre",
-        title: `Keanggotaan Kader Terverifikasi: ${displayName}`,
-        message: `Selamat! Akun Anda telah dikonfirmasi sebagai Kader Resmi HIPMI PT. Nomor e-KTA: ${newMemberId}. Menu Keanggotaan kini aktif.`,
-        source_route: "/personal/keanggotaan",
-        read: false,
-        created_at: new Date().toISOString(),
+        },
       });
-      addAuditEvent(
-        currentUser.id,
-        currentUser.name,
-        "CONFIRM_NIM_MATCHED_CADRE",
-        "User",
-        user.id,
-        user.cadre_status,
-        `verified (${newMemberId})`
+      await refresh();
+      setNewNim("");
+      setNewName("");
+      setActionNotice(
+        `NIM resmi ${cleanNim} (${cleanName}) disimpan ke Database Kader. Akun mahasiswa dengan NIM cocok otomatis ditandai untuk konfirmasi.`
       );
-    });
-
-    setActionNotice(`${displayName} resmi dikonfirmasi sebagai Kader Terverifikasi! Nomor e-KTA: ${newMemberId}.`);
+    } catch (err) {
+      setActionNotice(err instanceof ClientApiError ? err.message : "Gagal menyimpan NIM resmi.");
+    } finally {
+      setIsBusy(false);
+    }
   };
 
-  const handleRejectCadre = (userId: string) => {
+  const handleVerifyCadre = async (userId: string) => {
     if (!canVerify) return;
-    const user = store.users.find((u) => u.id === userId);
-    if (!user) return;
-    const displayName = user.name || user.full_name || "Kandidat";
-
-    mutateStore((draft) => {
-      const target = draft.users.find((u) => u.id === userId);
-      if (target) target.cadre_status = "rejected";
-      addAuditEvent(
-        currentUser.id,
-        currentUser.name,
-        "REJECT_CADRE_VERIFICATION",
-        "User",
-        user.id,
-        user.cadre_status,
-        "rejected"
+    setIsBusy(true);
+    try {
+      const res = await apiFetch<{ member_id?: string }>(`/api/v1/cadres/${encodeURIComponent(userId)}/verify`, {
+        method: "POST",
+      });
+      await refresh();
+      setActionNotice(
+        `Akun resmi dikonfirmasi sebagai Kader Terverifikasi!${res.member_id ? ` Nomor e-KTA: ${res.member_id}.` : ""}`
       );
-    });
+    } catch (err) {
+      setActionNotice(err instanceof ClientApiError ? err.message : "Gagal memverifikasi kader.");
+    } finally {
+      setIsBusy(false);
+    }
+  };
 
-    setActionNotice(`Konfirmasi kader untuk ${displayName} ditolak.`);
+  const handleRejectCadre = async (userId: string) => {
+    if (!canVerify) return;
+    setIsBusy(true);
+    try {
+      await apiFetch(`/api/v1/cadres/${encodeURIComponent(userId)}/reject`, {
+        method: "POST",
+      });
+      await refresh();
+      setActionNotice("Konfirmasi kader ditolak. NIM akun mahasiswa tetap tersimpan untuk menjaga riwayat tiket.");
+    } catch (err) {
+      setActionNotice(err instanceof ClientApiError ? err.message : "Gagal menolak verifikasi kader.");
+    } finally {
+      setIsBusy(false);
+    }
   };
 
   return (
@@ -227,7 +166,7 @@ export default function CadreVerificationDeskPage() {
               <span className="text-xs text-wine-500">Auto-match saat registrasi mahasiswa</span>
             </div>
 
-            <form onSubmit={handleAddRegistryNim} className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+            <form onSubmit={(e) => void handleAddRegistryNim(e)} className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
               <input
                 type="text"
                 required
@@ -313,16 +252,18 @@ export default function CadreVerificationDeskPage() {
                       <div className="flex items-center gap-2 self-end md:self-center">
                         <button
                           type="button"
-                          onClick={() => handleRejectCadre(c.id)}
-                          className="px-3 py-1.5 rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-700 text-xs font-semibold inline-flex items-center gap-1"
+                          disabled={isBusy}
+                          onClick={() => void handleRejectCadre(c.id)}
+                          className="px-3 py-1.5 rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-700 text-xs font-semibold inline-flex items-center gap-1 disabled:opacity-50"
                         >
                           <XCircle className="w-3.5 h-3.5" /> Tolak
                         </button>
 
                         <button
                           type="button"
-                          onClick={() => handleVerifyCadre(c.id)}
-                          className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs"
+                          disabled={isBusy}
+                          onClick={() => void handleVerifyCadre(c.id)}
+                          className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs disabled:opacity-50"
                         >
                           <UserCheck className="w-3.5 h-3.5" /> Jadikan Akun Kader
                         </button>

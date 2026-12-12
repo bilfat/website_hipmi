@@ -12,6 +12,8 @@ interface KtaModalProps {
   currentUser: User;
   faculty?: Faculty;
   studyProgramName?: string;
+  cabinetName?: string;
+  cabinetPeriod?: string;
 }
 
 export function KtaModal({
@@ -20,8 +22,12 @@ export function KtaModal({
   currentUser,
   faculty,
   studyProgramName,
+  cabinetName,
+  cabinetPeriod,
 }: KtaModalProps) {
-  const ktaNumber = `HIPMI-TU-${currentUser.nim || "2026"}-042`;
+  const ktaNumber = currentUser.member_id || "Belum diterbitkan";
+  const resolvedCabinet = cabinetName || "HIPMI PT Telkom";
+  const resolvedPeriod = cabinetPeriod || "-";
   const cadreLevel = getCadreLevel(currentUser.base_role, currentUser.cadre_status);
 
   return (
@@ -30,7 +36,7 @@ export function KtaModal({
       onClose={onClose}
       badge="Kartu Tanda Anggota Digital"
       title="e-KTA Resmi Kader HIPMI"
-      subtitle="Identitas resmi kader HIPMI Perguruan Tinggi Universitas Telkom — Kabinet Arthakarsa."
+      subtitle={`Identitas resmi kader HIPMI Perguruan Tinggi Universitas Telkom — ${resolvedCabinet}.`}
       maxWidth="lg"
       footer={
         <>
@@ -53,9 +59,7 @@ export function KtaModal({
       }
     >
       <div className="space-y-5">
-        {/* High-craft e-KTA Card */}
         <div className="rounded-3xl bg-gradient-to-br from-[#2B090F] via-[#5A1722] to-[#3D0F16] text-white p-6 sm:p-8 border border-[#E8B577]/45 shadow-2xl relative overflow-hidden">
-          {/* Subtle Ambient Gold Rings */}
           <div
             className="absolute -right-12 -top-12 w-48 h-48 rounded-full border border-[#E8B577]/20 pointer-events-none"
             aria-hidden="true"
@@ -66,7 +70,6 @@ export function KtaModal({
           />
 
           <div className="relative z-10 space-y-6">
-            {/* Header Row */}
             <div className="flex items-start justify-between gap-4 pb-4 border-b border-[#E8B577]/25">
               <div className="flex items-center gap-3">
                 <div className="w-11 h-11 rounded-xl bg-white p-1.5 flex items-center justify-center shadow-md shrink-0">
@@ -86,7 +89,7 @@ export function KtaModal({
                     HIPMI PT UNIVERSITAS TELKOM
                   </strong>
                   <span className="text-[10px] text-white/75">
-                    Kabinet ARTHAKARSA • 2026/2027
+                    {resolvedCabinet} • {resolvedPeriod}
                   </span>
                 </div>
               </div>
@@ -96,11 +99,18 @@ export function KtaModal({
               </span>
             </div>
 
-            {/* Body Row */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
               <div className="flex items-center gap-4">
-                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white/10 border-2 border-[#E8B577]/45 flex items-center justify-center font-serif text-3xl font-bold text-[#E8B577] shrink-0 shadow-inner">
-                  {currentUser.name.charAt(0)}
+                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white/10 border-2 border-[#E8B577]/45 flex items-center justify-center font-serif text-3xl font-bold text-[#E8B577] shrink-0 shadow-inner overflow-hidden">
+                  {currentUser.avatar_url ? (
+                    <img
+                      src={currentUser.avatar_url}
+                      alt={currentUser.name}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    currentUser.name.charAt(0)
+                  )}
                 </div>
                 <div className="space-y-1 min-w-0">
                   <h3 className="font-serif text-xl sm:text-2xl font-bold tracking-tight leading-tight">
@@ -121,7 +131,6 @@ export function KtaModal({
               </div>
             </div>
 
-            {/* Footer Row */}
             <div className="pt-4 border-t border-[#E8B577]/25 flex flex-wrap items-center justify-between gap-3 text-xs">
               <div>
                 <span className="text-[9px] font-mono uppercase tracking-wider text-[#E8B577]/90 block">
@@ -137,7 +146,7 @@ export function KtaModal({
                 </span>
                 <span className="inline-flex items-center gap-1 font-medium text-emerald-300 text-xs">
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  Terverifikasi Aktif (2026–2027)
+                  Terverifikasi Aktif ({resolvedPeriod})
                 </span>
               </div>
             </div>

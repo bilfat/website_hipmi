@@ -2,9 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useMockStore } from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
 import {
   Search,
   X,
@@ -44,9 +42,7 @@ interface PaletteItem {
 }
 
 export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
-  const router = useRouter();
-  const { store, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
+  const { data, currentUser, uiPermissions: permissions } = useAppData();
   const inputRef = useRef<HTMLInputElement>(null);
 
   const [query, setQuery] = useState("");
@@ -72,6 +68,8 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, onClose]);
+
+  if (!isOpen || !currentUser) return null;
 
   // Permission-filtered modules (No generic "CMS" menu!)
   const moduleItems: PaletteItem[] = [];
@@ -136,7 +134,13 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
     });
   }
 
-  if (permissions.isTopManagement || permissions.isSekum || permissions.canReviewLPJ || permissions.isKakom || permissions.isKabid) {
+  if (
+    permissions.isTopManagement ||
+    permissions.isSekum ||
+    permissions.canReviewLPJ ||
+    permissions.isKakom ||
+    permissions.isKabid
+  ) {
     moduleItems.push({
       id: "mod-doc",
       title: "Dokumen & LPJ",
@@ -184,7 +188,12 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
     });
   }
 
-  if (permissions.isTopManagement || permissions.isSekum || permissions.canCreateContent || permissions.canPublishContent) {
+  if (
+    permissions.isTopManagement ||
+    permissions.isSekum ||
+    permissions.canCreateContent ||
+    permissions.canPublishContent
+  ) {
     moduleItems.push(
       {
         id: "mod-news",
@@ -203,7 +212,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
         icon: Award,
         category: "modules",
         badge: "Layanan",
-      }
+      },
     );
   }
 
@@ -220,12 +229,18 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
   }
 
   // Permission-filtered projects
-  const allowedProjects = store.projects.filter((p) => {
+  const allowedProjects = data.projects.filter((p) => {
     if (permissions.isTopManagement || permissions.isSekum || permissions.isBendum) return true;
-    if (permissions.isKabid && permissions.managedFieldId) return p.field_id === permissions.managedFieldId;
-    if (permissions.isKakom && permissions.managedCompartmentId) return p.compartment_id === permissions.managedCompartmentId;
+    if (permissions.isKabid && permissions.managedFieldId) {
+      return p.field_id === permissions.managedFieldId;
+    }
+    if (permissions.isKakom && permissions.managedCompartmentId) {
+      return p.compartment_id === permissions.managedCompartmentId;
+    }
     if (permissions.managedProjectIds.includes(p.id)) return true;
-    if (permissions.managedCompartmentId && p.compartment_id === permissions.managedCompartmentId) return true;
+    if (permissions.managedCompartmentId && p.compartment_id === permissions.managedCompartmentId) {
+      return true;
+    }
     return false;
   });
 
@@ -243,16 +258,16 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
   const canSeeLetters =
     permissions.isTopManagement || permissions.isSekum || permissions.canCreateLetter;
   const letterItems: PaletteItem[] = canSeeLetters
-    ? store.correspondence
+    ? data.correspondenceRequests
         .filter((c) => {
           if (permissions.isTopManagement || permissions.isSekum) return true;
           return c.submitter_user_id === currentUser.id;
         })
         .map((c) => ({
           id: `cor-${c.id}`,
-          title: `${c.generated_letter_number || "Pengajuan Surat"} — ${c.title}`,
+          title: c.title,
           subtitle: `Pengaju: ${c.submitter_name || "-"} • ${c.unit_name}`,
-          href: `/organization/correspondence`,
+          href: "/organization/correspondence",
           icon: Mail,
           category: "correspondence",
           badge: c.routing || "Surat",
@@ -263,7 +278,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
   const canSeeFinance =
     permissions.isTopManagement || permissions.isBendum || permissions.canCreateFundRequest;
   const financeItems: PaletteItem[] = canSeeFinance
-    ? store.fund_requests
+    ? data.fundRequests
         .filter((f) => {
           if (permissions.isTopManagement || permissions.isBendum) return true;
           return f.submitter_user_id === currentUser.id;
@@ -272,7 +287,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
           id: `fin-${f.id}`,
           title: f.purpose,
           subtitle: `${f.unit_name} • Rp ${f.requested_amount.toLocaleString("id-ID")}`,
-          href: `/organization/finance`,
+          href: "/organization/finance",
           icon: Wallet,
           category: "finance",
           badge: "RAB",
@@ -296,8 +311,6 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
       item.badge.toLowerCase().includes(q);
     return matchCategory && matchQuery;
   });
-
-  if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24 px-4">

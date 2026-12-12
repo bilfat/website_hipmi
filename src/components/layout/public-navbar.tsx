@@ -3,9 +3,9 @@
 import { useState, useRef, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useMockStore, setCurrentUserId } from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { usePathname, useRouter } from "next/navigation";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import {
   ChevronDown,
   Menu,
@@ -25,8 +25,22 @@ interface PublicNavbarProps {
 
 export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
   const pathname = usePathname();
-  const { store, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
+  const router = useRouter();
+  const { currentUser, uiPermissions: permissions, activeCabinet, refresh } = useAppData();
+  const cabinetLabel = (activeCabinet?.name || "ARTHAKARSA").replace(/^kabinet\s+/i, "").toUpperCase();
+  const cabinetLogoSrc = activeCabinet?.logo || "/assets/assets_logo/logo_ARTHAKARSA.PNG";
+
+  const handleLogout = async () => {
+    try {
+      await apiFetch("/api/v1/auth/logout", { method: "POST" });
+    } catch {
+      // ignore if session already cleared
+    }
+    setUserMenuOpen(false);
+    setMobileMenuOpen(false);
+    await refresh();
+    router.push("/masuk");
+  };
 
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -110,15 +124,15 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
             <div className="hidden md:flex items-center gap-1.5 pl-2 border-l border-wine-950/15 whitespace-nowrap">
               <div className="w-5 h-5 relative flex-shrink-0">
                 <Image
-                  src="/assets/assets_logo/logo_ARTHAKARSA.PNG"
-                  alt="Logo Kabinet ARTHAKARSA"
+                  src={cabinetLogoSrc}
+                  alt={`Logo Kabinet ${cabinetLabel}`}
                   width={20}
                   height={20}
                   className="object-contain"
                 />
               </div>
               <span className="font-serif font-bold text-xs xl:text-sm text-brand-burgundy tracking-wide whitespace-nowrap">
-                ARTHAKARSA
+                {cabinetLabel}
               </span>
             </div>
             <div className="flex flex-col sm:hidden">
@@ -126,7 +140,7 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
                 HIPMI CENTRAL
               </span>
               <span className="text-[9px] text-neutral-dark tracking-widest uppercase font-semibold whitespace-nowrap">
-                ARTHAKARSA
+                {cabinetLabel}
               </span>
             </div>
           </Link>
@@ -457,9 +471,6 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
                     {currentUser.name.charAt(0)}
                   </div>
                   <span className="font-medium max-w-[100px] xl:max-w-[125px] truncate whitespace-nowrap">{currentUser.name}</span>
-                  <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-gold-500/20 text-gold-800 font-bold shrink-0">
-                    {currentUser.demo_id}
-                  </span>
                   <ChevronDown className="w-3 h-3 text-neutral-dark shrink-0" />
                 </button>
 
@@ -508,24 +519,13 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
                       </Link>
                     )}
 
-                    <Link
-                      href="/__demo"
-                      className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs text-neutral-black hover:bg-gold-50/80 hover:text-brand-burgundy transition-colors"
-                    >
-                      <Sparkles className="w-3.5 h-3.5 text-gold-600" />
-                      <span>Panel Pengalih Peran Demo</span>
-                    </Link>
-
                     <div className="border-t border-wine-950/10 my-1 pt-1">
                       <button
-                        onClick={() => {
-                          setCurrentUserId("usr-demo-01");
-                          setUserMenuOpen(false);
-                        }}
+                        onClick={() => void handleLogout()}
                         className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs text-red-700 hover:bg-red-50 transition-colors"
                       >
                         <LogOut className="w-3.5 h-3.5" />
-                        <span>Keluar (Reset ke Mahasiswa)</span>
+                        <span>Keluar</span>
                       </button>
                     </div>
                   </div>
@@ -570,24 +570,26 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
         {mobileMenuOpen && (
           <div className="lg:hidden mt-2.5 p-3.5 rounded-3xl bg-[#FFFDFB]/98 backdrop-blur-xl shadow-2xl border border-gold-400/40 space-y-2.5 animate-in fade-in slide-in-from-top-2 duration-150 max-h-[calc(100dvh-5.5rem)] overflow-y-auto">
             {/* User profile row */}
-            <div className="p-2.5 rounded-2xl bg-surface-ivory border border-gold-500/20 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-full bg-brand-burgundy text-gold-300 font-bold text-xs flex items-center justify-center shrink-0">
-                  {currentUser.name.charAt(0)}
+            {currentUser && (
+              <div className="p-2.5 rounded-2xl bg-surface-ivory border border-gold-500/20 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-full bg-brand-burgundy text-gold-300 font-bold text-xs flex items-center justify-center shrink-0">
+                    {currentUser.name.charAt(0)}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-wine-950 truncate">{currentUser.name}</p>
+                    <p className="text-[10px] text-neutral-dark font-mono truncate capitalize">{currentUser.base_role.replace("_", " ")}</p>
+                  </div>
                 </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-wine-950 truncate">{currentUser.name}</p>
-                  <p className="text-[10px] text-neutral-dark font-mono truncate">{currentUser.demo_id} • {currentUser.base_role}</p>
-                </div>
+                <Link
+                  href="/personal/dashboard"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="min-h-[38px] px-3 rounded-xl bg-brand-burgundy text-white text-xs font-semibold inline-flex items-center shrink-0"
+                >
+                  Dasbor
+                </Link>
               </div>
-              <Link
-                href="/personal/dashboard"
-                onClick={() => setMobileMenuOpen(false)}
-                className="min-h-[38px] px-3 rounded-xl bg-brand-burgundy text-white text-xs font-semibold inline-flex items-center shrink-0"
-              >
-                Dasbor
-              </Link>
-            </div>
+            )}
 
             {/* 6 Main Menu Items with Nested Accordion Dropdowns & Assets */}
             <div className="space-y-1 text-sm">

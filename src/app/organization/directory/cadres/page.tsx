@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useMockStore, mutateStore, addActivityHistory, addAuditEvent } from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch, ClientApiError } from "@/lib/client/api";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { User, CadreStatus } from "@/types/domain";
 import {
@@ -31,8 +31,7 @@ const CADRE_STATUS_MAP: Record<string, { label: string; tone: string }> = {
 };
 
 export default function CadreDirectoryPage() {
-  const { store, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
+  const { store, currentUser, uiPermissions: permissions, refresh } = useAppData();
 
   const canManage = permissions.canManageCadres;
 
@@ -81,36 +80,17 @@ export default function CadreDirectoryPage() {
     return { prokerCount, eventCount, businessCount, achievementCount };
   };
 
-  const handleQuickPromoteToCadre = (u: User) => {
-    const generatedKta =
-      u.member_id ||
-      `HIPMI-PT-${u.batch_year || "2024"}-${Math.floor(1000 + Math.random() * 9000)}`;
-    mutateStore((draft) => {
-      const target = draft.users.find((usr) => usr.id === u.id);
-      if (target) {
-        target.cadre_status = "verified";
-        target.member_id = generatedKta;
-        if (target.base_role === "mahasiswa") {
-          target.base_role = "kader";
-        }
-      }
-      addAuditEvent(
-        currentUser.id,
-        currentUser.name,
-        "VERIFY_MAHASISWA_TO_CADRE",
-        "User",
-        u.id,
-        u.cadre_status,
-        `verified (${generatedKta})`
+  const handleQuickPromoteToCadre = async (u: User) => {
+    try {
+      const res = await apiFetch<{ member_id?: string }>(
+        `/api/v1/cadres/${encodeURIComponent(u.id)}/verify`,
+        { method: "POST" }
       );
-      addActivityHistory(
-        currentUser.name,
-        "memverifikasi akun menjadi Kader Terverifikasi",
-        `${u.name} (${generatedKta})`,
-        "Database Kader"
-      );
-    });
-    setFeedback(`${u.name} resmi diverifikasi sebagai Kader HIPMI dengan e-KTA ${generatedKta}.`);
+      await refresh();
+      setFeedback(`${u.name} resmi diverifikasi sebagai Kader HIPMI${res.member_id ? ` dengan e-KTA ${res.member_id}` : ""}.`);
+    } catch (err) {
+      setFeedback(err instanceof ClientApiError ? err.message : "Gagal memverifikasi kader.");
+    }
   };
 
   const openCreateModal = () => {
@@ -139,73 +119,56 @@ export default function CadreDirectoryPage() {
     setModalOpen(true);
   };
 
-  const handleSaveCadre = (e: React.FormEvent) => {
+  const handleSaveCadre = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !nim.trim()) return;
 
-    const autoKta =
-      cadreStatus === "verified" && !memberId.trim()
-        ? `HIPMI-PT-${batchYear || "2024"}-${Math.floor(1000 + Math.random() * 9000)}`
-        : memberId.trim() || undefined;
-
-    mutateStore((draft) => {
+    try {
       if (editingId) {
-        const target = draft.users.find((u) => u.id === editingId);
-        if (target) {
-          target.name = name.trim();
-          target.full_name = name.trim();
-          target.nim = nim.trim();
-          target.email = email.trim() || target.email;
-          target.study_program = studyProgram.trim();
-          target.batch_year = batchYear.trim();
-          target.cadre_status = cadreStatus;
-          target.cadre_level = cadreLevel.trim();
-          target.member_id = autoKta;
-        }
-        addAuditEvent(currentUser.id, currentUser.name, "UPDATE_CADRE", "User", editingId, undefined, name.trim());
-      } else {
-        const newId = `usr-cadre-${Date.now()}`;
-        draft.users.unshift({
-          id: newId,
-          demo_id: `KDR-${Math.floor(100 + Math.random() * 900)}`,
-          name: name.trim(),
-          full_name: name.trim(),
-          nim: nim.trim(),
-          email: email.trim() || `${nim.trim()}@student.telkomuniversity.ac.id`,
-          phone: "081200000000",
-          faculty_id: "fac-fif",
-          study_program_id: "sp-if",
-          study_program: studyProgram.trim(),
-          batch_year: batchYear.trim(),
-          account_status: "active",
-          cadre_status: cadreStatus,
-          cadre_level: cadreLevel.trim(),
-          member_id: autoKta,
-          base_role: "kader",
-          additional_permissions: [],
-          created_at: new Date().toISOString(),
+        await apiFetch(`/api/v1/cadres/${encodeURIComponent(editingId)}`, {
+          method: "PATCH",
+          body: {
+            cadre_status: cadreStatus,
+            member_id: memberId.trim() || undefined,
+            cadre_level: Number.parseInt(cadreLevel, 10) || 1,
+          },
         });
-        addActivityHistory(currentUser.name, "menambahkan data kader baru", name.trim(), "Database Kader");
+        setFeedback(`Data kader "${name.trim()}" berhasil diperbarui.`);
+      } else {
+        await apiFetch("/api/v1/cadres/registry", {
+          method: "POST",
+          body: {
+            nim: nim.trim(),
+            name: name.trim(),
+            study_program: studyProgram.trim(),
+            batch_year: batchYear.trim(),
+            preset_member_id: memberId.trim() || undefined,
+          },
+        });
+        setFeedback(`NIM kader "${name.trim()}" (${nim.trim()}) berhasil ditambahkan ke Database Kader.`);
       }
-    });
-
-    setModalOpen(false);
-    setFeedback(
-      editingId
-        ? `Data kader "${name.trim()}" berhasil diperbarui.`
-        : `Kader baru "${name.trim()}" berhasil ditambahkan ke Database Kader.`
-    );
+      await refresh();
+      setModalOpen(false);
+    } catch (err) {
+      setFeedback(err instanceof ClientApiError ? err.message : "Gagal menyimpan data kader.");
+    }
   };
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
     const removedName = deleteTarget.name;
-    mutateStore((draft) => {
-      draft.users = draft.users.filter((u) => u.id !== deleteTarget.id);
-      addAuditEvent(currentUser.id, currentUser.name, "DELETE_CADRE", "User", deleteTarget.id, removedName, "DELETED");
-    });
-    setDeleteTarget(null);
-    setFeedback(`Data kader "${removedName}" berhasil dihapus dari database.`);
+    try {
+      await apiFetch(`/api/v1/cadres/${encodeURIComponent(deleteTarget.id)}`, {
+        method: "PATCH",
+        body: { cadre_status: "rejected" },
+      });
+      await refresh();
+      setDeleteTarget(null);
+      setFeedback(`Status kader "${removedName}" telah diperbarui menjadi ditolak.`);
+    } catch (err) {
+      setDeleteTarget(null);
+      setFeedback(err instanceof ClientApiError ? err.message : "Gagal memperbarui status kader.");
+    }
   };
 
   return (
@@ -375,7 +338,7 @@ export default function CadreDirectoryPage() {
                         <Edit3 className="w-3 h-3" />
                         <span>Edit</span>
                       </button>
-                      {u.id !== currentUser.id && (
+                      {u.id !== currentUser?.id && (
                         <button
                           type="button"
                           onClick={() => setDeleteTarget(u)}

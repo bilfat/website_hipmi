@@ -3,16 +3,16 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMockStore, mutateStore, addActivityHistory } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 import { Bell, MailCheck, ExternalLink, Inbox, ArrowLeft } from "lucide-react";
 
 export default function MyNotificationsPage() {
   const router = useRouter();
-  const { store, currentUser } = useMockStore();
+  const { store, currentUser, markNotificationsRead } = useAppData();
 
-  const userNotifications = store.notifications.filter(
-    (n) => !n.user_id || n.user_id === currentUser.id
-  );
+  const userNotifications = currentUser
+    ? store.notifications.filter((n) => !n.user_id || n.user_id === currentUser.id)
+    : [];
 
   const [activeFilter, setActiveFilter] = useState<"all" | "unread">("all");
 
@@ -24,28 +24,11 @@ export default function MyNotificationsPage() {
   const unreadCount = userNotifications.filter((n) => !n.read).length;
 
   const handleMarkAllAsRead = () => {
-    mutateStore((draft) => {
-      draft.notifications.forEach((n) => {
-        if (!n.user_id || n.user_id === currentUser.id) {
-          n.read = true;
-        }
-      });
-      addActivityHistory(
-        currentUser.name,
-        "menandai semua notifikasi telah dibaca",
-        "Kotak Masuk Pemberitahuan",
-        "Notifikasi"
-      );
-    });
+    void markNotificationsRead();
   };
 
   const handleMarkSingleAsRead = (notifId: string) => {
-    mutateStore((draft) => {
-      const n = draft.notifications.find((item) => item.id === notifId);
-      if (n) {
-        n.read = true;
-      }
-    });
+    void markNotificationsRead([notifId]);
   };
 
   const handleGoBack = () => {

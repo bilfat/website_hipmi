@@ -1,56 +1,53 @@
 "use client";
 
 import { Suspense, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useMockStore, addActivityHistory } from "@/lib/mock/store";
-import { DEMO_PASSWORD } from "@/lib/mock/seed";
+import { apiFetch, ClientApiError } from "@/lib/client/api";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { Lock, ArrowRight, AlertCircle, CheckCircle2, KeyRound } from "lucide-react";
 
 function ResetPasswordContent() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const emailParam = searchParams.get("email") || "demo.mahasiswa@example.test";
-
-  const { store } = useMockStore();
-  const [otp, setOtp] = useState("246810");
-  const [newPassword, setNewPassword] = useState(DEMO_PASSWORD);
-  const [confirmPassword, setConfirmPassword] = useState(DEMO_PASSWORD);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
 
-    if (otp.trim() !== "246810") {
-      setErrorMsg("Kode verifikasi OTP salah. Dalam mode demo, gunakan kode: 246810");
+    if (newPassword.length < 8) {
+      setErrorMsg("Kata sandi baru minimal 8 karakter.");
       return;
     }
 
-    if (!newPassword || newPassword !== confirmPassword) {
+    if (newPassword !== confirmPassword) {
       setErrorMsg("Konfirmasi kata sandi tidak cocok.");
       return;
     }
 
-    const user = store.users.find(
-      (u) => u.email.toLowerCase() === emailParam.toLowerCase()
-    );
-
-    if (user) {
-      addActivityHistory(
-        user.name,
-        "mengatur ulang kata sandi akun",
-        user.email,
-        "Autentikasi"
-      );
+    setIsSubmitting(true);
+    try {
+      await apiFetch("/api/v1/auth/reset-password", {
+        method: "POST",
+        body: { password: newPassword },
+      });
+      setIsSuccess(true);
+      setTimeout(() => {
+        router.push("/masuk");
+      }, 1500);
+    } catch (err) {
+      if (err instanceof ClientApiError) {
+        setErrorMsg(err.message);
+      } else {
+        setErrorMsg("Gagal memperbarui kata sandi. Pastikan Anda membuka halaman ini dari tautan email pemulihan.");
+      }
+    } finally {
+      setIsSubmitting(false);
     }
-
-    setIsSuccess(true);
-    setTimeout(() => {
-      router.push("/masuk");
-    }, 2000);
   };
 
   return (
@@ -64,7 +61,7 @@ function ResetPasswordContent() {
           Buat Kata Sandi Baru
         </h1>
         <p className="text-xs sm:text-sm text-neutral-dark">
-          Untuk akun: <strong className="text-brand-burgundy">{emailParam}</strong>
+          Masukkan kata sandi baru minimal 8 karakter untuk mengamankan akun HIPMI CENTRAL Anda.
         </p>
       </div>
 
@@ -73,7 +70,7 @@ function ResetPasswordContent() {
           <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0" />
           <div>
             <p className="font-semibold text-sm">Kata Sandi Berhasil Diperbarui!</p>
-            <p className="text-emerald-700">Mengalihkan ke halaman masuk dalam beberapa detik...</p>
+            <p className="text-emerald-700">Mengalihkan ke halaman masuk...</p>
           </div>
         </div>
       )}
@@ -85,27 +82,9 @@ function ResetPasswordContent() {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         <div>
-          <label className="block text-xs font-medium text-neutral-black mb-1.5">
-            Kode Verifikasi OTP Demo
-          </label>
-          <div className="relative">
-            <input
-              type="text"
-              required
-              value={otp}
-              onChange={(e) => setOtp(e.target.value)}
-              className="w-full px-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-xs sm:text-sm text-neutral-black font-mono focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy"
-            />
-          </div>
-          <span className="text-[10px] text-neutral-light mt-1 block">
-            Kode universal simulasi: <code className="text-brand-burgundy font-bold">246810</code>
-          </span>
-        </div>
-
-        <div>
-          <label className="block text-xs font-medium text-neutral-black mb-1.5">
+          <label htmlFor="reset-password" className="block text-xs font-medium text-neutral-black mb-1.5">
             Kata Sandi Baru
           </label>
           <div className="relative">
@@ -113,17 +92,21 @@ function ResetPasswordContent() {
               <Lock className="w-4 h-4" />
             </div>
             <input
+              id="reset-password"
               type="password"
+              autoComplete="new-password"
+              minLength={8}
               required
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="Minimal 8 karakter"
               className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-xs sm:text-sm text-neutral-black focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy"
             />
           </div>
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-neutral-black mb-1.5">
+          <label htmlFor="reset-confirm" className="block text-xs font-medium text-neutral-black mb-1.5">
             Konfirmasi Kata Sandi Baru
           </label>
           <div className="relative">
@@ -131,10 +114,14 @@ function ResetPasswordContent() {
               <Lock className="w-4 h-4" />
             </div>
             <input
+              id="reset-confirm"
               type="password"
+              autoComplete="new-password"
+              minLength={8}
               required
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="Ulangi kata sandi baru"
               className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-xs sm:text-sm text-neutral-black focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy"
             />
           </div>
@@ -142,10 +129,10 @@ function ResetPasswordContent() {
 
         <button
           type="submit"
-          disabled={isSuccess}
-          className="w-full py-3 rounded-xl bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs sm:text-sm font-semibold tracking-wide shadow-md transition-all flex items-center justify-center gap-2 group mt-2"
+          disabled={isSuccess || isSubmitting}
+          className="w-full py-3 rounded-xl bg-brand-burgundy hover:bg-brand-darkWine disabled:opacity-60 text-white text-xs sm:text-sm font-semibold tracking-wide shadow-md transition-all flex items-center justify-center gap-2 group mt-2"
         >
-          <span>Simpan Kata Sandi Baru</span>
+          <span>{isSubmitting ? "Menyimpan..." : "Simpan Kata Sandi Baru"}</span>
           <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
         </button>
       </form>

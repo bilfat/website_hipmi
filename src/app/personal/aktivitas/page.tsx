@@ -4,8 +4,7 @@ import { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
-import { useMockStore } from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
 import {
   REGISTRATION_STATUS_LABELS,
   PROJECT_STATUS_LABELS,
@@ -44,20 +43,25 @@ export default function MyActivitiesPage() {
 
 function MyActivitiesContent() {
   const searchParams = useSearchParams();
-  const { store, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
+  const { store, currentUser, uiPermissions: permissions, activeCabinet } = useAppData();
 
-  // User data slices
-  const userTickets = store.tickets.filter(
-    (t) => t.participant_nim === currentUser.nim || t.participant_email === currentUser.email
-  );
-  const userReservations = store.reservations.filter(
-    (r) => r.participant_nim === currentUser.nim || r.participant_email === currentUser.email
-  );
-  const userRosters = store.roster.filter((r) => r.user_id === currentUser.id);
-  const userActivities = store.activity_history.filter(
-    (a) => a.actor_name === currentUser.name
-  );
+  // User data slices (safe when currentUser is null while loading)
+  const userTickets = currentUser
+    ? store.tickets.filter(
+        (t) => t.participant_nim === currentUser.nim || t.participant_email === currentUser.email
+      )
+    : [];
+  const userReservations = currentUser
+    ? store.reservations.filter(
+        (r) => r.participant_nim === currentUser.nim || r.participant_email === currentUser.email
+      )
+    : [];
+  const userRosters = currentUser
+    ? store.roster.filter((r) => r.user_id === currentUser.id)
+    : [];
+  const userActivities = currentUser
+    ? store.activity_history.filter((a) => a.actor_name === currentUser.name)
+    : [];
 
   // Can view Proker tab only if verified cadre or explicitly assigned to a roster
   const showProkerTab = permissions.canAccessKeanggotaan || userRosters.length > 0;
@@ -743,6 +747,7 @@ function MyActivitiesContent() {
         ticket={selectedTicket}
         event={selectedTicketEvent}
         ticketType={selectedTicketType}
+        cabinetName={activeCabinet?.name}
         onClose={() => setSelectedTicket(null)}
       />
 
@@ -861,17 +866,17 @@ function MyActivitiesContent() {
                 SERTIFIKAT KEIKUTSERTAAN
               </h3>
               <p className="text-[11px] font-mono text-neutral-dark">
-                No: CERT-HIPMI-{selectedCertTicket.ticket_token.replace("DEMO-TKT-", "")}-2026
+                No: {(selectedCertTicket as IssuedTicket & { certificate_number?: string | null }).certificate_number || selectedCertTicket.ticket_token}
               </p>
             </div>
 
             <div className="py-4 space-y-1.5 border-y border-[#E8B577]/45">
               <p className="text-xs text-neutral-dark">Diberikan dengan hormat kepada:</p>
               <strong className="font-serif text-2xl sm:text-3xl font-bold text-brand-burgundy block">
-                {currentUser.name}
+                {currentUser?.name || "-"}
               </strong>
               <span className="text-xs font-mono text-neutral-dark block">
-                NIM: {currentUser.nim || "-"}
+                NIM: {currentUser?.nim || "-"}
               </span>
             </div>
 
@@ -880,14 +885,14 @@ function MyActivitiesContent() {
               <strong className="text-wine-950">
                 {selectedCertEvent?.title || "Kegiatan HIPMI PT Universitas Telkom"}
               </strong>{" "}
-              di bawah kepengurusan Kabinet Arthakarsa Periode 2026/2027.
+              di bawah kepengurusan {activeCabinet?.name || "Kabinet ARTHAKARSA"}{activeCabinet?.period ? ` Periode ${activeCabinet.period}` : ""}.
             </p>
 
             <div className="pt-4 grid grid-cols-2 gap-6 text-xs">
               <div className="space-y-0.5">
                 <span className="text-[10px] text-neutral-light block">Ketua Umum</span>
-                <strong className="font-serif text-wine-950 block">Muhammad Fathur</strong>
-                <span className="text-[10px] font-mono text-neutral-light">Kabinet Arthakarsa</span>
+                <strong className="font-serif text-wine-950 block">HIPMI PT Universitas Telkom</strong>
+                <span className="text-[10px] font-mono text-neutral-light">{activeCabinet?.name || "Kabinet ARTHAKARSA"}</span>
               </div>
               <div className="space-y-0.5">
                 <span className="text-[10px] text-neutral-light block">Verifikasi Digital</span>

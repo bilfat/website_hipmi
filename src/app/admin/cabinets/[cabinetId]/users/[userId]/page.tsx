@@ -3,7 +3,8 @@
 import { use, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { useMockStore, mutateStore, addAuditEvent } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch, ClientApiError } from "@/lib/client/api";
 import { formatRoleLabel } from "@/lib/personal/labels";
 import { CadreStatus } from "@/types/domain";
 import {
@@ -28,7 +29,7 @@ export default function AdminUserTrackRecordPage({
   params: Promise<{ cabinetId: string; userId: string }>;
 }) {
   const { cabinetId, userId } = use(params);
-  const { store, currentUser } = useMockStore();
+  const { store, refresh } = useAppData();
 
   const user = store.users.find((u) => u.id === userId);
   const [activeTab, setActiveTab] = useState<DetailTab>("identitas");
@@ -68,34 +69,33 @@ export default function AdminUserTrackRecordPage({
     a.actor_name.toLowerCase().includes(user.name.toLowerCase())
   );
 
-  const handleSaveCadreVerification = () => {
-    let finalKta = memberId.trim();
-    if (cadreStatus === "verified" && !finalKta) {
-      finalKta = `HIPMI-PT-${user.batch_year || "2024"}-${Math.floor(1000 + Math.random() * 9000)}`;
-      setMemberId(finalKta);
-    }
-
-    mutateStore((draft) => {
-      const target = draft.users.find((u) => u.id === user.id);
-      if (target) {
-        target.nim = nim.trim() || target.nim;
-        target.cadre_status = cadreStatus;
-        target.member_id = finalKta || undefined;
-        if (cadreStatus === "verified" && target.base_role === "mahasiswa") {
-          target.base_role = "kader";
-        }
+  const handleSaveCadreVerification = async () => {
+    try {
+      const nextNim = nim.trim();
+      if (nextNim && nextNim !== (user.nim || "")) {
+        await apiFetch(`/api/v1/admin/users/${encodeURIComponent(user.id)}`, {
+          method: "PATCH",
+          body: { nim: nextNim },
+        });
       }
-      addAuditEvent(
-        currentUser.id,
-        currentUser.name,
-        "ADMIN_VERIFY_CADRE_PROFILE",
-        "User",
-        user.id,
-        `${user.cadre_status} (NIM: ${user.nim || "-"})`,
-        `${cadreStatus} (NIM: ${nim.trim()}, e-KTA: ${finalKta || "-"})`
-      );
-    });
-    setNotice("NIM, status kader, dan nomor e-KTA berhasil diperbarui.");
+      if (cadreStatus === "verified" && user.cadre_status !== "verified") {
+        await apiFetch(`/api/v1/cadres/${encodeURIComponent(user.id)}/verify`, {
+          method: "POST",
+        });
+      } else {
+        await apiFetch(`/api/v1/cadres/${encodeURIComponent(user.id)}`, {
+          method: "PATCH",
+          body: {
+            cadre_status: cadreStatus,
+            member_id: memberId.trim() || undefined,
+          },
+        });
+      }
+      await refresh();
+      setNotice("NIM, status kader, dan nomor e-KTA berhasil diperbarui.");
+    } catch (err) {
+      setNotice(err instanceof ClientApiError ? err.message : "Gagal memperbarui data kader.");
+    }
   };
 
   const tabs: { id: DetailTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [

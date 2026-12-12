@@ -1,15 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  useMockStore,
-  mutateStore,
-  addActivityHistory,
-  addAuditEvent,
-  setCurrentUserId,
-} from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch, ClientApiError } from "@/lib/client/api";
+import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { EditorialModal } from "@/components/ui/editorial-modal";
+import { BrandLoader } from "@/components/ui/brand-loader";
 import {
   KeyRound,
   Lock,
@@ -26,15 +23,13 @@ import {
 
 export default function AccountSettingsPage() {
   const router = useRouter();
-  const { currentUser } = useMockStore();
+  const { currentUser, refresh } = useAppData();
 
-  const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [showOld, setShowOld] = useState(false);
   const [showNew, setShowNew] = useState(false);
 
-  const [twoFactorEnabled, setTwoFactorEnabled] = useState(true);
+  const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
   const [notifEmail, setNotifEmail] = useState(true);
   const [notifInApp, setNotifInApp] = useState(true);
   const [notifEvent, setNotifEvent] = useState(true);
@@ -42,7 +37,16 @@ export default function AccountSettingsPage() {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState("");
   const [isChangingPass, setIsChangingPass] = useState(false);
+  const [isUpdatingPref, setIsUpdatingPref] = useState(false);
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (!currentUser) return;
+    setTwoFactorEnabled(Boolean(currentUser.two_factor_enabled));
+    setNotifEmail(currentUser.notif_email ?? true);
+    setNotifInApp(currentUser.notif_in_app ?? true);
+    setNotifEvent(currentUser.notif_event ?? true);
+  }, [currentUser]);
 
   const passwordStrength =
     newPassword.length === 0
@@ -56,13 +60,13 @@ export default function AccountSettingsPage() {
   const strengthLabels = ["", "Lemah (minimal 8 karakter)", "Cukup Kuat", "Sangat Kuat"];
   const strengthColors = ["", "bg-red-500", "bg-amber-500", "bg-emerald-600"];
 
-  const handleChangePassword = (e: React.FormEvent) => {
+  const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg("");
     setFeedback(null);
 
-    if (!oldPassword || !newPassword || !confirmPassword) {
-      setErrorMsg("Mohon lengkapi seluruh kolom kata sandi.");
+    if (!newPassword || !confirmPassword) {
+      setErrorMsg("Mohon lengkapi kata sandi baru dan konfirmasi.");
       return;
     }
 
@@ -77,36 +81,57 @@ export default function AccountSettingsPage() {
     }
 
     setIsChangingPass(true);
-    setTimeout(() => {
-      mutateStore(() => {
-        addActivityHistory(
-          currentUser.name,
-          "memperbarui kata sandi akun",
-          `Akun ${currentUser.demo_id}`,
-          "Pengaturan Akun"
-        );
-        addAuditEvent(
-          currentUser.id,
-          currentUser.name,
-          "CHANGE_PASSWORD",
-          "UserSecurity",
-          currentUser.id
-        );
-      });
-
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) {
+        setErrorMsg(error.message || "Gagal memperbarui kata sandi.");
+      } else {
+        setNewPassword("");
+        setConfirmPassword("");
+        setFeedback("Kata sandi akun berhasil diperbarui dengan aman.");
+      }
+    } catch {
+      setErrorMsg("Gagal menghubungi layanan keamanan akun.");
+    } finally {
       setIsChangingPass(false);
-      setOldPassword("");
-      setNewPassword("");
-      setConfirmPassword("");
-      setFeedback("Kata sandi akun berhasil diperbarui dengan aman.");
-    }, 350);
+    }
   };
 
-  const handleConfirmLogout = () => {
+  const handleTogglePreference = async (
+    patch: Partial<{ notif_in_app: boolean; notif_email: boolean; notif_event: boolean; two_factor_enabled: boolean }>,
+    successMsg: string,
+  ) => {
+    setErrorMsg("");
+    setIsUpdatingPref(true);
+    try {
+      await apiFetch("/api/v1/me/preferences", {
+        method: "PATCH",
+        body: patch,
+      });
+      await refresh();
+      setFeedback(successMsg);
+    } catch (err) {
+      setErrorMsg(err instanceof ClientApiError ? err.message : "Gagal menyimpan preferensi.");
+    } finally {
+      setIsUpdatingPref(false);
+    }
+  };
+
+  const handleConfirmLogout = async () => {
     setLogoutModalOpen(false);
-    setCurrentUserId("usr-demo-01");
+    try {
+      await apiFetch("/api/v1/auth/logout", { method: "POST" });
+    } catch {
+      // ignore if already signed out
+    }
+    await refresh();
     router.push("/masuk");
   };
+
+  if (!currentUser) {
+    return <BrandLoader message="Memuat pengaturan keamanan..." />;
+  }
 
   return (
     <div className="space-y-6 sm:space-y-8 pb-10">
@@ -166,31 +191,7 @@ export default function AccountSettingsPage() {
               </div>
             </div>
 
-            <form onSubmit={handleChangePassword} className="space-y-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-wine-950">
-                  Kata Sandi Saat Ini
-                </label>
-                <div className="relative">
-                  <input
-                    type={showOld ? "text" : "password"}
-                    required
-                    value={oldPassword}
-                    onChange={(e) => setOldPassword(e.target.value)}
-                    placeholder="Masukkan kata sandi saat ini"
-                    className="w-full px-3.5 py-2.5 pr-10 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-burgundy/25 text-xs sm:text-sm text-wine-950"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowOld(!showOld)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-light hover:text-brand-burgundy"
-                    aria-label="Tampilkan atau sembunyikan kata sandi"
-                  >
-                    {showOld ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-              </div>
-
+            <form onSubmit={(e) => void handleChangePassword(e)} className="space-y-4">
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-wine-950">Kata Sandi Baru</label>
                 <div className="relative">
@@ -282,19 +283,31 @@ export default function AccountSettingsPage() {
                   title: "Pemberitahuan di Aplikasi (Lonceng Topbar)",
                   desc: "Tampilkan notifikasi langsung di kotak masuk Personal Area.",
                   checked: notifInApp,
-                  toggle: () => setNotifInApp(!notifInApp),
+                  toggle: () => {
+                    const next = !notifInApp;
+                    setNotifInApp(next);
+                    void handleTogglePreference({ notif_in_app: next }, "Preferensi notifikasi berhasil diperbarui.");
+                  },
                 },
                 {
                   title: "Notifikasi Email untuk Perubahan Penting",
                   desc: "Kirim ringkasan tiket, verifikasi pembayaran, dan status keanggotaan via email.",
                   checked: notifEmail,
-                  toggle: () => setNotifEmail(!notifEmail),
+                  toggle: () => {
+                    const next = !notifEmail;
+                    setNotifEmail(next);
+                    void handleTogglePreference({ notif_email: next }, "Preferensi notifikasi berhasil diperbarui.");
+                  },
                 },
                 {
                   title: "Pengingat Jadwal Agenda & Kegiatan",
                   desc: "Dapatkan pengingat H-1 sebelum kegiatan yang Anda daftarkan dimulai.",
                   checked: notifEvent,
-                  toggle: () => setNotifEvent(!notifEvent),
+                  toggle: () => {
+                    const next = !notifEvent;
+                    setNotifEvent(next);
+                    void handleTogglePreference({ notif_event: next }, "Preferensi notifikasi berhasil diperbarui.");
+                  },
                 },
               ].map((pref) => (
                 <div
@@ -308,12 +321,10 @@ export default function AccountSettingsPage() {
                   <button
                     type="button"
                     role="switch"
+                    disabled={isUpdatingPref}
                     aria-checked={pref.checked}
-                    onClick={() => {
-                      pref.toggle();
-                      setFeedback("Preferensi notifikasi berhasil diperbarui.");
-                    }}
-                    className={`w-11 h-6 rounded-full transition-colors p-0.5 shrink-0 ${
+                    onClick={() => pref.toggle()}
+                    className={`w-11 h-6 rounded-full transition-colors p-0.5 shrink-0 disabled:opacity-50 ${
                       pref.checked ? "bg-brand-burgundy" : "bg-neutral-300"
                     }`}
                   >
@@ -358,15 +369,18 @@ export default function AccountSettingsPage() {
 
             <button
               type="button"
+              disabled={isUpdatingPref}
               onClick={() => {
-                setTwoFactorEnabled(!twoFactorEnabled);
-                setFeedback(
-                  !twoFactorEnabled
+                const next = !twoFactorEnabled;
+                setTwoFactorEnabled(next);
+                void handleTogglePreference(
+                  { two_factor_enabled: next },
+                  next
                     ? "Verifikasi 2-Langkah berhasil diaktifkan."
                     : "Verifikasi 2-Langkah dinonaktifkan."
                 );
               }}
-              className="w-full py-2.5 px-4 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-xs font-semibold text-wine-950 transition-colors"
+              className="w-full py-2.5 px-4 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-xs font-semibold text-wine-950 transition-colors disabled:opacity-50"
             >
               {twoFactorEnabled ? "Nonaktifkan Verifikasi 2-Langkah" : "Aktifkan Verifikasi 2-Langkah"}
             </button>

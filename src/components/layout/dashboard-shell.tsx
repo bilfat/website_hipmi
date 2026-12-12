@@ -1,14 +1,14 @@
 "use client";
 
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { useMockStore } from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
 import { buildUnifiedTopNav, buildAdminCabinetTopNav } from "@/lib/navigation/unified-nav";
 import { DashboardTopbar } from "@/components/layout/dashboard-topbar";
+import { BrandLoader } from "@/components/ui/brand-loader";
 import { X, ChevronRight, Shield } from "lucide-react";
 
 const DashboardShellContext = createContext(false);
@@ -26,26 +26,48 @@ export function DashboardShell({
   const isAlreadyInsideShell = useContext(DashboardShellContext);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const pathname = usePathname();
-  const { store, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
+  const router = useRouter();
+  const { data, currentUser, uiPermissions: permissions, activeCabinet, isLoading } = useAppData();
+
+  useEffect(() => {
+    if (isAlreadyInsideShell) return;
+    if (!isLoading && !currentUser) {
+      const nextTarget = pathname ? `?next=${encodeURIComponent(pathname)}` : "";
+      router.replace(`/masuk${nextTarget}`);
+    }
+  }, [isAlreadyInsideShell, isLoading, currentUser, pathname, router]);
 
   // Prevent double shell when legacy pages still wrap <OrganizationShell> inside layout.tsx
   if (isAlreadyInsideShell) {
     return <>{children}</>;
   }
 
+  if (isLoading || !currentUser) {
+    return (
+      <div className="min-h-dvh bg-[#FCF8F6] text-wine-950 flex flex-col items-center justify-center p-6">
+        <BrandLoader
+          message={
+            isLoading
+              ? "Memuat ruang kerja HIPMI CENTRAL..."
+              : "Sesi berakhir. Mengalihkan ke halaman masuk..."
+          }
+        />
+      </div>
+    );
+  }
+
   const isAdminArea = currentArea === "admin";
   const cabMatch = pathname.match(/^\/admin\/cabinets\/([^/]+)/);
   const activeCab =
     (cabMatch && cabMatch[1] !== "form"
-      ? store.cabinets.find((c) => c.id === cabMatch[1])
-      : null) ||
-    store.cabinets.find((c) => c.status === "active") ||
-    store.cabinets[0];
-  const cabId = activeCab?.id || "cab-arthakarsa-2627";
+      ? data.cabinets.find((c) => c.id === cabMatch[1])
+      : null) || activeCabinet;
+  const cabId = activeCab?.id ?? null;
 
   const mobileNavItems = isAdminArea
-    ? buildAdminCabinetTopNav(cabId)
+    ? cabId
+      ? buildAdminCabinetTopNav(cabId)
+      : [{ id: "adm-cabinets", label: "Pusat Kabinet", href: "/admin/cabinets" }]
     : buildUnifiedTopNav(permissions);
 
   return (

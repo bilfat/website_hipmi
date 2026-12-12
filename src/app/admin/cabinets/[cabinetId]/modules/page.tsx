@@ -1,7 +1,8 @@
 "use client";
 
 import { use, useState } from "react";
-import { useMockStore, mutateStore, addAuditEvent } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch, ClientApiError } from "@/lib/client/api";
 import {
   SPECIAL_SERVICES_CATALOG,
   getCabinetServiceAssignment,
@@ -22,7 +23,7 @@ export default function AdminSpecialServicesDistributionPage({
   params: Promise<{ cabinetId: string }>;
 }) {
   const { cabinetId } = use(params);
-  const { store, currentUser } = useMockStore();
+  const { store, refresh } = useAppData();
 
   const cabinet = store.cabinets.find((c) => c.id === cabinetId) || store.cabinets[0];
   const compartments = store.compartments.filter((c) => c.cabinet_id === cabinet.id);
@@ -30,76 +31,45 @@ export default function AdminSpecialServicesDistributionPage({
 
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  const handleAssignServiceOwner = (serviceKey: SpecialServiceKey, nextCompId: string) => {
+  const handleAssignServiceOwner = async (serviceKey: SpecialServiceKey, nextCompId: string) => {
     const svc = SPECIAL_SERVICES_CATALOG.find((s) => s.key === serviceKey);
     const comp = compartments.find((c) => c.id === nextCompId);
+    const nextOwners = {
+      ...currentAssignment.service_owners,
+      [serviceKey]: nextCompId,
+    };
 
-    mutateStore((draft) => {
-      if (!draft.cabinet_service_assignments) {
-        draft.cabinet_service_assignments = [];
-      }
-      const existing = draft.cabinet_service_assignments.find(
-        (a) => a.cabinet_id === cabinet.id
+    try {
+      await apiFetch(`/api/v1/cabinets/${encodeURIComponent(cabinet.id)}/services`, {
+        method: "PUT",
+        body: {
+          service_owners: nextOwners,
+          lpj_reviewer_scope: currentAssignment.lpj_reviewer_scope,
+        },
+      });
+      await refresh();
+      setFeedback(
+        `Paket "${svc?.shortLabel}" kini dikelola penuh (All-in-One) oleh ${comp?.name || "Kompartemen terpilih"} dan langsung muncul di Topbar mereka.`
       );
-      if (existing) {
-        existing.service_owners[serviceKey] = nextCompId;
-        existing.updated_at = new Date().toISOString();
-      } else {
-        draft.cabinet_service_assignments.push({
-          ...currentAssignment,
-          service_owners: {
-            ...currentAssignment.service_owners,
-            [serviceKey]: nextCompId,
-          },
-          updated_at: new Date().toISOString(),
-        });
-      }
-
-      addAuditEvent(
-        currentUser.id,
-        currentUser.name,
-        "ASSIGN_SPECIAL_SERVICE_PACKAGE",
-        "SpecialService",
-        serviceKey,
-        undefined,
-        `${svc?.shortLabel || serviceKey} -> ${comp?.name || nextCompId}`
-      );
-    });
-
-    setFeedback(
-      `Paket "${svc?.shortLabel}" kini dikelola penuh (All-in-One) oleh ${comp?.name || "Kompartemen terpilih"} dan langsung muncul di Topbar mereka.`
-    );
+    } catch (err) {
+      setFeedback(err instanceof ClientApiError ? err.message : "Gagal memperbarui distribusi layanan.");
+    }
   };
 
-  const handleChangeLpjReviewer = (scope: "top_management" | "sekum" | "both") => {
-    mutateStore((draft) => {
-      if (!draft.cabinet_service_assignments) {
-        draft.cabinet_service_assignments = [];
-      }
-      const existing = draft.cabinet_service_assignments.find(
-        (a) => a.cabinet_id === cabinet.id
-      );
-      if (existing) {
-        existing.lpj_reviewer_scope = scope;
-        existing.updated_at = new Date().toISOString();
-      } else {
-        draft.cabinet_service_assignments.push({
-          ...currentAssignment,
+  const handleChangeLpjReviewer = async (scope: "top_management" | "sekum" | "both") => {
+    try {
+      await apiFetch(`/api/v1/cabinets/${encodeURIComponent(cabinet.id)}/services`, {
+        method: "PUT",
+        body: {
+          service_owners: currentAssignment.service_owners,
           lpj_reviewer_scope: scope,
-          updated_at: new Date().toISOString(),
-        });
-      }
-      addAuditEvent(
-        currentUser.id,
-        currentUser.name,
-        "UPDATE_LPJ_REVIEWER_POLICY",
-        "CabinetPolicy",
-        cabinet.id,
-        undefined,
-        scope
-      );
-    });
-    setFeedback("Kebijakan Reviewer LPJ Organisasi berhasil diperbarui.");
+        },
+      });
+      await refresh();
+      setFeedback("Kebijakan Reviewer LPJ Organisasi berhasil diperbarui.");
+    } catch (err) {
+      setFeedback(err instanceof ClientApiError ? err.message : "Gagal memperbarui kebijakan LPJ.");
+    }
   };
 
   return (

@@ -2,7 +2,8 @@
 
 import { use, useState } from "react";
 import Link from "next/link";
-import { useMockStore, mutateStore, addAuditEvent, addActivityHistory } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch, ClientApiError } from "@/lib/client/api";
 import { formatRoleLabel } from "@/lib/personal/labels";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { User, AccountStatus, CadreStatus } from "@/types/domain";
@@ -34,7 +35,7 @@ export default function AdminUsersAndCadresPage({
   params: Promise<{ cabinetId: string }>;
 }) {
   const { cabinetId } = use(params);
-  const { store, currentUser } = useMockStore();
+  const { store, currentUser, refresh } = useAppData();
 
   const [searchTerm, setSearchTerm] = useState("");
   const [cadreFilter, setCadreFilter] = useState("all");
@@ -111,117 +112,79 @@ export default function AdminUsersAndCadresPage({
     setModalOpen(true);
   };
 
-  const handleQuickPromoteToCadre = (u: User) => {
-    const generatedKta =
-      u.member_id ||
-      `HIPMI-PT-${u.batch_year || "2024"}-${Math.floor(1000 + Math.random() * 9000)}`;
-    mutateStore((draft) => {
-      const target = draft.users.find((usr) => usr.id === u.id);
-      if (target) {
-        target.cadre_status = "verified";
-        target.member_id = generatedKta;
-        if (target.base_role === "mahasiswa") {
-          target.base_role = "kader";
-        }
-      }
-      addAuditEvent(
-        currentUser.id,
-        currentUser.name,
-        "VERIFY_MAHASISWA_TO_CADRE",
-        "User",
-        u.id,
-        u.cadre_status,
-        `verified (${generatedKta})`
+  const handleQuickPromoteToCadre = async (u: User) => {
+    try {
+      const res = await apiFetch<{ member_id?: string }>(
+        `/api/v1/cadres/${encodeURIComponent(u.id)}/verify`,
+        { method: "POST" }
       );
-      addActivityHistory(
-        currentUser.name,
-        "memverifikasi akun menjadi Kader Terverifikasi",
-        `${u.name} (${generatedKta})`,
-        "Admin Pengguna & Kader"
+      await refresh();
+      setFeedback(
+        `${u.name} resmi berubah menjadi Kader Terverifikasi${res.member_id ? ` dengan e-KTA ${res.member_id}` : ""}.`
       );
-    });
-    setFeedback(
-      `${u.name} resmi berubah menjadi Kader Terverifikasi dengan e-KTA ${generatedKta}.`
-    );
+    } catch (err) {
+      setFeedback(err instanceof ClientApiError ? err.message : "Gagal memverifikasi kader.");
+    }
   };
 
-  const handleSaveUser = (e: React.FormEvent) => {
+  const handleSaveUser = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !nim.trim()) return;
 
-    const resolvedKta =
-      cadreStatus === "verified" && !memberId.trim()
-        ? `HIPMI-PT-${batchYear || "2024"}-${Math.floor(1000 + Math.random() * 9000)}`
-        : memberId.trim() || undefined;
-
-    mutateStore((draft) => {
+    try {
       if (editingUser) {
-        const target = draft.users.find((u) => u.id === editingUser.id);
-        if (target) {
-          target.name = name.trim();
-          target.full_name = name.trim();
-          target.nim = nim.trim();
-          target.email = email.trim() || target.email;
-          target.study_program = studyProgram.trim();
-          target.batch_year = batchYear.trim();
-          target.account_status = accountStatus;
-          target.cadre_status = cadreStatus;
-          target.member_id = resolvedKta;
-          if (cadreStatus === "verified" && target.base_role === "mahasiswa") {
-            target.base_role = "kader";
-          }
+        if (nim.trim() !== (editingUser.nim || "") || accountStatus !== editingUser.account_status) {
+          await apiFetch(`/api/v1/admin/users/${encodeURIComponent(editingUser.id)}`, {
+            method: "PATCH",
+            body: {
+              nim: nim.trim(),
+              account_status: accountStatus,
+            },
+          });
         }
-        addAuditEvent(
-          currentUser.id,
-          currentUser.name,
-          "ADMIN_UPDATE_USER_CADRE",
-          "User",
-          editingUser.id,
-          editingUser.nim || "-",
-          `${name.trim()} (NIM: ${nim.trim()}, ${cadreStatus})`
-        );
-      } else {
-        const newId = `usr-adm-${Date.now()}`;
-        draft.users.unshift({
-          id: newId,
-          demo_id: `KDR-${Math.floor(100 + Math.random() * 900)}`,
-          name: name.trim(),
-          full_name: name.trim(),
-          nim: nim.trim(),
-          email: email.trim() || `${nim.trim()}@student.telkomuniversity.ac.id`,
-          phone: "081200000000",
-          faculty_id: "fac-fif",
-          study_program_id: "sp-if",
-          study_program: studyProgram.trim(),
-          batch_year: batchYear.trim(),
-          account_status: accountStatus,
-          cadre_status: cadreStatus,
-          member_id: resolvedKta,
-          base_role: cadreStatus === "verified" ? "kader" : "mahasiswa",
-          additional_permissions: [],
-          created_at: new Date().toISOString(),
+        await apiFetch(`/api/v1/cadres/${encodeURIComponent(editingUser.id)}`, {
+          method: "PATCH",
+          body: {
+            cadre_status: cadreStatus,
+            member_id: memberId.trim() || undefined,
+          },
         });
-        addAuditEvent(currentUser.id, currentUser.name, "ADMIN_CREATE_CADRE", "User", newId, undefined, name.trim());
+        setFeedback(`Data akun & kader "${name.trim()}" berhasil diperbarui.`);
+      } else {
+        await apiFetch("/api/v1/cadres/registry", {
+          method: "POST",
+          body: {
+            nim: nim.trim(),
+            name: name.trim(),
+            study_program: studyProgram.trim(),
+            batch_year: batchYear.trim(),
+            preset_member_id: memberId.trim() || undefined,
+          },
+        });
+        setFeedback(`NIM kader "${name.trim()}" (${nim.trim()}) berhasil ditambahkan ke Database Kader.`);
       }
-    });
-
-    setModalOpen(false);
-    setFeedback(
-      editingUser
-        ? `Data akun & kader "${name.trim()}" berhasil diperbarui.`
-        : `Kader baru "${name.trim()}" berhasil ditambahkan ke database global.`
-    );
+      await refresh();
+      setModalOpen(false);
+    } catch (err) {
+      setFeedback(err instanceof ClientApiError ? err.message : "Gagal menyimpan data akun/kader.");
+    }
   };
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
     const removedName = deleteTarget.name;
-    mutateStore((draft) => {
-      draft.users = draft.users.filter((u) => u.id !== deleteTarget.id);
-      addAuditEvent(currentUser.id, currentUser.name, "ADMIN_DELETE_USER", "User", deleteTarget.id, removedName, "DELETED");
-    });
-    setDeleteTarget(null);
-    setFeedback(`Akun "${removedName}" berhasil dihapus.`);
+    try {
+      await apiFetch(`/api/v1/admin/users/${encodeURIComponent(deleteTarget.id)}`, {
+        method: "PATCH",
+        body: { account_status: "inactive" },
+      });
+      await refresh();
+      setDeleteTarget(null);
+      setFeedback(`Akun "${removedName}" telah dinonaktifkan.`);
+    } catch (err) {
+      setDeleteTarget(null);
+      setFeedback(err instanceof ClientApiError ? err.message : "Gagal menonaktifkan akun.");
+    }
   };
 
   return (
@@ -364,7 +327,7 @@ export default function AdminUsersAndCadresPage({
                   <span>Edit / NIM</span>
                 </button>
 
-                {u.id !== currentUser.id && (
+                {u.id !== currentUser?.id && (
                   <button
                     type="button"
                     onClick={() => setDeleteTarget(u)}

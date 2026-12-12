@@ -1,7 +1,7 @@
 "use client";
 
 import { use, useMemo, useState } from "react";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 import {
   Search,
   Download,
@@ -18,7 +18,7 @@ export default function AdminAuditLogPage({
   params: Promise<{ cabinetId: string }>;
 }) {
   const { cabinetId } = use(params);
-  const { store } = useMockStore();
+  const { store } = useAppData();
 
   const cab = store.cabinets.find((c) => c.id === cabinetId) || store.cabinets[0];
 
@@ -52,43 +52,10 @@ export default function AdminAuditLogPage({
   }, [store.audit_events, search, resourceFilter]);
 
   const handleExportCsv = () => {
-    const headers = [
-      "ID Audit",
-      "Waktu",
-      "Aktor",
-      "Tindakan",
-      "Entitas",
-      "ID Entitas",
-      "Sebelum",
-      "Sesudah",
-    ];
-    const escapeCell = (val?: string) => {
-      const str = (val || "").replace(/"/g, '""');
-      return `"${str}"`;
-    };
-    const rows = filteredLogs.map((log) =>
-      [
-        escapeCell(log.id),
-        escapeCell(new Date(log.timestamp).toLocaleString("id-ID")),
-        escapeCell(log.actor_name),
-        escapeCell(log.action),
-        escapeCell(log.resource_type),
-        escapeCell(log.resource_id),
-        escapeCell(log.before_state || "-"),
-        escapeCell(log.after_state || "-"),
-      ].join(",")
-    );
-
-    const csvContent = "\uFEFF" + [headers.join(","), ...rows].join("\n");
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `log-audit-${cab?.id || "hipmi"}-${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    const params = new URLSearchParams({ format: "csv" });
+    if (resourceFilter !== "all") params.set("resource_type", resourceFilter);
+    if (search.trim()) params.set("q", search.trim());
+    window.location.href = `/api/v1/admin/audit?${params.toString()}`;
   };
 
   return (

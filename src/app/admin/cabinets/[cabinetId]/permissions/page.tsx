@@ -1,7 +1,8 @@
 "use client";
 
 import { use, useState } from "react";
-import { useMockStore, mutateStore, addAuditEvent, addActivityHistory } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch, ClientApiError } from "@/lib/client/api";
 import { formatRoleLabel } from "@/lib/personal/labels";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { CadreNimLookup } from "@/components/organization/cadre-nim-lookup";
@@ -92,7 +93,7 @@ export default function AdminAccessPermissionsPage({
   params: Promise<{ cabinetId: string }>;
 }) {
   const { cabinetId } = use(params);
-  const { store, currentUser } = useMockStore();
+  const { store, currentUser, refresh } = useAppData();
 
   const cab = store.cabinets.find((c) => c.id === cabinetId) || store.cabinets[0];
 
@@ -109,79 +110,43 @@ export default function AdminAccessPermissionsPage({
   );
   const systemAdminIds = systemAdmins.map((u) => u.id);
 
-  const handleGrantAdmin = () => {
+  const handleGrantAdmin = async () => {
     if (!selectedUser) return;
     if (systemAdminIds.includes(selectedUser.id)) {
       setGrantModalOpen(false);
       return;
     }
 
-    mutateStore((draft) => {
-      const target = draft.users.find((u) => u.id === selectedUser.id);
-      if (target) {
-        target.is_system_admin = true;
-        if (!target.additional_permissions) target.additional_permissions = [];
-        if (!target.additional_permissions.includes("system:superadmin")) {
-          target.additional_permissions.push("system:superadmin");
-        }
-      }
-      addAuditEvent(
-        currentUser.id,
-        currentUser.name,
-        "GRANT_SYSTEM_ADMIN",
-        "User",
-        selectedUser.id,
-        "is_system_admin: false",
-        "is_system_admin: true"
-      );
-      addActivityHistory(
-        currentUser.name,
-        "memberikan hak akses Admin Sistem",
-        `${selectedUser.name} (${selectedUser.nim || selectedUser.email})`,
-        "Hak Akses Admin"
-      );
-    });
-
-    setFeedback(`Hak akses Admin Sistem berhasil diberikan kepada ${selectedUser.name}.`);
-    setSelectedUser(null);
-    setGrantModalOpen(false);
+    try {
+      await apiFetch("/api/v1/admin/system-admins", {
+        method: "POST",
+        body: { user_id: selectedUser.id },
+      });
+      await refresh();
+      setFeedback(`Hak akses Admin Sistem berhasil diberikan kepada ${selectedUser.name}.`);
+      setSelectedUser(null);
+      setGrantModalOpen(false);
+    } catch (err) {
+      setFeedback(err instanceof ClientApiError ? err.message : "Gagal memberikan akses Admin Sistem.");
+    }
   };
 
-  const handleConfirmRevoke = () => {
-    if (!revokeTarget) return;
+  const handleConfirmRevoke = async () => {
+    if (!revokeTarget || !currentUser) return;
     if (revokeTarget.id === currentUser.id) return;
 
     const targetName = revokeTarget.name;
-    mutateStore((draft) => {
-      const target = draft.users.find((u) => u.id === revokeTarget.id);
-      if (target) {
-        target.is_system_admin = false;
-        target.additional_permissions = (target.additional_permissions || []).filter(
-          (p) => p !== "system:superadmin"
-        );
-        if (target.base_role === "system_admin") {
-          target.base_role = target.cadre_status === "verified" ? "kader" : "mahasiswa";
-        }
-      }
-      addAuditEvent(
-        currentUser.id,
-        currentUser.name,
-        "REVOKE_SYSTEM_ADMIN",
-        "User",
-        revokeTarget.id,
-        "is_system_admin: true",
-        "is_system_admin: false"
-      );
-      addActivityHistory(
-        currentUser.name,
-        "mencabut hak akses Admin Sistem",
-        targetName,
-        "Hak Akses Admin"
-      );
-    });
-
-    setRevokeTarget(null);
-    setFeedback(`Hak akses Admin Sistem untuk ${targetName} berhasil dicabut.`);
+    try {
+      await apiFetch(`/api/v1/admin/system-admins?user_id=${encodeURIComponent(revokeTarget.id)}`, {
+        method: "DELETE",
+      });
+      await refresh();
+      setRevokeTarget(null);
+      setFeedback(`Hak akses Admin Sistem untuk ${targetName} berhasil dicabut.`);
+    } catch (err) {
+      setRevokeTarget(null);
+      setFeedback(err instanceof ClientApiError ? err.message : "Gagal mencabut akses Admin Sistem.");
+    }
   };
 
   return (
@@ -262,7 +227,7 @@ export default function AdminAccessPermissionsPage({
 
         <div className="space-y-3">
           {systemAdmins.map((admin) => {
-            const isSelf = admin.id === currentUser.id;
+            const isSelf = admin.id === currentUser?.id;
             const isPrimaryBaseAdmin = admin.base_role === "system_admin";
 
             return (

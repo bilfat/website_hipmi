@@ -3,8 +3,8 @@
 import { use, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { useMockStore, mutateStore, addAuditEvent } from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch, ClientApiError } from "@/lib/client/api";
 import { formatRoleLabel } from "@/lib/personal/labels";
 import { CadreStatus } from "@/types/domain";
 import {
@@ -29,8 +29,7 @@ export default function CadreDetailPage({
   params: Promise<{ cadreId: string }>;
 }) {
   const { cadreId } = use(params);
-  const { store, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
+  const { store, currentUser, uiPermissions: permissions, refresh } = useAppData();
   const canManage = permissions.canManageCadres || permissions.canVerifyCadres;
 
   const user = store.users.find((u) => u.id === cadreId);
@@ -77,30 +76,20 @@ export default function CadreDetailPage({
     { id: "riwayat", label: "7. Riwayat", icon: History },
   ];
 
-  const handleSaveMembership = () => {
-    let finalMemberId = memberId.trim();
-    if (cadreStatus === "verified" && !finalMemberId) {
-      finalMemberId = `HIPMI-PT-${user.batch_year || "2024"}-${Math.floor(1000 + Math.random() * 9000)}`;
-      setMemberId(finalMemberId);
+  const handleSaveMembership = async () => {
+    try {
+      await apiFetch(`/api/v1/cadres/${encodeURIComponent(user.id)}`, {
+        method: "PATCH",
+        body: {
+          cadre_status: cadreStatus,
+          member_id: memberId.trim() || undefined,
+        },
+      });
+      await refresh();
+      setNotice("Status keanggotaan dan nomor e-KTA berhasil diperbarui.");
+    } catch (err) {
+      setNotice(err instanceof ClientApiError ? err.message : "Gagal memperbarui keanggotaan.");
     }
-
-    mutateStore((draft) => {
-      const target = draft.users.find((u) => u.id === user.id);
-      if (target) {
-        target.cadre_status = cadreStatus;
-        target.member_id = finalMemberId || undefined;
-      }
-      addAuditEvent(
-        currentUser.id,
-        currentUser.name,
-        "UPDATE_CADRE_MEMBERSHIP",
-        "User",
-        user.id,
-        user.cadre_status,
-        `${cadreStatus} (${finalMemberId || "-"})`
-      );
-    });
-    setNotice("Status keanggotaan dan nomor e-KTA berhasil diperbarui.");
   };
 
   return (

@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useMockStore, mutateStore, addAuditEvent } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { Cabinet } from "@/types/domain";
 import {
@@ -18,7 +19,7 @@ import {
 } from "lucide-react";
 
 export default function CabinetCenterPage() {
-  const { store, currentUser } = useMockStore();
+  const { store, currentUser, refresh } = useAppData();
 
   const [statusTab, setStatusTab] = useState<"all" | "active" | "archived">("all");
   const [searchTerm, setSearchTerm] = useState("");
@@ -52,7 +53,7 @@ export default function CabinetCenterPage() {
   const activeCabId =
     store.cabinets.find((c) => c.status === "active")?.id ||
     store.cabinets[0]?.id ||
-    "cab-arthakarsa-2627";
+    "";
 
   const openCreateModal = () => {
     setEditingCab(null);
@@ -78,7 +79,7 @@ export default function CabinetCenterPage() {
     setModalOpen(true);
   };
 
-  const handleSaveCabinet = (e: React.FormEvent) => {
+  const handleSaveCabinet = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
 
@@ -88,44 +89,42 @@ export default function CabinetCenterPage() {
       .map((m) => m.trim())
       .filter(Boolean);
 
-    mutateStore((draft) => {
+    try {
       if (editingCab) {
-        const target = draft.cabinets.find((c) => c.id === editingCab.id);
-        if (target) {
-          target.name = name.trim();
-          target.period = periodLabel;
-          target.period_start = periodStart;
-          target.period_end = periodEnd;
-          target.vision = vision.trim() || target.vision;
-          target.philosophy = philosophy.trim() || target.philosophy;
-          target.mission = missions.length > 0 ? missions : target.mission;
-          target.status = status;
-        }
-        addAuditEvent(currentUser.id, currentUser.name, "UPDATE_CABINET", "Cabinet", editingCab.id, undefined, name.trim());
-      } else {
-        const newId = `cab-${name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${Date.now().toString().slice(-3)}`;
-        draft.cabinets.unshift({
-          id: newId,
-          name: name.trim(),
-          period: periodLabel,
-          logo: "/assets/assets_logo/logo_hipmi.png",
-          philosophy: philosophy.trim() || "Kolaborasi dan akselerasi wirausaha muda kampus.",
-          vision: vision.trim() || "Mewujudkan ekosistem wirausaha mahasiswa Telkom University yang unggul.",
-          mission: missions.length > 0 ? missions : ["Membangun kaderisasi wirausaha berkelanjutan"],
-          period_start: periodStart,
-          period_end: periodEnd,
-          status,
+        await apiFetch(`/api/v1/cabinets/${encodeURIComponent(editingCab.id)}`, {
+          method: "PATCH",
+          body: {
+            name: name.trim(),
+            period_label: periodLabel,
+            period_start: periodStart,
+            period_end: periodEnd,
+            vision: vision.trim() || undefined,
+            philosophy: philosophy.trim() || undefined,
+            mission: missions.length > 0 ? missions : undefined,
+          },
         });
-        addAuditEvent(currentUser.id, currentUser.name, "CREATE_CABINET", "Cabinet", newId, undefined, name.trim());
+        setFeedback(`Identitas Kabinet "${name.trim()}" berhasil diperbarui.`);
+      } else {
+        await apiFetch("/api/v1/cabinets", {
+          method: "POST",
+          body: {
+            name: name.trim(),
+            period_label: periodLabel,
+            period_start: periodStart,
+            period_end: periodEnd,
+            vision: vision.trim() || "Mewujudkan ekosistem wirausaha mahasiswa Telkom University yang unggul.",
+            philosophy: philosophy.trim() || "Kolaborasi dan akselerasi wirausaha muda kampus.",
+            mission: missions.length > 0 ? missions : ["Membangun kaderisasi wirausaha berkelanjutan"],
+            status,
+          },
+        });
+        setFeedback(`Kabinet baru "${name.trim()}" (${periodLabel}) berhasil dibuat.`);
       }
-    });
-
-    setModalOpen(false);
-    setFeedback(
-      editingCab
-        ? `Identitas Kabinet "${name.trim()}" berhasil diperbarui.`
-        : `Kabinet baru "${name.trim()}" (${periodLabel}) berhasil dibuat.`
-    );
+      await refresh();
+      setModalOpen(false);
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : "Gagal menyimpan data kabinet.");
+    }
   };
 
   return (

@@ -2,7 +2,8 @@
 
 import { use } from "react";
 import Link from "next/link";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
+import { BrandLoader } from "@/components/ui/brand-loader";
 import {
   ArrowLeft,
   FolderKanban,
@@ -22,9 +23,13 @@ export default function ActivityDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
-  const { store, currentUser } = useMockStore();
+  const { store, currentUser, isLoading } = useAppData();
 
-  const project = store.projects.find((p) => p.id === id) || store.projects[0];
+  if (isLoading || !currentUser) {
+    return <BrandLoader message="Memuat detail keterlibatan proker..." />;
+  }
+
+  const project = store.projects.find((p) => p.id === id);
   const compartment = store.compartments.find((c) => c.id === project?.compartment_id);
   const myRoster = store.roster.find(
     (r) => r.project_id === project?.id && r.user_id === currentUser.id
@@ -110,7 +115,7 @@ export default function ActivityDetailPage({
               Tanggal Bergabung
             </span>
             <strong className="text-wine-950 font-mono text-sm block">
-              {myRoster?.joined_at ? new Date(myRoster.joined_at).toLocaleDateString("id-ID") : "2026-09-01"}
+              {myRoster?.joined_at ? new Date(myRoster.joined_at).toLocaleDateString("id-ID") : "-"}
             </strong>
             <span className="text-[11px] text-neutral-dark">
               Masa Bakti Kabinet

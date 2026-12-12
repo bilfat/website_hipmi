@@ -4,8 +4,8 @@ import { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { useMockStore, mutateStore, addActivityHistory } from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch, ClientApiError } from "@/lib/client/api";
 import {
   formatRoleLabel,
   formatCadreStatus,
@@ -50,8 +50,7 @@ export default function KeanggotaanPage() {
 function KeanggotaanContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { store, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
+  const { store, currentUser, uiPermissions: permissions, activeCabinet, refresh } = useAppData();
   const isCadre = permissions.canAccessKeanggotaan;
 
   const initialTab = (searchParams.get("tab") as KeanggotaanTab) || "kta";
@@ -84,6 +83,10 @@ function KeanggotaanContent() {
     }
   };
 
+  if (!currentUser) {
+    return <BrandLoader message="Memuat data keanggotaan kader..." />;
+  }
+
   const userFaculty = store.faculties.find((f) => f.id === currentUser.faculty_id);
   const userStudyProgram = userFaculty?.study_programs?.find(
     (sp: { id: string; name: string }) => sp.id === currentUser.study_program_id
@@ -93,25 +96,24 @@ function KeanggotaanContent() {
     (a) => a.user_id === currentUser.id
   );
   const myBusinesses = store.businesses.filter((b) => b.owner_user_id === currentUser.id);
-  const activeCabinet = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
   const cadreLevel = getCadreLevel(currentUser.base_role, currentUser.cadre_status);
   const hasStructuralRole = isStructuralRole(currentUser.base_role) || myAssignments.length > 0;
-  const ktaNumber = currentUser.member_id || `HIPMI-TU-${currentUser.nim || "2026"}-042`;
+  const ktaNumber = currentUser.member_id || "Belum diterbitkan";
 
-  const handleRequestReview = (businessId: string) => {
-    mutateStore((draft) => {
-      const b = draft.businesses.find((item) => item.id === businessId);
-      if (b) {
-        b.review_status = "in_review";
-        addActivityHistory(
-          currentUser.name,
-          "mengajukan kurasi bisnis kader",
-          b.name,
-          "Keanggotaan & Bisnis"
-        );
-      }
-    });
-    setFeedback("Usaha berhasil diajukan untuk proses kurasi oleh Kompartemen Bisnis.");
+  const handleRequestReview = async (businessId: string) => {
+    try {
+      await apiFetch(`/api/v1/businesses/${encodeURIComponent(businessId)}/submit-review`, {
+        method: "POST",
+      });
+      await refresh();
+      setFeedback("Usaha berhasil diajukan untuk proses kurasi oleh Kompartemen Bisnis.");
+    } catch (err) {
+      setFeedback(
+        err instanceof ClientApiError
+          ? err.message
+          : "Gagal mengajukan kurasi usaha. Silakan coba lagi."
+      );
+    }
   };
 
   if (!isCadre) {
@@ -497,7 +499,7 @@ function KeanggotaanContent() {
                       Nomor Surat Keputusan
                     </span>
                     <strong className="text-xs font-mono text-wine-950">
-                      SK-BPC/004/ARTHA/2026
+                      Menunggu input SK
                     </strong>
                   </div>
                 </div>
@@ -725,12 +727,14 @@ function KeanggotaanContent() {
       )}
 
       {/* Modals */}
-      <KtaModal
+                      <KtaModal
         isOpen={ktaModalOpen}
         onClose={() => setKtaModalOpen(false)}
         currentUser={currentUser}
         faculty={userFaculty}
         studyProgramName={userStudyProgram?.name}
+        cabinetName={activeCabinet?.name}
+        cabinetPeriod={activeCabinet?.period}
       />
 
       <BusinessFormModal

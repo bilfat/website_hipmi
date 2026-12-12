@@ -2,7 +2,7 @@
 
 import { use } from "react";
 import Link from "next/link";
-import { useMockStore } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
 import {
   SPECIAL_SERVICES_CATALOG,
   getCabinetServiceAssignment,
@@ -26,7 +26,7 @@ export default function AdminCabinetDashboardPage({
   params: Promise<{ cabinetId: string }>;
 }) {
   const { cabinetId } = use(params);
-  const { store } = useMockStore();
+  const { store } = useAppData();
 
   const cabinet = store.cabinets.find((c) => c.id === cabinetId) || store.cabinets[0];
   const fields = store.fields.filter((f) => f.cabinet_id === cabinet.id);

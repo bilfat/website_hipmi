@@ -1,48 +1,64 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useMockStore, addActivityHistory } from "@/lib/mock/store";
-import { User } from "@/types/domain";
-import { DEMO_PASSWORD } from "@/lib/mock/seed";
-import { UserPlus, ArrowRight, AlertCircle, CheckCircle2, Lock, Mail, Phone, User as UserIcon, GraduationCap } from "lucide-react";
+import { apiFetch, ClientApiError } from "@/lib/client/api";
+import { useAppData } from "@/lib/client/app-data";
+import { UserPlus, ArrowRight, AlertCircle, Lock, Mail, Phone, User as UserIcon } from "lucide-react";
+
+interface RegisterResponse {
+  user: { id: string; email: string } | null;
+  requiresEmailVerification: boolean;
+}
 
 export default function RegisterPage() {
   const router = useRouter();
-  const { store, saveStore } = useMockStore();
+  const { store, refresh } = useAppData();
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [nim, setNim] = useState("");
   const [phone, setPhone] = useState("");
-  const [facultyId, setFacultyId] = useState(store.faculties[0]?.id || "");
-  const [studyProgramId, setStudyProgramId] = useState(
-    store.faculties[0]?.study_programs?.[0]?.id || ""
-  );
-  const [password, setPassword] = useState(DEMO_PASSWORD);
-  const [confirmPassword, setConfirmPassword] = useState(DEMO_PASSWORD);
+  const [batchYear, setBatchYear] = useState(String(new Date().getFullYear()));
+  const [facultyId, setFacultyId] = useState("");
+  const [studyProgramId, setStudyProgramId] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Filter study programs based on selected faculty
+  useEffect(() => {
+    if (!facultyId && store.faculties.length > 0) {
+      const firstFac = store.faculties[0];
+      setFacultyId(firstFac.id);
+      if (firstFac.study_programs && firstFac.study_programs.length > 0) {
+        setStudyProgramId(firstFac.study_programs[0].id);
+      }
+    }
+  }, [facultyId, store.faculties]);
+
   const currentFaculty = store.faculties.find((f) => f.id === facultyId);
-  const availablePrograms: { id: string; name: string }[] = currentFaculty?.study_programs || [];
+  const availablePrograms = currentFaculty?.study_programs || [];
 
   const handleFacultyChange = (newFacId: string) => {
     setFacultyId(newFacId);
     const fac = store.faculties.find((f) => f.id === newFacId);
-    if (fac && fac.study_programs && fac.study_programs.length > 0) {
-      setStudyProgramId(fac.study_programs[0].id);
-    }
+    setStudyProgramId(fac?.study_programs?.[0]?.id || "");
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
 
     if (!name.trim() || !email.trim() || !nim.trim() || !phone.trim()) {
       setErrorMsg("Semua kolom bertanda wajib harus diisi.");
+      return;
+    }
+
+    if (password.length < 8) {
+      setErrorMsg("Kata sandi minimal 8 karakter.");
       return;
     }
 
@@ -56,63 +72,44 @@ export default function RegisterPage() {
       return;
     }
 
-    // Check if email or NIM already registered
-    const exists = store.users.some(
-      (u) =>
-        u.email.toLowerCase() === email.trim().toLowerCase() ||
-        (u.nim && u.nim.toLowerCase() === nim.trim().toLowerCase())
-    );
+    setIsSubmitting(true);
+    try {
+      const parsedYear = Number.parseInt(batchYear, 10);
+      const res = await apiFetch<RegisterResponse>("/api/v1/auth/register", {
+        method: "POST",
+        body: {
+          name: name.trim(),
+          email: email.trim(),
+          password,
+          nim: nim.trim(),
+          phone: phone.trim(),
+          faculty_id: facultyId || undefined,
+          study_program_id: studyProgramId || undefined,
+          batch_year: Number.isFinite(parsedYear) ? parsedYear : undefined,
+        },
+      });
 
-    if (exists) {
-      setErrorMsg("Email atau NIM ini sudah terdaftar dalam sistem.");
-      return;
+      if (res.requiresEmailVerification) {
+        router.push(`/verifikasi-email?email=${encodeURIComponent(email.trim())}`);
+      } else {
+        await refresh();
+        router.push("/personal/dashboard");
+      }
+    } catch (err) {
+      if (err instanceof ClientApiError) {
+        setErrorMsg(err.message);
+      } else {
+        setErrorMsg("Gagal mendaftarkan akun. Silakan coba lagi.");
+      }
+    } finally {
+      setIsSubmitting(false);
     }
-
-    // Decision #7: Auto-check official cadre_registry by NIM (no student self-upload DPO form)
-    const normalizedNim = nim.trim().toLowerCase();
-    const matchedCadreEntry = (store.cadre_registry || []).find(
-      (entry) => entry.nim.trim().toLowerCase() === normalizedNim
-    );
-
-    // Create new registered user
-    const newUserId = `usr-reg-${Date.now()}`;
-    const newDemoId = `REG-${Math.floor(1000 + Math.random() * 9000)}`;
-
-    const newUser: User = {
-      id: newUserId,
-      demo_id: newDemoId,
-      name: name.trim(),
-      email: email.trim(),
-      nim: nim.trim(),
-      phone: phone.trim(),
-      faculty_id: facultyId,
-      study_program_id: studyProgramId,
-      account_status: "verification_pending",
-      cadre_status: matchedCadreEntry ? "pending_verification" : "not_verified",
-      base_role: "mahasiswa",
-      additional_permissions: [],
-      created_at: new Date().toISOString()
-    };
-
-    store.users.push(newUser);
-    addActivityHistory(
-      newUser.name,
-      matchedCadreEntry
-        ? "mendaftar akun (NIM cocok Database Kader — menunggu konfirmasi PSDM)"
-        : "mendaftarkan akun mahasiswa baru",
-      newUser.email,
-      "Autentikasi"
-    );
-    saveStore(store);
-
-    router.push(`/verifikasi-email?email=${encodeURIComponent(newUser.email)}`);
   };
 
   return (
     <div className="bg-surface-card border border-wine-950/10 rounded-3xl p-6 sm:p-10 shadow-xl backdrop-blur-md relative overflow-hidden">
       <div className="absolute top-0 right-0 w-64 h-64 bg-gold-400/10 rounded-full blur-2xl pointer-events-none" />
 
-      {/* Header */}
       <div className="space-y-2 mb-8">
         <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold-50 border border-gold-200/60 text-gold-900 text-xs font-semibold">
           <UserPlus className="w-3.5 h-3.5 text-gold-700" />
@@ -122,7 +119,7 @@ export default function RegisterPage() {
           Buat Akun HIPMI CENTRAL
         </h1>
         <p className="text-xs sm:text-sm text-neutral-dark">
-          Daftarkan diri Anda untuk mengakses pemesanan tiket, program wirausaha, dan pendaftaran kader.
+          Daftarkan diri Anda dengan email aktif apa saja dan NIM yang valid. Sistem otomatis mencocokkan status kader bila NIM terdaftar di Database Kader.
         </p>
       </div>
 
@@ -133,9 +130,9 @@ export default function RegisterPage() {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         <div>
-          <label className="block text-xs font-medium text-neutral-black mb-1.5">
+          <label htmlFor="reg-name" className="block text-xs font-medium text-neutral-black mb-1.5">
             Nama Lengkap Sesuai KTM <span className="text-red-500">*</span>
           </label>
           <div className="relative">
@@ -143,6 +140,7 @@ export default function RegisterPage() {
               <UserIcon className="w-4 h-4" />
             </div>
             <input
+              id="reg-name"
               type="text"
               required
               value={name}
@@ -155,29 +153,32 @@ export default function RegisterPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-medium text-neutral-black mb-1.5">
-              Email Telkom University <span className="text-red-500">*</span>
+            <label htmlFor="reg-email" className="block text-xs font-medium text-neutral-black mb-1.5">
+              Email Aktif <span className="text-red-500">*</span>
             </label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-neutral-light">
                 <Mail className="w-4 h-4" />
               </div>
               <input
+                id="reg-email"
                 type="email"
+                autoComplete="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="nama@student.telkomuniversity.ac.id"
+                placeholder="nama@email.com"
                 className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-xs sm:text-sm text-neutral-black placeholder-neutral-light/70 focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-neutral-black mb-1.5">
+            <label htmlFor="reg-nim" className="block text-xs font-medium text-neutral-black mb-1.5">
               Nomor Induk Mahasiswa (NIM) <span className="text-red-500">*</span>
             </label>
             <input
+              id="reg-nim"
               type="text"
               required
               value={nim}
@@ -190,7 +191,7 @@ export default function RegisterPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-medium text-neutral-black mb-1.5">
+            <label htmlFor="reg-phone" className="block text-xs font-medium text-neutral-black mb-1.5">
               Nomor WhatsApp Aktif <span className="text-red-500">*</span>
             </label>
             <div className="relative">
@@ -198,6 +199,7 @@ export default function RegisterPage() {
                 <Phone className="w-4 h-4" />
               </div>
               <input
+                id="reg-phone"
                 type="tel"
                 required
                 value={phone}
@@ -209,45 +211,64 @@ export default function RegisterPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-neutral-black mb-1.5">
-              Fakultas <span className="text-red-500">*</span>
+            <label htmlFor="reg-batch" className="block text-xs font-medium text-neutral-black mb-1.5">
+              Angkatan
             </label>
-            <div className="relative">
-              <select
-                value={facultyId}
-                onChange={(e) => handleFacultyChange(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-xs sm:text-sm text-neutral-black focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy"
-              >
-                {store.faculties.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.code} — {f.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <input
+              id="reg-batch"
+              type="number"
+              min={2010}
+              max={2035}
+              value={batchYear}
+              onChange={(e) => setBatchYear(e.target.value)}
+              className="w-full px-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-xs sm:text-sm text-neutral-black focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy"
+            />
           </div>
-        </div>
-
-        <div>
-          <label className="block text-xs font-medium text-neutral-black mb-1.5">
-            Program Studi <span className="text-red-500">*</span>
-          </label>
-          <select
-            value={studyProgramId}
-            onChange={(e) => setStudyProgramId(e.target.value)}
-            className="w-full px-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-xs sm:text-sm text-neutral-black focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy"
-          >
-            {availablePrograms.map((p: { id: string; name: string }) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-medium text-neutral-black mb-1.5">
+            <label htmlFor="reg-faculty" className="block text-xs font-medium text-neutral-black mb-1.5">
+              Fakultas <span className="text-red-500">*</span>
+            </label>
+            <select
+              id="reg-faculty"
+              required
+              value={facultyId}
+              onChange={(e) => handleFacultyChange(e.target.value)}
+              className="w-full px-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-xs sm:text-sm text-neutral-black focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy"
+            >
+              {store.faculties.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.code} — {f.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="reg-prodi" className="block text-xs font-medium text-neutral-black mb-1.5">
+              Program Studi <span className="text-red-500">*</span>
+            </label>
+            <select
+              id="reg-prodi"
+              required
+              value={studyProgramId}
+              onChange={(e) => setStudyProgramId(e.target.value)}
+              className="w-full px-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-xs sm:text-sm text-neutral-black focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy"
+            >
+              {availablePrograms.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="reg-password" className="block text-xs font-medium text-neutral-black mb-1.5">
               Kata Sandi <span className="text-red-500">*</span>
             </label>
             <div className="relative">
@@ -255,17 +276,21 @@ export default function RegisterPage() {
                 <Lock className="w-4 h-4" />
               </div>
               <input
+                id="reg-password"
                 type="password"
+                autoComplete="new-password"
+                minLength={8}
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                placeholder="Minimal 8 karakter"
                 className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-xs sm:text-sm text-neutral-black focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-neutral-black mb-1.5">
+            <label htmlFor="reg-confirm-password" className="block text-xs font-medium text-neutral-black mb-1.5">
               Konfirmasi Kata Sandi <span className="text-red-500">*</span>
             </label>
             <div className="relative">
@@ -273,10 +298,14 @@ export default function RegisterPage() {
                 <Lock className="w-4 h-4" />
               </div>
               <input
+                id="reg-confirm-password"
                 type="password"
+                autoComplete="new-password"
+                minLength={8}
                 required
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Ulangi kata sandi"
                 className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-xs sm:text-sm text-neutral-black focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy"
               />
             </div>
@@ -299,9 +328,10 @@ export default function RegisterPage() {
 
         <button
           type="submit"
-          className="w-full py-3 rounded-xl bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs sm:text-sm font-semibold tracking-wide shadow-md transition-all flex items-center justify-center gap-2 group mt-4"
+          disabled={isSubmitting}
+          className="w-full py-3 rounded-xl bg-brand-burgundy hover:bg-brand-darkWine disabled:opacity-60 text-white text-xs sm:text-sm font-semibold tracking-wide shadow-md transition-all flex items-center justify-center gap-2 group mt-4"
         >
-          <span>Daftar Akun Mahasiswa</span>
+          <span>{isSubmitting ? "Mendaftarkan Akun..." : "Daftar Akun Mahasiswa"}</span>
           <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
         </button>
       </form>

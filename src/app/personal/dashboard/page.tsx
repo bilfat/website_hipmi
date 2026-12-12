@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useMockStore } from "@/lib/mock/store";
-import { resolveUserPermissions } from "@/lib/auth/permission-resolver";
+import { useAppData } from "@/lib/client/app-data";
+import { BrandLoader } from "@/components/ui/brand-loader";
 import {
   formatRoleLabel,
   formatCadreStatus,
@@ -33,14 +33,17 @@ import {
 } from "lucide-react";
 
 export default function PersonalDashboardPage() {
-  const { store, currentUser } = useMockStore();
-  const permissions = resolveUserPermissions(currentUser, store);
+  const { store, currentUser, uiPermissions: permissions, activeCabinet } = useAppData();
   const isCadre = permissions.canAccessKeanggotaan;
 
   const [selectedTicket, setSelectedTicket] = useState<IssuedTicket | null>(null);
   const [ktaOpen, setKtaOpen] = useState(false);
   const [bizModalOpen, setBizModalOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  if (!currentUser) {
+    return <BrandLoader message="Memuat dashboard pribadi..." />;
+  }
 
   const userFaculty = store.faculties.find((f) => f.id === currentUser.faculty_id);
   const userStudyProgram = userFaculty?.study_programs?.find(
@@ -659,6 +662,7 @@ export default function PersonalDashboardPage() {
         ticket={selectedTicket}
         event={selectedTicketEvent}
         ticketType={selectedTicketType}
+        cabinetName={activeCabinet?.name}
         onClose={() => setSelectedTicket(null)}
       />
 
@@ -670,6 +674,8 @@ export default function PersonalDashboardPage() {
             currentUser={currentUser}
             faculty={userFaculty}
             studyProgramName={userStudyProgram?.name}
+            cabinetName={activeCabinet?.name}
+            cabinetPeriod={activeCabinet?.period}
           />
 
           <BusinessFormModal

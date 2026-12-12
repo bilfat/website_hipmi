@@ -2,7 +2,8 @@
 
 import { use, useState } from "react";
 import Link from "next/link";
-import { useMockStore, mutateStore, addActivityHistory, addAuditEvent } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch, ClientApiError } from "@/lib/client/api";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import {
   Archive,
@@ -23,7 +24,7 @@ export default function CabinetArchivePage({
   params: Promise<{ cabinetId: string }>;
 }) {
   const { cabinetId } = use(params);
-  const { store, currentUser } = useMockStore();
+  const { store, refresh } = useAppData();
 
   const cab = store.cabinets.find((c) => c.id === cabinetId) || store.cabinets[0];
 
@@ -113,50 +114,31 @@ export default function CabinetArchivePage({
     },
   ];
 
-  const handleConfirmToggle = () => {
-    const nextStatus = cab.status === "active" ? "archived" : "active";
+  const handleConfirmToggle = async () => {
+    if (!cab) return;
+    if (cab.status !== "active") {
+      setConfirmModalOpen(false);
+      setFeedback("Kabinet yang telah diarsipkan bersifat permanen (read-only).");
+      return;
+    }
 
-    mutateStore((draft) => {
-      const target = draft.cabinets.find((item) => item.id === cab.id);
-      if (target) {
-        target.status = nextStatus;
-        // Archive lifecycle: mark active cabinet_assignments as ended (preserving cross-cabinet history)
-        if (nextStatus === "archived" && draft.cabinet_assignments) {
-          const now = new Date().toISOString();
-          draft.cabinet_assignments.forEach((asg) => {
-            if (asg.cabinet_id === target.id && asg.status === "active") {
-              asg.status = "ended";
-              asg.ended_at = now;
-            }
-          });
-        }
-        addActivityHistory(
-          currentUser.name,
-          nextStatus === "archived"
-            ? "mengarsipkan periode kabinet"
-            : "mengaktifkan kembali kabinet",
-          target.name,
-          "Arsip Kabinet"
-        );
-        addAuditEvent(
-          currentUser.id,
-          currentUser.name,
-          nextStatus === "archived" ? "ARCHIVE_CABINET" : "REACTIVATE_CABINET",
-          "Cabinet",
-          target.id,
-          cab.status,
-          nextStatus
-        );
-      }
-    });
-
-    setConfirmModalOpen(false);
-    setConfirmText("");
-    setFeedback(
-      nextStatus === "archived"
-        ? `Kabinet ${cab.name} resmi diarsipkan. Seluruh catatan operasional kini berstatus arsip historis (read-only).`
-        : `Kabinet ${cab.name} berhasil diaktifkan kembali.`
-    );
+    try {
+      await apiFetch(`/api/v1/cabinets/${encodeURIComponent(cab.id)}/archive`, {
+        method: "POST",
+        body: { confirmation: "ARSIPKAN" },
+      });
+      await refresh();
+      setConfirmModalOpen(false);
+      setConfirmText("");
+      setFeedback(
+        `Kabinet ${cab.name} resmi diarsipkan. Seluruh catatan operasional dan riwayat jabatan kini berstatus arsip historis (read-only).`
+      );
+    } catch (err) {
+      setConfirmModalOpen(false);
+      setFeedback(
+        err instanceof ClientApiError ? err.message : "Gagal mengarsipkan kabinet."
+      );
+    }
   };
 
   return (

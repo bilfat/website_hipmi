@@ -3,8 +3,10 @@
 import { useState, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMockStore, mutateStore, addActivityHistory, addAuditEvent } from "@/lib/mock/store";
+import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import { BrandLoader } from "@/components/ui/brand-loader";
+import { FileUploadField } from "@/components/shared/file-upload-field";
 import { ArrowLeft, Save, Building, AlertCircle, CheckCircle2 } from "lucide-react";
 import { Cabinet } from "@/types/domain";
 
@@ -22,7 +24,7 @@ function CabinetFormContent() {
   const mode = searchParams.get("mode") || "create";
   const recordId = searchParams.get("recordId") || "";
 
-  const { store, currentUser } = useMockStore();
+  const { store, refresh } = useAppData();
 
   const existingCab = recordId ? store.cabinets.find((c) => c.id === recordId) : null;
 
@@ -42,11 +44,13 @@ function CabinetFormContent() {
     existingCab?.philosophy ||
       "Arthakarsa melambangkan kehendak mulia dalam menciptakan keberdayaan ekonomi dan kemakmuran bersama."
   );
+  const [logoKey, setLogoKey] = useState("");
+  const [logoPreview, setLogoPreview] = useState(existingCab?.logo || "");
 
   const [isSaving, setIsSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg("");
 
@@ -56,62 +60,49 @@ function CabinetFormContent() {
     }
 
     setIsSaving(true);
+    const missionsList = mission.split("\n").map((m) => m.trim()).filter((m) => m.length > 0);
+    const normalizedStart = periodStart.trim().length === 4 ? `${periodStart.trim()}-09-01` : periodStart.trim();
+    const normalizedEnd = periodEnd.trim().length === 4 ? `${periodEnd.trim()}-08-31` : periodEnd.trim();
+    const periodLabel = `${normalizedStart.slice(0, 4)}/${normalizedEnd.slice(0, 4)}`;
 
-    mutateStore((draft) => {
-      const missionsList = mission.split("\n").filter((m) => m.trim().length > 0);
-
+    try {
       if (mode === "edit" && existingCab) {
-        const c = draft.cabinets.find((item) => item.id === existingCab.id);
-        if (c) {
-          c.name = name.trim();
-          c.period_start = periodStart.trim();
-          c.period_end = periodEnd.trim();
-          c.status = status;
-          c.vision = vision.trim();
-          c.mission = missionsList;
-          c.philosophy = philosophy.trim();
-        }
-
-        addActivityHistory(
-          currentUser.name,
-          "memperbarui data kabinet",
-          `Kabinet ${name}`,
-          "Administrasi Kabinet"
-        );
+        await apiFetch(`/api/v1/cabinets/${encodeURIComponent(existingCab.id)}`, {
+          method: "PATCH",
+          body: {
+            name: name.trim(),
+            period_label: periodLabel,
+            period_start: normalizedStart,
+            period_end: normalizedEnd,
+            vision: vision.trim(),
+            mission: missionsList,
+            philosophy: philosophy.trim(),
+            ...(logoKey ? { logo_key: logoKey } : {}),
+          },
+        });
       } else {
-        const newCab: Cabinet = {
-          id: `cab-${name.toLowerCase().replace(/\s+/g, "-")}-${Date.now().toString().slice(-4)}`,
-          name: name.trim(),
-          logo: "/placeholder/logo.png",
-          period_start: periodStart.trim(),
-          period_end: periodEnd.trim(),
-          status,
-          vision: vision.trim(),
-          mission: missionsList,
-          philosophy: philosophy.trim()
-        };
-
-        draft.cabinets.push(newCab);
-
-        addActivityHistory(
-          currentUser.name,
-          "menambahkan kabinet baru",
-          `Kabinet ${name}`,
-          "Administrasi Kabinet"
-        );
-
-        addAuditEvent(
-          currentUser.id,
-          currentUser.name,
-          "CREATE_CABINET",
-          "Cabinet",
-          newCab.id
-        );
+        await apiFetch("/api/v1/cabinets", {
+          method: "POST",
+          body: {
+            name: name.trim(),
+            period_label: periodLabel,
+            period_start: normalizedStart,
+            period_end: normalizedEnd,
+            status,
+            vision: vision.trim(),
+            mission: missionsList,
+            philosophy: philosophy.trim(),
+            ...(logoKey ? { logo_key: logoKey } : {}),
+          },
+        });
       }
-    });
-
-    setIsSaving(false);
-    router.push("/admin/cabinets");
+      await refresh();
+      router.push("/admin/cabinets");
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Gagal menyimpan kabinet.");
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -249,6 +240,22 @@ function CabinetFormContent() {
                 value={mission}
                 onChange={(e) => setMission(e.target.value)}
                 className="w-full px-4 py-2.5 rounded-xl bg-white border border-wine-950/15 focus:outline-none focus:ring-2 focus:ring-brand-burgundy/30 text-sm text-wine-950"
+              />
+            </div>
+
+            {/* Logo Kabinet */}
+            <div className="sm:col-span-2">
+              <FileUploadField
+                category="cabinet_branding"
+                entityId={existingCab?.id || "new-cabinet"}
+                label="Logo Kabinet (opsional, maks. 5 MB → dikompres ≤ 1 MB)"
+                previewUrl={logoPreview || undefined}
+                value={logoKey || undefined}
+                disabled={isSaving}
+                onUploaded={(res) => {
+                  setLogoKey(res.objectKey);
+                  setLogoPreview(res.publicUrl || "");
+                }}
               />
             </div>
           </div>
