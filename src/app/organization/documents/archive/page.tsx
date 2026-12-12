@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import {
   Archive,
   Search,
@@ -118,14 +119,27 @@ export default function DocumentArchivesPage() {
                       {new Date(doc.updated_at).getFullYear()}
                     </td>
                     <td className="py-3.5 px-4 text-right">
-                      <a
-                        href={doc.file_or_url}
-                        target="_blank"
-                        rel="noreferrer"
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!doc.file_or_url) return;
+                          if (/^https?:\/\//i.test(doc.file_or_url)) {
+                            window.open(doc.file_or_url, "_blank", "noopener,noreferrer");
+                            return;
+                          }
+                          try {
+                            const res = await apiFetch<{ downloadUrl: string }>(
+                              `/api/v1/storage/presign-download?key=${encodeURIComponent(doc.file_or_url)}`,
+                            );
+                            if (res.downloadUrl) window.open(res.downloadUrl, "_blank", "noopener,noreferrer");
+                          } catch (err) {
+                            alert(err instanceof Error ? err.message : "Gagal membuka dokumen.");
+                          }
+                        }}
                         className="px-3 py-1.5 rounded-lg border border-wine-200 hover:bg-wine-50 text-wine-800 text-xs font-semibold inline-flex items-center gap-1 transition-all"
                       >
-                        <ExternalLink className="w-3.5 h-3.5 text-brand-burgundy" /> Unduh / Buka
-                      </a>
+                        <Download className="w-3.5 h-3.5 text-brand-burgundy" /> Unduh / Buka
+                      </button>
                     </td>
                   </tr>
                 ))}

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import { FileUploadField } from "@/components/shared/file-upload-field";
 import {
   FileText,
   ChevronLeft,
@@ -28,9 +29,13 @@ function DocumentFormContent() {
   const [formData, setFormData] = useState({
     title: existing?.title || "",
     category: existing?.category || "Proposal",
-    file_or_url: existing?.file_or_url || "https://drive.google.com/file/d/demo-document",
+    file_object_key: existing?.file_or_url && !/^https?:\/\//i.test(existing.file_or_url) ? existing.file_or_url : "",
+    external_url: existing?.file_or_url && /^https?:\/\//i.test(existing.file_or_url) ? existing.file_or_url : "",
+    change_notes: "",
+    file_name: "",
+    mime_type: "",
+    size_bytes: 0,
     related_project_id: existing?.related_project_id || "",
-    version: existing?.version || 1,
     status: (existing?.status as "draft" | "active" | "archived") || "active",
   });
 
@@ -39,25 +44,47 @@ function DocumentFormContent() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!formData.title || !formData.file_or_url) {
-      alert("Mohon lengkapi judul dokumen dan tautan/berkas.");
+    if (!formData.title.trim()) {
+      alert("Mohon lengkapi judul dokumen.");
+      return;
+    }
+
+    if (mode !== "edit" && !formData.file_object_key && !formData.external_url.trim()) {
+      alert("Mohon unggah berkas ke Cloudflare R2 atau isi tautan eksternal.");
       return;
     }
 
     try {
-      await apiFetch("/api/v1/documents", {
-        method: "POST",
-        body: {
-          cabinet_id: activeCab?.id,
-          project_id: formData.related_project_id || null,
-          title: formData.title,
-          category: formData.category,
-          object_key: formData.file_or_url,
-          file_name: formData.title,
-          mime_type: "application/pdf",
-          size_bytes: 1024,
-        },
-      });
+      if (mode === "edit" && recordId) {
+        await apiFetch(`/api/v1/documents/${encodeURIComponent(recordId)}`, {
+          method: "PATCH",
+          body: {
+            title: formData.title.trim(),
+            category: formData.category,
+            project_id: formData.related_project_id || null,
+            status: formData.status,
+            ...(formData.file_object_key ? { file_object_key: formData.file_object_key } : {}),
+            ...(formData.external_url.trim() ? { external_url: formData.external_url.trim() } : {}),
+            ...(formData.change_notes.trim() ? { change_notes: formData.change_notes.trim() } : {}),
+          },
+        });
+      } else {
+        await apiFetch("/api/v1/documents", {
+          method: "POST",
+          body: {
+            cabinet_id: activeCab?.id,
+            project_id: formData.related_project_id || null,
+            title: formData.title.trim(),
+            category: formData.category,
+            ...(formData.file_object_key ? { file_object_key: formData.file_object_key } : {}),
+            ...(formData.external_url.trim() ? { external_url: formData.external_url.trim() } : {}),
+            ...(formData.file_name ? { file_name: formData.file_name } : {}),
+            ...(formData.mime_type ? { mime_type: formData.mime_type } : {}),
+            ...(formData.size_bytes > 0 ? { size_bytes: formData.size_bytes } : {}),
+            ...(formData.change_notes.trim() ? { change_notes: formData.change_notes.trim() } : {}),
+          },
+        });
+      }
       await refresh();
       setSuccess(true);
       setTimeout(() => {
@@ -157,18 +184,38 @@ function DocumentFormContent() {
             </div>
           </div>
 
+          <FileUploadField
+            category="document_file"
+            entityId={recordId || "new-doc"}
+            label={
+              mode === "edit"
+                ? "Unggah Berkas Versi Baru ke R2 (Opsional, maks. 5 MB)"
+                : "Unggah Berkas Dokumen ke R2 * (maks. 5 MB)"
+            }
+            value={formData.file_object_key || undefined}
+            isPrivate
+            onUploaded={(res) =>
+              setFormData((prev) => ({
+                ...prev,
+                file_object_key: res.objectKey,
+                file_name: res.fileName,
+                mime_type: res.mimeType,
+                size_bytes: res.sizeBytes,
+              }))
+            }
+          />
+
           <div className="space-y-1.5">
             <label className="text-xs font-bold text-wine-900 uppercase tracking-wider">
-              Tautan URL Berkas (Cloud Storage / Google Drive / Docs) *
+              Tautan URL Eksternal (Opsional jika sudah unggah berkas R2)
             </label>
             <div className="relative">
               <Link2 className="w-4 h-4 text-wine-400 absolute left-3.5 top-3" />
               <input
                 type="url"
-                required
                 placeholder="https://drive.google.com/file/d/..."
-                value={formData.file_or_url}
-                onChange={(e) => setFormData({ ...formData, file_or_url: e.target.value })}
+                value={formData.external_url}
+                onChange={(e) => setFormData({ ...formData, external_url: e.target.value })}
                 className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-wine-200 focus:outline-none focus:ring-2 focus:ring-brand-burgundy/20 focus:border-brand-burgundy text-sm text-wine-900"
               />
             </div>
@@ -177,14 +224,14 @@ function DocumentFormContent() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-wine-900 uppercase tracking-wider">
-                Versi Dokumen
+                Catatan Perubahan / Versi
               </label>
               <input
-                type="number"
-                min={1}
-                value={formData.version}
-                onChange={(e) => setFormData({ ...formData, version: Number(e.target.value) })}
-                className="w-full text-sm px-4 py-2.5 rounded-xl border border-wine-200 focus:outline-none focus:ring-2 focus:ring-brand-burgundy/20 focus:border-brand-burgundy text-wine-900 font-mono"
+                type="text"
+                placeholder="Misal: Revisi anggaran & tanda tangan"
+                value={formData.change_notes}
+                onChange={(e) => setFormData({ ...formData, change_notes: e.target.value })}
+                className="w-full text-sm px-4 py-2.5 rounded-xl border border-wine-200 focus:outline-none focus:ring-2 focus:ring-brand-burgundy/20 focus:border-brand-burgundy text-wine-900"
               />
             </div>
 

@@ -25,11 +25,14 @@ const createDocumentSchema = z
     project_id: optionalNullableId,
     title: z.string().trim().min(2).max(200),
     category: z.enum(["Proposal", "Surat", "LPJ", "Dokumentasi", "Lainnya"]),
-    object_key: z.string().trim().min(3).max(300),
-    file_name: z.string().trim().min(1).max(200),
-    mime_type: z.string().trim().min(3).max(120),
-    size_bytes: z.number().int().positive(),
-    notes: z.string().trim().max(1000).optional().default(""),
+    file_object_key: z.string().trim().min(3).max(300).optional(),
+    object_key: z.string().trim().min(3).max(300).optional(),
+    external_url: z.string().trim().url().max(500).optional().nullable(),
+    change_notes: z.string().trim().max(1000).optional(),
+    notes: z.string().trim().max(1000).optional(),
+    file_name: z.string().trim().min(1).max(200).optional(),
+    mime_type: z.string().trim().min(3).max(120).optional(),
+    size_bytes: z.number().int().positive().max(5 * 1024 * 1024).optional(),
   })
   .strict();
 
@@ -46,7 +49,7 @@ export async function GET(request: Request) {
     let query = db
       .from("documents")
       .select(
-        "*, document_versions(id, version_number, object_key, file_name, mime_type, size_bytes, notes, uploaded_by, created_at)",
+        "*, document_versions(id, version_number, file_object_key, external_url, change_notes, uploaded_by, created_at)",
       )
       .order("created_at", { ascending: false });
     if (!auth.perms.isSystemAdmin) query = query.eq("cabinet_id", auth.perms.activeCabinetId ?? "");
@@ -70,6 +73,20 @@ export async function POST(request: Request) {
     }
 
     const parsed = createDocumentSchema.parse(await parseJsonBody(request));
+    const rawKey = parsed.file_object_key ?? parsed.object_key ?? null;
+    const rawExtUrl = parsed.external_url ?? null;
+    const isHttpKey = Boolean(rawKey && /^https?:\/\//i.test(rawKey));
+    const fileObjectKey = rawKey && !isHttpKey ? rawKey : null;
+    const externalUrl = rawExtUrl ?? (isHttpKey ? rawKey : null);
+
+    if (!fileObjectKey && !externalUrl) {
+      throw new ApiError(
+        400,
+        "Berkas R2 (file_object_key) atau tautan eksternal (external_url) wajib diisi",
+        "DOCUMENT_SOURCE_REQUIRED",
+      );
+    }
+
     const cabinetId = parsed.cabinet_id ?? auth.perms.activeCabinetId;
     if (!cabinetId) {
       throw new ApiError(400, "cabinet_id wajib diisi", "CABINET_ID_REQUIRED");
@@ -97,16 +114,29 @@ export async function POST(request: Request) {
       throwMappedDbError(docErr, { defaultMessage: "Gagal menyimpan dokumen" });
     }
 
-    await admin.from("document_versions").insert({
-      document_id: (doc as { id: string }).id,
-      version_number: 1,
-      object_key: parsed.object_key,
-      file_name: parsed.file_name,
-      mime_type: parsed.mime_type,
-      size_bytes: parsed.size_bytes,
-      notes: parsed.notes,
-      uploaded_by: auth.userId,
-    });
+    const docId = (doc as { id: string }).id;
+    const changeNotes =
+      parsed.change_notes ??
+      parsed.notes ??
+      (parsed.file_name ? `Unggahan awal: ${parsed.file_name}` : "");
+
+    const { data: versionRow, error: verErr } = await admin
+      .from("document_versions")
+      .insert({
+        document_id: docId,
+        version_number: 1,
+        file_object_key: fileObjectKey,
+        external_url: externalUrl,
+        change_notes: changeNotes,
+        uploaded_by: auth.userId,
+      })
+      .select("*")
+      .single();
+
+    if (verErr || !versionRow) {
+      await admin.from("documents").delete().eq("id", docId);
+      throwMappedDbError(verErr, { defaultMessage: "Gagal menyimpan versi awal dokumen" });
+    }
 
     const actorName = await resolveActorName(admin, auth.userId, auth.email);
     await recordActivityLog({
@@ -117,7 +147,7 @@ export async function POST(request: Request) {
       module: "Dokumen & LPJ",
     });
 
-    return apiOk({ document: doc }, 201);
+    return apiOk({ document: { ...doc, document_versions: [versionRow] } }, 201);
   } catch (error) {
     return apiError(error);
   }

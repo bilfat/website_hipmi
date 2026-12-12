@@ -535,10 +535,10 @@ export function FundRequestDetailModal({
 
   const handleDownloadProof = async (key: string) => {
     try {
-      const res = await apiFetch<{ url: string }>(
+      const res = await apiFetch<{ downloadUrl: string }>(
         `/api/v1/storage/presign-download?key=${encodeURIComponent(key)}`,
       );
-      if (res.url) window.open(res.url, "_blank", "noopener,noreferrer");
+      if (res.downloadUrl) window.open(res.downloadUrl, "_blank", "noopener,noreferrer");
     } catch (err) {
       alert(err instanceof Error ? err.message : "Gagal membuka bukti transfer.");
     }

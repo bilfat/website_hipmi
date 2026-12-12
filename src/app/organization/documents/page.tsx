@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
 import { EditorialModal } from "@/components/ui/editorial-modal";
+import { FileUploadField } from "@/components/shared/file-upload-field";
 import { DocumentItem } from "@/types/domain";
 import {
   FileText,
@@ -21,6 +23,7 @@ import {
 type DocTab = "docs" | "lpj";
 
 export default function OrganizationDocumentsAndLpjPage() {
+  const router = useRouter();
   const { store, refresh } = useAppData();
 
   const [activeTab, setActiveTab] = useState<DocTab>("docs");
@@ -33,6 +36,10 @@ export default function OrganizationDocumentsAndLpjPage() {
   // Upload Document form
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<DocumentItem["category"]>("Proposal");
+  const [fileObjectKey, setFileObjectKey] = useState("");
+  const [fileName, setFileName] = useState("");
+  const [mimeType, setMimeType] = useState("");
+  const [sizeBytes, setSizeBytes] = useState(0);
   const [fileUrl, setFileUrl] = useState("");
   const [projectId, setProjectId] = useState("");
 
@@ -51,7 +58,10 @@ export default function OrganizationDocumentsAndLpjPage() {
 
   const handleUploadDoc = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !fileUrl.trim()) return;
+    if (!title.trim() || (!fileObjectKey && !fileUrl.trim())) {
+      alert("Judul dan berkas R2 atau tautan eksternal wajib diisi.");
+      return;
+    }
     const activeCab = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
 
     try {
@@ -62,14 +72,19 @@ export default function OrganizationDocumentsAndLpjPage() {
           project_id: projectId || null,
           title: title.trim(),
           category,
-          object_key: fileUrl.trim(),
-          file_name: title.trim(),
-          mime_type: "application/pdf",
-          size_bytes: 1024,
+          ...(fileObjectKey ? { file_object_key: fileObjectKey } : {}),
+          ...(fileUrl.trim() ? { external_url: fileUrl.trim() } : {}),
+          ...(fileName ? { file_name: fileName } : {}),
+          ...(mimeType ? { mime_type: mimeType } : {}),
+          ...(sizeBytes > 0 ? { size_bytes: sizeBytes } : {}),
         },
       });
       await refresh();
       setTitle("");
+      setFileObjectKey("");
+      setFileName("");
+      setMimeType("");
+      setSizeBytes(0);
       setFileUrl("");
       setProjectId("");
       setUploadOpen(false);
@@ -80,8 +95,24 @@ export default function OrganizationDocumentsAndLpjPage() {
   };
 
   const handleBumpVersion = (docId: string) => {
-    void docId;
-    setFeedback("Untuk mengunggah versi baru dokumen, gunakan tombol Unggah Dokumen.");
+    setSelectedDoc(null);
+    router.push(`/organization/documents/form?mode=edit&recordId=${encodeURIComponent(docId)}`);
+  };
+
+  const handleOpenResource = async (target: string) => {
+    if (!target) return;
+    if (/^https?:\/\//i.test(target)) {
+      window.open(target, "_blank", "noopener,noreferrer");
+      return;
+    }
+    try {
+      const res = await apiFetch<{ downloadUrl: string }>(
+        `/api/v1/storage/presign-download?key=${encodeURIComponent(target)}`,
+      );
+      if (res.downloadUrl) window.open(res.downloadUrl, "_blank", "noopener,noreferrer");
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Gagal membuka berkas dokumen.");
+    }
   };
 
   return (
@@ -339,11 +370,23 @@ export default function OrganizationDocumentsAndLpjPage() {
               </select>
             </div>
           </div>
+          <FileUploadField
+            category="document_file"
+            entityId="new-doc"
+            label="Unggah Berkas ke Cloudflare R2 (maks. 5 MB)"
+            value={fileObjectKey || undefined}
+            isPrivate
+            onUploaded={(res) => {
+              setFileObjectKey(res.objectKey);
+              setFileName(res.fileName);
+              setMimeType(res.mimeType);
+              setSizeBytes(res.sizeBytes);
+            }}
+          />
           <div className="space-y-1">
-            <label className="font-semibold text-wine-950">URL Dokumen (Google Drive / Docs) *</label>
+            <label className="font-semibold text-wine-950">Atau Tautan URL Eksternal (Opsional)</label>
             <input
               type="url"
-              required
               value={fileUrl}
               onChange={(e) => setFileUrl(e.target.value)}
               placeholder="https://drive.google.com/file/d/..."
@@ -388,15 +431,14 @@ export default function OrganizationDocumentsAndLpjPage() {
               <span className="text-[10px] font-mono uppercase text-neutral-light block">
                 Tautan Dokumen Aktif (Versi {selectedDoc.version}.0)
               </span>
-              <a
-                href={selectedDoc.file_or_url}
-                target="_blank"
-                rel="noreferrer"
-                className="text-brand-burgundy font-mono text-[11px] hover:underline inline-flex items-center gap-1.5 break-all"
+              <button
+                type="button"
+                onClick={() => void handleOpenResource(selectedDoc.file_or_url)}
+                className="text-brand-burgundy font-mono text-[11px] hover:underline inline-flex items-center gap-1.5 break-all text-left"
               >
                 <span>{selectedDoc.file_or_url}</span>
                 <ExternalLink className="w-3 h-3 shrink-0" />
-              </a>
+              </button>
             </div>
 
             <div className="space-y-2">
