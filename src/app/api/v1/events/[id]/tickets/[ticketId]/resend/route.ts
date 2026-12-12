@@ -39,13 +39,19 @@ export async function POST(
       participant_email: string;
     };
 
+    const { count: prevAttempts } = await admin
+      .from("ticket_delivery_logs")
+      .select("id", { count: "exact", head: true })
+      .eq("ticket_id", ticket.id);
+
+    const nextAttempts = (prevAttempts ?? 0) + 1;
     const result = await dispatchIssuedTicketEmail(ticket.ticket_token);
 
     await admin.from("ticket_delivery_logs").insert({
       ticket_id: ticket.id,
       recipient_email: ticket.participant_email,
       status: result.status,
-      attempts: 1,
+      attempts: nextAttempts,
       last_error: result.error,
       sent_by: auth.userId,
     });
@@ -54,7 +60,12 @@ export async function POST(
       throw new ApiError(502, result.error || "Gagal mengirim email e-tiket", "EMAIL_SEND_FAILED");
     }
 
-    return apiOk({ resent: true, ticket_id: ticket.id });
+    return apiOk({
+      resent: true,
+      ticket_id: ticket.id,
+      ticket_token: ticket.ticket_token,
+      attempts: nextAttempts,
+    });
   } catch (error) {
     return apiError(error);
   }

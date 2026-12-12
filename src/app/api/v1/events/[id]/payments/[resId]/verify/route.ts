@@ -66,14 +66,40 @@ export async function POST(
       participant_name: string;
       participant_nim: string;
       participant_email: string;
-      status: string;
+      payment_status: string;
+      registration_status: string;
     };
 
+    if (["expired", "cancelled"].includes(reservation.registration_status)) {
+      throw new ApiError(
+        409,
+        `Reservasi berstatus "${reservation.registration_status}" tidak dapat diverifikasi`,
+        "RESERVATION_NOT_VERIFIABLE",
+      );
+    }
+
+    const { data: tierRow } = await admin
+      .from("event_ticket_types")
+      .select("id, quota_reserved, quota_sold, quota_total")
+      .eq("id", reservation.ticket_type_id)
+      .maybeSingle();
+
+    const tier = tierRow as {
+      id: string;
+      quota_reserved: number;
+      quota_sold: number;
+      quota_total: number;
+    } | null;
+
     if (parsed.decision === "reject") {
-      const { data: rejected } = await admin
+      if (reservation.payment_status === "paid") {
+        throw new ApiError(409, "Pembayaran yang sudah lunas tidak dapat ditolak", "ALREADY_PAID");
+      }
+      const { data: rejected, error: rejErr } = await admin
         .from("ticket_reservations")
         .update({
-          status: "rejected",
+          payment_status: "rejected",
+          registration_status: "rejected",
           rejection_reason: parsed.rejection_reason ?? null,
           verified_by: auth.userId,
           verified_at: new Date().toISOString(),
@@ -81,19 +107,47 @@ export async function POST(
         .eq("id", reservation.id)
         .select("*")
         .single();
+      if (rejErr) {
+        throw new ApiError(500, "Gagal menolak pembayaran tiket", "PAYMENT_REJECT_FAILED");
+      }
+      if (tier && reservation.registration_status !== "rejected" && tier.quota_reserved > 0) {
+        await admin
+          .from("event_ticket_types")
+          .update({ quota_reserved: Math.max(0, tier.quota_reserved - 1) })
+          .eq("id", tier.id);
+      }
       return apiOk({ reservation: rejected });
     }
 
-    const { data: updatedRes } = await admin
+    const wasPaid = reservation.payment_status === "paid";
+    const { data: updatedRes, error: updErr } = await admin
       .from("ticket_reservations")
       .update({
-        status: "paid",
+        payment_status: "paid",
+        registration_status: "confirmed",
         verified_by: auth.userId,
         verified_at: new Date().toISOString(),
       })
       .eq("id", reservation.id)
       .select("*")
       .single();
+
+    if (updErr || !updatedRes) {
+      throw new ApiError(500, "Gagal memperbarui status pembayaran tiket", "PAYMENT_VERIFY_FAILED");
+    }
+
+    if (!wasPaid && tier) {
+      const nextReserved = Math.max(0, tier.quota_reserved - 1);
+      const nextSold = tier.quota_sold + 1;
+      await admin
+        .from("event_ticket_types")
+        .update({
+          quota_reserved: nextReserved,
+          quota_sold: nextSold,
+          ...(nextSold >= tier.quota_total ? { status: "sold_out" } : {}),
+        })
+        .eq("id", tier.id);
+    }
 
     const { data: existingTicket } = await admin
       .from("issued_tickets")

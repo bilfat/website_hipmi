@@ -35,9 +35,11 @@ export default function TicketTypesManagementPage({
     description: "",
     price: 0,
     quota_total: 50,
-    sales_start: "2026-11-15T00:00",
-    sales_end: "2026-11-25T23:59",
-    status: "active" as any,
+    sales_start: new Date().toISOString().slice(0, 16),
+    sales_end: event?.schedule_end
+      ? event.schedule_end.slice(0, 16)
+      : new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().slice(0, 16),
+    status: "open" as "draft" | "open" | "closed" | "sold_out",
   });
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -50,9 +52,11 @@ export default function TicketTypesManagementPage({
       description: "",
       price: 0,
       quota_total: 50,
-      sales_start: "2026-11-15T00:00",
-      sales_end: "2026-11-25T23:59",
-      status: "active",
+      sales_start: new Date().toISOString().slice(0, 16),
+      sales_end: event.schedule_end
+        ? event.schedule_end.slice(0, 16)
+        : new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().slice(0, 16),
+      status: "open",
     });
   };
 
@@ -65,20 +69,25 @@ export default function TicketTypesManagementPage({
       quota_total: tier.quota_total,
       sales_start: tier.sales_start.slice(0, 16),
       sales_end: tier.sales_end.slice(0, 16),
-      status: tier.status,
+      status: tier.status as "draft" | "open" | "closed" | "sold_out",
     });
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
+      const salesStartIso = new Date(formData.sales_start).toISOString();
+      const salesEndIso = new Date(formData.sales_end).toISOString();
       if (isEditing === "new") {
         await apiFetch(`/api/v1/events/${encodeURIComponent(eventId)}/ticket-types`, {
           method: "POST",
           body: {
             name: formData.name,
+            description: formData.description,
             price: Number(formData.price),
             quota_total: Number(formData.quota_total),
+            sales_start: salesStartIso,
+            sales_end: salesEndIso,
             status: formData.status,
           },
         });
@@ -89,8 +98,11 @@ export default function TicketTypesManagementPage({
           body: {
             id: isEditing,
             name: formData.name,
+            description: formData.description,
             price: Number(formData.price),
             quota_total: Number(formData.quota_total),
+            sales_start: salesStartIso,
+            sales_end: salesEndIso,
             status: formData.status,
           },
         });
@@ -205,13 +217,42 @@ export default function TicketTypesManagementPage({
                 <label className="text-xs font-bold text-wine-900">Status Penjualan *</label>
                 <select
                   value={formData.status}
-                  onChange={(e) => setFormData({ ...formData, status: e.target.value as any })}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      status: e.target.value as "draft" | "open" | "closed" | "sold_out",
+                    })
+                  }
                   className="w-full text-xs p-2.5 rounded-lg border border-wine-200 focus:outline-none focus:ring-1 focus:ring-brand-burgundy text-wine-900 bg-white"
                 >
-                  <option value="active">Active (Dapat Dipesan)</option>
+                  <option value="draft">Draft (Belum Tayang)</option>
+                  <option value="open">Open (Dapat Dipesan)</option>
                   <option value="sold_out">Sold Out (Habis)</option>
                   <option value="closed">Closed (Ditutup)</option>
                 </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-wine-900">Mulai Penjualan *</label>
+                <input
+                  type="datetime-local"
+                  required
+                  value={formData.sales_start}
+                  onChange={(e) => setFormData({ ...formData, sales_start: e.target.value })}
+                  className="w-full text-xs p-2.5 rounded-lg border border-wine-200 focus:outline-none focus:ring-1 focus:ring-brand-burgundy text-wine-900 font-mono"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-wine-900">Batas Penjualan *</label>
+                <input
+                  type="datetime-local"
+                  required
+                  value={formData.sales_end}
+                  onChange={(e) => setFormData({ ...formData, sales_end: e.target.value })}
+                  className="w-full text-xs p-2.5 rounded-lg border border-wine-200 focus:outline-none focus:ring-1 focus:ring-brand-burgundy text-wine-900 font-mono"
+                />
               </div>
             </div>
 

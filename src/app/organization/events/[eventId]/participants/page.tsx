@@ -4,6 +4,7 @@ import { use, useState } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import {
   Users,
   Search,
@@ -48,9 +49,16 @@ export default function EventParticipantsPage({
     return true;
   });
 
-  const handleResend = (ticketToken: string, email: string) => {
-    setResendNotice(`Tiket ${ticketToken} telah dikirim ulang ke ${email} melalui antrean broadcast.`);
-    setTimeout(() => setResendNotice(null), 3000);
+  const handleResend = async (ticketId: string, ticketToken: string, email: string) => {
+    try {
+      await apiFetch(
+        `/api/v1/events/${encodeURIComponent(eventId)}/tickets/${encodeURIComponent(ticketId)}/resend`,
+        { method: "POST" },
+      );
+      setResendNotice(`E-tiket ${ticketToken} berhasil dikirim ulang ke ${email} via Brevo.`);
+    } catch (err) {
+      setResendNotice(err instanceof Error ? err.message : "Gagal mengirim ulang e-tiket.");
+    }
   };
 
   return (
@@ -148,7 +156,7 @@ export default function EventParticipantsPage({
                           </p>
                         </td>
                         <td className="py-3.5 px-4 font-mono font-bold text-wine-900">
-                          <Link href={`/tiket/${tkt.id}`} target="_blank" className="hover:underline hover:text-brand-burgundy">
+                          <Link href={`/tiket/${encodeURIComponent(tkt.ticket_token)}`} target="_blank" className="hover:underline hover:text-brand-burgundy">
                             {tkt.ticket_token}
                           </Link>
                         </td>
@@ -174,7 +182,7 @@ export default function EventParticipantsPage({
                         <td className="py-3.5 px-4 text-right">
                           <button
                             type="button"
-                            onClick={() => handleResend(tkt.ticket_token, tkt.participant_email)}
+                            onClick={() => void handleResend(tkt.id, tkt.ticket_token, tkt.participant_email)}
                             className="px-2.5 py-1 rounded-lg border border-wine-200 hover:bg-wine-50 text-wine-800 text-xs font-semibold inline-flex items-center gap-1"
                           >
                             <Send className="w-3 h-3 text-brand-burgundy" /> Resend

@@ -10,9 +10,12 @@ const ticketTypeSchema = z
   .object({
     id: z.string().uuid().optional(),
     name: z.string().trim().min(2).max(150),
+    description: z.string().trim().max(1000).optional().default(""),
     price: z.number().int().nonnegative(),
     quota_total: z.number().int().positive(),
-    status: z.enum(["open", "closed", "sold_out"]).optional().default("open"),
+    sales_start: z.string().trim().min(8).optional(),
+    sales_end: z.string().trim().min(8).optional(),
+    status: z.enum(["draft", "open", "closed", "sold_out"]).optional().default("open"),
   })
   .strict();
 
@@ -32,13 +35,37 @@ export async function POST(
 
     const admin = createSupabaseAdminClient();
     assertCanManageEvent(auth.perms, await fetchEventScope(admin, eventId));
+
+    const { data: evRow } = await admin
+      .from("events")
+      .select("schedule_end")
+      .eq("id", eventId)
+      .maybeSingle();
+
+    const salesStart = parsed.sales_start
+      ? new Date(parsed.sales_start).toISOString()
+      : new Date().toISOString();
+    const defaultEnd =
+      (evRow as { schedule_end?: string } | null)?.schedule_end ??
+      new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+    const salesEnd = parsed.sales_end
+      ? new Date(parsed.sales_end).toISOString()
+      : defaultEnd;
+
+    if (new Date(salesEnd).getTime() < new Date(salesStart).getTime()) {
+      throw new ApiError(400, "Jadwal akhir penjualan harus setelah jadwal mulai", "INVALID_SALES_WINDOW");
+    }
+
     const { data, error } = await admin
       .from("event_ticket_types")
       .insert({
         event_id: eventId,
         name: parsed.name,
+        description: parsed.description,
         price: parsed.price,
         quota_total: parsed.quota_total,
+        sales_start: salesStart,
+        sales_end: salesEnd,
         status: parsed.status,
       })
       .select("*")
@@ -68,14 +95,24 @@ export async function PATCH(
 
     const admin = createSupabaseAdminClient();
     assertCanManageEvent(auth.perms, await fetchEventScope(admin, eventId));
+
+    const updatePayload: Record<string, unknown> = {
+      name: parsed.name,
+      description: parsed.description,
+      price: parsed.price,
+      quota_total: parsed.quota_total,
+      status: parsed.status,
+    };
+    if (parsed.sales_start) {
+      updatePayload.sales_start = new Date(parsed.sales_start).toISOString();
+    }
+    if (parsed.sales_end) {
+      updatePayload.sales_end = new Date(parsed.sales_end).toISOString();
+    }
+
     const { data, error } = await admin
       .from("event_ticket_types")
-      .update({
-        name: parsed.name,
-        price: parsed.price,
-        quota_total: parsed.quota_total,
-        status: parsed.status,
-      })
+      .update(updatePayload)
       .eq("id", parsed.id)
       .eq("event_id", eventId)
       .select("*")

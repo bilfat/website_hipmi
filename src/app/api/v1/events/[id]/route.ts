@@ -21,6 +21,8 @@ const updateEventSchema = z
   .object({
     title: z.string().trim().min(2).max(200).optional(),
     description: z.string().trim().max(4000).optional(),
+    organizer_unit: z.string().trim().min(2).max(200).optional(),
+    category: z.enum(["gratis", "berbayar"]).optional(),
     location: z.string().trim().max(300).optional(),
     status: z.enum(["draft", "published", "cancelled", "completed"]).optional(),
     visibility: z.enum(["public", "internal"]).optional(),
@@ -29,6 +31,7 @@ const updateEventSchema = z
     schedule_start: z.string().trim().min(8).optional(),
     schedule_end: z.string().trim().min(8).optional(),
     public_terms: z.string().trim().max(2000).optional(),
+    has_certificate: z.boolean().optional(),
   })
   .strict();
 
