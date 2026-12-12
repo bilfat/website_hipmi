@@ -25,6 +25,16 @@ export const dynamic = "force-dynamic";
 
 const updateCorrespondenceSchema = z
   .object({
+    unit_name: z.string().trim().min(2).max(200).optional(),
+    title: z.string().trim().min(2).max(250).optional(),
+    destination_scope: z.enum(["internal", "external"]).optional(),
+    destination_target: z.string().trim().min(2).max(250).optional(),
+    event_name: z.string().trim().min(1).max(200).optional(),
+    routing: z.enum(["Surat Umum", "Untuk Ditmawa"]).optional(),
+    description: z.string().trim().max(4000).optional(),
+    document_external_url: nullableTrimmed(500).optional(),
+    document_key: nullableTrimmed(300).optional(),
+    checklists: z.array(z.string().trim().min(1).max(300)).optional(),
     status: z
       .enum([
         "draft",
@@ -146,9 +156,59 @@ export async function PATCH(
     }
 
     const patch: Record<string, unknown> = {};
+    const hasContentEdits =
+      parsed.unit_name !== undefined ||
+      parsed.title !== undefined ||
+      parsed.destination_scope !== undefined ||
+      parsed.destination_target !== undefined ||
+      parsed.event_name !== undefined ||
+      parsed.routing !== undefined ||
+      parsed.description !== undefined ||
+      parsed.document_external_url !== undefined ||
+      parsed.document_key !== undefined ||
+      parsed.checklists !== undefined;
+
+    if (hasContentEdits) {
+      if (!isSubmitter && !isReviewer) {
+        throw new ApiError(403, "Anda tidak berwenang menyunting isi surat ini", "FORBIDDEN");
+      }
+      if (!isReviewer && !["draft", "revision_needed"].includes(row.status)) {
+        throw new ApiError(
+          409,
+          "Isi surat hanya dapat disunting saat berstatus draf atau perlu revisi",
+          "INVALID_STATUS",
+        );
+      }
+      if (parsed.unit_name !== undefined) patch.unit_name = parsed.unit_name;
+      if (parsed.title !== undefined) patch.title = parsed.title;
+      if (parsed.destination_scope !== undefined) patch.destination_scope = parsed.destination_scope;
+      if (parsed.destination_target !== undefined) patch.destination_target = parsed.destination_target;
+      if (parsed.event_name !== undefined) patch.event_name = parsed.event_name;
+      if (parsed.routing !== undefined) patch.routing = parsed.routing;
+      if (parsed.description !== undefined) patch.description = parsed.description;
+      if (parsed.document_external_url !== undefined) {
+        patch.document_external_url = parsed.document_external_url;
+      }
+      if (parsed.document_key !== undefined) patch.document_key = parsed.document_key;
+
+      if (parsed.checklists !== undefined) {
+        await admin.from("correspondence_checklists").delete().eq("correspondence_id", row.id);
+        if (parsed.checklists.length > 0) {
+          await admin.from("correspondence_checklists").insert(
+            parsed.checklists.map((itemLabel, idx) => ({
+              correspondence_id: row.id,
+              item_label: itemLabel,
+              is_checked: false,
+              sort_order: idx,
+            })),
+          );
+        }
+      }
+    }
+
     if (parsed.status !== undefined) {
-      if (parsed.status === "submitted" && isSubmitter) {
-        patch.status = "submitted";
+      if ((parsed.status === "draft" || parsed.status === "submitted") && isSubmitter) {
+        patch.status = parsed.status;
       } else if (isReviewer) {
         patch.status = parsed.status;
         patch.reviewer_user_id = auth.userId;

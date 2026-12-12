@@ -6,17 +6,16 @@ import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import { FileUploadField } from "@/components/shared/file-upload-field";
 import { CorrespondenceType } from "@/types/domain";
 import {
-  FileText,
   ChevronLeft,
   Save,
   Send,
   Link2,
-  Building,
-  Info,
   CheckCircle2,
-  AlertCircle
+  Plus,
+  Trash2,
 } from "lucide-react";
 
 function CorrespondenceFormContent() {
@@ -25,68 +24,113 @@ function CorrespondenceFormContent() {
   const mode = searchParams.get("mode") || "create";
   const recordId = searchParams.get("recordId");
 
-  const { store, currentUser, refresh } = useAppData();
+  const { store, refresh } = useAppData();
 
   const existing = recordId ? store.correspondence.find((c) => c.id === recordId) : null;
+  const existingExt = existing as unknown as Record<string, string | undefined> | null;
   const activeCab = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
+
+  const unitOptions = Array.from(
+    new Set([
+      ...store.fields.map((f) => f.name),
+      ...store.compartments.map((c) => c.name),
+      ...(existing?.unit_name ? [existing.unit_name] : []),
+    ]),
+  ).filter(Boolean);
 
   const [formData, setFormData] = useState({
     title: existing?.title || "",
-    purpose: existing?.purpose || "",
-    unit_name: existing?.unit_name || "Bidang 1: Kaderisasi & Organisasi",
+    destination_scope: (existingExt?.destination_scope as "internal" | "external") || "internal",
+    purpose: existingExt?.destination_target || existing?.purpose || "",
+    event_name: existingExt?.event_name || "",
+    unit_name: existing?.unit_name || unitOptions[0] || "Sekretariat Umum",
     routing: (existing?.routing as CorrespondenceType) || "Surat Umum",
     description: existing?.description || "",
-    document_url: existing?.document_url || "https://docs.google.com/document/d/demo-hipmi-letter",
+    document_url: existingExt?.document_external_url || existing?.document_url || "",
+    document_key: existingExt?.document_key || "",
   });
 
+  const [checklists, setChecklists] = useState<string[]>(() =>
+    existing?.checklist && existing.checklist.length > 0
+      ? existing.checklist.map((c) => c.item)
+      : [
+          "Format proposal / isi surat sesuai template resmi HIPMI PT Telkom",
+          "Kop surat resmi kabinet terpasang benar",
+          "Tanda tangan Ketua Pelaksana / Kakom pengaju telah lengkap",
+        ],
+  );
+  const [newChecklistItem, setNewChecklistItem] = useState("");
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const handleAddChecklist = () => {
+    const clean = newChecklistItem.trim();
+    if (!clean) return;
+    setChecklists((prev) => [...prev, clean]);
+    setNewChecklistItem("");
+  };
+
+  const handleRemoveChecklist = (idx: number) => {
+    setChecklists((prev) => prev.filter((_, i) => i !== idx));
+  };
 
   const handleSubmit = async (actionType: "draft" | "submitted") => {
-    if (!formData.title || !formData.purpose) {
+    if (!formData.title.trim() || !formData.purpose.trim()) {
       alert("Mohon lengkapi judul dan tujuan surat.");
       return;
     }
 
+    setIsSubmitting(true);
     try {
-      await apiFetch("/api/v1/correspondence", {
-        method: "POST",
-        body: {
-          cabinet_id: activeCab?.id,
-          unit_name: formData.unit_name,
-          title: formData.title,
-          destination_scope: "internal",
-          destination_target: formData.purpose,
-          event_name: formData.unit_name,
-          routing: formData.routing,
-          description: formData.description,
-          document_external_url: formData.document_url || null,
-          status: actionType,
-          checklists: [
-            "Format proposal / isi surat sesuai template resmi HIPMI PT Telkom",
-            "Kop surat resmi kabinet terpasang benar",
-            "Tanda tangan Ketua Pelaksana / Kakom pengaju telah lengkap",
-            "Lampiran administrasi pendukung telah disematkan",
-          ],
-        },
-      });
+      const cleanChecklists = checklists.map((c) => c.trim()).filter(Boolean);
+      const basePayload = {
+        unit_name: formData.unit_name,
+        title: formData.title.trim(),
+        destination_scope: formData.destination_scope,
+        destination_target: formData.purpose.trim(),
+        event_name: formData.event_name.trim() || formData.unit_name,
+        routing: formData.routing,
+        description: formData.description.trim(),
+        document_external_url: formData.document_url.trim() || null,
+        document_key: formData.document_key || null,
+        status: actionType,
+        checklists: cleanChecklists,
+      };
+
+      if (existing?.id) {
+        await apiFetch(`/api/v1/correspondence/${encodeURIComponent(existing.id)}`, {
+          method: "PATCH",
+          body: basePayload,
+        });
+      } else {
+        await apiFetch("/api/v1/correspondence", {
+          method: "POST",
+          body: {
+            cabinet_id: activeCab?.id,
+            ...basePayload,
+          },
+        });
+      }
+
       await refresh();
       setStatusMessage(
         actionType === "submitted"
-          ? "Surat berhasil diajukan langsung ke Sekum! Mengalihkan..."
-          : "Draft surat berhasil disimpan!"
+          ? "Surat berhasil diajukan ke Sekum! Mengalihkan..."
+          : "Draf surat berhasil disimpan!",
       );
       setTimeout(() => {
         router.push("/organization/correspondence/requests");
       }, 600);
     } catch (err) {
       alert(err instanceof Error ? err.message : "Gagal menyimpan pengajuan surat.");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   return (
     <OrganizationShell>
       <div className="max-w-3xl mx-auto space-y-6">
-        {/* Breadcrumb */}
         <div className="flex items-center justify-between border-b border-wine-100 pb-5">
           <div>
             <div className="flex items-center gap-2 mb-1">
@@ -98,7 +142,7 @@ function CorrespondenceFormContent() {
               </Link>
             </div>
             <h1 className="text-2xl font-display font-bold text-wine-950">
-              {mode === "edit" ? "Edit Pengajuan Surat" : "Form Pengajuan Surat Resmi"}
+              {mode === "edit" || existing ? "Edit Pengajuan Surat" : "Form Pengajuan Surat Resmi"}
             </h1>
             <p className="text-xs text-wine-600 mt-1">
               Pengajuan surat dinas, permohonan dispensasi, izin kegiatan, atau pengantar Ditmawa.
@@ -114,38 +158,14 @@ function CorrespondenceFormContent() {
           </button>
         </div>
 
-        {/* Direct Submit Notice per PRD */}
-        <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs sm:text-sm flex items-start gap-3">
-          <Info className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-          <div>
-            <p className="font-semibold text-amber-950">Kewenangan Direct Submit Berizin</p>
-            <p className="text-amber-800 text-xs mt-0.5">
-              Sesuai aturan PRD v1.1, staf berizin dapat mengajukan surat langsung ke Sekretariat Jenderal tanpa memerlukan persetujuan berjenjang tambahan dari Kakom.
-            </p>
-          </div>
-        </div>
-
         {statusMessage && (
-          <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+          <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
             <span>{statusMessage}</span>
           </div>
         )}
 
-        {/* Form Body */}
-        <div className="p-6 rounded-2xl bg-white border border-wine-100 shadow-xs space-y-5">
-          <div className="p-4 rounded-xl bg-surface-base border border-wine-100 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <div>
-              <span className="text-wine-500 font-medium">Pengaju Dokumen:</span>
-              <p className="font-bold text-wine-900">{currentUser?.full_name || "Pengguna Demo"}</p>
-              <p className="text-wine-600 font-mono text-[11px]">{currentUser?.email}</p>
-            </div>
-            <div>
-              <span className="text-wine-500 font-medium">Kabinet Berjalan:</span>
-              <p className="font-bold text-wine-900">{activeCab.name} ({activeCab.period})</p>
-            </div>
-          </div>
-
+        <div className="p-6 sm:p-8 rounded-2xl bg-white border border-wine-100 shadow-sm space-y-5">
           <div className="space-y-1.5">
             <label className="text-xs font-bold text-wine-900 uppercase tracking-wider">
               Judul Bebas Surat / Perihal *
@@ -170,11 +190,15 @@ function CorrespondenceFormContent() {
                 onChange={(e) => setFormData({ ...formData, unit_name: e.target.value })}
                 className="w-full text-sm px-4 py-2.5 rounded-xl border border-wine-200 focus:outline-none focus:ring-2 focus:ring-brand-burgundy/20 focus:border-brand-burgundy text-wine-900 bg-white"
               >
-                <option value="Bidang 1: Kaderisasi & Organisasi">Bidang 1: Kaderisasi & Organisasi</option>
-                <option value="Kompartemen Media Komunikasi (Medkom)">Kompartemen Media Komunikasi (Medkom)</option>
-                <option value="Kompartemen Pengembangan Usaha (PU)">Kompartemen Pengembangan Usaha (PU)</option>
-                <option value="Kepanitiaan HIPMI Business Expo 2026">Kepanitiaan HIPMI Business Expo 2026</option>
-                <option value="Sekretariat Jenderal">Sekretariat Jenderal</option>
+                {unitOptions.length > 0 ? (
+                  unitOptions.map((u) => (
+                    <option key={u} value={u}>
+                      {u}
+                    </option>
+                  ))
+                ) : (
+                  <option value="Sekretariat Umum">Sekretariat Umum</option>
+                )}
               </select>
             </div>
 
@@ -188,43 +212,124 @@ function CorrespondenceFormContent() {
                 className="w-full text-sm px-4 py-2.5 rounded-xl border border-wine-200 focus:outline-none focus:ring-2 focus:ring-brand-burgundy/20 focus:border-brand-burgundy text-wine-900 bg-white"
               >
                 <option value="Surat Umum">Surat Umum (Internal / Eksternal Mitra)</option>
-                <option value="Untuk Ditmawa">Untuk Ditmawa (Pengantar & Izin Kampus)</option>
+                <option value="Untuk Ditmawa">Untuk Ditmawa (Pengantar &amp; Izin Kampus)</option>
               </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-wine-900 uppercase tracking-wider">
+                Cakupan Tujuan *
+              </label>
+              <select
+                value={formData.destination_scope}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    destination_scope: e.target.value as "internal" | "external",
+                  })
+                }
+                className="w-full text-sm px-4 py-2.5 rounded-xl border border-wine-200 focus:outline-none focus:ring-2 focus:ring-brand-burgundy/20 focus:border-brand-burgundy text-wine-900 bg-white"
+              >
+                <option value="internal">Internal Kampus / HIPMI</option>
+                <option value="external">Eksternal / Mitra</option>
+              </select>
+            </div>
+
+            <div className="sm:col-span-2 space-y-1.5">
+              <label className="text-xs font-bold text-wine-900 uppercase tracking-wider">
+                Tujuan Surat / Instansi Penerima *
+              </label>
+              <input
+                type="text"
+                required
+                placeholder="Contoh: Direktur Kemahasiswaan (Ditmawa) Telkom University"
+                value={formData.purpose}
+                onChange={(e) => setFormData({ ...formData, purpose: e.target.value })}
+                className="w-full text-sm px-4 py-2.5 rounded-xl border border-wine-200 focus:outline-none focus:ring-2 focus:ring-brand-burgundy/20 focus:border-brand-burgundy text-wine-900"
+              />
             </div>
           </div>
 
           <div className="space-y-1.5">
             <label className="text-xs font-bold text-wine-900 uppercase tracking-wider">
-              Tujuan Surat / Instansi Penerima *
+              Nama Event / Kegiatan Terkait
             </label>
             <input
               type="text"
-              required
-              placeholder="Contoh: Direktur Kemahasiswaan (Ditmawa) Telkom University / Pimpinan Bank BJB"
-              value={formData.purpose}
-              onChange={(e) => setFormData({ ...formData, purpose: e.target.value })}
+              placeholder="Contoh: HIPMI Business Expo 2026"
+              value={formData.event_name}
+              onChange={(e) => setFormData({ ...formData, event_name: e.target.value })}
               className="w-full text-sm px-4 py-2.5 rounded-xl border border-wine-200 focus:outline-none focus:ring-2 focus:ring-brand-burgundy/20 focus:border-brand-burgundy text-wine-900"
             />
           </div>
 
           <div className="space-y-1.5">
             <label className="text-xs font-bold text-wine-900 uppercase tracking-wider">
-              URL Tautan Dokumen (Google Docs / Cloud Drive) *
+              URL Tautan Dokumen (Google Docs / Cloud Drive)
             </label>
             <div className="relative">
               <Link2 className="w-4 h-4 text-wine-400 absolute left-3.5 top-3" />
               <input
                 type="url"
-                required
                 placeholder="https://docs.google.com/document/d/..."
                 value={formData.document_url}
                 onChange={(e) => setFormData({ ...formData, document_url: e.target.value })}
                 className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-wine-200 focus:outline-none focus:ring-2 focus:ring-brand-burgundy/20 focus:border-brand-burgundy text-sm text-wine-900"
               />
             </div>
-            <p className="text-[11px] text-wine-500">
-              *Dokumentasi persuratan menggunakan URL dokumen online (Google Docs); tidak mewajibkan unggah berkas mentah.
-            </p>
+          </div>
+
+          <FileUploadField
+            category="correspondence_file"
+            entityId={existing?.id || "new"}
+            label="Lampiran Berkas Surat Privat (Opsional, Maks 5 MB, R2 Private)"
+            accept="application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/jpeg,image/png"
+            value={formData.document_key || undefined}
+            isPrivate
+            onUploaded={(res) => setFormData({ ...formData, document_key: res.objectKey })}
+          />
+
+          <div className="space-y-2.5">
+            <label className="text-xs font-bold text-wine-900 uppercase tracking-wider block">
+              Daftar Kebutuhan Isi Surat (Tambah / Hapus)
+            </label>
+            <div className="space-y-2">
+              {checklists.map((item, idx) => (
+                <div
+                  key={idx}
+                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-surface-ivory border border-wine-200 text-xs text-wine-950"
+                >
+                  <span>{item}</span>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveChecklist(idx)}
+                    className="p-1 rounded-lg text-rose-600 hover:bg-rose-50"
+                    title="Hapus kebutuhan"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                placeholder="Tambahkan poin kebutuhan isi surat..."
+                value={newChecklistItem}
+                onChange={(e) => setNewChecklistItem(e.target.value)}
+                className="flex-1 text-xs px-3.5 py-2 rounded-xl border border-wine-200 focus:outline-none focus:border-brand-burgundy"
+              />
+              <button
+                type="button"
+                onClick={handleAddChecklist}
+                className="px-3.5 py-2 rounded-xl bg-surface-ivory border border-wine-200 hover:border-brand-burgundy text-xs font-semibold text-wine-950 inline-flex items-center gap-1"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Tambah</span>
+              </button>
+            </div>
           </div>
 
           <div className="space-y-1.5">
@@ -240,23 +345,24 @@ function CorrespondenceFormContent() {
             />
           </div>
 
-          {/* Action Buttons */}
           <div className="pt-4 border-t border-wine-100 flex flex-wrap items-center justify-end gap-3">
             <button
               type="button"
+              disabled={isSubmitting}
               onClick={() => handleSubmit("draft")}
-              className="px-4 py-2.5 rounded-xl border border-wine-200 hover:bg-wine-50 text-wine-800 text-xs font-semibold inline-flex items-center gap-1.5 transition-all"
+              className="px-4 py-2.5 rounded-xl border border-wine-200 hover:bg-wine-50 disabled:opacity-50 text-wine-800 text-xs font-semibold inline-flex items-center gap-1.5 transition-all"
             >
               <Save className="w-4 h-4" />
               Simpan Draft
             </button>
             <button
               type="button"
+              disabled={isSubmitting}
               onClick={() => handleSubmit("submitted")}
-              className="px-5 py-2.5 rounded-xl bg-brand-burgundy hover:bg-wine-900 text-white text-xs font-semibold inline-flex items-center gap-2 shadow-sm transition-all"
+              className="px-5 py-2.5 rounded-xl bg-brand-burgundy hover:bg-wine-900 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-2 shadow-sm transition-all"
             >
               <Send className="w-4 h-4" />
-              Submit Langsung ke Sekum
+              {existing ? "Simpan & Ajukan ke Sekum" : "Submit Langsung ke Sekum"}
             </button>
           </div>
         </div>
