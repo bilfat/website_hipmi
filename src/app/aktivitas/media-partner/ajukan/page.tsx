@@ -12,16 +12,30 @@ import { Send, ArrowLeft, ArrowRight, CheckCircle2, Copy, AlertCircle, FileCheck
 
 function SubmitMedpartContent() {
   const searchParams = useSearchParams();
-  const initialPackage = (searchParams.get("package") as any) || "Gratis";
+  const initialPackageId = searchParams.get("packageId") || "";
+  const initialPackageType = searchParams.get("package") || "";
 
-  const { store, refresh } = useAppData();
+  const { store, data, refresh } = useAppData();
+  const activePackages = (store.medpart_packages ?? []).filter((p) => p.active !== false);
+  const medpartConfig = (data.cmsSettings?.medpart_config ?? {}) as {
+    qris_url?: string;
+    bank_info?: string;
+  };
+
+  const [selectedPackageId, setSelectedPackageId] = useState(initialPackageId);
+  const resolvedPkg =
+    activePackages.find((p) => p.id === selectedPackageId) ||
+    activePackages.find((p) =>
+      initialPackageType ? p.type.toLowerCase() === initialPackageType.toLowerCase() : false,
+    ) ||
+    activePackages[0];
+  const isPaidPkg = Boolean(resolvedPkg && (resolvedPkg.price > 0 || resolvedPkg.type === "Berbayar"));
 
   const [applicantName, setApplicantName] = useState("");
   const [organization, setOrganization] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [eventName, setEventName] = useState("");
-  const [packageType, setPackageType] = useState<"Gratis" | "Berbayar">(initialPackage);
   const [publishDate, setPublishDate] = useState("");
   const [posterUrl, setPosterUrl] = useState("");
   const [paymentProofKey, setPaymentProofKey] = useState("");
@@ -39,9 +53,13 @@ function SubmitMedpartContent() {
       return;
     }
 
-    const pkg = store.medpart_packages?.find((p) => p.type === packageType) || store.medpart_packages?.[0];
-    if (!pkg?.id) {
+    if (!resolvedPkg?.id) {
       setErrorMsg("Paket media partner belum tersedia di sistem.");
+      return;
+    }
+
+    if (isPaidPkg && !paymentProofKey) {
+      setErrorMsg("Mohon unggah bukti pembayaran untuk paket media partner berbayar.");
       return;
     }
 
@@ -51,7 +69,7 @@ function SubmitMedpartContent() {
         {
           method: "POST",
           body: {
-            package_id: pkg.id,
+            package_id: resolvedPkg.id,
             organization_name: organization.trim(),
             event_name: eventName.trim(),
             contact_name: applicantName.trim(),
@@ -59,7 +77,7 @@ function SubmitMedpartContent() {
             contact_phone: phone.trim(),
             event_date: publishDate || null,
             material_link: posterUrl || null,
-            payment_proof_key: packageType === "Berbayar" ? paymentProofKey || null : null,
+            payment_proof_key: isPaidPkg ? paymentProofKey || null : null,
           },
         }
       );
@@ -191,12 +209,19 @@ function SubmitMedpartContent() {
                   Pilihan Paket Media Partner <span className="text-red-500">*</span>
                 </label>
                 <select
-                  value={packageType}
-                  onChange={(e) => setPackageType(e.target.value as any)}
+                  value={resolvedPkg?.id ?? ""}
+                  onChange={(e) => setSelectedPackageId(e.target.value)}
                   className="w-full px-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-xs text-neutral-black focus:outline-none focus:border-brand-burgundy"
                 >
-                  <option value="Gratis">Paket Barter Media (Rp0)</option>
-                  <option value="Berbayar">Paket Premium Komersial (Rp250.000)</option>
+                  {activePackages.length === 0 ? (
+                    <option value="">Belum ada paket aktif</option>
+                  ) : (
+                    activePackages.map((pkg) => (
+                      <option key={pkg.id} value={pkg.id}>
+                        {pkg.name} ({pkg.price === 0 ? "Gratis" : `Rp ${pkg.price.toLocaleString("id-ID")}`})
+                      </option>
+                    ))
+                  )}
                 </select>
               </div>
 
@@ -231,15 +256,38 @@ function SubmitMedpartContent() {
               </span>
             </div>
 
-            {packageType === "Berbayar" && (
-              <FileUploadField
-                category="medpart_submission"
-                entityId="medpart-new"
-                label="Unggah Bukti Pembayaran Paket Berbayar (Maks 5 MB → dikompres ≤ 1 MB, R2 Private)"
-                accept="image/jpeg,image/png,image/webp,application/pdf"
-                isPrivate
-                onUploaded={(res) => setPaymentProofKey(res.objectKey)}
-              />
+            {isPaidPkg && (
+              <div className="space-y-4">
+                <div className="p-4 rounded-2xl bg-surface-ivory border border-gold-300/60 space-y-3 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-wine-950">Tagihan Paket {resolvedPkg?.name}</span>
+                    <span className="font-mono font-bold text-brand-burgundy text-sm">
+                      Rp {(resolvedPkg?.price ?? 0).toLocaleString("id-ID")}
+                    </span>
+                  </div>
+                  {medpartConfig.qris_url && (
+                    <div className="flex flex-col items-center gap-2 p-3 rounded-xl bg-white border border-wine-950/10">
+                      <img
+                        src={medpartConfig.qris_url}
+                        alt="QRIS Pembayaran Media Partner"
+                        className="w-44 h-44 object-contain"
+                      />
+                      <span className="text-[11px] text-neutral-dark text-center">
+                        {resolvedPkg?.qris_note || medpartConfig.bank_info || "Scan QRIS resmi HIPMI PT Universitas Telkom"}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                <FileUploadField
+                  category="medpart_submission"
+                  entityId="medpart-new"
+                  label="Unggah Bukti Pembayaran Paket Berbayar (Maks 5 MB → dikompres ≤ 1 MB, R2 Private)"
+                  accept="image/jpeg,image/png,image/webp,application/pdf"
+                  isPrivate
+                  onUploaded={(res) => setPaymentProofKey(res.objectKey)}
+                />
+              </div>
             )}
 
             <button
@@ -290,7 +338,7 @@ function SubmitMedpartContent() {
 
           <div className="flex flex-col sm:flex-row justify-center gap-3 pt-4">
             <Link
-              href={`/aktivitas/media-partner/cek-status?code=${submittedCode}`}
+              href={`/aktivitas/media-partner/cek-status?code=${encodeURIComponent(submittedCode)}&email=${encodeURIComponent(email.trim())}`}
               className="px-6 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow transition-colors flex items-center justify-center gap-1.5"
             >
               <span>Periksa Status Pengajuan Ini</span>

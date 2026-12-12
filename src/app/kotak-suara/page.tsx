@@ -30,19 +30,19 @@ export default function PublicFeedbackPage() {
     }
 
     try {
-      const res = await apiFetch<{ feedback: { id: string } }>("/api/v1/feedback", {
+      const res = await apiFetch<{ feedback: { id: string; receipt_code: string } }>("/api/v1/feedback", {
         method: "POST",
         body: {
           category,
-          subject: title.trim(),
+          title: title.trim(),
           message: message.trim(),
           is_anonymous: !senderName.trim(),
           sender_name: senderName.trim() || undefined,
-          sender_email: senderContact.trim() || undefined,
+          sender_contact: senderContact.trim() || undefined,
         },
       });
       await refresh();
-      setReceiptCode(res.feedback.id.slice(0, 8).toUpperCase());
+      setReceiptCode(res.feedback.receipt_code || res.feedback.id.slice(0, 8).toUpperCase());
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Gagal mengirim masukan.");
     }

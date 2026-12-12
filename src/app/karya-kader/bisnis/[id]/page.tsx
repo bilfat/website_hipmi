@@ -40,7 +40,7 @@ export default function BusinessDetailPage({
   const { id } = use(params);
   const { store } = useAppData();
 
-  const storeBiz = store.businesses.find((b) => b.id === id) || store.businesses[0];
+  const storeBiz = store.businesses.find((b) => b.id === id);
 
   if (!storeBiz) {
     return (

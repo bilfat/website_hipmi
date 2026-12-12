@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { PublicShell } from "@/components/layout/public-shell";
+import { useAppData } from "@/lib/client/app-data";
 import {
   Sparkles,
   CheckCircle2,
@@ -19,6 +19,9 @@ import {
 } from "lucide-react";
 
 export default function MediaPartnerLandingPage() {
+  const { store } = useAppData();
+  const activePackages = (store.medpart_packages ?? []).filter((p) => p.active !== false);
+
   return (
     <PublicShell>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12 pb-16">
@@ -104,130 +107,88 @@ export default function MediaPartnerLandingPage() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8 items-stretch">
-            
-            {/* Paket 1: Barter Media (Gratis) */}
-            <div className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-sm hover:shadow-xl transition-all flex flex-col justify-between space-y-6">
-              <div className="space-y-4">
-                <span className="inline-block px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-mono font-bold uppercase">
-                  Paket Barter Media
-                </span>
-                
-                <div>
-                  <h3 className="font-serif font-bold text-2xl text-wine-950">Gratis (Barter)</h3>
-                  <p className="text-xs text-neutral-dark mt-1 font-sans">Khusus Ormawa, BEM, Himpunan &amp; UKM Telkom University</p>
-                </div>
-
-                <ul className="space-y-2.5 text-xs text-neutral-dark pt-3 border-t border-wine-950/10 font-sans">
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                    <span>Penayangan 1x Instagram Story resmi @hipmitelkom</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                    <span>Pencantuman logo HIPMI Telkom pada poster &amp; virtual background</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                    <span>Barter promosi silang (cross-promote event kampus)</span>
-                  </li>
-                </ul>
-              </div>
-
-              <Link
-                href="/aktivitas/media-partner/ajukan?package=Gratis"
-                className="w-full py-3 rounded-2xl bg-surface-ivory hover:bg-gold-50 text-wine-950 border border-wine-950/15 font-semibold text-xs transition-all flex items-center justify-center gap-2 shadow-2xs"
-              >
-                <span>Pilih Paket Barter</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
+          {activePackages.length === 0 ? (
+            <div className="p-8 rounded-3xl bg-surface-card border border-wine-950/10 text-center space-y-2 text-xs text-neutral-dark">
+              <p className="font-serif text-base font-bold text-wine-950">
+                Belum ada paket kemitraan media partner aktif.
+              </p>
+              <p>Silakan hubungi tim Medkom atau periksa kembali beberapa saat lagi.</p>
             </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8 items-stretch">
+              {activePackages.map((pkg, idx) => {
+                const isPaid = pkg.price > 0 || pkg.type === "Berbayar";
+                const isFeatured = isPaid && idx === 1;
+                return (
+                  <div
+                    key={pkg.id}
+                    className={`relative p-6 sm:p-8 rounded-3xl bg-surface-card flex flex-col justify-between space-y-6 transition-all ${
+                      isFeatured
+                        ? "mt-3 md:mt-0 border-2 border-gold-400 shadow-xl ring-2 ring-gold-400/20 transform md:-translate-y-2"
+                        : "border border-wine-950/10 shadow-sm hover:shadow-xl"
+                    }`}
+                  >
+                    {isFeatured && (
+                      <div className="absolute -top-3.5 left-1/2 -translate-x-1/2">
+                        <span className="px-4 py-1 rounded-full bg-gold-400 text-wine-950 text-[11px] font-mono font-bold uppercase shadow-sm">
+                          Paket Unggulan
+                        </span>
+                      </div>
+                    )}
 
-            {/* Paket 2: Premium Komersial (Highlight Terpopuler) */}
-            <div className="relative mt-3 md:mt-0 p-6 sm:p-8 rounded-3xl bg-surface-card border-2 border-gold-400 shadow-xl ring-2 ring-gold-400/20 flex flex-col justify-between space-y-6 transform md:-translate-y-2">
-              <div className="absolute -top-3.5 left-1/2 -translate-x-1/2">
-                <span className="px-4 py-1 rounded-full bg-gold-400 text-wine-950 text-[11px] font-mono font-bold uppercase shadow-sm">
-                  ★ Paling Populer
-                </span>
-              </div>
+                    <div className="space-y-4 pt-1">
+                      <span
+                        className={`inline-block px-3 py-1 rounded-full text-xs font-mono font-bold uppercase border ${
+                          isPaid
+                            ? "bg-gold-100 text-gold-900 border-gold-300"
+                            : "bg-emerald-100 text-emerald-800 border-emerald-200"
+                        }`}
+                      >
+                        {pkg.type}
+                      </span>
 
-              <div className="space-y-4 pt-1">
-                <span className="inline-block px-3 py-1 rounded-full bg-gold-100 text-gold-900 border border-gold-300 text-xs font-mono font-bold uppercase">
-                  Paket Komersial &amp; Brand
-                </span>
+                      <div>
+                        <h3 className="font-serif font-bold text-2xl sm:text-3xl text-wine-950">
+                          {pkg.price === 0 ? "Gratis (Barter)" : `Rp ${pkg.price.toLocaleString("id-ID")}`}
+                        </h3>
+                        <p className="text-xs font-semibold text-brand-burgundy mt-1">{pkg.name}</p>
+                        {pkg.requirements && (
+                          <p className="text-xs text-neutral-dark mt-1 font-sans">{pkg.requirements}</p>
+                        )}
+                      </div>
 
-                <div>
-                  <h3 className="font-serif font-bold text-3xl text-wine-950">Rp 250.000</h3>
-                  <p className="text-xs text-neutral-dark mt-1 font-sans">Jangkauan Luas untuk Instansi, Startup &amp; Event Akbar Nasional</p>
-                </div>
+                      {pkg.benefits && pkg.benefits.length > 0 && (
+                        <ul className="space-y-2.5 text-xs text-neutral-dark pt-3 border-t border-wine-950/10 font-sans">
+                          {pkg.benefits.map((benefit, bIdx) => (
+                            <li key={bIdx} className="flex items-start gap-2">
+                              <CheckCircle2
+                                className={`w-4 h-4 shrink-0 mt-0.5 ${
+                                  isPaid ? "text-gold-600" : "text-emerald-600"
+                                }`}
+                              />
+                              <span>{benefit}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
 
-                <ul className="space-y-2.5 text-xs text-neutral-dark pt-3 border-t border-wine-950/10 font-sans">
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-gold-600 shrink-0 mt-0.5" />
-                    <span>Penayangan 2x Feed &amp; 3x Story Instagram @hipmitelkom</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-gold-600 shrink-0 mt-0.5" />
-                    <span>Siaran berita &amp; liputan resmi di Portal Web HIPMI CENTRAL</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-gold-600 shrink-0 mt-0.5" />
-                    <span>Broadcast pesan ke jaringan komunitas pebisnis muda kampus</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-gold-600 shrink-0 mt-0.5" />
-                    <span>Prioritas review cepat 1x24 jam oleh tim redaksi Medkom</span>
-                  </li>
-                </ul>
-              </div>
-
-              <Link
-                href="/aktivitas/media-partner/ajukan?package=Berbayar"
-                className="w-full py-3 rounded-2xl bg-brand-burgundy hover:bg-brand-darkWine text-white font-semibold text-xs shadow-md transition-all flex items-center justify-center gap-2"
-              >
-                <span>Pilih Paket Premium</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
+                    <Link
+                      href={`/aktivitas/media-partner/ajukan?packageId=${pkg.id}`}
+                      className={`w-full py-3 rounded-2xl font-semibold text-xs transition-all flex items-center justify-center gap-2 ${
+                        isPaid
+                          ? "bg-brand-burgundy hover:bg-brand-darkWine text-white shadow-md"
+                          : "bg-surface-ivory hover:bg-gold-50 text-wine-950 border border-wine-950/15 shadow-2xs"
+                      }`}
+                    >
+                      <span>Pilih {pkg.name}</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
+                );
+              })}
             </div>
-
-            {/* Paket 3: Liputan Khusus & Press Release */}
-            <div className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-sm hover:shadow-xl transition-all flex flex-col justify-between space-y-6">
-              <div className="space-y-4">
-                <span className="inline-block px-3 py-1 rounded-full bg-blue-100 text-blue-900 border border-blue-300 text-xs font-mono font-bold uppercase">
-                  Paket Liputan Khusus
-                </span>
-
-                <div>
-                  <h3 className="font-serif font-bold text-2xl text-wine-950">Rp 400.000</h3>
-                  <p className="text-xs text-neutral-dark mt-1 font-sans">Paket All-in Press Release, Wawancara, &amp; Dokumentasi</p>
-                </div>
-
-                <ul className="space-y-2.5 text-xs text-neutral-dark pt-3 border-t border-wine-950/10 font-sans">
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-                    <span>Artikel liputan eksklusif mendalam di laman Warta Organisasi</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-                    <span>Semua benefit Paket Premium Komersial (Feed + Story)</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-                    <span>Pemasangan banner acara di sidebar publik HIPMI CENTRAL</span>
-                  </li>
-                </ul>
-              </div>
-
-              <Link
-                href="/aktivitas/media-partner/ajukan?package=Liputan"
-                className="w-full py-3 rounded-2xl bg-surface-ivory hover:bg-gold-50 text-wine-950 border border-wine-950/15 font-semibold text-xs transition-all flex items-center justify-center gap-2 shadow-2xs"
-              >
-                <span>Pilih Paket Liputan</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-
-          </div>
+          )}
         </section>
 
         {/* ==================== 4. ALUR PROSEDUR PENGAJUAN (4 LANGKAH MUDAH) ==================== */}

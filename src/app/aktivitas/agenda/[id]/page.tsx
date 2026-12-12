@@ -26,7 +26,7 @@ export default function EventDetailPage({
   const { id } = use(params);
   const { store } = useAppData();
 
-  const evt = store.events.find((e) => e.id === id) || store.events[0];
+  const evt = store.events.find((e) => e.id === id);
   const ticketTypes = store.ticket_types.filter((tt) => tt.event_id === evt?.id);
   const visual = getEventVisual(evt?.id || "");
 

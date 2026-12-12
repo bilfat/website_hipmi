@@ -7,14 +7,19 @@ export const dynamic = "force-dynamic";
 
 const updateMedpartSchema = z
   .object({
-    review_status: z
-      .enum(["submitted", "in_review", "revision_needed", "approved", "rejected", "published", "completed"])
-      .optional(),
-    payment_status: z
-      .enum(["not_required", "awaiting_payment", "pending_verification", "payment_verified", "rejected"])
+    status: z
+      .enum([
+        "submitted",
+        "payment_pending",
+        "payment_verified",
+        "pending_review",
+        "revision_needed",
+        "approved",
+        "rejected",
+        "published",
+      ])
       .optional(),
     reviewer_notes: nullableTrimmed(2000).optional(),
-    publication_proof_url: nullableTrimmed(500).optional(),
   })
   .strict();
 
@@ -32,13 +37,18 @@ export async function PATCH(
     assertValidId(id, "Submission ID");
     const parsed = updateMedpartSchema.parse(await parseJsonBody(request));
 
+    const updatePayload: Record<string, unknown> = {
+      ...parsed,
+      reviewer_user_id: auth.userId,
+    };
+    if (parsed.status === "published") {
+      updatePayload.published_at = new Date().toISOString();
+    }
+
     const admin = createSupabaseAdminClient();
     const { data, error } = await admin
       .from("medpart_submissions")
-      .update({
-        ...parsed,
-        reviewer_user_id: auth.userId,
-      })
+      .update(updatePayload)
       .eq("id", id)
       .select("*")
       .single();

@@ -26,7 +26,7 @@ export default function AchievementDetailPage({
   const { id } = use(params);
   const { store } = useAppData();
 
-  const ach = store.achievements.find((a) => a.id === id) || store.achievements[0];
+  const ach = store.achievements.find((a) => a.id === id);
   const visual = getAchievementVisual(ach?.id || "");
 
   if (!ach) {

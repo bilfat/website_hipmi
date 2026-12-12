@@ -28,7 +28,7 @@ export default function ProjectDetailPage({
   const { id } = use(params);
   const { store } = useAppData();
 
-  const proj = store.projects.find((p) => p.id === id) || store.projects[0];
+  const proj = store.projects.find((p) => p.id === id);
   const comp = store.compartments.find((c) => c.id === proj?.compartment_id);
   const field = store.fields.find((f) => f.id === proj?.field_id);
   const linkedEvent = store.events.find((e) => e.project_id === proj?.id);

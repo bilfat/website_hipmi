@@ -45,11 +45,15 @@ export default function FieldsListPage() {
             {/* Quick Metrics */}
             <div className="grid grid-cols-3 sm:flex items-center gap-2.5 sm:gap-3 bg-surface-card/80 backdrop-blur-md p-2.5 rounded-2xl border border-wine-950/10 shadow-sm shrink-0 w-full sm:w-auto">
               <div className="px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-gold-50/80 border border-gold-200 text-center">
-                <span className="block text-sm font-mono font-bold text-brand-burgundy">4</span>
+                <span className="block text-sm font-mono font-bold text-brand-burgundy">
+                  {store.fields.length}
+                </span>
                 <span className="text-[10px] text-neutral-dark font-sans">Bidang Utama</span>
               </div>
               <div className="px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-surface-ivory border border-wine-950/10 text-center">
-                <span className="block text-sm font-mono font-bold text-wine-950">8</span>
+                <span className="block text-sm font-mono font-bold text-wine-950">
+                  {store.compartments.length}
+                </span>
                 <span className="text-[10px] text-neutral-dark font-sans">Kompartemen</span>
               </div>
               <div className="px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-center">

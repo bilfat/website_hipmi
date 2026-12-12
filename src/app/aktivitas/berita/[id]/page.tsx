@@ -16,7 +16,9 @@ export default function ArticleDetailPage({
   const { id } = use(params);
   const { store } = useAppData();
 
-  const article = store.articles.find((a) => a.id === id) || store.articles[0];
+  const article = store.articles.find(
+    (a) => (a.id === id || a.slug === id) && a.status === "published",
+  );
   const relatedArticles = store.articles
     .filter((a) => a.id !== article?.id && a.status === "published")
     .slice(0, 3);

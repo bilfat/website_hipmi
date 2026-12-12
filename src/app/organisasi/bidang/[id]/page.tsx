@@ -28,7 +28,7 @@ export default function FieldDetailPage({
   const { id } = use(params);
   const { store } = useAppData();
 
-  const field = store.fields.find((f) => f.id === id) || store.fields[0];
+  const field = store.fields.find((f) => f.id === id);
   const compartments = store.compartments.filter((c) => c.field_id === field?.id);
   const projects = store.projects.filter((p) => p.field_id === field?.id);
   const meta = getFieldMeta(field?.id || "");

@@ -15,7 +15,26 @@ export default function CabinetDetailPage({
   const { id } = use(params);
   const { store } = useAppData();
 
-  const cabinet = store.cabinets.find((c) => c.id === id) || store.cabinets[0];
+  const cabinet = store.cabinets.find((c) => c.id === id);
+
+  if (!cabinet) {
+    return (
+      <PublicShell>
+        <div className="max-w-4xl mx-auto px-6 py-20 text-center space-y-4">
+          <h1 className="font-serif text-2xl font-bold text-wine-950">Kabinet Tidak Ditemukan</h1>
+          <p className="text-neutral-dark text-sm">Data kabinet yang Anda cari tidak tersedia dalam direktori.</p>
+          <Link
+            href="/organisasi/kabinet"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-brand-burgundy text-white text-xs font-semibold"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Kembali ke Daftar Kabinet</span>
+          </Link>
+        </div>
+      </PublicShell>
+    );
+  }
+
   const fields = store.fields.filter((f) => f.cabinet_id === cabinet.id);
 
   return (
@@ -35,7 +54,7 @@ export default function CabinetDetailPage({
           <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 text-center sm:text-left">
             <div className="w-24 h-24 relative rounded-3xl bg-surface-ivory p-3 border border-gold-400/50 flex items-center justify-center shrink-0">
               <Image
-                src="/assets/assets_logo/logo_hipmi.png"
+                src={cabinet.logo || "/assets/assets_logo/logo_hipmi.png"}
                 alt={cabinet.name}
                 width={72}
                 height={72}

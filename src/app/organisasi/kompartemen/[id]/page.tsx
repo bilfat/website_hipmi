@@ -26,7 +26,7 @@ export default function CompartmentDetailPage({
   const { id } = use(params);
   const { store } = useAppData();
 
-  const comp = store.compartments.find((c) => c.id === id) || store.compartments[0];
+  const comp = store.compartments.find((c) => c.id === id);
   const parentField = store.fields.find((f) => f.id === comp?.field_id);
   const projects = store.projects.filter((p) => p.compartment_id === comp?.id);
   const fieldIcon = parentField ? BIDANG_ICONS[parentField.id] : null;

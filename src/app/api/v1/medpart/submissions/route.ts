@@ -10,12 +10,16 @@ export const dynamic = "force-dynamic";
 const submitMedpartSchema = z
   .object({
     package_id: idParamSchema,
-    organization_name: z.string().trim().min(2).max(160),
+    organization: z.string().trim().min(2).max(160).optional(),
+    organization_name: z.string().trim().min(2).max(160).optional(),
     event_name: z.string().trim().min(2).max(200),
-    contact_name: z.string().trim().min(2).max(150),
+    applicant_name: z.string().trim().min(2).max(150).optional(),
+    contact_name: z.string().trim().min(2).max(150).optional(),
     contact_email: z.string().trim().toLowerCase().pipe(z.email()),
     contact_phone: z.string().trim().min(6).max(30),
+    requested_publish_date: nullableTrimmed(20).optional(),
     event_date: nullableTrimmed(20).optional(),
+    poster_object_key: nullableTrimmed(400).optional(),
     material_link: nullableTrimmed(400).optional(),
     payment_proof_key: nullableTrimmed(300).optional(),
   })
@@ -45,6 +49,21 @@ export async function POST(request: Request) {
   try {
     await enforcePublicRateLimit(request, "medpart-submit", 5, 600);
     const parsed = submitMedpartSchema.parse(await parseJsonBody(request));
+
+    const applicantName = parsed.applicant_name ?? parsed.contact_name ?? "";
+    const organization = parsed.organization ?? parsed.organization_name ?? "";
+    const requestedPublishDate =
+      parsed.requested_publish_date ?? parsed.event_date ?? new Date().toISOString().slice(0, 10);
+    const posterObjectKey = parsed.poster_object_key ?? parsed.material_link ?? null;
+
+    if (applicantName.length < 2 || organization.length < 2) {
+      throw new ApiError(
+        400,
+        "Nama pemohon dan nama organisasi/instansi wajib diisi",
+        "VALIDATION_ERROR",
+      );
+    }
+
     const admin = createSupabaseAdminClient();
     const { data: pkg } = await admin
       .from("medpart_packages")
@@ -56,27 +75,34 @@ export async function POST(request: Request) {
       throw new ApiError(404, "Paket media partner tidak ditemukan", "PACKAGE_NOT_FOUND");
     }
 
-    const p = pkg as { id: string; name: string; type: string; price: number };
+    const p = pkg as { id: string; name: string; type: "Gratis" | "Berbayar"; price: number };
     const trackingCode = `MP-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
+    const initialStatus =
+      p.type === "Gratis" || p.price === 0
+        ? "submitted"
+        : parsed.payment_proof_key
+          ? "pending_review"
+          : "payment_pending";
 
     const { data, error } = await admin
       .from("medpart_submissions")
       .insert({
         package_id: p.id,
         tracking_code: trackingCode,
-        organization_name: parsed.organization_name,
-        event_name: parsed.event_name,
-        contact_name: parsed.contact_name,
+        applicant_name: applicantName,
+        organization,
         contact_email: parsed.contact_email,
         contact_phone: parsed.contact_phone,
-        event_date: parsed.event_date ?? null,
-        material_link: parsed.material_link ?? null,
-        price_snapshot: p.price,
+        event_name: parsed.event_name,
+        package_type: p.type,
+        package_name_snapshot: p.name,
+        amount: p.price,
+        requested_publish_date: requestedPublishDate,
+        poster_object_key: posterObjectKey,
         payment_proof_key: parsed.payment_proof_key ?? null,
-        payment_status: p.type === "Gratis" ? "not_required" : parsed.payment_proof_key ? "pending_verification" : "awaiting_payment",
-        review_status: "submitted",
+        status: initialStatus,
       })
-      .select("id, tracking_code, review_status, payment_status, created_at")
+      .select("id, tracking_code, status, amount, package_name_snapshot, requested_publish_date, created_at")
       .single();
 
     if (error || !data) throwMappedDbError(error, { defaultMessage: "Gagal mengirim pengajuan media partner" });
