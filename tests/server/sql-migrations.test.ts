@@ -1,0 +1,211 @@
+import { describe, it, expect } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+
+const schemaSql = () =>
+  fs.readFileSync(
+    path.join(process.cwd(), "supabase/migrations/202612120001_enums_and_core_tables.sql"),
+    "utf8"
+  );
+
+describe("0001 schema migration invariants", () => {
+  const requiredTables = [
+    "faculties", "study_programs", "profiles", "cadre_registry",
+    "cabinets", "cabinet_leadership_profiles", "fields", "compartments",
+    "master_positions", "cabinet_assignments", "cabinet_service_assignments", "cabinet_policies",
+    "projects", "project_managers", "project_roster", "project_progress_notes", "project_tasks", "pleno_notes",
+    "calendar_events", "events", "event_ticket_types", "ticket_reservations", "issued_tickets", "ticket_delivery_logs", "public_ticket_otps",
+    "correspondence_requests", "correspondence_checklists",
+    "fund_requests", "fund_request_items", "fund_disbursement_tranches", "finance_transactions",
+    "documents", "document_versions", "lpj_reports",
+    "cadre_businesses", "company_partners", "partnership_histories", "articles",
+    "achievements", "achievement_cadres", "medpart_packages", "medpart_submissions",
+    "feedback_submissions", "cms_site_settings", "media_assets",
+    "notifications", "activity_logs", "audit_logs",
+  ];
+
+  const canonicalEnums: Record<string, string[]> = {
+    account_status_enum: ["active", "verification_pending", "inactive", "suspended"],
+    cadre_status_enum: ["not_verified", "candidate", "pending_verification", "verified", "rejected"],
+    base_role_enum: [
+      "mahasiswa", "kader", "staff", "kakom", "kabid",
+      "ketum", "waketum", "sekjen", "sekum", "bendum", "system_admin",
+    ],
+    position_level_enum: ["BPH", "Bidang", "Kompartemen", "Staff"],
+    cabinet_status_enum: ["active", "archived"],
+    assignment_status_enum: ["active", "ended"],
+    special_service_key_enum: [
+      "cadres", "achievements", "medpart", "articles", "feedback", "businesses", "companies",
+    ],
+    lpj_reviewer_scope_enum: ["top_management", "sekum", "both"],
+    project_operational_status_enum: ["draft", "planned", "ongoing", "post_event", "cancelled", "archived"],
+    project_publication_status_enum: ["unpublished", "draft", "review", "published"],
+    manager_assignment_status_enum: ["active", "ended", "revoked"],
+    roster_access_level_enum: ["Manager", "Member"],
+    task_status_enum: ["To Do", "In Progress", "Blocked", "Done"],
+    calendar_category_enum: ["Rapat", "Pleno", "Event Formal", "Main Event Proker", "Lainnya"],
+    visibility_enum: ["public", "internal"],
+    event_category_enum: ["gratis", "berbayar"],
+    event_status_enum: ["draft", "published", "ongoing", "completed", "cancelled", "archived"],
+    ticket_type_status_enum: ["draft", "scheduled", "open", "closed", "sold_out"],
+    registration_status_enum: [
+      "registered", "reserved", "expired", "pending_verification",
+      "approved", "confirmed", "cancelled", "rejected", "issued", "checked_in", "absent",
+    ],
+    payment_status_enum: [
+      "not_required", "unpaid", "pending_verification", "paid", "rejected", "failed", "expired",
+    ],
+    checkin_method_enum: ["qr_scan", "manual"],
+    correspondence_scope_enum: ["internal", "external"],
+    correspondence_routing_enum: ["Surat Umum", "Untuk Ditmawa"],
+    correspondence_status_enum: [
+      "draft", "submitted", "in_review", "revision_needed",
+      "approved", "completed", "rejected", "reopened", "archived",
+    ],
+    ditmawa_status_enum: [
+      "not_required", "not_dispatched", "submitted_to_ditmawa",
+      "under_review_ditmawa", "approved_by_ditmawa", "revision_requested", "completed",
+    ],
+    fund_request_status_enum: [
+      "draft", "submitted", "in_review", "revision_needed", "approved",
+      "partially_disbursed", "fully_disbursed", "settled", "rejected",
+    ],
+    disbursement_status_enum: ["pending", "transferred", "confirmed", "disputed"],
+    finance_tx_type_enum: ["income", "expense", "transfer"],
+    finance_tx_status_enum: ["draft", "pending_confirmation", "posted", "rejected"],
+    document_category_enum: ["Proposal", "Surat", "LPJ", "Dokumentasi", "Lainnya"],
+    document_status_enum: ["draft", "active", "archived"],
+    lpj_status_enum: ["draft", "submitted", "in_review", "revision_needed", "approved", "rejected", "archived"],
+    business_review_status_enum: ["draft", "in_review", "revision_needed", "approved", "rejected"],
+    business_publication_status_enum: ["unpublished", "draft", "published", "archived"],
+    company_category_enum: ["Sponsor", "Mitra Strategis", "Media Partner", "Vendor"],
+    company_relation_status_enum: ["Penjajakan", "Aktif", "Selesai"],
+    article_status_enum: ["draft", "review", "published", "archived"],
+    achievement_level_enum: ["Universitas", "Regional", "Nasional", "Internasional"],
+    achievement_status_enum: ["draft", "review", "published"],
+    medpart_package_type_enum: ["Gratis", "Berbayar"],
+    medpart_status_enum: [
+      "submitted", "payment_pending", "payment_verified", "pending_review",
+      "revision_needed", "approved", "rejected", "published",
+    ],
+    feedback_category_enum: ["Aspirasi", "Kritik", "Saran", "Pertanyaan"],
+    feedback_status_enum: ["submitted", "under_review", "routed_to_unit", "in_progress", "closed"],
+  };
+
+  it("enables pgcrypto and defines all 43 canonical enums accurately", () => {
+    const sql = schemaSql();
+    expect(sql).toMatch(/CREATE EXTENSION IF NOT EXISTS\s+pgcrypto\b/i);
+
+    for (const [enumName, expectedValues] of Object.entries(canonicalEnums)) {
+      const enumRegex = new RegExp(
+        `CREATE TYPE\\s+public\\.${enumName}\\s+AS ENUM\\s*\\(([\\s\\S]*?)\\);`,
+        "i"
+      );
+      const match = sql.match(enumRegex);
+      expect(match, `Missing enum public.${enumName}`).not.toBeNull();
+
+      const actualValues = Array.from(match![1].matchAll(/'([^']+)'/g)).map((m) => m[1]);
+      expect(actualValues, `Values mismatch for ${enumName}`).toEqual(expectedValues);
+    }
+
+    expect(canonicalEnums.correspondence_status_enum).not.toContain("issued");
+  });
+
+  it("creates all 48 canonical tables in FK-safe dependency order without forward references", () => {
+    const sql = schemaSql();
+    expect(requiredTables).toHaveLength(48);
+
+    const tablePositions = new Map<string, number>();
+    const tableBlocks = new Map<string, string>();
+
+    const tableBlockRegex = /CREATE TABLE\s+(?:IF NOT EXISTS\s+)?public\.([a-z0-9_]+)\s*\(([\s\S]*?)\n\);/gi;
+    for (const m of sql.matchAll(tableBlockRegex)) {
+      const tableName = m[1];
+      tablePositions.set(tableName, m.index ?? 0);
+      tableBlocks.set(tableName, m[2]);
+    }
+
+    for (const tbl of requiredTables) {
+      expect(sql).toMatch(new RegExp(`CREATE TABLE\\s+(?:IF NOT EXISTS\\s+)?public\\.${tbl}\\b`, "i"));
+      expect(tablePositions.has(tbl), `Missing parsed CREATE TABLE block for public.${tbl}`).toBe(true);
+    }
+
+    for (const [tableName, block] of tableBlocks.entries()) {
+      const currentPos = tablePositions.get(tableName)!;
+      for (const ref of block.matchAll(/REFERENCES\s+public\.([a-z0-9_]+)\s*\(/gi)) {
+        const referencedTable = ref[1];
+        const refPos = tablePositions.get(referencedTable);
+        expect(refPos, `${tableName} references unknown table public.${referencedTable}`).toBeDefined();
+        expect(
+          refPos!,
+          `Forward FK reference: public.${tableName} references public.${referencedTable} before it is created`
+        ).toBeLessThan(currentPos);
+      }
+    }
+  });
+
+  it("enforces correspondence without letter numbering and with internal/external scope", () => {
+    const sql = schemaSql();
+    expect(sql).not.toMatch(/generated_letter_number|letter_sequence_no|letter_number_format|letter_number/i);
+    expect(sql).toMatch(/correspondence_scope_enum/i);
+    expect(sql).toMatch(/destination_scope/i);
+    expect(sql).toMatch(/destination_target/i);
+    expect(sql).toMatch(/event_name/i);
+    expect(sql).toMatch(/document_external_url/i);
+    expect(sql).toMatch(/document_key/i);
+  });
+
+  it("enforces single active cabinet, 1 active ticket per NIM per event, Ketum/Waketum unique, and 2-step deposit status", () => {
+    const sql = schemaSql();
+    expect(sql).toMatch(/WHERE\s+status\s*=\s*'active'/i);
+    expect(sql).toMatch(/leader_role\s+text\s+NOT NULL\s+CHECK\s*\(\s*leader_role\s+IN\s*\(\s*'ketum'\s*,\s*'waketum'\s*\)\s*\)/i);
+    expect(sql).toMatch(/UNIQUE\s*\(\s*cabinet_id\s*,\s*leader_role\s*\)/i);
+    expect(sql).toMatch(/ON\s+public\.ticket_reservations\s*\(\s*event_id\s*,\s*lower\(\s*participant_nim\s*\)\s*\)\s*WHERE\s+registration_status\s+NOT IN\s*\(\s*'expired'\s*,\s*'cancelled'\s*,\s*'rejected'\s*\)/i);
+    expect(sql).toMatch(/pending_confirmation/i);
+    expect(sql).toMatch(/quota_reserved\s*\+\s*quota_sold\s*<=\s*quota_total/i);
+    expect(sql).toMatch(/logo_key\s+IS\s+NULL/i);
+    expect(sql).toMatch(/NOT\s*\(\s*publication_status\s*=\s*'published'\s+AND\s+review_status\s*<>\s*'approved'\s*\)/i);
+  });
+
+  it("includes events.has_certificate, public_ticket_otps.target_email, finance audit fields, and nullable achievement_cadres.profile_id", () => {
+    const sql = schemaSql();
+
+    const eventsMatch = sql.match(/CREATE TABLE\s+(?:IF NOT EXISTS\s+)?public\.events\s*\(([\s\S]*?)\n\);/i);
+    expect(eventsMatch).not.toBeNull();
+    expect(eventsMatch![1]).toMatch(/has_certificate\s+boolean\s+NOT NULL\s+DEFAULT\s+true/i);
+
+    const otpsMatch = sql.match(/CREATE TABLE\s+(?:IF NOT EXISTS\s+)?public\.public_ticket_otps\s*\(([\s\S]*?)\n\);/i);
+    expect(otpsMatch).not.toBeNull();
+    expect(otpsMatch![1]).toMatch(/target_email\s+text\s+NOT NULL/i);
+
+    const financeMatch = sql.match(/CREATE TABLE\s+(?:IF NOT EXISTS\s+)?public\.finance_transactions\s*\(([\s\S]*?)\n\);/i);
+    expect(financeMatch).not.toBeNull();
+    expect(financeMatch![1]).toMatch(/event_id\s+uuid\s+REFERENCES\s+public\.events/i);
+    expect(financeMatch![1]).toMatch(/medpart_submission_id\s+uuid\s+REFERENCES\s+public\.medpart_submissions/i);
+    expect(financeMatch![1]).toMatch(/confirmed_by\s+uuid/i);
+    expect(financeMatch![1]).toMatch(/confirmed_at\s+timestamptz/i);
+    expect(financeMatch![1]).toMatch(/rejection_reason\s+text/i);
+
+    const achCadresMatch = sql.match(/CREATE TABLE\s+(?:IF NOT EXISTS\s+)?public\.achievement_cadres\s*\(([\s\S]*?)\n\);/i);
+    expect(achCadresMatch).not.toBeNull();
+    expect(achCadresMatch![1]).toMatch(/id\s+uuid\s+PRIMARY KEY\s+DEFAULT\s+gen_random_uuid\(\)/i);
+    expect(achCadresMatch![1]).toMatch(/profile_id\s+uuid\s+REFERENCES\s+public\.profiles/i);
+    expect(achCadresMatch![1]).not.toMatch(/PRIMARY KEY\s*\(\s*achievement_id\s*,\s*profile_id\s*\)/i);
+    expect(sql).toMatch(/ON\s+public\.achievement_cadres\s*\(\s*achievement_id\s*,\s*profile_id\s*\)\s*WHERE\s+profile_id\s+IS\s+NOT NULL/i);
+  });
+
+  it("defines handle_new_auth_user() trigger matching cadre_registry and set_updated_at() triggers", () => {
+    const sql = schemaSql();
+    expect(sql).toMatch(/CREATE OR REPLACE FUNCTION\s+public\.handle_new_auth_user\(\)/i);
+    expect(sql).toMatch(/SECURITY DEFINER\s+SET\s+search_path\s*=\s*public/i);
+    expect(sql).toMatch(/cadre_registry/i);
+    expect(sql).toMatch(/matched_profile_id/i);
+    expect(sql).toMatch(/pending_verification/i);
+    expect(sql).toMatch(/ON\s+auth\.users[\s\S]*EXECUTE\s+FUNCTION\s+public\.handle_new_auth_user\(\)/i);
+
+    expect(sql).toMatch(/CREATE OR REPLACE FUNCTION\s+public\.set_updated_at\(\)/i);
+    expect(sql).toMatch(/BEFORE UPDATE ON\s+public\.profiles[\s\S]*EXECUTE\s+FUNCTION\s+public\.set_updated_at\(\)/i);
+    expect(sql).toMatch(/BEFORE UPDATE ON\s+public\.projects[\s\S]*EXECUTE\s+FUNCTION\s+public\.set_updated_at\(\)/i);
+    expect(sql).toMatch(/BEFORE UPDATE ON\s+public\.finance_transactions[\s\S]*EXECUTE\s+FUNCTION\s+public\.set_updated_at\(\)/i);
+  });
+});
