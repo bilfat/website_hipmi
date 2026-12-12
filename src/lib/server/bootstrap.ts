@@ -277,7 +277,7 @@ interface RawCabinetRow {
 interface RawLeadershipRow {
   id: string;
   cabinet_id: string;
-  profile_id: string | null;
+  profile_id?: string | null;
   leader_role: "ketum" | "waketum";
   display_name: string;
   role_title: string;
@@ -372,6 +372,10 @@ interface RawEventRow {
   visibility: AppEvent["visibility"];
   status: AppEvent["status"];
   has_certificate: boolean | null;
+}
+
+function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, "\\$&");
 }
 
 function asStringArray(value: unknown): string[] {
@@ -548,11 +552,12 @@ function mapCabinets(rows: RawCabinetRow[]): BootstrapCabinet[] {
 
 function mapLeadershipProfiles(
   rows: RawLeadershipRow[],
+  stripProfileId = false,
 ): CabinetLeadershipProfile[] {
   return rows.map((row) => ({
     id: row.id,
     cabinet_id: row.cabinet_id,
-    profile_id: row.profile_id ?? null,
+    profile_id: stripProfileId ? null : (row.profile_id ?? null),
     leader_role: row.leader_role,
     display_name: row.display_name,
     role_title: row.role_title,
@@ -740,7 +745,7 @@ export async function buildPublicBootstrapPayload(): Promise<BootstrapPayload> {
     admin
       .from("cabinet_leadership_profiles")
       .select(
-        "id, cabinet_id, profile_id, leader_role, display_name, role_title, sub_role, tag, faculty_name, study_program_name, photo_key, is_full_body_photo, quote, duties, achievements, official_email, linkedin_url",
+        "id, cabinet_id, leader_role, display_name, role_title, sub_role, tag, faculty_name, study_program_name, photo_key, is_full_body_photo, quote, duties, achievements, official_email, linkedin_url",
       ),
     admin
       .from("fields")
@@ -1188,6 +1193,7 @@ export async function buildPublicBootstrapPayload(): Promise<BootstrapPayload> {
   payload.cabinets = cabinets;
   payload.leadershipProfiles = mapLeadershipProfiles(
     assertDbOk("cabinet_leadership_profiles", leadershipRes) as RawLeadershipRow[],
+    true,
   );
   payload.fields = fields;
   payload.compartments = compartments;
@@ -1266,6 +1272,7 @@ export async function buildAuthenticatedBootstrapPayload(
     compartmentsRes,
     masterPositionsRes,
     assignmentsRes,
+    unitLeaderAssignmentsRes,
     serviceAssignmentsRes,
     policiesRes,
     profilesRes,
@@ -1279,7 +1286,6 @@ export async function buildAuthenticatedBootstrapPayload(
     eventsRes,
     ticketTypesRes,
     reservationsRes,
-    issuedTicketsRes,
     correspondenceRes,
     checklistsRes,
     fundRequestsRes,
@@ -1343,6 +1349,13 @@ export async function buildAuthenticatedBootstrapPayload(
             "id, user_id, cabinet_id, master_position_id, base_role, position_title, field_id, compartment_id, assigned_by, sk_number, status, started_at, ended_at",
           )
           .eq("user_id", perms.userId),
+    isCabinetMember || perms.isSystemAdmin
+      ? emptyResult([])
+      : admin
+          .from("cabinet_assignments")
+          .select("cabinet_id, user_id, base_role, field_id, compartment_id, status")
+          .eq("status", "active")
+          .in("base_role", ["kabid", "kakom"]),
     admin
       .from("cabinet_service_assignments")
       .select("cabinet_id, service_key, compartment_id, updated_at"),
@@ -1433,11 +1446,6 @@ export async function buildAuthenticatedBootstrapPayload(
             "id, event_id, ticket_type_id, user_id, participant_name, participant_nim, participant_email, participant_phone, participant_faculty, participant_study_program, amount, reservation_expires_at, proof_object_key, proof_file_name, proof_submitted_at, payment_status, registration_status, created_at",
           )
           .eq("user_id", perms.userId),
-    admin
-      .from("issued_tickets")
-      .select(
-        "id, reservation_id, event_id, ticket_type_id, ticket_token, participant_name, participant_nim, participant_email, issued_at, is_checked_in, checked_in_at, check_in_operator_id",
-      ),
     isOrgOrPm
       ? admin
           .from("correspondence_requests")
@@ -1578,6 +1586,7 @@ export async function buildAuthenticatedBootstrapPayload(
       .select(
         "id, user_id, category, title, message, source_route, is_read, created_at",
       )
+      .or(`user_id.is.null,user_id.eq.${perms.userId}`)
       .order("created_at", { ascending: false }),
     admin
       .from("activity_logs")
@@ -1635,10 +1644,23 @@ export async function buildAuthenticatedBootstrapPayload(
       ? allRawAssignments
       : allRawAssignments.filter((a) => a.user_id === perms.userId);
 
-  const activeRolesByUser = new Map<string, BaseRole[]>();
-  const kabidUserByField = new Map<string, string>();
-  const kakomUserByComp = new Map<string, string>();
+  const unitLeaderRows = (
+    isCabinetMember || perms.isSystemAdmin
+      ? allRawAssignments
+      : (assertDbOk(
+          "unit leader assignments",
+          unitLeaderAssignmentsRes,
+        ) as Array<{
+          cabinet_id: string;
+          user_id: string;
+          base_role: BaseRole;
+          field_id: string | null;
+          compartment_id: string | null;
+          status: "active" | "ended";
+        }>)
+  );
 
+  const activeRolesByUser = new Map<string, BaseRole[]>();
   for (const asg of scopedAssignments) {
     if (
       asg.status === "active" &&
@@ -1647,7 +1669,16 @@ export async function buildAuthenticatedBootstrapPayload(
       const roles = activeRolesByUser.get(asg.user_id) ?? [];
       roles.push(asg.base_role);
       activeRolesByUser.set(asg.user_id, roles);
+    }
+  }
 
+  const kabidUserByField = new Map<string, string>();
+  const kakomUserByComp = new Map<string, string>();
+  for (const asg of unitLeaderRows) {
+    if (
+      asg.status === "active" &&
+      (!activeCabinetId || asg.cabinet_id === activeCabinetId)
+    ) {
       if (asg.base_role === "kabid" && asg.field_id && !kabidUserByField.has(asg.field_id)) {
         kabidUserByField.set(asg.field_id, asg.user_id);
       }
@@ -1680,49 +1711,12 @@ export async function buildAuthenticatedBootstrapPayload(
   }
 
   const currentUser = profileById.get(perms.userId) ?? null;
-  const ownNimLower = currentUser?.nim?.toLowerCase() ?? null;
+  const ownNimRaw = currentUser?.nim ?? null;
+  const ownNimLower = ownNimRaw?.toLowerCase() ?? null;
   const ownEmailLower = (currentUser?.email ?? perms.email)?.toLowerCase() ?? null;
 
-  const fields: BootstrapField[] = (
-    assertDbOk("fields", fieldsRes) as RawFieldRow[]
-  ).map((f) => {
-    const leaderUserId = kabidUserByField.get(f.id) ?? "";
-    const leaderName = leaderUserId ? (profileById.get(leaderUserId)?.name ?? "") : "";
-    return {
-      id: f.id,
-      cabinet_id: f.cabinet_id,
-      name: f.name,
-      code: f.code,
-      leader_name: leaderName,
-      lead_name: leaderName,
-      leader_user_id: isCabinetMember || perms.isSystemAdmin ? leaderUserId : "",
-      description: f.description ?? "",
-      mandate: f.mandate ?? "",
-      focus_areas: asStringArray(f.focus_areas),
-      theme_color: f.theme_color ?? null,
-      icon_key: f.icon_key ?? null,
-      icon_path: resolvePublicAssetUrl(f.icon_key) ?? "",
-      sort_order: Number(f.sort_order ?? 0),
-    };
-  });
-
-  const compartments: BootstrapCompartment[] = (
-    assertDbOk("compartments", compartmentsRes) as RawCompartmentRow[]
-  ).map((c) => {
-    const leaderUserId = kakomUserByComp.get(c.id) ?? "";
-    const leaderName = leaderUserId ? (profileById.get(leaderUserId)?.name ?? "") : "";
-    return {
-      id: c.id,
-      field_id: c.field_id,
-      cabinet_id: c.cabinet_id,
-      name: c.name,
-      code: c.code,
-      leader_name: leaderName,
-      leader_user_id: isCabinetMember || perms.isSystemAdmin ? leaderUserId : "",
-      description: c.description ?? "",
-      sort_order: Number(c.sort_order ?? 0),
-    };
-  });
+  const rawFieldRows = assertDbOk("fields", fieldsRes) as RawFieldRow[];
+  const rawCompartmentRows = assertDbOk("compartments", compartmentsRes) as RawCompartmentRow[];
 
   const cabinetAssignments: CabinetAssignment[] = scopedAssignments.map((a) => ({
     id: a.id,
@@ -2017,6 +2011,241 @@ export async function buildAuthenticatedBootstrapPayload(
   const ownReservationIds = new Set(
     rawReservations.filter(isOwnReservation).map((r) => r.id),
   );
+  const ownReservationIdList = Array.from(ownReservationIds);
+  const managedEventIds = rawAllEvents
+    .filter((e) => canManageEventRow(e))
+    .map((e) => e.id);
+
+  // Project-scope helper and pre-filtered correspondence / fund / business rows (needed to resolve missing display names)
+  const canAccessProjectScope = (projectId: string | null | undefined): boolean => {
+    if (!projectId) return false;
+    if (managedProjectSet.has(projectId)) return true;
+    if (perms.isKabid) {
+      const fId = projectFieldMap.get(projectId);
+      if (fId && managedFieldSet.has(fId)) return true;
+    }
+    if (perms.isKakom || perms.isStaff) {
+      const cId = projectCompMap.get(projectId);
+      if (cId && managedCompartmentSet.has(cId)) return true;
+    }
+    return false;
+  };
+
+  type RawCorrRow = {
+    id: string;
+    cabinet_id: string;
+    project_id: string | null;
+    submitter_user_id: string;
+    unit_name: string;
+    title: string;
+    destination_scope: string;
+    destination_target: string;
+    event_name: string;
+    routing: CorrespondenceRequest["routing"];
+    description: string | null;
+    document_external_url: string | null;
+    document_key: string | null;
+    status: CorrespondenceRequest["status"];
+    reviewer_notes: string | null;
+    completed_at: string | null;
+    ditmawa_status: CorrespondenceRequest["ditmawa_status"];
+    ditmawa_notes: string | null;
+    reopen_reason: string | null;
+    created_at: string;
+    updated_at: string;
+  };
+
+  const rawVisibleCorrRows: RawCorrRow[] = !isOrgOrPm
+    ? []
+    : (assertDbOk("correspondence_requests", correspondenceRes) as RawCorrRow[]).filter(
+        (cr) => {
+          if (perms.isTopManagement || perms.isSekum) return true;
+          if (cr.submitter_user_id === perms.userId) return true;
+          if (perms.isBendum) return false;
+          return canAccessProjectScope(cr.project_id);
+        },
+      );
+
+  type RawFundRow = {
+    id: string;
+    cabinet_id: string;
+    project_id: string | null;
+    submitter_user_id: string;
+    unit_name: string;
+    purpose: string;
+    requested_amount: number;
+    approved_amount: number | null;
+    proposal_key: string | null;
+    proposal_external_url: string | null;
+    disbursement_bank: string | null;
+    disbursement_account_number: string | null;
+    status: FundRequest["status"];
+    reviewer_notes: string | null;
+    created_at: string;
+    updated_at: string;
+  };
+
+  const rawVisibleFundRows: RawFundRow[] = !isOrgOrPm
+    ? []
+    : (assertDbOk("fund_requests", fundRequestsRes) as RawFundRow[]).filter((fr) => {
+        if (perms.isTopManagement || perms.isBendum || perms.isSekum) {
+          return true;
+        }
+        if (fr.submitter_user_id === perms.userId) return true;
+        return canAccessProjectScope(fr.project_id);
+      });
+
+  type RawBusinessRow = {
+    id: string;
+    owner_user_id: string;
+    name: string;
+    category: string;
+    description: string | null;
+    image_key: string | null;
+    products_services: unknown;
+    contact_public: string | null;
+    social_links: unknown;
+    review_status: CadreBusiness["review_status"];
+    publication_status: CadreBusiness["publication_status"];
+    reviewer_notes: string | null;
+    created_at: string;
+  };
+
+  const rawVisibleBusinesses: RawBusinessRow[] = (
+    assertDbOk("cadre_businesses", businessesRes) as RawBusinessRow[]
+  ).filter((b) => {
+    if (b.owner_user_id === perms.userId) return true;
+    if (perms.canManageBusinesses || perms.isTopManagement) return true;
+    return b.review_status === "approved" && b.publication_status === "published";
+  });
+
+  const missingDisplayNameIds = canReadAllProfiles
+    ? []
+    : Array.from(
+        new Set([
+          ...kabidUserByField.values(),
+          ...kakomUserByComp.values(),
+          ...rawVisibleBusinesses.map((b) => b.owner_user_id),
+          ...rawVisibleCorrRows.map((cr) => cr.submitter_user_id),
+          ...rawVisibleFundRows.map((fr) => fr.submitter_user_id),
+        ]),
+      ).filter((id) => typeof id === "string" && id.length > 0 && !profileById.has(id));
+
+  const issuedTicketsSelectCols =
+    "id, reservation_id, event_id, ticket_type_id, ticket_token, participant_name, participant_nim, participant_email, issued_at, is_checked_in, checked_in_at, check_in_operator_id";
+
+  const buildScopedIssuedTicketsQuery = () => {
+    if (canReadOrgTicketOps) {
+      if (perms.isTopManagement || perms.isSekum) {
+        return admin.from("issued_tickets").select(issuedTicketsSelectCols);
+      }
+      if (managedEventIds.length > 0 && ownReservationIdList.length > 0) {
+        return admin
+          .from("issued_tickets")
+          .select(issuedTicketsSelectCols)
+          .or(
+            `event_id.in.(${managedEventIds.join(",")}),reservation_id.in.(${ownReservationIdList.join(",")})`,
+          );
+      }
+      if (managedEventIds.length > 0) {
+        return admin
+          .from("issued_tickets")
+          .select(issuedTicketsSelectCols)
+          .in("event_id", managedEventIds);
+      }
+      if (ownReservationIdList.length > 0) {
+        return admin
+          .from("issued_tickets")
+          .select(issuedTicketsSelectCols)
+          .in("reservation_id", ownReservationIdList);
+      }
+      return emptyResult([]);
+    }
+
+    const safeNimForOr =
+      ownNimRaw && /^[a-zA-Z0-9_-]+$/.test(ownNimRaw) ? ownNimRaw : null;
+
+    if (ownReservationIdList.length > 0 && safeNimForOr) {
+      return admin
+        .from("issued_tickets")
+        .select(issuedTicketsSelectCols)
+        .or(
+          `reservation_id.in.(${ownReservationIdList.join(",")}),participant_nim.ilike.${safeNimForOr}`,
+        );
+    }
+    if (ownReservationIdList.length > 0) {
+      return admin
+        .from("issued_tickets")
+        .select(issuedTicketsSelectCols)
+        .in("reservation_id", ownReservationIdList);
+    }
+    if (ownNimRaw) {
+      return admin
+        .from("issued_tickets")
+        .select(issuedTicketsSelectCols)
+        .ilike("participant_nim", escapeLikePattern(ownNimRaw));
+    }
+    return emptyResult([]);
+  };
+
+  const [missingDisplayProfilesRes, issuedTicketsRes] = await Promise.all([
+    !canReadAllProfiles && missingDisplayNameIds.length > 0
+      ? admin
+          .from("profiles")
+          .select("id, name")
+          .in("id", missingDisplayNameIds)
+      : emptyResult([]),
+    buildScopedIssuedTicketsQuery(),
+  ]);
+
+  const displayNameById = new Map<string, string>();
+  for (const [id, user] of profileById.entries()) {
+    displayNameById.set(id, user.name);
+  }
+  for (const row of assertDbOk(
+    "display name profiles",
+    missingDisplayProfilesRes,
+  ) as Array<{ id: string; name: string }>) {
+    displayNameById.set(row.id, row.name);
+  }
+
+  const fields: BootstrapField[] = rawFieldRows.map((f) => {
+    const leaderUserId = kabidUserByField.get(f.id) ?? "";
+    const leaderName = leaderUserId ? (displayNameById.get(leaderUserId) ?? "") : "";
+    return {
+      id: f.id,
+      cabinet_id: f.cabinet_id,
+      name: f.name,
+      code: f.code,
+      leader_name: leaderName,
+      lead_name: leaderName,
+      leader_user_id: isCabinetMember || perms.isSystemAdmin ? leaderUserId : "",
+      description: f.description ?? "",
+      mandate: f.mandate ?? "",
+      focus_areas: asStringArray(f.focus_areas),
+      theme_color: f.theme_color ?? null,
+      icon_key: f.icon_key ?? null,
+      icon_path: resolvePublicAssetUrl(f.icon_key) ?? "",
+      sort_order: Number(f.sort_order ?? 0),
+    };
+  });
+
+  const compartments: BootstrapCompartment[] = rawCompartmentRows.map((c) => {
+    const leaderUserId = kakomUserByComp.get(c.id) ?? "";
+    const leaderName = leaderUserId ? (displayNameById.get(leaderUserId) ?? "") : "";
+    return {
+      id: c.id,
+      field_id: c.field_id,
+      cabinet_id: c.cabinet_id,
+      name: c.name,
+      code: c.code,
+      leader_name: leaderName,
+      leader_user_id: isCabinetMember || perms.isSystemAdmin ? leaderUserId : "",
+      description: c.description ?? "",
+      sort_order: Number(c.sort_order ?? 0),
+    };
+  });
+
   const rawIssuedTickets = assertDbOk(
     "issued_tickets",
     issuedTicketsRes,
@@ -2062,78 +2291,36 @@ export async function buildAuthenticatedBootstrapPayload(
     checklistsByCorr.set(cl.correspondence_id, list);
   }
 
-  const canAccessProjectScope = (projectId: string | null | undefined): boolean => {
-    if (!projectId) return false;
-    if (managedProjectSet.has(projectId)) return true;
-    if (perms.isKabid) {
-      const fId = projectFieldMap.get(projectId);
-      if (fId && managedFieldSet.has(fId)) return true;
-    }
-    if (perms.isKakom || perms.isStaff) {
-      const cId = projectCompMap.get(projectId);
-      if (cId && managedCompartmentSet.has(cId)) return true;
-    }
-    return false;
-  };
-
-  const correspondenceRequests: CorrespondenceRequest[] = !isOrgOrPm
-    ? []
-    : (
-        assertDbOk("correspondence_requests", correspondenceRes) as Array<{
-          id: string;
-          cabinet_id: string;
-          project_id: string | null;
-          submitter_user_id: string;
-          unit_name: string;
-          title: string;
-          destination_scope: string;
-          destination_target: string;
-          event_name: string;
-          routing: CorrespondenceRequest["routing"];
-          description: string | null;
-          document_external_url: string | null;
-          document_key: string | null;
-          status: CorrespondenceRequest["status"];
-          reviewer_notes: string | null;
-          completed_at: string | null;
-          ditmawa_status: CorrespondenceRequest["ditmawa_status"];
-          ditmawa_notes: string | null;
-          reopen_reason: string | null;
-          created_at: string;
-          updated_at: string;
-        }>
-      )
-        .filter((cr) => {
-          if (perms.isTopManagement || perms.isSekum) return true;
-          if (cr.submitter_user_id === perms.userId) return true;
-          if (perms.isBendum) return false;
-          return canAccessProjectScope(cr.project_id);
-        })
-        .map((cr) => ({
-          id: cr.id,
-          cabinet_id: cr.cabinet_id,
-          submitter_user_id: cr.submitter_user_id,
-          submitter_name: profileById.get(cr.submitter_user_id)?.name ?? "",
-          unit_name: cr.unit_name,
-          title: cr.title,
-          purpose: cr.event_name,
-          routing: cr.routing,
-          description: cr.description ?? "",
-          document_url: cr.document_external_url ?? cr.document_key ?? "",
-          status: cr.status,
-          checklist: checklistsByCorr.get(cr.id) ?? [],
-          reviewer_notes: cr.reviewer_notes ?? undefined,
-          issued_at: cr.completed_at ?? undefined,
-          ditmawa_status: cr.ditmawa_status,
-          ditmawa_notes: cr.ditmawa_notes ?? undefined,
-          reopen_reason: cr.reopen_reason ?? undefined,
-          created_at: cr.created_at,
-          updated_at: cr.updated_at,
-          subject: cr.title,
-          requester_name: profileById.get(cr.submitter_user_id)?.name ?? "",
-          destination: cr.destination_target,
-          project_id: cr.project_id ?? undefined,
-        }));
+  const correspondenceRequests: CorrespondenceRequest[] = rawVisibleCorrRows.map(
+    (cr) => {
+      const submitterName = displayNameById.get(cr.submitter_user_id) ?? "";
+      return {
+        id: cr.id,
+        cabinet_id: cr.cabinet_id,
+        submitter_user_id: cr.submitter_user_id,
+        submitter_name: submitterName,
+        unit_name: cr.unit_name,
+        title: cr.title,
+        purpose: cr.event_name,
+        routing: cr.routing,
+        description: cr.description ?? "",
+        document_url: cr.document_external_url ?? cr.document_key ?? "",
+        status: cr.status,
+        checklist: checklistsByCorr.get(cr.id) ?? [],
+        reviewer_notes: cr.reviewer_notes ?? undefined,
+        issued_at: cr.completed_at ?? undefined,
+        ditmawa_status: cr.ditmawa_status,
+        ditmawa_notes: cr.ditmawa_notes ?? undefined,
+        reopen_reason: cr.reopen_reason ?? undefined,
+        created_at: cr.created_at,
+        updated_at: cr.updated_at,
+        subject: cr.title,
+        requester_name: submitterName,
+        destination: cr.destination_target,
+        project_id: cr.project_id ?? undefined,
+      };
+    },
+  );
 
   // Fund requests
   const rawFundItems = assertDbOk(
@@ -2183,62 +2370,35 @@ export async function buildAuthenticatedBootstrapPayload(
     tranchesByFund.set(tr.fund_request_id, list);
   }
 
-  const fundRequests: FundRequest[] = !isOrgOrPm
-    ? []
-    : (
-        assertDbOk("fund_requests", fundRequestsRes) as Array<{
-          id: string;
-          cabinet_id: string;
-          project_id: string | null;
-          submitter_user_id: string;
-          unit_name: string;
-          purpose: string;
-          requested_amount: number;
-          approved_amount: number | null;
-          proposal_key: string | null;
-          proposal_external_url: string | null;
-          disbursement_bank: string | null;
-          disbursement_account_number: string | null;
-          status: FundRequest["status"];
-          reviewer_notes: string | null;
-          created_at: string;
-          updated_at: string;
-        }>
-      )
-        .filter((fr) => {
-          if (perms.isTopManagement || perms.isBendum || perms.isSekum) {
-            return true;
-          }
-          if (fr.submitter_user_id === perms.userId) return true;
-          return canAccessProjectScope(fr.project_id);
-        })
-        .map((fr) => ({
-          id: fr.id,
-          cabinet_id: fr.cabinet_id,
-          submitter_user_id: fr.submitter_user_id,
-          submitter_name: profileById.get(fr.submitter_user_id)?.name ?? "",
-          unit_name: fr.unit_name,
-          project_id: fr.project_id ?? undefined,
-          purpose: fr.purpose,
-          requested_amount: Number(fr.requested_amount ?? 0),
-          approved_amount:
-            fr.approved_amount !== null && fr.approved_amount !== undefined
-              ? Number(fr.approved_amount)
-              : undefined,
-          items: itemsByFund.get(fr.id) ?? [],
-          proposal_url: fr.proposal_external_url ?? fr.proposal_key ?? "",
-          status: fr.status,
-          reviewer_notes: fr.reviewer_notes ?? undefined,
-          tranches: tranchesByFund.get(fr.id) ?? [],
-          created_at: fr.created_at,
-          updated_at: fr.updated_at,
-          title: fr.purpose,
-          amount_requested: Number(fr.requested_amount ?? 0),
-          requester_name: profileById.get(fr.submitter_user_id)?.name ?? "",
-          disbursement_bank: fr.disbursement_bank ?? undefined,
-          disbursement_account_number:
-            fr.disbursement_account_number ?? undefined,
-        }));
+  const fundRequests: FundRequest[] = rawVisibleFundRows.map((fr) => {
+    const submitterName = displayNameById.get(fr.submitter_user_id) ?? "";
+    return {
+      id: fr.id,
+      cabinet_id: fr.cabinet_id,
+      submitter_user_id: fr.submitter_user_id,
+      submitter_name: submitterName,
+      unit_name: fr.unit_name,
+      project_id: fr.project_id ?? undefined,
+      purpose: fr.purpose,
+      requested_amount: Number(fr.requested_amount ?? 0),
+      approved_amount:
+        fr.approved_amount !== null && fr.approved_amount !== undefined
+          ? Number(fr.approved_amount)
+          : undefined,
+      items: itemsByFund.get(fr.id) ?? [],
+      proposal_url: fr.proposal_external_url ?? fr.proposal_key ?? "",
+      status: fr.status,
+      reviewer_notes: fr.reviewer_notes ?? undefined,
+      tranches: tranchesByFund.get(fr.id) ?? [],
+      created_at: fr.created_at,
+      updated_at: fr.updated_at,
+      title: fr.purpose,
+      amount_requested: Number(fr.requested_amount ?? 0),
+      requester_name: submitterName,
+      disbursement_bank: fr.disbursement_bank ?? undefined,
+      disbursement_account_number: fr.disbursement_account_number ?? undefined,
+    };
+  });
 
   // Finance transactions
   const transactions: FinanceTransaction[] = !isOrgOrPm
@@ -2364,59 +2524,39 @@ export async function buildAuthenticatedBootstrapPayload(
         );
 
   // Businesses (own + published+approved, or all for curator / top management)
-  const businesses: CadreBusiness[] = (
-    assertDbOk("cadre_businesses", businessesRes) as Array<{
-      id: string;
-      owner_user_id: string;
-      name: string;
-      category: string;
-      description: string | null;
-      image_key: string | null;
-      products_services: unknown;
-      contact_public: string | null;
-      social_links: unknown;
-      review_status: CadreBusiness["review_status"];
-      publication_status: CadreBusiness["publication_status"];
-      reviewer_notes: string | null;
-      created_at: string;
-    }>
-  )
-    .filter((b) => {
-      if (b.owner_user_id === perms.userId) return true;
-      if (perms.canManageBusinesses || perms.isTopManagement) return true;
-      return (
-        b.review_status === "approved" && b.publication_status === "published"
-      );
-    })
-    .map((b) => {
-      const canSeeReviewNotes =
-        b.owner_user_id === perms.userId ||
-        perms.canManageBusinesses ||
-        perms.isTopManagement;
-      return {
-        id: b.id,
-        owner_user_id: b.owner_user_id,
-        owner_name: profileById.get(b.owner_user_id)?.name ?? "",
-        name: b.name,
-        category: b.category,
-        description: b.description ?? "",
-        image_url: resolvePublicAssetUrl(b.image_key) ?? "",
-        products_services: asStringArray(b.products_services),
-        contact_public: b.contact_public ?? "",
-        social_links: asObjectArray<{ platform: string; url: string }>(
-          b.social_links,
-        ).map((s) => ({
-          platform: String(s.platform ?? ""),
-          url: String(s.url ?? ""),
-        })),
-        review_status: b.review_status,
-        publication_status: b.publication_status,
-        reviewer_notes: canSeeReviewNotes
-          ? (b.reviewer_notes ?? undefined)
-          : undefined,
-        created_at: b.created_at,
-      };
-    });
+  const businesses: CadreBusiness[] = rawVisibleBusinesses.map((b) => {
+    const canSeeReviewNotes =
+      b.owner_user_id === perms.userId ||
+      perms.canManageBusinesses ||
+      perms.isTopManagement;
+    const maskedOwnerUserId =
+      !canReadAllProfiles && b.owner_user_id !== perms.userId
+        ? ""
+        : b.owner_user_id;
+    return {
+      id: b.id,
+      owner_user_id: maskedOwnerUserId,
+      owner_name: displayNameById.get(b.owner_user_id) ?? "",
+      name: b.name,
+      category: b.category,
+      description: b.description ?? "",
+      image_url: resolvePublicAssetUrl(b.image_key) ?? "",
+      products_services: asStringArray(b.products_services),
+      contact_public: b.contact_public ?? "",
+      social_links: asObjectArray<{ platform: string; url: string }>(
+        b.social_links,
+      ).map((s) => ({
+        platform: String(s.platform ?? ""),
+        url: String(s.url ?? ""),
+      })),
+      review_status: b.review_status,
+      publication_status: b.publication_status,
+      reviewer_notes: canSeeReviewNotes
+        ? (b.reviewer_notes ?? undefined)
+        : undefined,
+      created_at: b.created_at,
+    };
+  });
 
   // Companies (strictly masked PIC unless canReadPrivatePartnerPic)
   const rawHistories = assertDbOk(
@@ -2850,6 +2990,7 @@ export async function buildAuthenticatedBootstrapPayload(
   payload.cabinets = cabinets;
   payload.leadershipProfiles = mapLeadershipProfiles(
     assertDbOk("cabinet_leadership_profiles", leadershipRes) as RawLeadershipRow[],
+    true,
   );
   payload.fields = fields;
   payload.compartments = compartments;

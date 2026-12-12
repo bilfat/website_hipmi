@@ -15,6 +15,12 @@ interface RecordedMutation {
   filters: Array<{ op: string; col: string; val: unknown }>;
 }
 
+interface RecordedQuery {
+  table: string;
+  selectCols: string;
+  filters: Array<{ op: string; col: string; val: unknown }>;
+}
+
 const {
   mockGetUser,
   mockSignUp,
@@ -29,10 +35,12 @@ const {
   setTableError,
   resetMockDb,
   recordedMutations,
+  recordedQueries,
 } = vi.hoisted(() => {
   let tableData: TableDataMap = {};
   let tableErrors: Record<string, { message: string; code?: string } | null> = {};
   const recordedMutations: RecordedMutation[] = [];
+  const recordedQueries: RecordedQuery[] = [];
 
   const setTableData = (data: TableDataMap) => {
     tableData = { ...data };
@@ -49,6 +57,7 @@ const {
     tableData = {};
     tableErrors = {};
     recordedMutations.length = 0;
+    recordedQueries.length = 0;
   };
 
   const mockGetUser = vi.fn();
@@ -63,6 +72,56 @@ const {
     set: vi.fn(),
   }));
 
+  const splitTopLevelOrClauses = (expr: string): string[] => {
+    const clauses: string[] = [];
+    let current = "";
+    let depth = 0;
+    for (const ch of expr) {
+      if (ch === "(") depth += 1;
+      else if (ch === ")") depth = Math.max(0, depth - 1);
+      if (ch === "," && depth === 0) {
+        if (current.trim()) clauses.push(current.trim());
+        current = "";
+      } else {
+        current += ch;
+      }
+    }
+    if (current.trim()) clauses.push(current.trim());
+    return clauses;
+  };
+
+  const evalOrExpr = (rec: Record<string, unknown>, expr: string): boolean => {
+    return splitTopLevelOrClauses(expr).some((clause) => {
+      const firstDot = clause.indexOf(".");
+      if (firstDot <= 0) return false;
+      const col = clause.slice(0, firstDot);
+      const rest = clause.slice(firstDot + 1);
+      const secondDot = rest.indexOf(".");
+      if (secondDot <= 0) return false;
+      const op = rest.slice(0, secondDot);
+      const rawVal = rest.slice(secondDot + 1);
+      const colVal = rec[col];
+
+      switch (op) {
+        case "is":
+          return rawVal === "null" ? colVal === null || colVal === undefined : false;
+        case "eq":
+          return String(colVal) === rawVal;
+        case "in": {
+          const inner = rawVal.replace(/^\(/, "").replace(/\)$/, "");
+          const items = inner.split(",").map((s) => s.trim()).filter(Boolean);
+          return items.includes(String(colVal));
+        }
+        case "ilike": {
+          const pattern = rawVal.replace(/\\%/g, "%").replace(/\\_/g, "_").toLowerCase();
+          return typeof colVal === "string" && colVal.toLowerCase() === pattern;
+        }
+        default:
+          return false;
+      }
+    });
+  };
+
   const applyFilters = (
     rows: unknown[],
     filters: Array<{ op: string; col: string; val: unknown }>,
@@ -71,6 +130,9 @@ const {
       if (!row || typeof row !== "object") return false;
       const rec = row as Record<string, unknown>;
       return filters.every((f) => {
+        if (f.op === "or") {
+          return evalOrExpr(rec, String(f.val ?? ""));
+        }
         const val = rec[f.col];
         switch (f.op) {
           case "eq":
@@ -94,6 +156,7 @@ const {
 
   const mockAdminFrom = vi.fn((table: string) => {
     const filters: Array<{ op: string; col: string; val: unknown }> = [];
+    let selectCols = "*";
     let isSingle = false;
     let isMaybeSingle = false;
     let mutationOp: "insert" | "update" | null = null;
@@ -109,6 +172,12 @@ const {
           op: mutationOp,
           table,
           payload: mutationPayload,
+          filters: [...filters],
+        });
+      } else {
+        recordedQueries.push({
+          table,
+          selectCols,
           filters: [...filters],
         });
       }
@@ -164,7 +233,10 @@ const {
     };
 
     const builder = {
-      select: vi.fn((_cols?: string) => builder),
+      select: vi.fn((cols?: string) => {
+        if (typeof cols === "string") selectCols = cols;
+        return builder;
+      }),
       insert: vi.fn((payload: unknown) => {
         mutationOp = "insert";
         mutationPayload = payload;
@@ -195,7 +267,10 @@ const {
         filters.push({ op: "is", col, val });
         return builder;
       }),
-      or: vi.fn((_expr: string) => builder),
+      or: vi.fn((expr: string) => {
+        filters.push({ op: "or", col: "or", val: expr });
+        return builder;
+      }),
       order: vi.fn((_col: string, _opts?: Record<string, unknown>) => builder),
       limit: vi.fn((n: number) => {
         limitCount = n;
@@ -232,6 +307,7 @@ const {
     setTableError,
     resetMockDb,
     recordedMutations,
+    recordedQueries,
   };
 });
 
@@ -431,6 +507,36 @@ function seedFixtureTables() {
         ended_at: null,
       },
       {
+        id: "asg-kabid",
+        user_id: "user-kabid",
+        cabinet_id: "cab-1",
+        master_position_id: "pos-kabid",
+        base_role: "kabid",
+        position_title: "Kepala Bidang 1",
+        field_id: "field-1",
+        compartment_id: null,
+        assigned_by: "user-admin",
+        sk_number: "SK-003",
+        status: "active",
+        started_at: "2026-07-01T00:00:00Z",
+        ended_at: null,
+      },
+      {
+        id: "asg-kakom",
+        user_id: "user-kakom",
+        cabinet_id: "cab-1",
+        master_position_id: "pos-kakom",
+        base_role: "kakom",
+        position_title: "Kepala Kompartemen Kaderisasi",
+        field_id: "field-1",
+        compartment_id: "comp-psdm",
+        assigned_by: "user-admin",
+        sk_number: "SK-004",
+        status: "active",
+        started_at: "2026-07-01T00:00:00Z",
+        ended_at: null,
+      },
+      {
         id: "asg-kader-old",
         user_id: "user-kader",
         cabinet_id: "cab-0",
@@ -533,6 +639,90 @@ function seedFixtureTables() {
         cadre_status: "verified",
         cadre_level: 3,
         member_id: "HIPMI-KTM-10",
+        is_system_admin: false,
+        notif_in_app: true,
+        notif_email: true,
+        notif_event: true,
+        two_factor_enabled: false,
+        created_at: "2026-01-01T00:00:00Z",
+      },
+      {
+        id: "user-kabid",
+        name: "Kabid Satu",
+        email: "kabid1@gmail.com",
+        nim: "1301200020",
+        phone: "081888888881",
+        faculty_id: "fac-1",
+        study_program_id: "sp-1",
+        batch_year: "2022",
+        avatar_key: null,
+        account_status: "active",
+        cadre_status: "verified",
+        cadre_level: 3,
+        member_id: "HIPMI-KBD-20",
+        is_system_admin: false,
+        notif_in_app: true,
+        notif_email: true,
+        notif_event: true,
+        two_factor_enabled: false,
+        created_at: "2026-01-01T00:00:00Z",
+      },
+      {
+        id: "user-kakom",
+        name: "Kakom Satu",
+        email: "kakom1@gmail.com",
+        nim: "1301200021",
+        phone: "081888888882",
+        faculty_id: "fac-1",
+        study_program_id: "sp-1",
+        batch_year: "2023",
+        avatar_key: null,
+        account_status: "active",
+        cadre_status: "verified",
+        cadre_level: 2,
+        member_id: "HIPMI-KKM-21",
+        is_system_admin: false,
+        notif_in_app: true,
+        notif_email: true,
+        notif_event: true,
+        two_factor_enabled: false,
+        created_at: "2026-01-01T00:00:00Z",
+      },
+      {
+        id: "user-pm",
+        name: "PM Proker",
+        email: "pm@gmail.com",
+        nim: "1301230030",
+        phone: "081777777771",
+        faculty_id: "fac-1",
+        study_program_id: "sp-1",
+        batch_year: "2024",
+        avatar_key: null,
+        account_status: "active",
+        cadre_status: "verified",
+        cadre_level: 1,
+        member_id: "HIPMI-PM-30",
+        is_system_admin: false,
+        notif_in_app: true,
+        notif_email: true,
+        notif_event: true,
+        two_factor_enabled: false,
+        created_at: "2026-01-01T00:00:00Z",
+      },
+      {
+        id: "user-no-nim",
+        name: "Mahasiswa Baru",
+        email: "maba@gmail.com",
+        nim: null,
+        phone: "081666666661",
+        faculty_id: "fac-1",
+        study_program_id: "sp-1",
+        batch_year: "2026",
+        avatar_key: null,
+        account_status: "active",
+        cadre_status: "not_verified",
+        cadre_level: null,
+        member_id: null,
         is_system_admin: false,
         notif_in_app: true,
         notif_email: true,
@@ -850,7 +1040,7 @@ function seedFixtureTables() {
         id: "corr-1",
         cabinet_id: "cab-1",
         project_id: "proj-pub",
-        submitter_user_id: "user-pm",
+        submitter_user_id: "user-kader",
         unit_name: "Panitia Expo",
         title: "Izin Tempat",
         destination_scope: "external",
@@ -872,7 +1062,7 @@ function seedFixtureTables() {
         id: "fund-1",
         cabinet_id: "cab-1",
         project_id: "proj-pub",
-        submitter_user_id: "user-pm",
+        submitter_user_id: "user-kader",
         unit_name: "Panitia Expo",
         purpose: "Sewa Booth",
         requested_amount: 5000000,
@@ -1359,9 +1549,12 @@ describe("Task 1 — Logging, Bootstrap SoD Isolation, Auth & Me APIs", () => {
       expect(payload.leadershipProfiles[0]?.photo_url).toBe(
         "https://cdn.hipmitelkom.org/branding/leadership/ketum.png",
       );
+      expect(payload.leadershipProfiles[0]?.profile_id).toBeNull();
       expect(payload.fields[0]?.icon_path).toBe(
         "https://cdn.hipmitelkom.org/branding/fields/b01.png",
       );
+      expect(payload.fields[0]?.leader_name).toBe("Kabid Satu");
+      expect(payload.compartments[0]?.leader_name).toBe("Kakom Satu");
 
       expect(payload.projects).toHaveLength(1);
       expect(payload.projects[0]?.id).toBe("proj-pub");
@@ -1399,7 +1592,7 @@ describe("Task 1 — Logging, Bootstrap SoD Isolation, Auth & Me APIs", () => {
       );
 
       // Public org-chart cabinetAssignments must have NO email, phone, nim, sk_number, or user_id
-      expect(payload.cabinetAssignments.length).toBe(2);
+      expect(payload.cabinetAssignments.length).toBe(4);
       for (const asg of payload.cabinetAssignments) {
         expect(asg).not.toHaveProperty("email");
         expect(asg).not.toHaveProperty("phone");
@@ -1478,9 +1671,18 @@ describe("Task 1 — Logging, Bootstrap SoD Isolation, Auth & Me APIs", () => {
       expect(payload.fundRequests).toHaveLength(1);
       expect(payload.transactions).toHaveLength(1);
       expect(payload.medpartSubmissions).toHaveLength(1);
+
+      const notifQuery = recordedQueries.find((q) => q.table === "notifications");
+      expect(notifQuery?.filters).toContainEqual({
+        op: "or",
+        col: "or",
+        val: "user_id.is.null,user_id.eq.user-bendum",
+      });
+      const issuedQuery = recordedQueries.find((q) => q.table === "issued_tickets");
+      expect(issuedQuery?.filters.length).toBeGreaterThan(0);
     });
 
-    it("plain kader receives zero internal org records, zero audit logs, zero companies/feedback, and only own roster/businesses/notifications", async () => {
+    it("plain kader receives zero internal org records, zero audit logs, zero companies/feedback, and resolves unit leader & masked business owner names without leaking users", async () => {
       const kaderPerms = makePerms({
         userId: "user-kader",
         email: "kader@gmail.com",
@@ -1496,6 +1698,15 @@ describe("Task 1 — Logging, Bootstrap SoD Isolation, Auth & Me APIs", () => {
       expect(payload.projectRoster.map((r) => r.id)).toEqual(["ros-kader"]);
       expect(payload.cabinetAssignments.map((a) => a.id)).toEqual(["asg-kader-old"]);
       expect(payload.businesses.map((b) => b.id)).toEqual(["biz-pub", "biz-kader-draft"]);
+      expect(payload.businesses[0]?.owner_name).toBe("Reysa Ketum");
+      expect(payload.businesses[0]?.owner_user_id).toBe("");
+      expect(payload.businesses[1]?.owner_name).toBe("Kader Biasa");
+      expect(payload.businesses[1]?.owner_user_id).toBe("user-kader");
+      expect(payload.fields[0]?.leader_name).toBe("Kabid Satu");
+      expect(payload.fields[0]?.lead_name).toBe("Kabid Satu");
+      expect(payload.fields[0]?.leader_user_id).toBe("");
+      expect(payload.compartments[0]?.leader_name).toBe("Kakom Satu");
+      expect(payload.compartments[0]?.leader_user_id).toBe("");
       expect(payload.correspondenceRequests).toEqual([]);
       expect(payload.fundRequests).toEqual([]);
       expect(payload.transactions).toEqual([]);
@@ -1509,6 +1720,15 @@ describe("Task 1 — Logging, Bootstrap SoD Isolation, Auth & Me APIs", () => {
       expect(payload.companies).toEqual([]);
       expect(payload.auditLogs).toEqual([]);
       expect(payload.cadreRegistry).toEqual([]);
+
+      const notifQuery = recordedQueries.find((q) => q.table === "notifications");
+      expect(notifQuery?.filters).toContainEqual({
+        op: "or",
+        col: "or",
+        val: "user_id.is.null,user_id.eq.user-kader",
+      });
+      const issuedQuery = recordedQueries.find((q) => q.table === "issued_tickets");
+      expect(issuedQuery?.filters.length).toBeGreaterThan(0);
     });
 
     it("feedback service owner receives feedbackSubmissions and companies service owner receives unmasked PIC", async () => {
@@ -1543,7 +1763,7 @@ describe("Task 1 — Logging, Bootstrap SoD Isolation, Auth & Me APIs", () => {
       expect(payload.companies[0]?.pic_private_contact).toBe("081299990000");
     });
 
-    it("pure project manager receives only managed project scope, masked partner PIC, and zero plenoNotes/feedback/auditLogs", async () => {
+    it("pure project manager receives only managed project scope, resolved submitter & leader names, masked business owner_user_id & partner PIC, and zero plenoNotes/feedback/auditLogs", async () => {
       const pmPerms = makePerms({
         userId: "user-pm",
         email: "pm@gmail.com",
@@ -1561,6 +1781,17 @@ describe("Task 1 — Logging, Bootstrap SoD Isolation, Auth & Me APIs", () => {
 
       const payload = await buildAuthenticatedBootstrapPayload(pmPerms);
 
+      expect(payload.users.map((u) => u.id)).toEqual(["user-pm"]);
+      expect(payload.fields[0]?.leader_name).toBe("Kabid Satu");
+      expect(payload.compartments[0]?.leader_name).toBe("Kakom Satu");
+      expect(payload.correspondenceRequests).toHaveLength(1);
+      expect(payload.correspondenceRequests[0]?.submitter_name).toBe("Kader Biasa");
+      expect(payload.correspondenceRequests[0]?.requester_name).toBe("Kader Biasa");
+      expect(payload.fundRequests).toHaveLength(1);
+      expect(payload.fundRequests[0]?.submitter_name).toBe("Kader Biasa");
+      expect(payload.fundRequests[0]?.requester_name).toBe("Kader Biasa");
+      expect(payload.businesses[0]?.owner_name).toBe("Reysa Ketum");
+      expect(payload.businesses[0]?.owner_user_id).toBe("");
       expect(payload.projects.map((p) => p.id)).toEqual(["proj-pub"]);
       expect(payload.projectTasks.map((t) => t.project_id)).toEqual(["proj-pub"]);
       expect(payload.documents.map((d) => d.related_project_id)).toEqual(["proj-pub"]);
@@ -1571,6 +1802,28 @@ describe("Task 1 — Logging, Bootstrap SoD Isolation, Auth & Me APIs", () => {
       expect(payload.companies).toHaveLength(1);
       expect(payload.companies[0]?.pic_private_name).toBeNull();
       expect(payload.companies[0]?.pic_private_contact).toBeNull();
+    });
+
+    it("skips issued_tickets query altogether when caller has no ticket ops access, no own reservations, and no NIM", async () => {
+      const mabaPerms = makePerms({
+        userId: "user-no-nim",
+        email: "maba@gmail.com",
+        cadreStatus: "not_verified",
+        assignments: [],
+      });
+
+      const payload = await buildAuthenticatedBootstrapPayload(mabaPerms);
+
+      expect(payload.issuedTickets).toEqual([]);
+      expect(
+        recordedQueries.filter((q) => q.table === "issued_tickets"),
+      ).toHaveLength(0);
+      const notifQuery = recordedQueries.find((q) => q.table === "notifications");
+      expect(notifQuery?.filters).toContainEqual({
+        op: "or",
+        col: "or",
+        val: "user_id.is.null,user_id.eq.user-no-nim",
+      });
     });
   });
 
