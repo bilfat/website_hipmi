@@ -24,6 +24,13 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const publicOnly = searchParams.get("public") === "true";
 
+    if (!publicOnly) {
+      const auth = await requireAuth(request);
+      if (!auth.perms.canManageAchievements && !auth.perms.isSystemAdmin) {
+        throw new ApiError(403, "Akses draf prestasi ditolak", "FORBIDDEN");
+      }
+    }
+
     const admin = createSupabaseAdminClient();
     let query = admin
       .from("achievements")
@@ -34,10 +41,22 @@ export async function GET(request: Request) {
     const { data, error } = await query;
     if (error) throwMappedDbError(error, { defaultMessage: "Gagal memuat prestasi kader" });
 
-    const achievements = ((data ?? []) as Array<Record<string, unknown>>).map((a) => ({
-      ...a,
-      image_url: resolvePublicAssetUrl(a.image_key as string | null) ?? null,
-    }));
+    const achievements = ((data ?? []) as Array<Record<string, unknown>>).map((a) => {
+      const imageUrl = resolvePublicAssetUrl(a.image_key as string | null) ?? null;
+      if (!publicOnly) return { ...a, image_url: imageUrl };
+      return {
+        id: a.id,
+        title: a.title,
+        recipient_name: a.recipient_name,
+        category: a.category,
+        award_level: a.award_level,
+        year: a.year,
+        description: a.description,
+        image_url: imageUrl,
+        publication_status: a.publication_status,
+        published_at: a.published_at,
+      };
+    });
     return apiOk({ achievements });
   } catch (error) {
     return apiError(error);

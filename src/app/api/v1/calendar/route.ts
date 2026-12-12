@@ -13,7 +13,8 @@ import {
   requireAuth,
 } from "@/lib/server/http";
 import { recordActivityLog } from "@/lib/server/logging";
-import { createSupabaseAdminClient } from "@/lib/server/supabase";
+import { assertWritableProjectScope } from "@/lib/server/scope-access";
+import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/server/supabase";
 import {
   CALENDAR_CATEGORIES,
   resolveActorName,
@@ -46,8 +47,10 @@ export async function GET(request: Request) {
     const compartmentId = searchParams.get("compartment_id");
     const projectId = searchParams.get("project_id");
 
-    const admin = createSupabaseAdminClient();
-    let query = admin
+    const db = auth.perms.isSystemAdmin
+      ? createSupabaseAdminClient()
+      : await createSupabaseServerClient();
+    let query = db
       .from("calendar_events")
       .select(
         "id, cabinet_id, title, category, start_time, end_time, location, description, visibility, field_id, compartment_id, project_id, owner_user_id, created_at, updated_at",
@@ -66,7 +69,11 @@ export async function GET(request: Request) {
       throwMappedDbError(error, { defaultMessage: "Gagal memuat kalender organisasi" });
     }
 
-    return apiOk({ events: data ?? [] });
+    const events = (data ?? []).filter((row) =>
+      auth.perms.isSystemAdmin || row.visibility === "public" ||
+      (auth.perms.canAccessOrganization && row.cabinet_id === auth.perms.activeCabinetId),
+    );
+    return apiOk({ events });
   } catch (error) {
     return apiError(error);
   }
@@ -87,6 +94,7 @@ export async function POST(request: Request) {
 
     const admin = createSupabaseAdminClient();
     const cabinet = await assertCabinetActive(admin, cabinetId);
+    await assertWritableProjectScope(admin, auth.perms, cabinet.id, parsed.project_id);
 
     const { data, error } = await admin
       .from("calendar_events")

@@ -1,7 +1,6 @@
 import { z } from "zod";
 import {
   assertValidId,
-  canReadCadreDirectory,
   emptyStringToNull,
   escapeLikePattern,
   nullableTrimmed,
@@ -63,16 +62,15 @@ export async function GET(
 ) {
   try {
     const auth = await requireAuth(request);
-    if (!canReadCadreDirectory(auth.perms)) {
+    const { id } = await context.params;
+    assertValidId(id, "Cadre ID");
+    if (auth.userId !== id && !auth.perms.canManageCadres) {
       throw new ApiError(
         403,
         "FORBIDDEN: Anda tidak memiliki akses ke profil kader",
         "FORBIDDEN",
       );
     }
-
-    const { id } = await context.params;
-    assertValidId(id, "Cadre ID");
 
     const cadre = await fetchMappedUserProfile(id);
     if (!cadre) {

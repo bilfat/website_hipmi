@@ -965,8 +965,27 @@ function seedBaseFixtures() {
         participant_email: "kader@gmail.com",
         is_checked_in: true,
       },
+      {
+        id: "tkt-guest-same-pii",
+        reservation_id: "res-guest",
+        event_id: "evt-1",
+        ticket_type_id: "tt-1",
+        ticket_token: "TKT-GUEST",
+        participant_name: "Kader Verified",
+        participant_nim: "1301240050",
+        participant_email: "kader@gmail.com",
+        is_checked_in: false,
+      },
     ],
-    ticket_reservations: [],
+    ticket_reservations: [
+      { id: "res-1", user_id: "user-kader" },
+      {
+        id: "res-guest",
+        user_id: null,
+        participant_nim: "1301240050",
+        participant_email: "kader@gmail.com",
+      },
+    ],
     cadre_businesses: [
       {
         id: "biz-1",
@@ -1867,7 +1886,7 @@ describe("Task 2 — Cabinets, Structure, Tiered Assignments, Admin & Cadres API
   });
 
   describe("Cadre Directory, NIM Registry & Verification (/api/v1/cadres/*)", () => {
-    it("POST /api/v1/cadres/registry imports NIMs, updates matching not_verified/candidate profiles to pending_verification, and sets matched_profile_id", async () => {
+    it("POST /api/v1/cadres/registry imports NIMs, auto-verifies active matching profiles with e-KTA (Option B), and validates strict duplicates", async () => {
       // Plain kader cannot access registry -> 403
       setAuthUser("user-maba");
       const denied = await listRegistryHandler(
@@ -1896,13 +1915,48 @@ describe("Task 2 — Cabinets, Structure, Tiered Assignments, Admin & Cadres API
       );
       expect(importRes.status).toBe(201);
       const importBody = await importRes.json();
-      expect(importBody.data.flaggedPendingCount).toBe(1);
+      expect(importBody.data.autoVerifiedCount).toBe(1);
 
       const mabaProfile = getTableRows("profiles").find((p) => p.id === "user-maba");
-      expect(mabaProfile?.cadre_status).toBe("pending_verification");
+      expect(mabaProfile?.cadre_status).toBe("verified");
+      expect(mabaProfile?.member_id).toBe("HIPMI-DPO-2026-0099");
 
       const regRow = getTableRows("cadre_registry").find((r) => r.nim === "1301250099");
       expect(regRow?.matched_profile_id).toBe("user-maba");
+
+      // NIM-only strict duplicate check catches DB duplicate + in-batch duplicate
+      const dupRes = await importRegistryHandler(
+        new NextRequest("http://localhost:3000/api/v1/cadres/registry", {
+          method: "POST",
+          body: JSON.stringify({
+            nims: ["1301250099", "1301260001", "1301260001"],
+            strictDuplicateCheck: true,
+          }),
+        }),
+      );
+      expect(dupRes.status).toBe(200);
+      const dupBody = await dupRes.json();
+      expect(dupBody.data.saved).toBe(false);
+      expect(dupBody.data.validation.issueCount).toBe(2);
+      expect(dupBody.data.validation.issues.map((i: { reason: string }) => i.reason)).toEqual([
+        "already_in_database",
+        "in_batch_duplicate",
+      ]);
+
+      // After removing duplicates, NIM-only batch saves cleanly
+      const cleanRes = await importRegistryHandler(
+        new NextRequest("http://localhost:3000/api/v1/cadres/registry", {
+          method: "POST",
+          body: JSON.stringify({
+            nims: ["1301260001", "1301260002"],
+            strictDuplicateCheck: true,
+          }),
+        }),
+      );
+      expect(cleanRes.status).toBe(201);
+      const cleanBody = await cleanRes.json();
+      expect(cleanBody.data.saved).toBe(true);
+      expect(cleanBody.data.entries).toHaveLength(2);
     });
 
     it("POST /api/v1/cadres/[id]/verify generates unique e-KTA member_id & sets verified; reject keeps profiles.nim intact", async () => {
@@ -2037,6 +2091,8 @@ describe("Task 2 — Cabinets, Structure, Tiered Assignments, Admin & Cadres API
       expect(trackBody.data.cabinet_assignments).toHaveLength(1);
       expect(trackBody.data.project_roster).toHaveLength(1);
       expect(trackBody.data.issued_tickets).toHaveLength(1);
+      expect(trackBody.data.issued_tickets[0]).not.toHaveProperty("ticket_token");
+      expect(trackBody.data.issued_tickets[0]).not.toHaveProperty("participant_email");
       expect(trackBody.data.cadre_businesses).toHaveLength(1);
       expect(trackBody.data.achievements).toHaveLength(1);
       expect(trackBody.data.summary).toMatchObject({
@@ -2097,9 +2153,23 @@ describe("Task 2 — Cabinets, Structure, Tiered Assignments, Admin & Cadres API
       );
       expect(parallelErrRes.status).toBe(500);
 
-      // Track-record surfaces DB errors on follow-up achievements query
+      // General structural roles cannot read another person's full profile or history.
       setTableError("correspondence_requests", null);
+      setAuthUser("user-bendum");
+      const bendumProfileRes = await getCadreHandler(
+        new NextRequest("http://localhost:3000/api/v1/cadres/user-kader"),
+        { params: Promise.resolve({ id: "user-kader" }) },
+      );
+      expect(bendumProfileRes.status).toBe(403);
+      const bendumTrackRes = await cadreTrackRecordHandler(
+        new NextRequest("http://localhost:3000/api/v1/cadres/user-kader/track-record"),
+        { params: Promise.resolve({ id: "user-kader" }) },
+      );
+      expect(bendumTrackRes.status).toBe(403);
+
+      // Track-record surfaces DB errors on follow-up achievements query
       setTableError("achievements", { message: "achievements lookup failed" });
+      setAuthUser("user-kakom-psdm");
       const followUpErrRes = await cadreTrackRecordHandler(
         new NextRequest("http://localhost:3000/api/v1/cadres/user-kader/track-record"),
         { params: Promise.resolve({ id: "user-kader" }) },

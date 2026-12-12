@@ -14,7 +14,8 @@ import {
   requireAuth,
 } from "@/lib/server/http";
 import { recordActivityLog, recordAuditLog } from "@/lib/server/logging";
-import { createSupabaseAdminClient } from "@/lib/server/supabase";
+import { assertWritableProjectScope } from "@/lib/server/scope-access";
+import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/server/supabase";
 import { resolveActorName } from "@/lib/server/workspace-domain";
 
 export const dynamic = "force-dynamic";
@@ -44,14 +45,17 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const projectId = searchParams.get("project_id");
 
-    const admin = createSupabaseAdminClient();
-    let query = admin
+    const db = auth.perms.isSystemAdmin
+      ? createSupabaseAdminClient()
+      : await createSupabaseServerClient();
+    let query = db
       .from("fund_requests")
       .select(
         "*, fund_disbursement_tranches(id, tranche_number, amount, disbursement_status, proof_object_key, proof_file_name, transferred_by, transferred_at, confirmed_by, confirmed_at)",
       )
       .order("created_at", { ascending: false });
 
+    if (!auth.perms.isSystemAdmin) query = query.eq("cabinet_id", auth.perms.activeCabinetId ?? "");
     if (projectId) query = query.eq("project_id", projectId);
 
     const { data, error } = await query;
@@ -86,7 +90,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const auth = await requireAuth(request);
-    if (!auth.perms.canCreateFundRequest && !auth.perms.canAccessOrganization) {
+    if (!auth.perms.canCreateFundRequest) {
       throw new ApiError(403, "Anda tidak memiliki izin mengajukan dana", "FORBIDDEN");
     }
 
@@ -98,6 +102,7 @@ export async function POST(request: Request) {
 
     const admin = createSupabaseAdminClient();
     const cabinet = await assertCabinetActive(admin, cabinetId);
+    await assertWritableProjectScope(admin, auth.perms, cabinet.id, parsed.project_id);
 
     const { data, error } = await admin
       .from("fund_requests")

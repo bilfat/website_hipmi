@@ -304,6 +304,7 @@ export function computeServerPermissions(
       : input.assignments
           .filter(
             (a) =>
+              (a.user_id === undefined || a.user_id === input.userId) &&
               a.cabinet_id === input.activeCabinetId &&
               (a.status ?? "active") === "active",
           )

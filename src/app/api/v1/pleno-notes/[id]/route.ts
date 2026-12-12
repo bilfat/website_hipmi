@@ -13,6 +13,7 @@ import {
   requireAuth,
 } from "@/lib/server/http";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
+import { assertActiveCabinetScope } from "@/lib/server/scope-access";
 
 export const dynamic = "force-dynamic";
 
@@ -51,6 +52,7 @@ export async function PATCH(
 
     const row = existing as { id: string; cabinet_id: string; compartment_id: string };
     await assertCabinetActive(admin, row.cabinet_id);
+    assertActiveCabinetScope(auth.perms, row.cabinet_id);
 
     const canWrite =
       (auth.perms.isKakom || auth.perms.isStaff) &&
@@ -100,6 +102,7 @@ export async function DELETE(
 
     const row = existing as { id: string; cabinet_id: string; compartment_id: string };
     await assertCabinetActive(admin, row.cabinet_id);
+    assertActiveCabinetScope(auth.perms, row.cabinet_id);
 
     const canWrite =
       auth.perms.isKakom &&

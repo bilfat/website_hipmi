@@ -13,7 +13,8 @@ import {
   requireAuth,
 } from "@/lib/server/http";
 import { recordActivityLog } from "@/lib/server/logging";
-import { createSupabaseAdminClient } from "@/lib/server/supabase";
+import { assertActiveCabinetScope } from "@/lib/server/scope-access";
+import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/server/supabase";
 import { resolveActorName } from "@/lib/server/workspace-domain";
 
 export const dynamic = "force-dynamic";
@@ -44,11 +45,14 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const projectId = searchParams.get("project_id");
 
-    const admin = createSupabaseAdminClient();
-    let query = admin
+    const db = auth.perms.isSystemAdmin
+      ? createSupabaseAdminClient()
+      : await createSupabaseServerClient();
+    let query = db
       .from("lpj_reports")
       .select("*")
       .order("updated_at", { ascending: false });
+    if (!auth.perms.isSystemAdmin) query = query.eq("cabinet_id", auth.perms.activeCabinetId ?? "");
     if (projectId) query = query.eq("project_id", projectId);
 
     const { data, error } = await query;
@@ -65,7 +69,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const auth = await requireAuth(request);
-    if (!auth.perms.canAccessOrganization) {
+    if (!auth.perms.canAccessOrganization || auth.perms.isBendum) {
       throw new ApiError(403, "Anda tidak memiliki izin mengajukan LPJ", "FORBIDDEN");
     }
 
@@ -73,7 +77,7 @@ export async function POST(request: Request) {
     const admin = createSupabaseAdminClient();
     const { data: project } = await admin
       .from("projects")
-      .select("id, cabinet_id, name")
+      .select("id, cabinet_id, compartment_id, name")
       .eq("id", parsed.project_id)
       .maybeSingle();
 
@@ -85,6 +89,22 @@ export async function POST(request: Request) {
       admin,
       (project as { cabinet_id: string }).cabinet_id,
     );
+    assertActiveCabinetScope(auth.perms, cabinet.id);
+    if (
+      !auth.perms.managedProjectIds.includes(parsed.project_id) &&
+      !(auth.perms.isKakom && project.compartment_id &&
+        auth.perms.managedCompartmentIds.includes(project.compartment_id))
+    ) {
+      throw new ApiError(403, "Anda tidak mengelola proker LPJ ini", "PROJECT_FORBIDDEN");
+    }
+    const { data: existingLpj, error: existingError } = await admin.from("lpj_reports")
+      .select("id, submitter_user_id, status")
+      .eq("project_id", parsed.project_id).maybeSingle();
+    if (existingError) throwMappedDbError(existingError, { defaultMessage: "Gagal memeriksa LPJ" });
+    if (existingLpj && (existingLpj.submitter_user_id !== auth.userId ||
+      !["draft", "revision_needed"].includes(existingLpj.status))) {
+      throw new ApiError(403, "LPJ ini tidak dapat diubah oleh Anda", "LPJ_FORBIDDEN");
+    }
 
     const { data, error } = await admin
       .from("lpj_reports")

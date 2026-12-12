@@ -92,15 +92,20 @@ export async function GET(request: Request) {
         "INVALID_CADRE_STATUS",
       );
     }
+    const canReadPrivateProfiles = auth.perms.canManageCadres || auth.perms.isSystemAdmin;
+    if (!canReadPrivateProfiles && statusParam && statusParam !== "verified") {
+      throw new ApiError(403, "Status kader privat hanya untuk verifikator", "FORBIDDEN");
+    }
+    const effectiveStatus = canReadPrivateProfiles ? statusParam : "verified";
 
     const admin = createSupabaseAdminClient();
     const [profilesRes, facultiesRes, studyProgramsRes, assignmentsRes] =
       await Promise.all([
-        statusParam
+        effectiveStatus
           ? admin
               .from("profiles")
               .select(PROFILE_SELECT_COLUMNS)
-              .eq("cadre_status", statusParam)
+              .eq("cadre_status", effectiveStatus)
               .order("name", { ascending: true })
           : admin
               .from("profiles")
@@ -157,12 +162,23 @@ export async function GET(request: Request) {
           studyProgramNameMap,
         }),
       )
+      .map((user) => canReadPrivateProfiles ? user : {
+        ...user,
+        email: "",
+        phone: "",
+        account_status: "active" as const,
+        is_system_admin: false,
+        notif_in_app: false,
+        notif_email: false,
+        notif_event: false,
+        two_factor_enabled: false,
+      })
       .filter((u) => {
         if (!queryParam) return true;
         return (
           u.name.toLowerCase().includes(queryParam) ||
           (u.nim ?? "").toLowerCase().includes(queryParam) ||
-          u.email.toLowerCase().includes(queryParam) ||
+          (canReadPrivateProfiles && u.email.toLowerCase().includes(queryParam)) ||
           (u.member_id ?? "").toLowerCase().includes(queryParam) ||
           (u.study_program ?? "").toLowerCase().includes(queryParam)
         );

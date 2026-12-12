@@ -1,0 +1,209 @@
+# Rencana audit dan integrasi 15 poin fitur HIPMI CENTRAL
+
+**Baseline:** 13 Desember 2026 (diperbarui pasca audit keselarasan & uji koneksi layanan). **Status:** rencana kerja; belum menyatakan 15 poin ini lulus uji staging menyeluruh di browser.
+
+## 1. Dasar dan batas pekerjaan
+
+Rencana ini memakai 15 kelompok dari audit fitur sebelumnya. Seluruh **146 Screen ID** di `todo.md` tetap terlacak: `PUB` 22, `TKT` 8, `AUTH` 6, `PER` 12, `ADM` 12, `ORG` 6, `WRK` 10, `CAL` 4, `COR` 7, `FIN` 10, `EVT` 9, `ATT` 4, `DOC` 6, `DIR` 8, `CMS` 13, dan `SYS` 9. Poin 1 adalah fondasi akses lintas modul; poin 7 menggabungkan `ORG` dan `WRK`, poin 11 menggabungkan `EVT` dan `ATT`. Status `[x] DONE` di `todo.md` berasal dari fase frontend/demo dan tidak dipakai sebagai bukti integrasi produksi.
+
+Saat pembaruan rencana (13 Desember 2026), **312 tes otomatis** (14 suite) dan `npx tsc --noEmit` serta `npm run build` (129 halaman) lulus. Uji koneksi layanan `.env.local` juga sudah diverifikasi langsung: **Supabase** (`pnurotpddeipbpeatjwq.supabase.co` — DB service-role, Auth Admin, Anon RLS, dan migrasi `20261212131409_point1_scope_access.sql` + `20261212140000_cadre_nim_only_auto_verify.sql` sudah aktif), **Cloudflare R2** (`hipmi-public`, `hipmi-private`, dan CDN public host `r2.dev` terjangkau), serta **Brevo** (API Key aktif `free:300`, sender `fatihcolection56@gmail.com` terverifikasi). Catatan: `NEXT_PUBLIC_APP_URL` belum diset eksplisit di `.env.local`, dan CORS bucket R2 serta perjalanan browser nyata lintas peran masih harus diuji pada setiap poin.
+
+### Definisi selesai untuk **setiap subpoin**
+
+1. Form membaca pilihan dan data operasional dari sumber resmi; submit, edit, hapus, keputusan, dan pembacaan ulang halaman memakai API yang benar. Tidak ada OTP, harga, statistik, ID entitas, identitas peserta, tanggal acara, atau status operasional contoh yang tampil sebagai data nyata. Teks statis, enum, label UI, dan seed referensi yang disengaja boleh tetap ada.
+2. API memvalidasi input, autentikasi, peran, cakupan kabinet/unit/proker, kepemilikan objek, dan transisi status. Data privat tidak keluar melalui endpoint atau bootstrap publik. Service-role di server tidak boleh melewati pemeriksaan ini.
+3. Database memiliki relasi, batas unik, transaksi/RPC atomik untuk operasi bersaing, RLS, migrasi, dan audit trail sesuai kebutuhan. Perubahan tampak konsisten setelah refresh, login ulang, dan akses dari akun lain yang berwenang.
+4. Jika ada unggahan, aturan 5 MB masukan dan 1 MB berkas tersimpan diterapkan sesuai bagian 2, termasuk validasi server dan izin baca. Jika ada email, pengiriman Brevo/Supabase Auth SMTP, `messageId` atau log kirim, kegagalan, kirim ulang, dan status terkirim diuji.
+5. Ada uji perjalanan nyata untuk jalur berhasil, input salah, izin ditolak, duplikasi, kedaluwarsa, dan batas ukuran. Hasil dicatat per Screen ID dan peran; poin baru ditandai selesai setelah uji staging, bukan hanya build atau tes unit.
+
+## 2. Aturan lintas poin
+
+### Database dan sumber data
+
+- Inventaris semua halaman, komponen, route handler, migrasi, RPC, dan tabel per Screen ID. Tandai `real`, `putus`, `no-op`, `hardcode`, atau `belum diuji` dalam matriks progres.
+- Pertahankan satu sumber kebenaran di Supabase/Postgres. Mutasi penting memakai API server; halaman publik hanya menerima record yang terpublikasi. Ganti fallback `comp-demo-*`, angka statistik, kode OTP, harga paket, isi form contoh, dan identitas/tanggal yang menyamar sebagai data nyata.
+- Uji silang API policy dan RLS dengan akun tamu, mahasiswa biasa, kader, pengurus unit, penyelenggara acara, Bendum, Sekum, pengelola CMS, serta admin. Periksa akses silang antarkabinet dan antarproker.
+- Buat migrasi yang dapat diulang, backup sebelum perubahan data, dan rencana rollback untuk setiap perubahan skema. Seed hanya untuk referensi/lingkungan uji, tidak menjadi sumber data operasional produksi.
+
+### Unggahan dan R2
+
+- **Semua kategori:** masukan maksimal 5 MB, termasuk PDF, DOCX, XLSX, ZIP, dan bukti bayar. Tolak file kosong, ekstensi/MIME yang tidak cocok dengan isi, file berbahaya, dan kategori/entitas yang tidak diizinkan.
+- **Gambar:** kompres otomatis ke maksimal 1 MB dengan ukuran piksel dan kualitas adaptif; pertahankan rasio, orientasi, teks pada QRIS/poster, dan ketajaman yang layak. Uji foto, poster, logo, QRIS, serta bukti pembayaran di ponsel dan desktop. Jika tidak dapat mencapai 1 MB dengan kualitas layak, tampilkan kegagalan yang jelas.
+- **Dokumen dan arsip:** optimalkan hanya dengan cara yang menjaga keterbacaan dan integritas. Format seperti ZIP/DOCX/XLSX tidak selalu dapat diperkecil secara aman ke 1 MB; bila masih lebih besar, **tolak** dengan pesan yang jelas. Jangan simpan berkas rusak atau klaim sukses palsu. Aturan 1 MB ini berarti sebagian dokumen valid 1–5 MB akan ditolak sampai ada kebijakan pengecualian yang disetujui.
+- Terapkan batas di server, bukan hanya browser: unggah sementara, periksa ukuran/jenis berkas sebenarnya dan otorisasi, baru finalkan referensi DB; hapus unggahan gagal/terbengkalai. Sinkronkan matriks kategori klien, route presign, dan kebijakan R2. Saat ini klien membatasi input 5 MB dan gambar 1 MB, tetapi beberapa kategori non-gambar di `src/lib/server/r2.ts` masih menerima hingga 10–20 MB dan presign mempercayai ukuran yang dikirim klien.
+- Pisahkan bucket publik/privat, gunakan URL unduh bertempo pendek untuk privat, uji pencabutan akses saat peran/ownership berubah, dan lakukan pembersihan objek tidak terpakai setelah update/hapus.
+- **Matriks Audit 21 Kategori Upload R2:** pastikan seluruh titik unggah (Avatar, Logo Kabinet, Foto Ketum/Waketum, Ikon Bidang, Logo/Cover Proker, Poster/QRIS Event, Cover Artikel, Media CMS, QRIS Medpart, Gambar Bisnis, Bukti Prestasi, Bukti Bayar Tiket/Medpart, Lampiran Surat, Proposal/Bukti Pencairan/Bukti Kas Keuangan, File Dokumen, Lampiran LPJ) menggunakan endpoint `/api/v1/storage/*` yang sah, memverifikasi CORS R2 (`PUT`, `GET`, `HEAD`) dari browser, dan menyelaraskan batas ukuran non-gambar di `src/lib/server/r2.ts`.
+
+### Email dan job pengiriman
+
+- Email **konfirmasi pendaftaran akun** dan **reset kata sandi** kini dikirim melalui **API Transaksional Brevo** (template HTML resmi Burgundy `#5A1722` & Emas `#E8B577`, menampilkan Logo HIPMI & Logo Kabinet aktif) menggunakan mekanisme `generateLink` + konfirmasi 2-langkah *"Pastikan Ini Anda"* (`token_hash` + `verifyOtp`) di `/verifikasi-email/konfirmasi` dan `/reset-password` agar kebal terhadap *email security scanner* dan berfungsi lintas browser tanpa input kode OTP manual. Pastikan `NEXT_PUBLIC_APP_URL` dikonfigurasi benar di setiap lingkungan (lokal/staging/produksi) dan `Site URL` / `Redirect URLs` di Supabase Auth tetap selaras.
+- Email **E-Ticket** dan **OTP Cek Tiket** menggunakan API transaksional Brevo di server. Simpan `messageId`, hasil pengiriman, percobaan ulang aman/idempotent, dan jika diperlukan webhook delivered/bounce; UI tidak boleh menyatakan “terkirim” hanya karena tombol diklik. Jangan mencatat kode OTP atau rahasia pada log.
+
+## 3. Temuan awal yang menjadi pekerjaan wajib
+
+| ID | Bukti kode saat ini | Dampak dan poin |
+|---|---|---|
+| T01 | `supabase/config.toml` mengizinkan `/auth/callback`, sementara fallback callback mengarah ke `/api/v1/auth/callback` (jalur utama sudah memakai Brevo `token_hash` ke `/verifikasi-email/konfirmasi`) | Pastikan konsistensi allowlist `Redirect URLs` di Supabase hosted & lokal bila callback masih dipakai; uji end-to-end Brevo `token_hash` di browser nyata. P2 |
+| T02 | `supabase/config.toml` lokal belum mengaktifkan `auth.email.enable_confirmations` untuk stack lokal | Pastikan uji inbox nyata menggunakan Brevo API & Supabase hosted, serta verifikasi alur 2-langkah *"Pastikan Ini Anda"* di browser yang sama maupun berbeda. P2 |
+| T03 | Halaman OTP cek tiket memakai `246810` dan hasil hanya memfilter data berdasarkan NIM query | Tidak ada pembuktian kepemilikan tiket. P4 |
+| T04 | Bootstrap publik mengembalikan `reservations`, `issuedTickets`, dan `medpartSubmissions` kosong, sementara halaman tamu membaca array tersebut | Pembayaran/status/tiket dan tracking medpart tamu dapat tampak hilang. P4/P3/P14 |
+| T05 | UI memanggil `/api/v1/businesses/[id]/submit-review` yang belum ada; edit bisnis memakai POST | Pengajuan ulang/edit bisnis putus atau membuat duplikat. P5/P13 |
+| T06 | `/organization/correspondence/numbering` mengarah ke daftar, sedangkan aturan final meniadakan penomoran surat di DB; edit surat masih memakai POST | Hapus/redirect permanen rute `/numbering` secara bersih, perbaiki edit surat memakai `PATCH` bukan `POST`, serta verifikasi alur review/penolakan Sekum dan routing Ditmawa. P9 |
+| T07 | Form RAB mengirim total saja; item `fund_request_items` tidak tersimpan | Rincian anggaran hilang dari review/laporan. P10 |
+| T08 | Form dokumen menyimpan URL sebagai `object_key`, MIME PDF, ukuran `1024` tanpa unggah nyata; edit memakai POST | Metadata palsu, unduh/versi tidak andal. P12 |
+| T09 | Tombol kirim ulang tiket di halaman delivery hanya menampilkan pemberitahuan, meski route resend tersedia | Pengguna menerima sukses palsu. P11 |
+| T10 | Tombol 2FA hanya mengubah `profiles.two_factor_enabled`; login tidak memerlukan faktor kedua | Klaim keamanan tidak sesuai kenyataan. P2/P5 |
+| T11 | Tambah/hapus paket medpart adalah no-op; harga paket di halaman publik ditulis langsung | Paket CMS dan pendaftaran publik tidak konsisten. P14/P3 |
+| T12 | Detail laporan sistem menampilkan angka tetap `87.5%`, `92%`, `+45` | Laporan menyesatkan. P15 |
+| T13 | `GET /api/v1/businesses` tanpa `public=true` memakai service role dan dapat mengembalikan semua status tanpa autentikasi | Data pengajuan nonpublik dapat terbuka. P1/P13 |
+| T14 | Sejumlah endpoint tamu mengandalkan UUID reservasi sebagai bukti akses | Perlu token kepemilikan/guest session dan pembatasan percobaan. P1/P4 |
+| T15 | `src/lib/admin/service-catalog.ts` masih memakai `comp-demo-*`; form tiket/kalender dan alias presensi punya nilai contoh | Hapus data operasional contoh serta ganti dengan referensi DB. P6/P8/P11 |
+| T16 | `src/app/organization/events/[eventId]/payments/page.tsx` memanggil `/api/v1/uploads/presign-download` padahal route yang benar adalah `GET /api/v1/storage/presign-download` | **[SELESAI]** Diperbaiki lewat endpoint terisolasi `GET /api/v1/events/[id]/payments/[resId]/proof` dan penghapusan fallback `struk-qris-demo.jpg`. P11 |
+| T17 | `NEXT_PUBLIC_APP_URL` belum tercantum di `.env.local` (saat ini fallback ke `http://localhost:3000`) | Berisiko tautan verifikasi email, tautan reset password, dan URL logo email Brevo mengarah ke `localhost` saat staging/produksi. Tahap 0 / P2 |
+| T18 | CORS policy bucket Cloudflare R2 (`hipmi-public` & `hipmi-private`) untuk unggahan `PUT` langsung dari browser belum diuji nyata, dan pembersihan objek R2 lama saat update/hapus belum terpasang | Risiko unggahan browser gagal CORS atau meninggalkan objek yatim di R2. Bagian 2 / P12 |
+| T19 | Halaman Personal tambahan (`/personal/presensi`, `/personal/aktivitas/[id]`, `/personal/riwayat-jabatan`) serta pencarian global (`/search` & Command Palette) belum diaudit penuh terhadap field lama dan scope isolation | Potensi ketidaksesuaian field atau kebocoran hasil pencarian lintas unit/role. P5 / P15 |
+| T20 | Perubahan kode Poin 1 (`point1_scope_access`, `rate-limit.ts`, `guest-reservation-access.ts`, `scope-access.ts`, dll.) masih berstatus *uncommitted* di working tree | **[SELESAI]** Sudah diverifikasi penuh (`tsc`, `vitest`, `next build`, live RPC `consume_api_rate_limit`, R2 presign, dan 12/12 HTTP isolation checks) serta di-commit di `main`. Tahap 0 / P1 |
+
+Temuan ini adalah **indikasi dari pembacaan kode**, belum hasil uji layanan produksi. Pada awal implementasi, reproduksi dan prioritasnya dapat diperbarui berdasarkan log dan data sebenarnya.
+
+## 4. Urutan eksekusi
+
+**Tahap 0 — stabilisasi dan bukti awal:** siapkan staging yang meniru konfigurasi produksi, akun uji per peran, akses log Supabase/R2/Brevo, backup DB, matriks Screen ID, dan rekam kegagalan registrasi dari klik daftar sampai callback. Dokumentasikan konfigurasi tanpa menyimpan rahasia. Perbaiki pemblokir registrasi segera di P2.
+
+**Urutan poin berdasarkan ketergantungan:** **1 → 2 → 6 → 13 → 7 → 8 → 11 → 4 → 9 → 14 → 10 → 12 → 3 → 5 → 15**. Nomor poin tetap mengikuti 15 kelompok audit, meskipun urutan pelaksanaannya berubah agar data hulu tersedia. Satu poin selesai setelah semua subpoinnya lulus; regresi pada poin yang sudah selesai diuji setiap kali integrasi lintas modul berubah.
+
+### Poin 1 — Pengguna, role, permission, dan scope (fondasi lintas layar)
+
+- [x] **1.1 Identitas/status:** definisikan sumber `profiles`, status email/akun/kader, keanggotaan kabinet, jabatan, unit, dan periode aktif. Periksa trigger Auth yang membuat/mengaktifkan profil serta profil lama yang perlu migrasi.
+- [x] **1.2 Hak akses:** satu matriks peran × aksi × scope untuk UI, API, RPC, RLS, storage, dan pencarian; cegah pembacaan/mutasi lintas kabinet, bidang, kompartemen, proker, serta objek pribadi.
+- [x] **1.3 Keamanan API publik:** audit seluruh route yang memakai service-role, perbaiki `GET /businesses` dan akses reservasi/unggahan tamu, batasi rate request, dan pisahkan payload publik dari data privat.
+- [x] **1.4 Bukti lulus:** uji peran yang sah dan tidak sah terhadap halaman, endpoint langsung, unduhan privat, perubahan role saat sesi aktif, serta audit log tindakan penting.
+
+#### Catatan eksekusi Poin 1 — 13 Desember 2026 (Tuntas Tahap Fondasi)
+
+**Status: Poin 1 selesai & terverifikasi di server lokal + Supabase hosted (`pnurotpddeipbpeatjwq.supabase.co`).** Seluruh implementasi batas kabinet aktif pada resolver akses dan bootstrap, isolasi akses event per proker/kakom/staf (`event-access.ts`), akses reservasi tamu dengan cookie HMAC (`guest-reservation-access.ts`), pemeriksaan referensi objek privat di bawah RLS (`private-object-reference.ts`), rate limit atomik Postgres (`consume_api_rate_limit`), serta batas upload server `r2.ts` maksimal **5 MB** (dan gambar **≤ 1 MB**) sudah aktif dan lulus uji.
+
+Verifikasi akhir Poin 1 (13 Desember 2026):
+1. `npx tsc --noEmit`: Lulus (`exit 0`).
+2. `npx vitest run`: **14 suite, 312 tes lulus** (termasuk `point1-access.test.ts`, `point1-public-routes.test.ts`, `permissions.test.ts`, `proxy.test.ts`, dan `r2.test.ts`).
+3. `npm run build`: **129/129 halaman statis & seluruh route API** terbangun bersih (`exit 0`).
+4. **Live Smoke Test (`next start` + Supabase Hosted + R2 + Brevo)**: `12/12` cek HTTP lulus (`/api/v1/health` sehat, `/api/v1/public/bootstrap` 0 kebocoran PII, seluruh endpoint privat/admin/cadres/storage/bisnis non-publik mengembalikan `401`, `/organization/directory/cadres` redirect `307`), RPC `consume_api_rate_limit` merespons `true` langsung dari Postgres, presigned URL R2 (`hipmi-public` & `hipmi-private`) valid, dan **0 error di `stderr` server**.
+5. Uji perjalanan UI nyata per peran di browser (daftar → login → dashboard) akan dilanjutkan berurutan di **Poin 2** dan seterusnya.
+
+### Poin 2 — Autentikasi (`AUTH-01..06`)
+
+- [ ] **2.1 Daftar:** validasi nama, email, NIM, WhatsApp, angkatan, fakultas (pilihan dari DB), program studi (input teks bebas `profiles.study_program`), kata sandi/konfirmasi, dan persetujuan; cek unik email/NIM, buat akun/profil dengan status benar serta pencocokan otomatis ke `cadre_registry`.
+- [ ] **2.2 Verifikasi email:** kirim email HTML branded via Brevo (`token_hash`), halaman konfirmasi 2-langkah *"Pastikan Ini Anda"* di `/verifikasi-email/konfirmasi` (`verifyOtp`), trigger `handle_auth_user_email_confirmed` mengaktifkan akun & auto-verify kader bila NIM cocok, serta kirim ulang via `/api/v1/auth/resend-verification` dengan jeda server. Uji email masuk ke inbox, tautan sekali pakai, kedaluwarsa, browser sama/berbeda, dan `NEXT_PUBLIC_APP_URL` (`T17`).
+- [ ] **2.3 Masuk/keluar & Status Akun (`AUTH-06`):** email + password, halaman `/status-akun` serta pesan status `verification_pending`/`inactive`/`suspended`, sesi tersimpan aman, logout semua halaman, dan tujuan dashboard ditentukan oleh role/assignment aktif. Uji akun yang mempunyai lebih dari satu peran.
+- [ ] **2.4 Lupa/reset password:** email reset branded Brevo (`token_hash`), konfirmasi *"Pastikan Ini Anda"* + form kata sandi baru di `/reset-password`, tautan valid/kedaluwarsa, login dengan password baru, dan session invalidation yang sesuai.
+- [ ] **2.5 Faktor kedua:** implementasikan enrollment + challenge MFA nyata dan recovery yang aman sebelum mengaktifkan label 2FA; uji login setelah aktif. Jika belum siap pada rilis tahap ini, sembunyikan kontrol agar tidak memberi klaim keamanan palsu.
+- [ ] **2.6 Bukti lulus:** perjalanan daftar → inbox → verifikasi → login → dashboard role → logout, plus semua jalur gagal di atas; catat status Auth dan `profiles` sebelum/sesudah.
+
+### Poin 3 — Portal publik (`PUB-01..22`)
+
+- [ ] **3.1 Profil organisasi (`PUB-01..10`):** beranda, tentang kami, kabinet aktif/arsip, bidang, kompartemen, dan proker membaca publikasi DB/CMS sesuai kabinet/periode; detail dan tautan tidak memakai ID contoh. Konten kosong ditampilkan jujur.
+- [ ] **3.2 Konten/agenda (`PUB-11..14`):** agenda, detail acara, berita, detail artikel, gambar dan tanggal dari DB; filter status terbit, jadwal, dan izin publik. Pastikan perubahan CMS/event tercermin setelah refresh.
+- [ ] **3.3 Media partner (`PUB-15..17`):** katalog paket dari DB, form pengajuan/berkas ke R2, kode tracking dengan bukti kepemilikan, status serta catatan revisi dari API khusus tamu. Jangan membuka semua submission melalui bootstrap publik.
+- [ ] **3.4 Karya kader (`PUB-18..21`):** tampilkan hanya bisnis/prestasi yang disetujui dan terbit, relasi kader yang benar, kontak publik sesuai consent, serta aset R2 yang masih ada.
+- [ ] **3.5 Kotak suara (`PUB-22`):** simpan aspirasi lewat API, nomor bukti unik, proteksi spam, akses privat bagi pengelola, dan alur tindak lanjut yang terhubung ke P14.
+- [ ] **3.6 Bukti lulus:** buat/ubah/arsip data dari modul pengelola lalu cek hasilnya sebagai tamu; uji deep link tidak terbit, halaman kosong, tracking sah/salah, dan privasi PII.
+
+### Poin 4 — Tiket publik (`TKT-01..08`)
+
+- [ ] **4.1 Pilih/daftar (`TKT-01..02`):** jenis tiket/harga/kuota dari event, enam kolom identitas dengan validasi, larangan default NIM/telepon/consent, serta reservasi atomik agar kuota tidak oversell.
+- [ ] **4.2 Bayar/status (`TKT-03..04`):** hitung 180 detik dari waktu server/DB, QRIS event yang benar, bukti bayar R2 privat, status reservasi lewat token tamu yang aman; uji kedaluwarsa, unggah ulang, verifikasi/tolak, dan pembebasan kuota.
+- [ ] **4.3 Cek tiket (`TKT-05..07`):** kirim OTP acak ke email peserta via Brevo, simpan hash + masa berlaku + batas percobaan di DB, verifikasi di server, berikan sesi klaim terbatas, lalu tampilkan hanya tiket pemilik. Hapus `246810` dan filter NIM tanpa bukti.
+- [ ] **4.4 Tiket (`TKT-08`):** token unik (`EVT-<EVENT6>-<RAND12>`), format resmi E-Ticket (`EVENT HIPMI PT TELKOM`, `Kabinet <aktif>`, Hari/Tanggal/Jam WIB, Lokasi, QR & Code128), unduh PDF/cetak, status check-in dan pembatalan sesuai DB; URL tamu wajib punya bukti kepemilikan. Sinkron dengan P11.
+- [ ] **4.5 Bukti lulus:** alur gratis dan berbayar dari browser tamu sampai email/PDF/check-in; OTP salah/kedaluwarsa, dua pembeli berebut kuota terakhir, bukti >5 MB, tiket orang lain, dan refresh halaman.
+
+### Poin 5 — Area personal (`PER-01..12`)
+
+- [ ] **5.1 Akun (`PER-01..04`):** dashboard personal, lihat/edit profil dan avatar R2, NIM yang terkunci, ubah password, pengaturan notifikasi dan MFA nyata; data selalu milik pengguna login.
+- [ ] **5.2 Keanggotaan (`PER-05..09` & Halaman Tambahan):** status kader/e-KTA, `/personal/riwayat-jabatan`, `/personal/aktivitas` & `/personal/aktivitas/[id]`, `/personal/tiket`, dan `/personal/presensi` berasal dari relasi DB yang sama dengan admin/event tanpa field lama; dokumen/QR keanggotaan resmi valid.
+- [ ] **5.3 Bisnis (`PER-10..11`):** buat, edit dengan PATCH, simpan gambar R2, kirim review via endpoint nyata, revisi setelah ditolak, lihat status dan publikasi. Pemilik tidak boleh mengubah bisnis orang lain.
+- [ ] **5.4 Notifikasi (`PER-12`):** sumber peristiwa nyata, penanda sudah dibaca tersimpan, tautan menuju objek yang masih dapat diakses, dan preferensi email/in-app dihormati.
+- [ ] **5.5 Bukti lulus:** akun biasa vs kader diverifikasi, perubahan profil setelah refresh, bisnis sampai terbit, tiket/presensi setelah event, dan larangan akses data pengguna lain.
+
+### Poin 6 — Admin dan kabinet (`ADM-01..12`)
+
+- [ ] **6.1 Kabinet (`ADM-01..04`):** daftar/buat/edit kabinet, pengaturan periode/aktif, readiness arsip dan proses arsip berbasis kondisi DB; aset branding R2.
+- [ ] **6.2 Struktur (`ADM-05..07`):** bidang, kompartemen, pimpinan, master jabatan, relasi hirarki, gambar pimpinan/ikon; tidak ada `comp-demo-*` fallback.
+- [ ] **6.3 Akun dan izin (`ADM-08..10`):** direktori pengguna, assignment jabatan/unit (Admin untuk BPH/Kabid/Kakom; **Kakom** untuk Staff unitnya sendiri & Pengelola Proker), masa berlaku, izin scope (tolak lintas kompartemen `403`), penonaktifan dan koreksi NIM yang memicu auto-verify kader ke P13; perubahan segera memengaruhi UI/API.
+- [ ] **6.4 Modul/audit (`ADM-11..12` & Rute Alias Admin):** konfigurasi 7 layanan khusus all-in-one per unit, admin sistem (termasuk isolasi SoD blokir akses Kotak Suara), audit log dengan filter dan jejak before/after, serta seluruh rute alias Bahasa Indonesia (`/admin/kabinet`, `/admin/struktur`, `/admin/jabatan`, `/admin/pengguna`, `/admin/permission`, `/admin/modul`, `/admin/audit`, `/admin/dashboard`) berjalan tanpa error/bypass.
+- [ ] **6.5 Bukti lulus:** kabinet baru dengan struktur sendiri, penugasan pengurus dan pencabutan izin, arsip dengan blocker, serta tidak ada kebocoran periode lama.
+
+### Poin 7 — Organisasi dan workspace (`ORG-01..06`, `WRK-01..10`)
+
+- [ ] **7.1 Organisasi (`ORG-01..06` & Rute Alias Organisasi):** dashboard berbasis role, struktur, monitoring bidang/kompartemen, action center, laporan memakai agregasi DB sesuai scope tanpa angka palsu, serta seluruh rute alias Bahasa Indonesia (`/organisasi/*`) terhubung benar tanpa redirect loop.
+- [ ] **7.2 Workspace (`WRK-01..04`):** profil dan daftar proker per unit, buat/edit proker dengan pemilik, kabinet, lokasi, tanggal, publikasi, dan aset R2 yang benar.
+- [ ] **7.3 Project 360 (`WRK-05..08`):** delapan tab membaca satu `project_id`; roster/manajer, penugasan, board tugas/progres dan status antar modul tersimpan serta terlihat sesuai hak akses.
+- [ ] **7.4 Pleno/penutupan (`WRK-09..10`):** jadwal/notulensi/keputusan; penutupan proker (`archived` oleh Kakom) hanya diizinkan bila LPJ `approved`, seluruh surat proker tuntas, dan seluruh pengajuan dana `settled`/`rejected`. Penutupan/arsip tidak meninggalkan relasi yatim.
+- [ ] **7.5 Bukti lulus:** Kakom membuat proker → menugasi tim → mengerjakan task → menambah jadwal/berkas/dana → LPJ → tutup; Kabid dan staf hanya melihat scope-nya.
+
+### Poin 8 — Kalender (`CAL-01..04`)
+
+- [ ] **8.1 Tampilan (`CAL-01..03`):** bulan, minggu, daftar, kalender workspace, dan detail menggunakan satu tabel jadwal; filter kabinet/unit/proker serta zona waktu Asia/Jakarta konsisten.
+- [ ] **8.2 Buat/edit (`CAL-04`):** tanggal/lokasi awal tidak hardcode, simpan perubahan lewat API, validasi bentrok dan status publikasi; acara yang dijual sebagai tiket tetap terhubung ke P11.
+- [ ] **8.3 Bukti lulus:** buat, geser, edit, batalkan agenda; cek ketiga tampilan, halaman event publik, notifikasi, dan pengguna tanpa izin.
+
+### Poin 9 — Persuratan (`COR-01..07`)
+
+- [ ] **9.1 Pengajuan (`COR-01..04`):** dashboard, daftar, buat & **edit dengan `PATCH`** untuk surat internal/eksternal/Ditmawa (tujuan, nama event, link docs, daftar kebutuhan isi surat tambah/hapus — tanpa penomoran surat di DB), lampiran R2 privat, checklist review, catatan revisi/penolakan, keputusan Sekum dan notifikasi pemohon.
+- [ ] **9.2 Dispatch Ditmawa & Redirect Rute (`COR-05..06`):** pastikan rute lama `/organization/correspondence/numbering` diarahkan bersih ke daftar pengajuan tanpa broken link; proses persetujuan/penolakan, dispatch serta bukti/respons Ditmawa tercatat di DB.
+- [ ] **9.3 Arsip (`COR-07`):** versi dan berkas final dapat dicari/diunduh oleh peran berwenang; hubungan proker dan kabinet tetap utuh.
+- [ ] **9.4 Bukti lulus:** pemohon ajukan & edit → Sekum revisi/tolak/setujui → dispatch Ditmawa → arsip; uji dua persetujuan bersamaan, edit tanpa duplikasi, dan unduh privat.
+
+### Poin 10 — Keuangan (`FIN-01..10`)
+
+- [ ] **10.1 Kas (`FIN-01..03`):** dashboard dan buku kas dari transaksi nyata, form tambah/edit, bukti R2, klasifikasi serta saldo diturunkan dari ledger, bukan angka tampilan.
+- [ ] **10.2 Permintaan dana (`FIN-04..06`):** simpan tiap baris RAB di `fund_request_items`, hitung total server, versi revisi, review Bendum dan keputusan dengan status yang ketat.
+- [ ] **10.3 Pencairan/unit (`FIN-07..08`):** termin, bukti transfer R2 privat, konfirmasi penerimaan, aksi **"Tandai Tuntas (`settled`)"** oleh Bendum setelah `fully_disbursed`, akun kas unit/proker, dan penjagaan total pencairan ≤ nilai disetujui; tidak ada pencairan ganda.
+- [ ] **10.4 Pendapatan/laporan (`FIN-09..10`):** pendapatan tiket (`paid`) & medpart berbayar (`payment_verified`) dihitung agregat di Laporan Pendapatan (`FIN-09`) & Bab 5 LPJ tanpa otomatis menambah saldo Buku Kas Pusat sebelum dicatat sebagai Setoran Internal (`income`) + bukti transfer; ekspor/print dari data sama.
+- [ ] **10.5 Bukti lulus:** RAB multi-baris → revisi/setujui → cair → terima → ledger/laporan; uji jumlah salah, transaksi ganda, akses bukan Bendum, dan berkas bukti.
+
+### Poin 11 — Event, pengiriman tiket, dan presensi (`EVT-01..09`, `ATT-01..04`)
+
+- [ ] **11.1 Event (`EVT-01..05`):** dashboard/list/detail, form agenda yang sama dengan kalender, jenis tiket CRUD dengan deskripsi/harga/kuota/jadwal jual lengkap, QRIS/poster R2, serta status publikasi.
+- [ ] **11.2 Peserta/pembayaran (`EVT-06..07`):** peserta dari reservasi DB, bukti privat (perbaiki `T16`: `/api/v1/storage/presign-download`), keputusan organizer, kuota dan tiket terbit atomik; tolak/expired tidak menerbitkan tiket.
+- [ ] **11.3 Pengiriman/laporan (`EVT-08..09`):** panggil route resend nyata, simpan hasil Brevo/messageId dan waktu kirim, idempotency agar token tidak berubah; laporan penjualan/kehadiran dihitung dari record resmi.
+- [ ] **11.4 Presensi (`ATT-01..04`):** scan kamera QR/barcode (`html5-qrcode`) di HP & input manual divalidasi server, tolak tiket lintas event (`409 WRONG_EVENT_TICKET`), petugas berizin, satu tiket satu check-in, waktu dan pelaku tersimpan, rekap otomatis masuk ke personal/LPJ.
+- [ ] **11.5 Bukti lulus:** buat event → jual tiket → verifikasi bayar → email/PDF → scan → rekap; uji tiket salah/acara lain/sudah dipakai, resend gagal, dan hak akses petugas.
+
+### Poin 12 — Dokumen dan LPJ (`DOC-01..06`)
+
+- [ ] **12.1 Dokumen (`DOC-01..03`):** unggah berkas R2 nyata, simpan MIME/ukuran/key hasil finalisasi, edit metadata, tambah `document_versions` tanpa menduplikasi dokumen, relasi dan akses unduh privat.
+- [ ] **12.2 LPJ (`DOC-04..05`):** tujuh bagian LPJ, lampiran, sumber kehadiran/keuangan/tiket/proker yang nyata, draft/revisi/submit/review/approve, komentar serta audit versi.
+- [ ] **12.3 Arsip (`DOC-06`):** dokumen kabinet historis tetap terbaca sesuai izin, pencarian dan retensi tanpa tautan rusak.
+- [ ] **12.4 Bukti lulus:** unggah → unduh → ganti versi → susun LPJ → review → arsip; uji MIME palsu, dokumen >5 MB input, file tidak bisa dioptimalkan ke 1 MB, dan akses lintas unit.
+
+### Poin 13 — Direktori kader, bisnis, perusahaan, kemitraan (`DIR-01..08`)
+
+- [ ] **13.1 Kader (`DIR-01..03`):** Database Kader berbasis **NIM saja** (`cadre_registry`), input manual maupun import **Excel `.xlsx`** (download template resmi sistem + cek duplikat inline dengan edit/hapus langsung di atas tabel), terhubung otomatis ke `profiles` (Nama, Prodi, Angkatan), serta **Opsi B Auto-Verify** + penerbitan nomor e-KTA otomatis saat NIM cocok & email terverifikasi (baik akun daftar duluan maupun NIM diinput duluan); rekam jejak 7-tab & notifikasi terlihat di P5.
+- [ ] **13.2 Bisnis (`DIR-04..05`):** review, minta revisi, terima/tolak, publikasi/arsip dengan status DB yang konsisten; perbaiki route submit-review, edit milik pemilik, serta endpoint publik yang bocor.
+- [ ] **13.3 Perusahaan/kemitraan (`DIR-06..08`):** CRUD perusahaan, PIC privat, relasi kerja sama ke proker/surat/event, riwayat dan filter berdasarkan kabinet/scope.
+- [ ] **13.4 Bukti lulus:** admin/PSDM impor/input NIM (termasuk uji duplikat Excel & perbaikan inline) → akun dengan NIM cocok otomatis `verified` + e-KTA aktif (uji kedua arah urutan) → kader ajukan bisnis → reviewer terbitkan → publik melihatnya; PIC privat tetap tersembunyi.
+
+### Poin 14 — CMS, media partner, aspirasi (`CMS-01..13`)
+
+- [ ] **14.1 Konten (`CMS-01..07`):** dashboard CMS, pengaturan beranda/tentang, library media R2, artikel draft/preview/publish, prestasi dengan relasi `achievement_cadres` untuk satu/banyak kader; semua halaman publik membaca status terbit.
+- [ ] **14.2 Medpart (`CMS-08..11`):** master paket CRUD nyata (harga, manfaat, kuota/aktif jika berlaku), QRIS/bank dari setting resmi, pengajuan tamu + bukti R2, review bayar/revisi/tolak, publikasi manual, tracking privat dan notifikasi. Hapus harga tetap di portal.
+- [ ] **14.3 Kotak suara (`CMS-12..13`):** triage, assignment ke penanggung jawab, balasan/status, audit serta isolasi ketat (hanya petugas khusus `feedback`, **blokir** untuk `is_system_admin` murni).
+- [ ] **14.4 Bukti lulus:** ubah paket/konten di CMS → lihat sebagai tamu → ajukan medpart → review → terbit/tracking; buat prestasi multi-kader dan pastikan relasinya benar; aspirasi hanya terlihat oleh petugas.
+
+### Poin 15 — Sistem bersama (`SYS-01..09`)
+
+- [ ] **15.1 Data bersama (`SYS-01..06`):** statistik dan detail laporan dari agregasi DB, notifikasi, approval center, activity history, pencarian global (`/search` & Command Palette `T19`) dengan izin/scope dan deep link ke record sumber. Hapus angka laporan hardcode.
+- [ ] **15.2 Status/error (`SYS-07..09`):** 403, 404, 500 dengan status HTTP/UI yang tepat, pesan aman, retry untuk gangguan sementara, dan tidak membocorkan data.
+- [ ] **15.3 Bukti lulus:** setiap keputusan pada modul sumber muncul tepat sekali di notifikasi/approval/activity/statistik; pencarian tidak menemukan objek di luar izin; ekspor laporan sama dengan tampilan.
+
+## 5. Gerbang rilis dan hasil tiap tahap
+
+Untuk setiap poin, hasil kerja yang harus dapat ditinjau adalah: (a) daftar subpoin dan Screen ID dengan status, (b) perubahan skema/API/UI/storage/email yang tertaut, (c) rekaman uji happy path dan kasus gagal memakai data uji nyata, (d) daftar temuan tersisa beserta tingkat keparahan, dan (e) pemeriksaan regresi poin sebelumnya. Tes unit/TypeScript/build tetap dijalankan, tetapi gerbang akhir memakai alur browser, DB, R2, dan email di staging.
+
+**Prioritas pertama saat mulai implementasi:** rapikan dan commit perubahan Poin 1 (`T20`), perbaiki endpoint download bukti bayar `T16` (`/api/v1/storage/presign-download`), lengkapi `NEXT_PUBLIC_APP_URL` (`T17`) serta CORS Cloudflare R2 (`T18`), lalu jalankan uji nyata verifikasi email Brevo 2-langkah sampai akun & auto-verify kader aktif; kemudian tutup celah `T03`/`T04` dan lanjut berurutan sesuai ketergantungan **1 → 2 → 6 → 13 → 7 → 8 → 11 → 4 → 9 → 14 → 10 → 12 → 3 → 5 → 15**. Sebelum produksi, lakukan backup, verifikasi konfigurasi layanan hosted, dan jalankan smoke test lintas 15 poin.
+
+### Rujukan teknis resmi
+
+- [Supabase — Redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls), [server-side confirmation dengan token hash](https://supabase.com/docs/guides/getting-started/tutorials/with-nextjs), dan [SMTP Auth](https://supabase.com/docs/guides/auth/auth-smtp).
+- [Cloudflare R2 — Presigned URLs](https://developers.cloudflare.com/r2/api/s3/presigned-urls/).
+- [Brevo — Transactional email dan messageId](https://developers.brevo.com/docs/send-a-transactional-email).

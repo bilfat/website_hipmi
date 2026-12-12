@@ -336,6 +336,7 @@ export interface TicketReservation {
   id: string;
   event_id: string;
   ticket_type_id: string;
+  user_id?: string | null;
   participant_name: string;
   participant_nim: string;
   participant_email: string;
@@ -587,6 +588,8 @@ export interface AppNotification {
 
 export interface ActivityHistory {
   id: string;
+  actor_user_id?: string | null;
+  project_id?: string | null;
   actor_name: string;
   action: string;
   target: string;

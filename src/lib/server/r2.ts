@@ -168,13 +168,13 @@ export const UPLOAD_POLICIES: Record<UploadCategory, UploadPolicy> = {
     bucketType: "private",
     prefix: "correspondence",
     allowedMimeTypes: ["application/pdf", DOCX_MIME],
-    maxBytes: 10 * MB,
+    maxBytes: 5 * MB,
   },
   finance_proposal: {
     bucketType: "private",
     prefix: "finance",
     allowedMimeTypes: ["application/pdf", XLSX_MIME],
-    maxBytes: 10 * MB,
+    maxBytes: 5 * MB,
   },
   finance_disbursement_proof: {
     bucketType: "private",
@@ -197,13 +197,13 @@ export const UPLOAD_POLICIES: Record<UploadCategory, UploadPolicy> = {
       XLSX_MIME,
       "application/zip",
     ],
-    maxBytes: 20 * MB,
+    maxBytes: 5 * MB,
   },
   lpj_attachment: {
     bucketType: "private",
     prefix: "lpj",
     allowedMimeTypes: ["application/pdf", "application/zip"],
-    maxBytes: 20 * MB,
+    maxBytes: 5 * MB,
   },
 };
 
@@ -604,7 +604,7 @@ export function canUploadCategory(
       );
     case "event_poster":
     case "event_qris":
-      return perms.canManageEvents;
+      return perms.canManageEvents || perms.isSystemAdmin;
     case "article_cover":
       return perms.canManageArticles;
     case "cms_media":

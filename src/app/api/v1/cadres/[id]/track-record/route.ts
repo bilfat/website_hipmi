@@ -1,7 +1,5 @@
 import {
   assertValidId,
-  canReadCadreDirectory,
-  escapeLikePattern,
   throwMappedDbError,
   type SupabaseLikeError,
 } from "@/lib/server/admin-domain";
@@ -21,7 +19,7 @@ export async function GET(
     const { id } = await context.params;
     assertValidId(id, "Cadre ID");
 
-    if (auth.userId !== id && !canReadCadreDirectory(auth.perms)) {
+    if (auth.userId !== id && !auth.perms.canManageCadres) {
       throw new ApiError(
         403,
         "FORBIDDEN: Anda tidak memiliki akses ke rekam jejak kader ini",
@@ -42,10 +40,8 @@ export async function GET(
       assignmentsRes,
       cabinetsRes,
       rosterByUserRes,
-      rosterByNimRes,
+      reservationsRes,
       pmRes,
-      ticketsByNimRes,
-      ticketsByEmailRes,
       businessesRes,
       achCadresRes,
       corrRes,
@@ -66,34 +62,11 @@ export async function GET(
           "id, project_id, user_id, name, nim, role_title, access_level, is_cadre, status, joined_at, ended_at",
         )
         .eq("user_id", id),
-      profile.nim
-        ? admin
-            .from("project_roster")
-            .select(
-              "id, project_id, user_id, name, nim, role_title, access_level, is_cadre, status, joined_at, ended_at",
-            )
-            .ilike("nim", escapeLikePattern(profile.nim))
-        : Promise.resolve({ data: [], error: null }),
+      admin.from("ticket_reservations").select("id").eq("user_id", id),
       admin
         .from("project_managers")
         .select("id, project_id, user_id, status, assigned_at, ended_at")
         .eq("user_id", id),
-      !hideTicketsForBendum && profile.nim
-        ? admin
-            .from("issued_tickets")
-            .select(
-              "id, reservation_id, event_id, ticket_type_id, ticket_token, participant_name, participant_nim, participant_email, certificate_number, issued_at, is_checked_in, checked_in_at",
-            )
-            .ilike("participant_nim", escapeLikePattern(profile.nim))
-        : Promise.resolve({ data: [], error: null }),
-      !hideTicketsForBendum && profile.email
-        ? admin
-            .from("issued_tickets")
-            .select(
-              "id, reservation_id, event_id, ticket_type_id, ticket_token, participant_name, participant_nim, participant_email, certificate_number, issued_at, is_checked_in, checked_in_at",
-            )
-            .ilike("participant_email", escapeLikePattern(profile.email))
-        : Promise.resolve({ data: [], error: null }),
       admin
         .from("cadre_businesses")
         .select(
@@ -124,10 +97,8 @@ export async function GET(
       [assignmentsRes, "Gagal memuat riwayat penugasan kader"],
       [cabinetsRes, "Gagal memuat daftar kabinet"],
       [rosterByUserRes, "Gagal memuat keikutsertaan proker kader"],
-      [rosterByNimRes, "Gagal memuat keikutsertaan proker berdasarkan NIM"],
+      [reservationsRes, "Gagal memuat reservasi tiket kader"],
       [pmRes, "Gagal memuat riwayat pengelola proker"],
-      [ticketsByNimRes, "Gagal memuat riwayat tiket berdasarkan NIM"],
-      [ticketsByEmailRes, "Gagal memuat riwayat tiket berdasarkan email"],
       [businessesRes, "Gagal memuat daftar bisnis kader"],
       [achCadresRes, "Gagal memuat daftar prestasi kader"],
       [corrRes, "Gagal memuat ringkasan persuratan kader"],
@@ -165,23 +136,38 @@ export async function GET(
       };
     });
 
-    const rosterById = new Map<string, Record<string, unknown>>();
-    for (const row of [
-      ...((rosterByUserRes.data ?? []) as Array<Record<string, unknown>>),
-      ...((rosterByNimRes.data ?? []) as Array<Record<string, unknown>>),
-    ]) {
-      rosterById.set(String(row.id), row);
+    const projectRoster = (rosterByUserRes.data ?? []) as Array<
+      Record<string, unknown>
+    >;
+    const reservationIds = ((reservationsRes.data ?? []) as Array<{ id: string }>)
+      .map((reservation) => reservation.id)
+      .filter((reservationId) => typeof reservationId === "string");
+    const { data: issuedTicketsData, error: issuedTicketsError } =
+      !hideTicketsForBendum && reservationIds.length > 0
+        ? await admin
+            .from("issued_tickets")
+            .select(
+              "id, reservation_id, event_id, ticket_type_id, certificate_number, issued_at, is_checked_in, checked_in_at",
+            )
+            .in("reservation_id", reservationIds)
+        : { data: [], error: null };
+    if (issuedTicketsError) {
+      throwMappedDbError(issuedTicketsError, {
+        defaultMessage: "Gagal memuat riwayat tiket kader",
+      });
     }
-    const projectRoster = Array.from(rosterById.values());
-
-    const ticketById = new Map<string, Record<string, unknown>>();
-    for (const tkt of [
-      ...((ticketsByNimRes.data ?? []) as Array<Record<string, unknown>>),
-      ...((ticketsByEmailRes.data ?? []) as Array<Record<string, unknown>>),
-    ]) {
-      ticketById.set(String(tkt.id), tkt);
-    }
-    const issuedTickets = Array.from(ticketById.values());
+    const issuedTickets = (
+      (issuedTicketsData ?? []) as Array<Record<string, unknown>>
+    ).map((ticket) => ({
+      id: ticket.id,
+      reservation_id: ticket.reservation_id,
+      event_id: ticket.event_id,
+      ticket_type_id: ticket.ticket_type_id,
+      certificate_number: ticket.certificate_number,
+      issued_at: ticket.issued_at,
+      is_checked_in: ticket.is_checked_in,
+      checked_in_at: ticket.checked_in_at,
+    }));
 
     const canSeeAllBusinesses =
       isSelf || auth.perms.canManageBusinesses || auth.perms.isTopManagement;

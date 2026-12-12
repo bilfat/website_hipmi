@@ -10,6 +10,7 @@ import {
 import { recordAuditLog } from "@/lib/server/logging";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 import { resolveActorName } from "@/lib/server/workspace-domain";
+import { assertCanScanEvent, fetchEventScope } from "@/lib/server/event-access";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +41,7 @@ export async function POST(
     const parsed = checkInSchema.parse(await parseJsonBody(request));
 
     const admin = createSupabaseAdminClient();
+    assertCanScanEvent(auth.perms, await fetchEventScope(admin, eventId));
     const { data: ticketRow, error: fetchErr } = await admin
       .from("issued_tickets")
       .select("*")

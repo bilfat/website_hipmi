@@ -103,9 +103,11 @@ export function mapProjectRow(row: ProjectDbRow) {
 
 export function canReadProject(
   perms: ServerPermissions,
-  project: Pick<ProjectDbRow, "id" | "field_id" | "compartment_id">,
+  project: Pick<ProjectDbRow, "id" | "cabinet_id" | "field_id" | "compartment_id">,
 ): boolean {
-  if (perms.isSystemAdmin || perms.isTopManagement || perms.isSekum || perms.isBendum) {
+  if (perms.isSystemAdmin) return true;
+  if (perms.accountStatus !== "active" || project.cabinet_id !== perms.activeCabinetId) return false;
+  if (perms.isTopManagement || perms.isSekum || perms.isBendum) {
     return true;
   }
   if (perms.isKabid && perms.managedFieldIds.includes(project.field_id)) {
@@ -147,7 +149,7 @@ export function isProjectOwnerKakom(
 
 export function assertCanReadProject(
   perms: ServerPermissions,
-  project: Pick<ProjectDbRow, "id" | "field_id" | "compartment_id">,
+  project: Pick<ProjectDbRow, "id" | "cabinet_id" | "field_id" | "compartment_id">,
 ): void {
   if (!canReadProject(perms, project)) {
     throw new ApiError(

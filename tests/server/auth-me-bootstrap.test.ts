@@ -24,6 +24,10 @@ interface RecordedQuery {
 const {
   mockGetUser,
   mockSignUp,
+  mockGenerateLink,
+  mockVerifyOtp,
+  mockSendAccountVerificationEmail,
+  mockSendPasswordResetEmail,
   mockSignInWithPassword,
   mockSignOut,
   mockResetPasswordForEmail,
@@ -62,6 +66,10 @@ const {
 
   const mockGetUser = vi.fn();
   const mockSignUp = vi.fn();
+  const mockGenerateLink = vi.fn();
+  const mockVerifyOtp = vi.fn();
+  const mockSendAccountVerificationEmail = vi.fn(async () => ({ messageId: "<verify@brevo>" }));
+  const mockSendPasswordResetEmail = vi.fn(async () => ({ messageId: "<reset@brevo>" }));
   const mockSignInWithPassword = vi.fn();
   const mockSignOut = vi.fn();
   const mockResetPasswordForEmail = vi.fn();
@@ -296,6 +304,10 @@ const {
   return {
     mockGetUser,
     mockSignUp,
+    mockGenerateLink,
+    mockVerifyOtp,
+    mockSendAccountVerificationEmail,
+    mockSendPasswordResetEmail,
     mockSignInWithPassword,
     mockSignOut,
     mockResetPasswordForEmail,
@@ -316,6 +328,7 @@ vi.mock("@supabase/ssr", () => ({
     auth: {
       getUser: mockGetUser,
       signUp: mockSignUp,
+      verifyOtp: mockVerifyOtp,
       signInWithPassword: mockSignInWithPassword,
       signOut: mockSignOut,
       resetPasswordForEmail: mockResetPasswordForEmail,
@@ -331,7 +344,17 @@ vi.mock("@supabase/ssr", () => ({
 vi.mock("@supabase/supabase-js", () => ({
   createClient: vi.fn(() => ({
     from: mockAdminFrom,
+    auth: {
+      admin: {
+        generateLink: mockGenerateLink,
+      },
+    },
   })),
+}));
+
+vi.mock("@/lib/server/brevo", () => ({
+  sendAccountVerificationEmail: mockSendAccountVerificationEmail,
+  sendPasswordResetEmail: mockSendPasswordResetEmail,
 }));
 
 vi.mock("next/headers", () => ({
@@ -1662,6 +1685,8 @@ describe("Task 1 — Logging, Bootstrap SoD Isolation, Auth & Me APIs", () => {
       const payload = await buildAuthenticatedBootstrapPayload(bendumPerms);
 
       expect(payload.reservations.map((r) => r.id)).toEqual(["res-bendum"]);
+      expect(payload.reservations[0]?.user_id).toBe("user-bendum");
+      expect(payload.reservations[0]).not.toHaveProperty("proof_object_key");
       expect(payload.issuedTickets.map((t) => t.id)).toEqual(["tkt-bendum"]);
       expect(payload.companies).toHaveLength(1);
       expect(payload.companies[0]?.pic_private_name).toBeNull();
@@ -1671,6 +1696,7 @@ describe("Task 1 — Logging, Bootstrap SoD Isolation, Auth & Me APIs", () => {
       expect(payload.fundRequests).toHaveLength(1);
       expect(payload.transactions).toHaveLength(1);
       expect(payload.medpartSubmissions).toHaveLength(1);
+      expect(payload.activityLogs.map((activity) => activity.id)).toEqual(["act-bendum"]);
 
       const notifQuery = recordedQueries.find((q) => q.table === "notifications");
       expect(notifQuery?.filters).toContainEqual({
@@ -1695,6 +1721,7 @@ describe("Task 1 — Logging, Bootstrap SoD Isolation, Auth & Me APIs", () => {
       expect(payload.currentUser?.id).toBe("user-kader");
       expect(payload.users.map((u) => u.id)).toEqual(["user-kader"]);
       expect(payload.notifications.map((n) => n.id)).toEqual(["notif-kader"]);
+      expect(payload.activityLogs.map((activity) => activity.id)).toEqual(["act-kader"]);
       expect(payload.projectRoster.map((r) => r.id)).toEqual(["ros-kader"]);
       expect(payload.cabinetAssignments.map((a) => a.id)).toEqual(["asg-kader-old"]);
       expect(payload.businesses.map((b) => b.id)).toEqual(["biz-pub", "biz-kader-draft"]);
@@ -1728,7 +1755,7 @@ describe("Task 1 — Logging, Bootstrap SoD Isolation, Auth & Me APIs", () => {
         val: "user_id.is.null,user_id.eq.user-kader",
       });
       const issuedQuery = recordedQueries.find((q) => q.table === "issued_tickets");
-      expect(issuedQuery?.filters.length).toBeGreaterThan(0);
+      expect(issuedQuery).toBeUndefined();
     });
 
     it("feedback service owner receives feedbackSubmissions and companies service owner receives unmasked PIC", async () => {
@@ -1828,11 +1855,11 @@ describe("Task 1 — Logging, Bootstrap SoD Isolation, Auth & Me APIs", () => {
   });
 
   describe("Auth API Route Handlers (/api/v1/auth/*)", () => {
-    it("POST /api/v1/auth/register accepts any valid email domain and forwards callback metadata", async () => {
-      mockSignUp.mockResolvedValue({
+    it("POST /api/v1/auth/register generates signup link & sends branded Brevo verification email", async () => {
+      mockGenerateLink.mockResolvedValueOnce({
         data: {
           user: { id: "new-user-1", email: "user@gmail.com", identities: [{ id: "id-1" }] },
-          session: null,
+          properties: { hashed_token: "hash_signup_token_123456" },
         },
         error: null,
       });
@@ -1857,11 +1884,11 @@ describe("Task 1 — Logging, Bootstrap SoD Isolation, Auth & Me APIs", () => {
       expect(res.status).toBe(201);
       expect(body.ok).toBe(true);
       expect(body.data.requiresEmailVerification).toBe(true);
-      expect(mockSignUp).toHaveBeenCalledWith({
+      expect(mockGenerateLink).toHaveBeenCalledWith({
+        type: "signup",
         email: "user@gmail.com",
         password: "Password123!",
         options: {
-          emailRedirectTo: "https://hipmicentral.test/api/v1/auth/callback",
           data: {
             name: "Andi Wijaya",
             nim: "1301240099",
@@ -1872,13 +1899,23 @@ describe("Task 1 — Logging, Bootstrap SoD Isolation, Auth & Me APIs", () => {
           },
         },
       });
+      expect(mockSendAccountVerificationEmail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          toEmail: "user@gmail.com",
+          recipientName: "Andi Wijaya",
+          nim: "1301240099",
+          verificationUrl: expect.stringContaining(
+            "/verifikasi-email/konfirmasi?token_hash=hash_signup_token_123456&type=signup",
+          ),
+        }),
+      );
     });
 
     it("POST /api/v1/auth/register accepts free-text study_program and numeric batch_year", async () => {
-      mockSignUp.mockResolvedValueOnce({
+      mockGenerateLink.mockResolvedValueOnce({
         data: {
           user: { id: "new-user-prodi", email: "prodi@gmail.com", identities: [{ id: "id-2" }] },
-          session: null,
+          properties: { hashed_token: "hash_prodi_token_123456" },
         },
         error: null,
       });
@@ -1901,11 +1938,11 @@ describe("Task 1 — Logging, Bootstrap SoD Isolation, Auth & Me APIs", () => {
 
       expect(res.status).toBe(201);
       expect(body.ok).toBe(true);
-      expect(mockSignUp).toHaveBeenCalledWith({
+      expect(mockGenerateLink).toHaveBeenCalledWith({
+        type: "signup",
         email: "prodi@gmail.com",
         password: "Password123!",
         options: {
-          emailRedirectTo: "https://hipmicentral.test/api/v1/auth/callback",
           data: {
             name: "Rian Pratama",
             nim: "1301240100",
@@ -1917,7 +1954,7 @@ describe("Task 1 — Logging, Bootstrap SoD Isolation, Auth & Me APIs", () => {
       });
     });
 
-    it("POST /api/v1/auth/register rejects duplicate NIM with 409 without calling signUp", async () => {
+    it("POST /api/v1/auth/register rejects duplicate NIM with 409 without calling generateLink", async () => {
       const req = new NextRequest("http://localhost:3000/api/v1/auth/register", {
         method: "POST",
         body: JSON.stringify({
@@ -1934,7 +1971,7 @@ describe("Task 1 — Logging, Bootstrap SoD Isolation, Auth & Me APIs", () => {
       expect(res.status).toBe(409);
       expect(body.ok).toBe(false);
       expect(body.error.code).toBe("NIM_ALREADY_EXISTS");
-      expect(mockSignUp).not.toHaveBeenCalled();
+      expect(mockGenerateLink).not.toHaveBeenCalled();
     });
 
     it("POST /api/v1/auth/login blocks suspended or inactive accounts with 403 and signs out", async () => {
@@ -2004,9 +2041,9 @@ describe("Task 1 — Logging, Bootstrap SoD Isolation, Auth & Me APIs", () => {
       expect(body).toEqual({ ok: true, data: { loggedOut: true } });
     });
 
-    it("POST /api/v1/auth/forgot-password always returns 200 (anti-enumeration)", async () => {
-      mockResetPasswordForEmail.mockResolvedValue({
-        data: {},
+    it("POST /api/v1/auth/forgot-password always returns 200 (anti-enumeration) & sends Brevo reset email when user exists", async () => {
+      mockGenerateLink.mockResolvedValueOnce({
+        data: null,
         error: { message: "User not found" },
       });
 
@@ -2020,9 +2057,35 @@ describe("Task 1 — Logging, Bootstrap SoD Isolation, Auth & Me APIs", () => {
 
       expect(res.status).toBe(200);
       expect(body.ok).toBe(true);
-      expect(mockResetPasswordForEmail).toHaveBeenCalledWith("nobody@gmail.com", {
-        redirectTo: "https://hipmicentral.test/api/v1/auth/callback?next=/reset-password",
+      expect(mockGenerateLink).toHaveBeenCalledWith({
+        type: "recovery",
+        email: "nobody@gmail.com",
       });
+      expect(mockSendPasswordResetEmail).not.toHaveBeenCalled();
+
+      mockGenerateLink.mockResolvedValueOnce({
+        data: {
+          user: { id: "user-kader", email: "kader@gmail.com" },
+          properties: { hashed_token: "hash_recovery_token_999" },
+        },
+        error: null,
+      });
+
+      const req2 = new NextRequest("http://localhost:3000/api/v1/auth/forgot-password", {
+        method: "POST",
+        body: JSON.stringify({ email: "kader@gmail.com" }),
+      });
+
+      const res2 = await forgotPasswordHandler(req2);
+      expect(res2.status).toBe(200);
+      expect(mockSendPasswordResetEmail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          toEmail: "kader@gmail.com",
+          resetUrl: expect.stringContaining(
+            "/reset-password?token_hash=hash_recovery_token_999&type=recovery",
+          ),
+        }),
+      );
     });
 
     it("POST /api/v1/auth/reset-password requires session and updates password", async () => {

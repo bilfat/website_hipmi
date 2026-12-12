@@ -5,14 +5,16 @@ import {
   resolveIssuedTicketToken,
 } from "@/lib/server/ticket-assets";
 import { renderTicketBarcodePng } from "@/lib/server/ticket-pdf";
+import { enforcePublicRateLimit } from "@/lib/server/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ token: string }> },
 ) {
   try {
+    await enforcePublicRateLimit(req, "ticket-asset-barcode", 30, 60);
     const { token } = await context.params;
     const ticketToken = await resolveIssuedTicketToken(token);
     const pngBuffer = await renderTicketBarcodePng(ticketToken);

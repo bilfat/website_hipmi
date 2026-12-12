@@ -14,6 +14,7 @@ const {
   putCommands,
   getCommands,
   mockGetSignedUrl,
+  mockRpc,
   mockGetUser,
   mockFrom,
   mockCookies,
@@ -63,6 +64,7 @@ const {
       return `https://r2-signed.example.com/${bucket}/${encodeURIComponent(key)}?expires=${ttl}`;
     },
   );
+  const mockRpc = vi.fn(async () => ({ data: true, error: null }));
 
   let tableResponders: Record<string, (call: QueryCall) => QueryResult> = {};
   const setTableResponder = (
@@ -99,6 +101,7 @@ const {
         call.filters.push({ op: "neq", col, val });
         return builder;
       }),
+      limit: vi.fn(() => builder),
       maybeSingle: vi.fn(() => {
         call.single = true;
         return execute();
@@ -123,6 +126,7 @@ const {
     getCommands.length = 0;
     tableResponders = {};
     mockGetSignedUrl.mockClear();
+    mockRpc.mockClear();
     mockGetUser.mockReset();
     mockFrom.mockClear();
   };
@@ -132,6 +136,7 @@ const {
     putCommands,
     getCommands,
     mockGetSignedUrl,
+    mockRpc,
     mockGetUser,
     mockFrom,
     mockCookies,
@@ -156,6 +161,7 @@ vi.mock("@aws-sdk/s3-request-presigner", () => ({
 vi.mock("@supabase/ssr", () => ({
   createServerClient: vi.fn(() => ({
     auth: { getUser: mockGetUser },
+    from: mockFrom,
   })),
   createBrowserClient: vi.fn(() => ({
     auth: { getUser: mockGetUser },
@@ -165,6 +171,7 @@ vi.mock("@supabase/ssr", () => ({
 vi.mock("@supabase/supabase-js", () => ({
   createClient: vi.fn(() => ({
     from: mockFrom,
+    rpc: mockRpc,
   })),
 }));
 
@@ -195,6 +202,7 @@ import {
 } from "@/lib/server/r2";
 import { POST as presignUploadPost } from "@/app/api/v1/storage/presign-upload/route";
 import { GET as presignDownloadGet } from "@/app/api/v1/storage/presign-download/route";
+import { issueReservationAccess, reservationAccessCookieName } from "@/lib/server/guest-reservation-access";
 
 const ALL_SERVICES: PermissionContextInput["serviceAssignments"] = [
   { cabinet_id: "cab-1", service_key: "cadres", compartment_id: "comp-psdm" },
@@ -892,10 +900,20 @@ describe("Storage Route Handlers — POST /presign-upload & GET /presign-downloa
     process.env = originalEnv;
   });
 
-  it("allows public ticket_payment_proof and medpart_submission uploads without login", async () => {
+  it("allows a reservation owner and medpart submitter to request their uploads", async () => {
+    setTableResponder("ticket_reservations", () => ({
+      data: {
+        id: "res-123", user_id: null, payment_status: "unpaid",
+        registration_status: "reserved",
+        reservation_expires_at: new Date(Date.now() + 120_000).toISOString(),
+      }, error: null,
+    }));
     const ticketReq = new NextRequest("http://localhost/api/v1/storage/presign-upload", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: {
+        "content-type": "application/json",
+        cookie: `${reservationAccessCookieName("res-123")}=${issueReservationAccess("res-123")}`,
+      },
       body: JSON.stringify({
         category: "ticket_payment_proof",
         entityId: "res-123",
@@ -931,6 +949,23 @@ describe("Storage Route Handlers — POST /presign-upload & GET /presign-downloa
     expect(medpartJson.ok).toBe(true);
     expect(medpartJson.data.bucketType).toBe("private");
     expect(medpartJson.data.objectKey).toMatch(/^medpart\/mp-456\//);
+  });
+
+  it("denies ticket proof upload without the reservation access cookie", async () => {
+    setTableResponder("ticket_reservations", () => ({
+      data: {
+        id: "res-123", user_id: null, payment_status: "unpaid",
+        registration_status: "reserved",
+        reservation_expires_at: new Date(Date.now() + 120_000).toISOString(),
+      }, error: null,
+    }));
+    const req = new NextRequest("http://localhost/api/v1/storage/presign-upload", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ category: "ticket_payment_proof", entityId: "res-123",
+        mimeType: "image/jpeg", sizeBytes: 120_000, fileName: "proof.jpg" }),
+    });
+    expect((await presignUploadPost(req)).status).toBe(404);
+    expect(mockGetSignedUrl).not.toHaveBeenCalled();
   });
 
   it("rejects wrong MIME (400) and oversize (400) on public uploads BEFORE signing", async () => {
@@ -1223,6 +1258,11 @@ describe("Storage Route Handlers — POST /presign-upload & GET /presign-downloa
     expect(mockGetSignedUrl).not.toHaveBeenCalled();
 
     // 200 own project
+    setTableResponder("fund_requests", (call) => ({
+      data: call.filters.some((f) => f.col === "proposal_key" && f.val === "finance/proj-own/proof.pdf")
+        ? { id: "fund-own" } : null,
+      error: null,
+    }));
     const okRes = await presignDownloadGet(
       new NextRequest("http://localhost/api/v1/storage/presign-download?key=finance/proj-own/proof.pdf"),
     );
@@ -1256,6 +1296,11 @@ describe("Storage Route Handlers — POST /presign-upload & GET /presign-downloa
       userId: "bendum-1",
       assignments: [{ base_role: "bendum" }],
     });
+    setTableResponder("finance_transactions", (call) => ({
+      data: call.filters.some((f) => f.col === "proof_object_key" && f.val === "finance/proj-1/proof.pdf")
+        ? { id: "transaction-1" } : null,
+      error: null,
+    }));
     delete process.env.R2_PRIVATE_BUCKET;
     const missingConfigRes = await presignDownloadGet(
       new NextRequest("http://localhost/api/v1/storage/presign-download?key=finance/proj-1/proof.pdf"),
@@ -1286,6 +1331,9 @@ describe("Storage Route Handlers — POST /presign-upload & GET /presign-downloa
       });
 
       setTableResponder("correspondence_requests", (call) => {
+        if (call.filters.some((f) => f.col === "document_key" && f.val === "correspondence/req-bisnis/surat.pdf")) {
+          return { data: { id: "req-bisnis" }, error: null };
+        }
         const id = getEqId(call);
         if (id === "req-bisnis") {
           return {
@@ -1311,6 +1359,9 @@ describe("Storage Route Handlers — POST /presign-upload & GET /presign-downloa
       });
 
       setTableResponder("ticket_reservations", (call) => {
+        if (call.filters.some((f) => f.col === "proof_object_key" && f.val === "tickets/res-bisnis/proof.jpg")) {
+          return { data: { id: "res-bisnis" }, error: null };
+        }
         const id = getEqId(call);
         if (id === "res-bisnis") {
           return { data: { id: "res-bisnis", event_id: "evt-bisnis" }, error: null };
@@ -1345,6 +1396,22 @@ describe("Storage Route Handlers — POST /presign-upload & GET /presign-downloa
         }
         return { data: null, error: null };
       });
+
+      setTableResponder("fund_requests", (call) => ({
+        data: call.filters.some((f) => f.col === "proposal_key" && f.val === "finance/proj-bisnis/rab.pdf")
+          ? { id: "fund-bisnis" } : null,
+        error: null,
+      }));
+      setTableResponder("lpj_reports", (call) => ({
+        data: call.filters.some((f) => f.col === "attachment_key" && f.val === "lpj/proj-bisnis/attach.pdf")
+          ? { id: "lpj-bisnis" } : null,
+        error: null,
+      }));
+      setTableResponder("medpart_submissions", (call) => ({
+        data: call.filters.some((f) => f.col === "payment_proof_key" && f.val === "medpart/sub-1/proof.png")
+          ? { id: "sub-1" } : null,
+        error: null,
+      }));
     };
 
     // 1. Kakom of comp-bisnis: upload & download scoped via projects lookup
@@ -1877,11 +1944,21 @@ describe("Unified 1 MB Image Policy, New Categories & resolvePublicAssetUrl", ()
       expect((caughtPdf as ApiError).code).toBe("FILE_TOO_LARGE");
     }
 
-    // Route handler enforcement on public hybrid upload (ticket_payment_proof)
+    // Route handler enforcement on reservation proof upload
+    setTableResponder("ticket_reservations", () => ({
+      data: {
+        id: "res-webp", user_id: null, payment_status: "unpaid",
+        registration_status: "reserved",
+        reservation_expires_at: new Date(Date.now() + 120_000).toISOString(),
+      }, error: null,
+    }));
     const webpOk = await presignUploadPost(
       new NextRequest("http://localhost/api/v1/storage/presign-upload", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: {
+          "content-type": "application/json",
+          cookie: `${reservationAccessCookieName("res-webp")}=${issueReservationAccess("res-webp")}`,
+        },
         body: JSON.stringify({
           category: "ticket_payment_proof",
           entityId: "res-webp",

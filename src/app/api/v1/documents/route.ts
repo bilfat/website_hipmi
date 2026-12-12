@@ -13,7 +13,8 @@ import {
   requireAuth,
 } from "@/lib/server/http";
 import { recordActivityLog } from "@/lib/server/logging";
-import { createSupabaseAdminClient } from "@/lib/server/supabase";
+import { assertWritableProjectScope } from "@/lib/server/scope-access";
+import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/server/supabase";
 import { resolveActorName } from "@/lib/server/workspace-domain";
 
 export const dynamic = "force-dynamic";
@@ -39,13 +40,17 @@ export async function GET(request: Request) {
       throw new ApiError(403, "Akses repositori dokumen ditolak", "FORBIDDEN");
     }
 
-    const admin = createSupabaseAdminClient();
-    const { data, error } = await admin
+    const db = auth.perms.isSystemAdmin
+      ? createSupabaseAdminClient()
+      : await createSupabaseServerClient();
+    let query = db
       .from("documents")
       .select(
         "*, document_versions(id, version_number, object_key, file_name, mime_type, size_bytes, notes, uploaded_by, created_at)",
       )
       .order("created_at", { ascending: false });
+    if (!auth.perms.isSystemAdmin) query = query.eq("cabinet_id", auth.perms.activeCabinetId ?? "");
+    const { data, error } = await query;
 
     if (error) {
       throwMappedDbError(error, { defaultMessage: "Gagal memuat daftar dokumen" });
@@ -72,6 +77,7 @@ export async function POST(request: Request) {
 
     const admin = createSupabaseAdminClient();
     const cabinet = await assertCabinetActive(admin, cabinetId);
+    await assertWritableProjectScope(admin, auth.perms, cabinet.id, parsed.project_id);
 
     const { data: doc, error: docErr } = await admin
       .from("documents")

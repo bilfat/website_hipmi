@@ -155,7 +155,7 @@ export default function EventPaymentsVerificationPage({
 
                     <div className="text-xs text-wine-500 mt-1 flex items-center gap-3">
                       <span>Nominal: <strong className="text-brand-burgundy font-mono">Rp {res.amount.toLocaleString("id-ID")}</strong></span>
-                      <span>Bukti: {res.proof_file_name || "struk-qris-demo.jpg"}</span>
+                      <span>Bukti: {res.proof_file_name || "Belum diunggah"}</span>
                     </div>
                   </div>
 
@@ -173,8 +173,7 @@ export default function EventPaymentsVerificationPage({
                         }
                         try {
                           const signed = await apiFetch<{ downloadUrl: string }>(
-                            "/api/v1/uploads/presign-download",
-                            { method: "POST", body: { objectKey: res.proof_file_name } }
+                            `/api/v1/events/${encodeURIComponent(eventId)}/payments/${encodeURIComponent(res.id)}/proof`
                           );
                           setSelectedProof(signed.downloadUrl);
                         } catch {

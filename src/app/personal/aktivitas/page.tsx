@@ -46,21 +46,18 @@ function MyActivitiesContent() {
   const { store, currentUser, uiPermissions: permissions, activeCabinet } = useAppData();
 
   // User data slices (safe when currentUser is null while loading)
-  const userTickets = currentUser
-    ? store.tickets.filter(
-        (t) => t.participant_nim === currentUser.nim || t.participant_email === currentUser.email
-      )
-    : [];
   const userReservations = currentUser
-    ? store.reservations.filter(
-        (r) => r.participant_nim === currentUser.nim || r.participant_email === currentUser.email
-      )
+    ? store.reservations.filter((reservation) => reservation.user_id === currentUser.id)
     : [];
+  const userReservationIds = new Set(userReservations.map((reservation) => reservation.id));
+  const userTickets = store.tickets.filter((ticket) =>
+    userReservationIds.has(ticket.reservation_id),
+  );
   const userRosters = currentUser
     ? store.roster.filter((r) => r.user_id === currentUser.id)
     : [];
   const userActivities = currentUser
-    ? store.activity_history.filter((a) => a.actor_name === currentUser.name)
+    ? store.activity_history.filter((activity) => activity.actor_user_id === currentUser.id)
     : [];
 
   // Can view Proker tab only if verified cadre or explicitly assigned to a roster

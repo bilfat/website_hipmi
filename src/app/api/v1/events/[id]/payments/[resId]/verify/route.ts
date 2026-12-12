@@ -10,6 +10,7 @@ import {
 } from "@/lib/server/http";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 import { dispatchIssuedTicketEmail } from "@/lib/server/ticket-email-dispatch";
+import { assertCanManageEvent, fetchEventScope } from "@/lib/server/event-access";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +47,7 @@ export async function POST(
     const parsed = verifyPaymentSchema.parse(await parseJsonBody(request));
 
     const admin = createSupabaseAdminClient();
+    assertCanManageEvent(auth.perms, await fetchEventScope(admin, eventId));
     const { data: resRow, error: resErr } = await admin
       .from("ticket_reservations")
       .select("*")

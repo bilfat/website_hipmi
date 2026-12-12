@@ -6,6 +6,8 @@ import {
   resolvePrivateObjectOwnership,
   sanitizePrivateObjectKey,
 } from "@/lib/server/r2";
+import { hasScopedPrivateObjectReference } from "@/lib/server/private-object-reference";
+import { createSupabaseServerClient } from "@/lib/server/supabase";
 
 export async function GET(request: Request) {
   try {
@@ -26,8 +28,15 @@ export async function GET(request: Request) {
       );
     }
 
+    const db = await createSupabaseServerClient();
+    if (!(await hasScopedPrivateObjectReference(db, sanitizedKey))) {
+      throw new ApiError(404, "Berkas tidak ditemukan atau tidak dapat diakses", "NOT_FOUND");
+    }
+
     const result = await createPresignedDownloadUrl(sanitizedKey);
-    return apiOk(result);
+    const response = apiOk(result);
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
   } catch (error) {
     return apiError(error);
   }

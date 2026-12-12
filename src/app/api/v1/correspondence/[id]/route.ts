@@ -18,6 +18,7 @@ import {
   recordAuditLog,
 } from "@/lib/server/logging";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
+import { assertActiveCabinetScope } from "@/lib/server/scope-access";
 import { resolveActorName } from "@/lib/server/workspace-domain";
 
 export const dynamic = "force-dynamic";
@@ -73,7 +74,8 @@ export async function GET(
       throw new ApiError(404, "Pengajuan surat tidak ditemukan", "NOT_FOUND");
     }
 
-    const row = data as { submitter_user_id: string; project_id: string | null };
+    const row = data as { cabinet_id: string; submitter_user_id: string; project_id: string | null };
+    assertActiveCabinetScope(auth.perms, row.cabinet_id);
     const canRead =
       auth.perms.isSystemAdmin ||
       auth.perms.isTopManagement ||
@@ -119,6 +121,7 @@ export async function PATCH(
       status: string;
     };
     await assertCabinetActive(admin, row.cabinet_id);
+    assertActiveCabinetScope(auth.perms, row.cabinet_id);
 
     const isReviewer = auth.perms.canReviewLetter;
     const isSubmitter = row.submitter_user_id === auth.userId;

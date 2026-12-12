@@ -13,6 +13,7 @@ import {
   requireAuth,
 } from "@/lib/server/http";
 import { recordAuditLog } from "@/lib/server/logging";
+import { assertActiveCabinetScope } from "@/lib/server/scope-access";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 import { resolveActorName } from "@/lib/server/workspace-domain";
 
@@ -56,6 +57,7 @@ export async function PATCH(
 
     const row = existing as { id: string; cabinet_id: string; status: string };
     await assertCabinetActive(admin, row.cabinet_id);
+    assertActiveCabinetScope(auth.perms, row.cabinet_id);
 
     const { data, error } = await admin
       .from("finance_transactions")

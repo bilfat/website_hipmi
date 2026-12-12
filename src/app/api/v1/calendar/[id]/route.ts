@@ -13,6 +13,7 @@ import {
   requireAuth,
 } from "@/lib/server/http";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
+import { assertActiveCabinetScope, assertWritableProjectScope } from "@/lib/server/scope-access";
 import {
   CALENDAR_CATEGORIES,
   VISIBILITY_VALUES,
@@ -57,11 +58,12 @@ export async function GET(
       throw new ApiError(404, "Agenda kalender tidak ditemukan", "NOT_FOUND");
     }
 
-    const row = data as { visibility: string };
+    const row = data as { visibility: string; cabinet_id: string };
     if (
       row.visibility !== "public" &&
-      !auth.perms.canAccessOrganization &&
-      !auth.perms.isSystemAdmin
+      !auth.perms.isSystemAdmin &&
+      (!auth.perms.canAccessOrganization ||
+        row.cabinet_id !== auth.perms.activeCabinetId)
     ) {
       throw new ApiError(403, "Agenda ini bersifat internal", "FORBIDDEN");
     }
@@ -100,9 +102,13 @@ export async function PATCH(
       compartment_id: string | null;
     };
     await assertCabinetActive(admin, row.cabinet_id);
+    assertActiveCabinetScope(auth.perms, row.cabinet_id);
+    if (parsed.project_id) {
+      await assertWritableProjectScope(admin, auth.perms, row.cabinet_id, parsed.project_id);
+    }
 
     const canEdit =
-      row.owner_user_id === auth.userId ||
+      (auth.perms.canAccessOrganization && row.owner_user_id === auth.userId) ||
       auth.perms.isSystemAdmin ||
       auth.perms.isTopManagement ||
       auth.perms.isSekum ||
@@ -159,9 +165,10 @@ export async function DELETE(
       compartment_id: string | null;
     };
     await assertCabinetActive(admin, row.cabinet_id);
+    assertActiveCabinetScope(auth.perms, row.cabinet_id);
 
     const canDelete =
-      row.owner_user_id === auth.userId ||
+      (auth.perms.canAccessOrganization && row.owner_user_id === auth.userId) ||
       auth.perms.isSystemAdmin ||
       auth.perms.isTopManagement ||
       auth.perms.isSekum ||

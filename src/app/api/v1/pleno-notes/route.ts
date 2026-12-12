@@ -14,6 +14,7 @@ import {
   requireAuth,
 } from "@/lib/server/http";
 import { recordActivityLog } from "@/lib/server/logging";
+import { assertActiveCabinetScope } from "@/lib/server/scope-access";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 import { resolveActorName } from "@/lib/server/workspace-domain";
 
@@ -53,6 +54,7 @@ export async function GET(request: Request) {
       .order("meeting_date", { ascending: false });
 
     if (compartmentId) query = query.eq("compartment_id", compartmentId);
+    if (!auth.perms.isSystemAdmin) query = query.eq("cabinet_id", auth.perms.activeCabinetId ?? "");
     if (cabinetId) query = query.eq("cabinet_id", cabinetId);
 
     const { data, error } = await query;
@@ -117,6 +119,7 @@ export async function POST(request: Request) {
       admin,
       (comp as { cabinet_id: string }).cabinet_id,
     );
+    assertActiveCabinetScope(auth.perms, cabinet.id);
 
     const { data, error } = await admin
       .from("pleno_notes")

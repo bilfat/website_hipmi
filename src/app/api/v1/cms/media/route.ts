@@ -16,8 +16,18 @@ const createMediaSchema = z
   })
   .strict();
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const auth = await requireAuth(request);
+    if (
+      !auth.perms.isSystemAdmin &&
+      !auth.perms.canManageArticles &&
+      !auth.perms.canManageAchievements &&
+      !auth.perms.canReviewMedpart
+    ) {
+      throw new ApiError(403, "Akses pustaka media ditolak", "FORBIDDEN");
+    }
+
     const admin = createSupabaseAdminClient();
     const { data, error } = await admin
       .from("media_assets")

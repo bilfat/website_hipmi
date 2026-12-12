@@ -375,10 +375,6 @@ interface RawEventRow {
   has_certificate: boolean | null;
 }
 
-function escapeLikePattern(value: string): string {
-  return value.replace(/[\\%_]/g, "\\$&");
-}
-
 function asStringArray(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   return value.filter((item): item is string => typeof item === "string");
@@ -846,7 +842,9 @@ export async function buildPublicBootstrapPayload(): Promise<BootstrapPayload> {
   const rawAssignments = (assertDbOk(
     "cabinet_assignments",
     assignmentsRes,
-  ) as RawAssignmentRow[]).filter((a) => a.status === "active");
+  ) as RawAssignmentRow[]).filter(
+    (a) => a.status === "active" && a.cabinet_id === activeCabinet?.id,
+  );
 
   const rawBusinesses = (assertDbOk(
     "cadre_businesses",
@@ -1642,14 +1640,18 @@ export async function buildAuthenticatedBootstrapPayload(
   const activeCabinet =
     cabinets.find((c) => c.status === "active") ?? cabinets[0] ?? null;
   const activeCabinetId = perms.activeCabinetId ?? activeCabinet?.id ?? null;
+  const isInActiveCabinet = (cabinetId: string): boolean =>
+    activeCabinetId !== null && cabinetId === activeCabinetId;
 
   const allRawAssignments = assertDbOk(
     "cabinet_assignments",
     assignmentsRes,
   ) as RawAssignmentRow[];
   const scopedAssignments =
-    isCabinetMember || perms.isSystemAdmin
+    perms.isSystemAdmin
       ? allRawAssignments
+      : isCabinetMember
+        ? allRawAssignments.filter((a) => a.cabinet_id === activeCabinetId)
       : allRawAssignments.filter((a) => a.user_id === perms.userId);
 
   const unitLeaderRows = (
@@ -1721,10 +1723,15 @@ export async function buildAuthenticatedBootstrapPayload(
   const currentUser = profileById.get(perms.userId) ?? null;
   const ownNimRaw = currentUser?.nim ?? null;
   const ownNimLower = ownNimRaw?.toLowerCase() ?? null;
-  const ownEmailLower = (currentUser?.email ?? perms.email)?.toLowerCase() ?? null;
 
-  const rawFieldRows = assertDbOk("fields", fieldsRes) as RawFieldRow[];
-  const rawCompartmentRows = assertDbOk("compartments", compartmentsRes) as RawCompartmentRow[];
+  const allFieldRows = assertDbOk("fields", fieldsRes) as RawFieldRow[];
+  const allCompartmentRows = assertDbOk("compartments", compartmentsRes) as RawCompartmentRow[];
+  const rawFieldRows = perms.isSystemAdmin
+    ? allFieldRows
+    : allFieldRows.filter((field) => field.cabinet_id === activeCabinetId);
+  const rawCompartmentRows = perms.isSystemAdmin
+    ? allCompartmentRows
+    : allCompartmentRows.filter((compartment) => compartment.cabinet_id === activeCabinetId);
 
   const cabinetAssignments: CabinetAssignment[] = scopedAssignments.map((a) => ({
     id: a.id,
@@ -1758,7 +1765,7 @@ export async function buildAuthenticatedBootstrapPayload(
   }>;
 
   const serviceByCabinet = new Map<string, CabinetServiceAssignment>();
-  for (const cab of cabinets) {
+  for (const cab of cabinets.filter((item) => perms.isSystemAdmin || item.id === activeCabinetId)) {
     serviceByCabinet.set(cab.id, {
       cabinet_id: cab.id,
       service_owners: {} as Record<SpecialServiceKey, string>,
@@ -1766,6 +1773,7 @@ export async function buildAuthenticatedBootstrapPayload(
     });
   }
   for (const sa of rawServiceRows) {
+    if (!perms.isSystemAdmin && sa.cabinet_id !== activeCabinetId) continue;
     const entry = serviceByCabinet.get(sa.cabinet_id) ?? {
       cabinet_id: sa.cabinet_id,
       service_owners: {} as Record<SpecialServiceKey, string>,
@@ -1776,6 +1784,7 @@ export async function buildAuthenticatedBootstrapPayload(
     serviceByCabinet.set(sa.cabinet_id, entry);
   }
   for (const pol of rawPolicies) {
+    if (!perms.isSystemAdmin && pol.cabinet_id !== activeCabinetId) continue;
     const entry = serviceByCabinet.get(pol.cabinet_id);
     if (entry) {
       entry.lpj_reviewer_scope = pol.lpj_reviewer_scope ?? "both";
@@ -1795,14 +1804,14 @@ export async function buildAuthenticatedBootstrapPayload(
   const visibleRawProjects = !canReadProjects
     ? []
     : isCabinetMember || perms.isSystemAdmin
-      ? rawAllProjects
+      ? rawAllProjects.filter((p) => perms.isSystemAdmin || isInActiveCabinet(p.cabinet_id))
       : rawAllProjects.filter((p) => managedProjectSet.has(p.id));
 
   const rawProgressNotes = (
     assertDbOk("project_progress_notes", progressNotesRes) as BootstrapProjectProgressNote[]
   ).filter((n) =>
     isCabinetMember
-      ? true
+      ? visibleRawProjects.some((p) => p.id === n.project_id)
       : perms.isPureProjectManager
         ? managedProjectSet.has(n.project_id)
         : false,
@@ -1824,7 +1833,7 @@ export async function buildAuthenticatedBootstrapPayload(
     assertDbOk("project_managers", projectManagersRes) as BootstrapProjectManager[]
   ).filter((pm) =>
     isCabinetMember
-      ? true
+      ? visibleRawProjects.some((p) => p.id === pm.project_id)
       : perms.isPureProjectManager
         ? managedProjectSet.has(pm.project_id)
         : false,
@@ -1833,7 +1842,7 @@ export async function buildAuthenticatedBootstrapPayload(
   const projectRoster = (
     assertDbOk("project_roster", projectRosterRes) as RosterMember[]
   ).filter((r) => {
-    if (isCabinetMember) return true;
+    if (isCabinetMember) return visibleRawProjects.some((p) => p.id === r.project_id);
     if (perms.isPureProjectManager && managedProjectSet.has(r.project_id)) {
       return true;
     }
@@ -1849,7 +1858,7 @@ export async function buildAuthenticatedBootstrapPayload(
     assertDbOk("project_tasks", tasksRes) as ProjectTask[]
   ).filter((t) =>
     isCabinetMember
-      ? true
+      ? visibleRawProjects.some((p) => p.id === t.project_id)
       : perms.isPureProjectManager
         ? managedProjectSet.has(t.project_id)
         : false,
@@ -1872,7 +1881,7 @@ export async function buildAuthenticatedBootstrapPayload(
           deadline: string | null;
           created_at: string;
         }>
-      ).map((pn) => ({
+      ).filter((pn) => isInActiveCabinet(pn.cabinet_id)).map((pn) => ({
         id: pn.id,
         workspace_id: pn.compartment_id,
         title: pn.title,
@@ -1905,7 +1914,7 @@ export async function buildAuthenticatedBootstrapPayload(
     }>
   )
     .filter((ce) => {
-      if (isCabinetMember) return true;
+      if (isCabinetMember) return isInActiveCabinet(ce.cabinet_id);
       if (perms.isPureProjectManager) {
         return (
           ce.visibility === "public" ||
@@ -1948,6 +1957,7 @@ export async function buildAuthenticatedBootstrapPayload(
     (e.status === "published" || e.status === "ongoing" || e.status === "completed");
 
   const canManageEventRow = (e: RawEventRow): boolean => {
+    if (!isInActiveCabinet(e.cabinet_id)) return false;
     if (perms.isTopManagement || perms.isSekum) return true;
     if (e.lead_organizer_user_id === perms.userId) return true;
     if (e.project_id && managedProjectSet.has(e.project_id)) return true;
@@ -1963,21 +1973,24 @@ export async function buildAuthenticatedBootstrapPayload(
 
   const events = rawAllEvents
     .filter((e) => {
-      if (isCabinetMember) return true;
+      if (isCabinetMember) return isInActiveCabinet(e.cabinet_id) || isPublicEvent(e);
       if (perms.isPureProjectManager) {
         return isPublicEvent(e) || canManageEventRow(e);
       }
       return isPublicEvent(e);
     })
-    .map((e) => mapEvent(e, !isCabinetMember && !canManageEventRow(e)));
+    .map((e) =>
+      mapEvent(e, !isCabinetMember || !isInActiveCabinet(e.cabinet_id) || !canManageEventRow(e)),
+    );
 
   const visibleEventIds = new Set(events.map((e) => e.id));
   const ticketTypes = (
     assertDbOk("event_ticket_types", ticketTypesRes) as EventTicketType[]
   ).filter((tt) => {
     if (!visibleEventIds.has(tt.event_id)) return false;
-    if (isCabinetMember) return true;
-    const ev = eventById.get(tt.event_id);
+    const event = eventById.get(tt.event_id);
+    if (isCabinetMember && event && isInActiveCabinet(event.cabinet_id)) return true;
+    const ev = event;
     if (ev && perms.isPureProjectManager && canManageEventRow(ev)) return true;
     return tt.status !== "draft";
   });
@@ -1993,17 +2006,7 @@ export async function buildAuthenticatedBootstrapPayload(
   ) as RawReservation[];
 
   const isOwnReservation = (r: RawReservation): boolean => {
-    if (r.user_id === perms.userId) return true;
-    if (
-      (r.user_id === null || r.user_id === undefined) &&
-      ownNimLower !== null &&
-      ownEmailLower !== null &&
-      r.participant_nim.toLowerCase() === ownNimLower &&
-      r.participant_email.toLowerCase() === ownEmailLower
-    ) {
-      return true;
-    }
-    return false;
+    return r.user_id === perms.userId;
   };
 
   const reservations: TicketReservation[] = rawReservations
@@ -2014,7 +2017,7 @@ export async function buildAuthenticatedBootstrapPayload(
       const ev = eventById.get(r.event_id);
       return ev ? canManageEventRow(ev) : false;
     })
-    .map(({ user_id: _uid, ...rest }) => rest);
+    .map(({ proof_object_key: _proofObjectKey, ...reservation }) => reservation);
 
   const ownReservationIds = new Set(
     rawReservations.filter(isOwnReservation).map((r) => r.id),
@@ -2027,6 +2030,7 @@ export async function buildAuthenticatedBootstrapPayload(
   // Project-scope helper and pre-filtered correspondence / fund / business rows (needed to resolve missing display names)
   const canAccessProjectScope = (projectId: string | null | undefined): boolean => {
     if (!projectId) return false;
+    if (!rawAllProjects.some((p) => p.id === projectId && isInActiveCabinet(p.cabinet_id))) return false;
     if (managedProjectSet.has(projectId)) return true;
     if (perms.isKabid) {
       const fId = projectFieldMap.get(projectId);
@@ -2067,6 +2071,7 @@ export async function buildAuthenticatedBootstrapPayload(
     ? []
     : (assertDbOk("correspondence_requests", correspondenceRes) as RawCorrRow[]).filter(
         (cr) => {
+          if (!isInActiveCabinet(cr.cabinet_id)) return false;
           if (perms.isTopManagement || perms.isSekum) return true;
           if (cr.submitter_user_id === perms.userId) return true;
           if (perms.isBendum) return false;
@@ -2096,6 +2101,7 @@ export async function buildAuthenticatedBootstrapPayload(
   const rawVisibleFundRows: RawFundRow[] = !isOrgOrPm
     ? []
     : (assertDbOk("fund_requests", fundRequestsRes) as RawFundRow[]).filter((fr) => {
+        if (!isInActiveCabinet(fr.cabinet_id)) return false;
         if (perms.isTopManagement || perms.isBendum || perms.isSekum) {
           return true;
         }
@@ -2170,28 +2176,11 @@ export async function buildAuthenticatedBootstrapPayload(
       return emptyResult([]);
     }
 
-    const safeNimForOr =
-      ownNimRaw && /^[a-zA-Z0-9_-]+$/.test(ownNimRaw) ? ownNimRaw : null;
-
-    if (ownReservationIdList.length > 0 && safeNimForOr) {
-      return admin
-        .from("issued_tickets")
-        .select(issuedTicketsSelectCols)
-        .or(
-          `reservation_id.in.(${ownReservationIdList.join(",")}),participant_nim.ilike.${safeNimForOr}`,
-        );
-    }
     if (ownReservationIdList.length > 0) {
       return admin
         .from("issued_tickets")
         .select(issuedTicketsSelectCols)
         .in("reservation_id", ownReservationIdList);
-    }
-    if (ownNimRaw) {
-      return admin
-        .from("issued_tickets")
-        .select(issuedTicketsSelectCols)
-        .ilike("participant_nim", escapeLikePattern(ownNimRaw));
     }
     return emptyResult([]);
   };
@@ -2260,16 +2249,7 @@ export async function buildAuthenticatedBootstrapPayload(
   ) as IssuedTicket[];
 
   const isOwnIssuedTicket = (t: IssuedTicket): boolean => {
-    if (ownReservationIds.has(t.reservation_id)) return true;
-    if (
-      ownNimLower !== null &&
-      ownEmailLower !== null &&
-      t.participant_nim.toLowerCase() === ownNimLower &&
-      t.participant_email.toLowerCase() === ownEmailLower
-    ) {
-      return true;
-    }
-    return false;
+    return ownReservationIds.has(t.reservation_id);
   };
 
   const issuedTickets = rawIssuedTickets.filter((t) => {
@@ -2432,6 +2412,7 @@ export async function buildAuthenticatedBootstrapPayload(
         }>
       )
         .filter((tx) => {
+          if (!isInActiveCabinet(tx.cabinet_id)) return false;
           if (perms.isTopManagement || perms.isBendum || perms.isSekum) {
             return true;
           }
@@ -2503,9 +2484,9 @@ export async function buildAuthenticatedBootstrapPayload(
           }>
         )
           .filter((d) =>
-            isCabinetMember
-              ? true
-              : d.project_id !== null && managedProjectSet.has(d.project_id),
+            isInActiveCabinet(d.cabinet_id) &&
+            (isCabinetMember ||
+              (d.project_id !== null && managedProjectSet.has(d.project_id))),
           )
           .map((d) => {
             const ver = latestVersionByDoc.get(d.id);
@@ -2528,7 +2509,8 @@ export async function buildAuthenticatedBootstrapPayload(
     !isCabinetMember && !perms.isPureProjectManager
       ? []
       : (assertDbOk("lpj_reports", lpjRes) as LPJItem[]).filter((l) =>
-          isCabinetMember ? true : managedProjectSet.has(l.project_id),
+          isInActiveCabinet(l.cabinet_id) &&
+          (isCabinetMember || managedProjectSet.has(l.project_id)),
         );
 
   // Businesses (own + published+approved, or all for curator / top management)
@@ -2908,18 +2890,13 @@ export async function buildAuthenticatedBootstrapPayload(
     }>
   )
     .filter((al) => {
-      if (isCabinetMember) return true;
-      if (
-        perms.isPureProjectManager &&
-        al.project_id !== null &&
-        managedProjectSet.has(al.project_id)
-      ) {
-        return true;
-      }
-      return al.actor_user_id === perms.userId;
+      if (perms.isSystemAdmin || al.actor_user_id === perms.userId) return true;
+      return al.project_id !== null && visibleRawProjects.some((project) => project.id === al.project_id);
     })
     .map((al) => ({
       id: al.id,
+      actor_user_id: al.actor_user_id,
+      project_id: al.project_id,
       actor_name: al.actor_name,
       action: al.action,
       target: al.target,
@@ -2982,7 +2959,7 @@ export async function buildAuthenticatedBootstrapPayload(
       ).map((cr) => ({
         id: cr.id,
         nim: cr.nim,
-        name: cr.name,
+        name: cr.name ?? "",
         study_program: cr.study_program ?? undefined,
         batch_year: cr.batch_year ?? undefined,
         cohort_label: cr.cohort_label ?? undefined,
@@ -3002,10 +2979,13 @@ export async function buildAuthenticatedBootstrapPayload(
   );
   payload.fields = fields;
   payload.compartments = compartments;
-  payload.masterPositions = assertDbOk(
+  const masterPositionRows = assertDbOk(
     "master_positions",
     masterPositionsRes,
   ) as MasterPositionItem[];
+  payload.masterPositions = perms.isSystemAdmin
+    ? masterPositionRows
+    : masterPositionRows.filter((position) => position.cabinet_id === activeCabinetId);
   payload.cabinetAssignments = cabinetAssignments;
   payload.cabinetServiceAssignments = Array.from(serviceByCabinet.values());
   payload.projects = projects;
@@ -3037,7 +3017,33 @@ export async function buildAuthenticatedBootstrapPayload(
   payload.activityLogs = activityLogs;
   payload.auditLogs = auditLogs;
   payload.cadreRegistry = cadreRegistry;
-  payload.users = mappedUsers;
+  const canReadPrivateProfiles = perms.canManageUsers || perms.canManageCadres;
+  const currentCabinetUserIds = new Set(
+    scopedAssignments
+      .filter((assignment) => assignment.status === "active" && isInActiveCabinet(assignment.cabinet_id))
+      .map((assignment) => assignment.user_id),
+  );
+  payload.users = mappedUsers
+    .filter((user) =>
+      canReadPrivateProfiles || user.id === perms.userId || currentCabinetUserIds.has(user.id),
+    )
+    .map((user) =>
+      canReadPrivateProfiles || user.id === perms.userId
+        ? user
+        : {
+            ...user,
+            email: "",
+            nim: null,
+            phone: "",
+            member_id: undefined,
+            account_status: "active" as const,
+            is_system_admin: false,
+            notif_in_app: false,
+            notif_email: false,
+            notif_event: false,
+            two_factor_enabled: false,
+          },
+    );
 
   return payload;
 }

@@ -23,6 +23,13 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const publicOnly = searchParams.get("public") === "true";
 
+    if (!publicOnly) {
+      const auth = await requireAuth(request);
+      if (!auth.perms.canManageArticles && !auth.perms.isSystemAdmin) {
+        throw new ApiError(403, "Akses draf artikel ditolak", "FORBIDDEN");
+      }
+    }
+
     const admin = createSupabaseAdminClient();
     let query = admin
       .from("articles")
@@ -33,10 +40,22 @@ export async function GET(request: Request) {
     const { data, error } = await query;
     if (error) throwMappedDbError(error, { defaultMessage: "Gagal memuat artikel" });
 
-    const articles = ((data ?? []) as Array<Record<string, unknown>>).map((a) => ({
-      ...a,
-      cover_url: resolvePublicAssetUrl(a.cover_key as string | null) ?? null,
-    }));
+    const articles = ((data ?? []) as Array<Record<string, unknown>>).map((a) => {
+      const coverUrl = resolvePublicAssetUrl(a.cover_key as string | null) ?? null;
+      if (!publicOnly) return { ...a, cover_url: coverUrl };
+      return {
+        id: a.id,
+        title: a.title,
+        slug: a.slug,
+        excerpt: a.excerpt,
+        content: a.content,
+        category: a.category,
+        cover_url: coverUrl,
+        publication_status: a.publication_status,
+        published_at: a.published_at,
+        created_at: a.created_at,
+      };
+    });
     return apiOk({ articles });
   } catch (error) {
     return apiError(error);

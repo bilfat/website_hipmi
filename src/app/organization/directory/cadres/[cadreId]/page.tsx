@@ -56,14 +56,19 @@ export default function CadreDetailPage({
 
   // Pull real relational data across modules for the 7 tabs
   const userRoster = store.roster.filter(
-    (r) => r.user_id === user.id || (user.nim && r.nim === user.nim)
+    (r) => r.user_id === user.id
+  );
+  const userReservationIds = new Set(
+    store.reservations
+      .filter((reservation) => reservation.user_id === user.id)
+      .map((reservation) => reservation.id),
   );
   const userTickets = store.tickets.filter(
-    (t) => (user.nim && t.participant_nim === user.nim) || t.participant_email === user.email
+    (ticket) => userReservationIds.has(ticket.reservation_id),
   );
   const userBusinesses = store.businesses.filter((b) => b.owner_user_id === user.id);
   const userActivities = store.activity_history.filter((a) =>
-    a.actor_name.toLowerCase().includes(user.name.toLowerCase())
+    a.actor_user_id === user.id
   );
 
   const tabs: { id: CadreTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [

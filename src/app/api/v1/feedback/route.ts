@@ -2,6 +2,7 @@ import { z } from "zod";
 import { throwMappedDbError } from "@/lib/server/admin-domain";
 import { ApiError, apiError, apiOk, parseJsonBody, requireAuth } from "@/lib/server/http";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
+import { enforcePublicRateLimit } from "@/lib/server/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -42,6 +43,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    await enforcePublicRateLimit(request, "feedback-submit", 10, 600);
     const parsed = submitFeedbackSchema.parse(await parseJsonBody(request));
     const admin = createSupabaseAdminClient();
     const { data, error } = await admin

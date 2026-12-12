@@ -2,16 +2,20 @@ import { NextRequest } from "next/server";
 import { PDFDocument } from "pdf-lib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockSupabaseFrom, mockCreateSupabaseAdminClient } = vi.hoisted(() => {
+const { mockSupabaseFrom, mockCreateSupabaseAdminClient, mockRateLimit } = vi.hoisted(() => {
   const mockSupabaseFrom = vi.fn();
   const mockCreateSupabaseAdminClient = vi.fn(() => ({
     from: mockSupabaseFrom,
   }));
-  return { mockSupabaseFrom, mockCreateSupabaseAdminClient };
+  const mockRateLimit = vi.fn(async () => undefined);
+  return { mockSupabaseFrom, mockCreateSupabaseAdminClient, mockRateLimit };
 });
 
 vi.mock("@/lib/server/supabase", () => ({
   createSupabaseAdminClient: mockCreateSupabaseAdminClient,
+}));
+vi.mock("@/lib/server/rate-limit", () => ({
+  enforcePublicRateLimit: mockRateLimit,
 }));
 
 import { GET as getTicketBarcode } from "@/app/api/v1/ticketing/tickets/[token]/barcode/route";
@@ -178,7 +182,7 @@ describe("Ticketing asset route handlers (/api/v1/ticketing/tickets/[token]/*)",
 
       expect(res.status).toBe(200);
       expect(res.headers.get("content-type")).toBe("image/png");
-      expect(res.headers.get("cache-control")).toBe("public, max-age=3600");
+      expect(res.headers.get("cache-control")).toBe("private, no-store");
 
       const bytes = Buffer.from(await res.arrayBuffer());
       expect(Array.from(bytes.subarray(0, 8))).toEqual(PNG_MAGIC_BYTES);
@@ -226,7 +230,7 @@ describe("Ticketing asset route handlers (/api/v1/ticketing/tickets/[token]/*)",
 
       expect(res.status).toBe(200);
       expect(res.headers.get("content-type")).toBe("image/png");
-      expect(res.headers.get("cache-control")).toBe("public, max-age=3600");
+      expect(res.headers.get("cache-control")).toBe("private, no-store");
 
       const bytes = Buffer.from(await res.arrayBuffer());
       expect(Array.from(bytes.subarray(0, 8))).toEqual(PNG_MAGIC_BYTES);

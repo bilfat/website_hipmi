@@ -14,7 +14,8 @@ import {
   requireAuth,
 } from "@/lib/server/http";
 import { recordActivityLog, recordAuditLog } from "@/lib/server/logging";
-import { createSupabaseAdminClient } from "@/lib/server/supabase";
+import { assertWritableProjectScope } from "@/lib/server/scope-access";
+import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/server/supabase";
 import { resolveActorName } from "@/lib/server/workspace-domain";
 
 export const dynamic = "force-dynamic";
@@ -48,14 +49,17 @@ export async function GET(request: Request) {
     const projectId = searchParams.get("project_id");
     const routing = searchParams.get("routing");
 
-    const admin = createSupabaseAdminClient();
-    let query = admin
+    const db = auth.perms.isSystemAdmin
+      ? createSupabaseAdminClient()
+      : await createSupabaseServerClient();
+    let query = db
       .from("correspondence_requests")
       .select(
         "id, cabinet_id, project_id, submitter_user_id, unit_name, title, destination_scope, destination_target, event_name, routing, description, document_external_url, document_key, status, reviewer_user_id, reviewer_notes, completed_at, ditmawa_status, created_at, updated_at, correspondence_checklists(id, item_label, is_checked, checked_by, sort_order, checked_at)",
       )
       .order("created_at", { ascending: false });
 
+    if (!auth.perms.isSystemAdmin) query = query.eq("cabinet_id", auth.perms.activeCabinetId ?? "");
     if (projectId) query = query.eq("project_id", projectId);
     if (routing) query = query.eq("routing", routing);
 
@@ -92,7 +96,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const auth = await requireAuth(request);
-    if (!auth.perms.canCreateLetter && !auth.perms.canAccessOrganization) {
+    if (!auth.perms.canCreateLetter) {
       throw new ApiError(403, "Anda tidak memiliki izin mengajukan surat", "FORBIDDEN");
     }
 
@@ -104,6 +108,7 @@ export async function POST(request: Request) {
 
     const admin = createSupabaseAdminClient();
     const cabinet = await assertCabinetActive(admin, cabinetId);
+    await assertWritableProjectScope(admin, auth.perms, cabinet.id, parsed.project_id);
 
     const { data: created, error: createErr } = await admin
       .from("correspondence_requests")

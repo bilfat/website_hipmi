@@ -98,6 +98,9 @@ export async function requireAuth(_request?: Request): Promise<AuthContext> {
   if (error || !data?.user) {
     throw new ApiError(401, "Authentication required", "UNAUTHORIZED");
   }
+  if (data.user.email_confirmed_at === null) {
+    throw new ApiError(403, "Email belum diverifikasi", "EMAIL_NOT_VERIFIED");
+  }
 
   const perms = await resolveServerPermissions(data.user.id);
   assertActiveAccount(perms);

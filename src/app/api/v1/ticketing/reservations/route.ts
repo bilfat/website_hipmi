@@ -1,7 +1,13 @@
 import { z } from "zod";
 import { idParamSchema } from "@/lib/server/admin-domain";
 import { ApiError, apiError, apiOk, parseJsonBody } from "@/lib/server/http";
+import {
+  issueReservationAccess,
+  reservationAccessCookieName,
+  RESERVATION_ACCESS_COOKIE_MAX_AGE,
+} from "@/lib/server/guest-reservation-access";
 import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/server/supabase";
+import { enforcePublicRateLimit } from "@/lib/server/rate-limit";
 import { dispatchIssuedTicketEmail } from "@/lib/server/ticket-email-dispatch";
 
 export const dynamic = "force-dynamic";
@@ -21,6 +27,7 @@ const reserveSchema = z
 
 export async function POST(request: Request) {
   try {
+    await enforcePublicRateLimit(request, "ticket-reserve", 10, 600);
     const parsed = reserveSchema.parse(await parseJsonBody(request));
     let userId: string | null = null;
     try {
@@ -62,6 +69,10 @@ export async function POST(request: Request) {
       ticket_id?: string | null;
     };
 
+    if (!result.reservation_id) {
+      throw new ApiError(502, "Reservasi tidak mengembalikan identitas yang valid", "RESERVATION_FAILED");
+    }
+
     if (result.ticket_token && result.ticket_id) {
       const delivery = await dispatchIssuedTicketEmail(result.ticket_token);
       await admin.from("ticket_delivery_logs").insert({
@@ -73,7 +84,18 @@ export async function POST(request: Request) {
       });
     }
 
-    return apiOk({ reservation: rpcResult }, 201);
+    const response = apiOk({ reservation: rpcResult }, 201);
+    response.headers.set("Cache-Control", "private, no-store");
+    response.cookies.set({
+      name: reservationAccessCookieName(result.reservation_id),
+      value: issueReservationAccess(result.reservation_id),
+      httpOnly: true,
+      secure: new URL(request.url).protocol === "https:",
+      sameSite: "lax",
+      path: "/",
+      maxAge: RESERVATION_ACCESS_COOKIE_MAX_AGE,
+    });
+    return response;
   } catch (error) {
     return apiError(error);
   }

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { assertValidId, throwMappedDbError } from "@/lib/server/admin-domain";
 import { ApiError, apiError, apiOk, parseJsonBody, requireAuth } from "@/lib/server/http";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
+import { assertCanManageEvent, fetchEventScope } from "@/lib/server/event-access";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,7 @@ export async function POST(
     const parsed = ticketTypeSchema.parse(await parseJsonBody(request));
 
     const admin = createSupabaseAdminClient();
+    assertCanManageEvent(auth.perms, await fetchEventScope(admin, eventId));
     const { data, error } = await admin
       .from("event_ticket_types")
       .insert({
@@ -65,6 +67,7 @@ export async function PATCH(
     if (!parsed.id) throw new ApiError(400, "id jenis tiket wajib diisi", "ID_REQUIRED");
 
     const admin = createSupabaseAdminClient();
+    assertCanManageEvent(auth.perms, await fetchEventScope(admin, eventId));
     const { data, error } = await admin
       .from("event_ticket_types")
       .update({

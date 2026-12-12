@@ -164,7 +164,7 @@ export function buildTicketPngResponse(pngBuffer: Buffer): NextResponse {
     status: 200,
     headers: {
       "Content-Type": "image/png",
-      "Cache-Control": "public, max-age=3600",
+      "Cache-Control": "private, no-store",
     },
   });
 }

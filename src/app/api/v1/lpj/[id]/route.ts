@@ -17,6 +17,7 @@ import {
   recordAuditLog,
 } from "@/lib/server/logging";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
+import { assertActiveCabinetScope } from "@/lib/server/scope-access";
 import { resolveActorName } from "@/lib/server/workspace-domain";
 
 export const dynamic = "force-dynamic";
@@ -58,6 +59,12 @@ export async function GET(
     if (error || !data) {
       throw new ApiError(404, "LPJ tidak ditemukan", "NOT_FOUND");
     }
+    assertActiveCabinetScope(auth.perms, data.cabinet_id);
+    if (!auth.perms.isSystemAdmin && !auth.perms.canReviewLPJ &&
+      data.submitter_user_id !== auth.userId &&
+      !(data.project_id && auth.perms.managedProjectIds.includes(data.project_id))) {
+      throw new ApiError(403, "Anda tidak berwenang membaca LPJ ini", "FORBIDDEN");
+    }
 
     return apiOk({ lpj: data });
   } catch (error) {
@@ -94,6 +101,7 @@ export async function PATCH(
       status: string;
     };
     await assertCabinetActive(admin, row.cabinet_id);
+    assertActiveCabinetScope(auth.perms, row.cabinet_id);
 
     const isSubmitter = row.submitter_user_id === auth.userId;
     const isReviewer = auth.perms.canReviewLPJ;

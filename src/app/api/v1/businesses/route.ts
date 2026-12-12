@@ -23,6 +23,13 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const publicOnly = searchParams.get("public") === "true";
 
+    if (!publicOnly) {
+      const auth = await requireAuth(request);
+      if (!auth.perms.canManageBusinesses) {
+        throw new ApiError(403, "Akses pengajuan bisnis ditolak", "FORBIDDEN");
+      }
+    }
+
     const admin = createSupabaseAdminClient();
     let query = admin
       .from("cadre_businesses")
@@ -30,7 +37,7 @@ export async function GET(request: Request) {
       .order("created_at", { ascending: false });
 
     if (publicOnly) {
-      query = query.eq("publication_status", "published");
+      query = query.eq("review_status", "approved").eq("publication_status", "published");
     }
 
     const { data, error } = await query;
@@ -38,10 +45,23 @@ export async function GET(request: Request) {
       throwMappedDbError(error, { defaultMessage: "Gagal memuat direktori bisnis kader" });
     }
 
-    const businesses = ((data ?? []) as Array<Record<string, unknown>>).map((b) => ({
-      ...b,
-      image_url: resolvePublicAssetUrl(b.image_key as string | null) ?? null,
-    }));
+    const businesses = ((data ?? []) as Array<Record<string, unknown>>).map((b) => {
+      const imageUrl = resolvePublicAssetUrl(b.image_key as string | null) ?? null;
+      if (!publicOnly) return { ...b, image_url: imageUrl };
+      return {
+        id: b.id,
+        name: b.name,
+        category: b.category,
+        description: b.description,
+        image_url: imageUrl,
+        products_services: b.products_services,
+        contact_public: b.contact_public,
+        social_links: b.social_links,
+        review_status: b.review_status,
+        publication_status: b.publication_status,
+        created_at: b.created_at,
+      };
+    });
 
     return apiOk({ businesses });
   } catch (error) {

@@ -14,6 +14,7 @@ import {
   requireAuth,
 } from "@/lib/server/http";
 import { resolvePublicAssetUrl } from "@/lib/server/r2";
+import { assertCanCreateEvent } from "@/lib/server/event-access";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 
 export const dynamic = "force-dynamic";
@@ -43,6 +44,11 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const publicOnly = searchParams.get("public") === "true";
 
+    const auth = publicOnly ? null : await requireAuth(request);
+    if (auth && !auth.perms.canAccessOrganization && !auth.perms.isSystemAdmin) {
+      throw new ApiError(403, "Akses daftar event internal ditolak", "FORBIDDEN");
+    }
+
     const admin = createSupabaseAdminClient();
     let query = admin
       .from("events")
@@ -50,7 +56,12 @@ export async function GET(request: Request) {
       .order("schedule_start", { ascending: true });
 
     if (publicOnly) {
-      query = query.eq("visibility", "public").eq("status", "published");
+      query = query.eq("visibility", "public").in("status", ["published", "ongoing", "completed"]);
+    } else if (auth && !auth.perms.isSystemAdmin) {
+      if (!auth.perms.activeCabinetId) {
+        throw new ApiError(403, "Tidak ada kabinet aktif", "FORBIDDEN");
+      }
+      query = query.eq("cabinet_id", auth.perms.activeCabinetId);
     }
 
     const { data, error } = await query;
@@ -58,11 +69,47 @@ export async function GET(request: Request) {
       throwMappedDbError(error, { defaultMessage: "Gagal memuat daftar event" });
     }
 
-    const events = ((data ?? []) as Array<Record<string, unknown>>).map((ev) => ({
-      ...ev,
-      poster_url: resolvePublicAssetUrl(ev.poster_key as string | null) ?? null,
-      qris_image_url: resolvePublicAssetUrl(ev.qris_image_key as string | null) ?? null,
-    }));
+    const events = ((data ?? []) as Array<Record<string, unknown>>).map((ev) => {
+      const posterUrl = resolvePublicAssetUrl(ev.poster_key as string | null) ?? null;
+      const qrisUrl = resolvePublicAssetUrl(ev.qris_image_key as string | null) ?? null;
+      if (!publicOnly) return { ...ev, poster_url: posterUrl, qris_image_url: qrisUrl };
+      const ticketTypes = Array.isArray(ev.event_ticket_types)
+        ? (ev.event_ticket_types as Array<Record<string, unknown>>)
+            .filter((ticketType) => ticketType.status !== "draft")
+            .map((ticketType) => ({
+              id: ticketType.id,
+              event_id: ticketType.event_id,
+              name: ticketType.name,
+              description: ticketType.description,
+              price: ticketType.price,
+              quota_total: ticketType.quota_total,
+              quota_reserved: ticketType.quota_reserved,
+              quota_sold: ticketType.quota_sold,
+              sales_start: ticketType.sales_start,
+              sales_end: ticketType.sales_end,
+              status: ticketType.status,
+            }))
+        : [];
+      return {
+        id: ev.id,
+        cabinet_id: ev.cabinet_id,
+        project_id: ev.project_id,
+        title: ev.title,
+        description: ev.description,
+        organizer_unit: ev.organizer_unit,
+        poster_url: posterUrl,
+        qris_image_url: qrisUrl,
+        category: ev.category,
+        schedule_start: ev.schedule_start,
+        schedule_end: ev.schedule_end,
+        location: ev.location,
+        public_terms: ev.public_terms,
+        visibility: ev.visibility,
+        status: ev.status,
+        has_certificate: ev.has_certificate,
+        event_ticket_types: ticketTypes,
+      };
+    });
 
     return apiOk({ events });
   } catch (error) {
@@ -85,6 +132,7 @@ export async function POST(request: Request) {
 
     const admin = createSupabaseAdminClient();
     const cabinet = await assertCabinetActive(admin, cabinetId);
+    await assertCanCreateEvent(admin, auth.perms, cabinet.id, parsed.project_id ?? null);
 
     const { data, error } = await admin
       .from("events")

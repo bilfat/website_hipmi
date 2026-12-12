@@ -185,10 +185,7 @@ export default function Project360Page({
       projectFunds.some((f) => f.id === a.resource_id)
   );
   const projectActivities = (store.activity_history || []).filter(
-    (act) =>
-      act.module === project?.name ||
-      act.target.toLowerCase().includes((project?.name || "").toLowerCase()) ||
-      act.module === "Workspace Proker"
+    (act) => project !== null && project !== undefined && act.project_id === project.id
   );
 
   const activeManagers = (project?.managers || []).filter((m) => m.status === "active");

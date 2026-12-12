@@ -13,10 +13,15 @@ const upsertSettingSchema = z
   .strict();
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ key: string }> },
 ) {
   try {
+    const auth = await requireAuth(request);
+    if (!auth.perms.isSystemAdmin && !auth.perms.canPublishContent && !auth.perms.canReviewMedpart) {
+      throw new ApiError(403, "Akses pengaturan CMS ditolak", "FORBIDDEN");
+    }
+
     const { key } = await context.params;
     const admin = createSupabaseAdminClient();
     const { data, error } = await admin

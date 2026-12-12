@@ -14,7 +14,8 @@ import {
   requireAuth,
 } from "@/lib/server/http";
 import { recordActivityLog, recordAuditLog } from "@/lib/server/logging";
-import { createSupabaseAdminClient } from "@/lib/server/supabase";
+import { assertWritableProjectScope } from "@/lib/server/scope-access";
+import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/server/supabase";
 import { resolveActorName } from "@/lib/server/workspace-domain";
 
 export const dynamic = "force-dynamic";
@@ -51,12 +52,15 @@ export async function GET(request: Request) {
     const projectId = searchParams.get("project_id");
     const status = searchParams.get("status");
 
-    const admin = createSupabaseAdminClient();
-    let query = admin
+    const db = auth.perms.isSystemAdmin
+      ? createSupabaseAdminClient()
+      : await createSupabaseServerClient();
+    let query = db
       .from("finance_transactions")
       .select("*")
       .order("tx_date", { ascending: false });
 
+    if (!auth.perms.isSystemAdmin) query = query.eq("cabinet_id", auth.perms.activeCabinetId ?? "");
     if (projectId) query = query.eq("project_id", projectId);
     if (status) query = query.eq("status", status);
 
@@ -74,7 +78,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const auth = await requireAuth(request);
-    if (!auth.perms.canAccessOrganization && !auth.perms.isSystemAdmin) {
+    if (!auth.perms.canAccessOrganization) {
       throw new ApiError(403, "Anda tidak memiliki izin mencatat transaksi", "FORBIDDEN");
     }
 
@@ -86,6 +90,20 @@ export async function POST(request: Request) {
 
     const admin = createSupabaseAdminClient();
     const cabinet = await assertCabinetActive(admin, cabinetId);
+    await assertWritableProjectScope(admin, auth.perms, cabinet.id, parsed.project_id);
+    if (!auth.perms.isBendum) {
+      if (parsed.type !== "income") {
+        throw new ApiError(403, "Hanya Bendahara Umum yang dapat mencatat pengeluaran atau transfer", "BENDUM_REQUIRED");
+      }
+      if (
+        !auth.perms.isTopManagement && !auth.perms.isSekum &&
+        !(parsed.project_id && auth.perms.managedProjectIds.includes(parsed.project_id)) &&
+        !(parsed.field_id && auth.perms.managedFieldIds.includes(parsed.field_id)) &&
+        !(parsed.compartment_id && auth.perms.managedCompartmentIds.includes(parsed.compartment_id))
+      ) {
+        throw new ApiError(403, "Sumber setoran berada di luar unit atau proker Anda", "FINANCE_SCOPE_FORBIDDEN");
+      }
+    }
 
     // 2-step deposit invariant: non-Bendum income deposits enter as pending_confirmation
     const initialStatus =
@@ -111,7 +129,7 @@ export async function POST(request: Request) {
         status: initialStatus,
         reference_code: parsed.reference_code ?? null,
         proof_object_key: parsed.proof_object_key ?? null,
-        created_by: auth.userId,
+        recorded_by: auth.userId,
         confirmed_by: auth.perms.isBendum ? auth.userId : null,
         confirmed_at: auth.perms.isBendum ? new Date().toISOString() : null,
       })

@@ -12,6 +12,7 @@ import {
   requireAuth,
 } from "@/lib/server/http";
 import { resolvePublicAssetUrl } from "@/lib/server/r2";
+import { assertCanManageEvent, fetchEventScope } from "@/lib/server/event-access";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 
 export const dynamic = "force-dynamic";
@@ -32,7 +33,7 @@ const updateEventSchema = z
   .strict();
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
   try {
@@ -51,6 +52,55 @@ export async function GET(
     }
 
     const row = data as Record<string, unknown>;
+    const isPublic = row.visibility === "public" &&
+      ["published", "ongoing", "completed"].includes(String(row.status));
+    if (!isPublic) {
+      const auth = await requireAuth(request);
+      if (
+        !auth.perms.isSystemAdmin &&
+        (!auth.perms.canAccessOrganization || row.cabinet_id !== auth.perms.activeCabinetId)
+      ) {
+        throw new ApiError(403, "Akses event internal ditolak", "FORBIDDEN");
+      }
+    }
+    if (isPublic) {
+      const ticketTypes = Array.isArray(row.event_ticket_types)
+        ? (row.event_ticket_types as Array<Record<string, unknown>>)
+            .filter((type) => type.status !== "draft")
+            .map((type) => ({
+              id: type.id,
+              event_id: type.event_id,
+              name: type.name,
+              description: type.description,
+              price: type.price,
+              quota_total: type.quota_total,
+              quota_reserved: type.quota_reserved,
+              quota_sold: type.quota_sold,
+              sales_start: type.sales_start,
+              sales_end: type.sales_end,
+              status: type.status,
+            }))
+        : [];
+      return apiOk({ event: {
+        id: row.id,
+        cabinet_id: row.cabinet_id,
+        project_id: row.project_id,
+        title: row.title,
+        description: row.description,
+        organizer_unit: row.organizer_unit,
+        category: row.category,
+        schedule_start: row.schedule_start,
+        schedule_end: row.schedule_end,
+        location: row.location,
+        public_terms: row.public_terms,
+        visibility: row.visibility,
+        status: row.status,
+        has_certificate: row.has_certificate,
+        poster_url: resolvePublicAssetUrl(row.poster_key as string | null) ?? null,
+        qris_image_url: resolvePublicAssetUrl(row.qris_image_key as string | null) ?? null,
+        event_ticket_types: ticketTypes,
+      } });
+    }
     return apiOk({
       event: {
         ...row,
@@ -78,6 +128,8 @@ export async function PATCH(
     const parsed = updateEventSchema.parse(await parseJsonBody(request));
 
     const admin = createSupabaseAdminClient();
+    const eventScope = await fetchEventScope(admin, id);
+    assertCanManageEvent(auth.perms, eventScope);
     const { data, error } = await admin
       .from("events")
       .update(parsed)

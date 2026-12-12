@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { apiError } from "@/lib/server/http";
 import { loadIssuedTicketPdfRecord } from "@/lib/server/ticket-assets";
+import { enforcePublicRateLimit } from "@/lib/server/rate-limit";
 import {
   formatEventScheduleWib,
   generateTicketPdfBytes,
@@ -9,10 +10,11 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ token: string }> },
 ) {
   try {
+    await enforcePublicRateLimit(req, "ticket-asset-pdf", 20, 60);
     const { token } = await context.params;
     const record = await loadIssuedTicketPdfRecord(token);
     const schedule = formatEventScheduleWib(
