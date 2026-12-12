@@ -5,6 +5,7 @@ import {
   createPresignedUploadUrl,
   ENTITY_ID_REGEX,
   isPublicUploadCategory,
+  resolveUploadProjectOwnership,
   UPLOAD_CATEGORIES,
 } from "@/lib/server/r2";
 
@@ -31,7 +32,19 @@ export async function POST(request: Request) {
 
     if (!isPublicUploadCategory(parsed.category)) {
       const auth = await requireAuth(request);
-      if (!canUploadCategory(auth.perms, parsed.category, parsed.entityId)) {
+      const ownership = await resolveUploadProjectOwnership(
+        auth.perms,
+        parsed.category,
+        parsed.entityId,
+      );
+      if (
+        !canUploadCategory(
+          auth.perms,
+          parsed.category,
+          parsed.entityId,
+          ownership,
+        )
+      ) {
         throw new ApiError(
           403,
           "FORBIDDEN: You are not authorized to upload files for this category",

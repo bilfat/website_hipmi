@@ -183,6 +183,9 @@ import {
   canUploadCategory,
   createPresignedDownloadUrl,
   createPresignedUploadUrl,
+  needsPrivateObjectOwnership,
+  resolvePrivateObjectOwnership,
+  resolveUploadProjectOwnership,
   sanitizePrivateObjectKey,
   UPLOAD_POLICIES,
   type UploadCategory,
@@ -597,9 +600,22 @@ describe("canAccessPrivateObjectKey — Prefix & Entity Authorization", () => {
     assignments: [{ cabinet_id: "cab-1", base_role: "bendum" }],
   });
 
-  it("enforces finance/<projectId>/... isolation across project managers, Bendum, leadership, and pure System Admin", () => {
+  it("enforces finance/<projectId>/... isolation across project managers, Kakom compartment, Bendum, leadership, and pure System Admin", () => {
     expect(canAccessPrivateObjectKey(pmOwn, "finance/proj-other/proof.pdf")).toBe(false);
     expect(canAccessPrivateObjectKey(pmOwn, "finance/proj-own/proof.pdf")).toBe(true);
+    expect(
+      canAccessPrivateObjectKey(kakomBisnis, "finance/proj-bisnis/proof.pdf", {
+        projectCompartmentId: "comp-bisnis",
+      }),
+    ).toBe(true);
+    expect(
+      canAccessPrivateObjectKey(kakomBisnis, "finance/proj-medkom/proof.pdf", {
+        projectCompartmentId: "comp-medkom",
+      }),
+    ).toBe(false);
+    expect(canAccessPrivateObjectKey(kakomBisnis, "finance/comp-bisnis/nota.pdf")).toBe(true);
+    expect(canAccessPrivateObjectKey(kakomBisnis, "finance/proj-bisnis/proof.pdf")).toBe(false);
+    expect(canAccessPrivateObjectKey(staffMedkom, "finance/proj-medkom/proof.pdf", { projectCompartmentId: "comp-medkom" })).toBe(false);
     expect(canAccessPrivateObjectKey(bendum, "finance/proj-other/proof.pdf")).toBe(true);
     expect(canAccessPrivateObjectKey(ketum, "finance/proj-other/proof.pdf")).toBe(true);
     expect(canAccessPrivateObjectKey(sekjen, "finance/proj-other/proof.pdf")).toBe(true);
@@ -609,24 +625,79 @@ describe("canAccessPrivateObjectKey — Prefix & Entity Authorization", () => {
     expect(canAccessPrivateObjectKey(suspendedBendum, "finance/proj-own/proof.pdf")).toBe(false);
   });
 
-  it("enforces lpj/<projectId>/... access including Bendum read-only, Kabid, LPJ reviewers, and scoped PM", () => {
+  it("enforces lpj/<projectId>/... access including Bendum read-only, scoped Kabid/Kakom, LPJ reviewers, and scoped PM", () => {
     expect(canAccessPrivateObjectKey(pmOwn, "lpj/proj-own/attach.pdf")).toBe(true);
     expect(canAccessPrivateObjectKey(pmOwn, "lpj/proj-other/attach.pdf")).toBe(false);
+    expect(
+      canAccessPrivateObjectKey(kakomBisnis, "lpj/proj-bisnis/attach.pdf", {
+        projectCompartmentId: "comp-bisnis",
+      }),
+    ).toBe(true);
+    expect(
+      canAccessPrivateObjectKey(kakomBisnis, "lpj/proj-medkom/attach.pdf", {
+        projectCompartmentId: "comp-medkom",
+      }),
+    ).toBe(false);
+    expect(canAccessPrivateObjectKey(kabid, "lpj/proj-other/attach.pdf")).toBe(false);
+    expect(
+      canAccessPrivateObjectKey(kabid, "lpj/proj-f1/attach.pdf", {
+        projectFieldId: "field-1",
+      }),
+    ).toBe(true);
+    expect(
+      canAccessPrivateObjectKey(kabid, "lpj/proj-f2/attach.pdf", {
+        projectFieldId: "field-2",
+      }),
+    ).toBe(false);
     expect(canAccessPrivateObjectKey(bendum, "lpj/proj-other/attach.pdf")).toBe(true);
-    expect(canAccessPrivateObjectKey(kabid, "lpj/proj-other/attach.pdf")).toBe(true);
     expect(canAccessPrivateObjectKey(sekum, "lpj/proj-other/attach.pdf")).toBe(true);
     expect(canAccessPrivateObjectKey(ketum, "lpj/proj-other/attach.pdf")).toBe(true);
     expect(canAccessPrivateObjectKey(pureAdmin, "lpj/proj-own/attach.pdf")).toBe(false);
     expect(canAccessPrivateObjectKey(kader, "lpj/proj-own/attach.pdf")).toBe(false);
   });
 
-  it("enforces correspondence, documents, medpart, tickets, and unknown prefix fail-closed behavior", () => {
-    // correspondence
+  it("enforces correspondence, documents, medpart, scoped tickets (no Bendum/TopMgmt), and unknown prefix fail-closed behavior", () => {
+    // correspondence: cabinet-wide for Sekum & TopMgmt; scoped for submitter/PM/unit/Kabid
     expect(canAccessPrivateObjectKey(sekum, "correspondence/req-1/letter.pdf")).toBe(true);
     expect(canAccessPrivateObjectKey(ketum, "correspondence/req-1/letter.pdf")).toBe(true);
-    expect(canAccessPrivateObjectKey(kabid, "correspondence/req-1/letter.pdf")).toBe(true);
-    expect(canAccessPrivateObjectKey(kakomBisnis, "correspondence/req-1/letter.pdf")).toBe(true);
-    expect(canAccessPrivateObjectKey(staffMedkom, "correspondence/req-1/letter.pdf")).toBe(true);
+    expect(canAccessPrivateObjectKey(kabid, "correspondence/req-1/letter.pdf")).toBe(false);
+    expect(
+      canAccessPrivateObjectKey(kabid, "correspondence/req-1/letter.pdf", {
+        projectFieldId: "field-1",
+      }),
+    ).toBe(true);
+    expect(
+      canAccessPrivateObjectKey(kabid, "correspondence/req-2/letter.pdf", {
+        projectFieldId: "field-2",
+      }),
+    ).toBe(false);
+    expect(canAccessPrivateObjectKey(kakomBisnis, "correspondence/req-1/letter.pdf")).toBe(false);
+    expect(
+      canAccessPrivateObjectKey(kakomBisnis, "correspondence/req-1/letter.pdf", {
+        projectCompartmentId: "comp-bisnis",
+      }),
+    ).toBe(true);
+    expect(canAccessPrivateObjectKey(staffMedkom, "correspondence/req-1/letter.pdf")).toBe(false);
+    expect(
+      canAccessPrivateObjectKey(staffMedkom, "correspondence/req-1/letter.pdf", {
+        correspondenceSubmitterId: "staff-medkom",
+      }),
+    ).toBe(true);
+    expect(
+      canAccessPrivateObjectKey(staffMedkom, "correspondence/req-1/letter.pdf", {
+        projectCompartmentId: "comp-medkom",
+      }),
+    ).toBe(true);
+    expect(
+      canAccessPrivateObjectKey(pmOwn, "correspondence/req-1/letter.pdf", {
+        projectId: "proj-own",
+      }),
+    ).toBe(true);
+    expect(
+      canAccessPrivateObjectKey(pmOwn, "correspondence/req-2/letter.pdf", {
+        projectId: "proj-other",
+      }),
+    ).toBe(false);
     expect(canAccessPrivateObjectKey(pmOwn, "correspondence/proj-own/letter.pdf")).toBe(true);
     expect(canAccessPrivateObjectKey(pmOwn, "correspondence/proj-other/letter.pdf")).toBe(false);
     expect(canAccessPrivateObjectKey(pureAdmin, "correspondence/req-1/letter.pdf")).toBe(false);
@@ -638,18 +709,49 @@ describe("canAccessPrivateObjectKey — Prefix & Entity Authorization", () => {
     expect(canAccessPrivateObjectKey(pureAdmin, "documents/doc-1/v1.pdf")).toBe(false);
     expect(canAccessPrivateObjectKey(kader, "documents/doc-1/v1.pdf")).toBe(false);
 
-    // medpart
+    // medpart (Bendum explicitly allowed for revenue audit)
     expect(canAccessPrivateObjectKey(staffMedkom, "medpart/sub-1/proof.png")).toBe(true);
     expect(canAccessPrivateObjectKey(ketum, "medpart/sub-1/proof.png")).toBe(true);
     expect(canAccessPrivateObjectKey(bendum, "medpart/sub-1/proof.png")).toBe(true);
     expect(canAccessPrivateObjectKey(kakomBisnis, "medpart/sub-1/proof.png")).toBe(false);
     expect(canAccessPrivateObjectKey(pureAdmin, "medpart/sub-1/proof.png")).toBe(false);
 
-    // tickets
-    expect(canAccessPrivateObjectKey(pmOwn, "tickets/res-1/proof.jpg")).toBe(true);
-    expect(canAccessPrivateObjectKey(kakomBisnis, "tickets/res-1/proof.jpg")).toBe(true);
-    expect(canAccessPrivateObjectKey(ketum, "tickets/res-1/proof.jpg")).toBe(true);
-    expect(canAccessPrivateObjectKey(bendum, "tickets/res-1/proof.jpg")).toBe(true);
+    // tickets: strictly scoped to event organizer/panitia & related Kakom; Bendum & TopMgmt denied
+    expect(canAccessPrivateObjectKey(pmOwn, "tickets/res-1/proof.jpg")).toBe(false);
+    expect(canAccessPrivateObjectKey(pmOwn, "tickets/proj-own/proof.jpg")).toBe(true);
+    expect(
+      canAccessPrivateObjectKey(pmOwn, "tickets/res-1/proof.jpg", {
+        eventProjectId: "proj-own",
+      }),
+    ).toBe(true);
+    expect(
+      canAccessPrivateObjectKey(pmOwn, "tickets/res-2/proof.jpg", {
+        eventProjectId: "proj-other",
+      }),
+    ).toBe(false);
+    expect(
+      canAccessPrivateObjectKey(kader, "tickets/res-1/proof.jpg", {
+        eventLeadOrganizerUserId: "kader-1",
+      }),
+    ).toBe(true);
+    expect(
+      canAccessPrivateObjectKey(kakomBisnis, "tickets/res-1/proof.jpg", {
+        eventCompartmentId: "comp-bisnis",
+      }),
+    ).toBe(true);
+    expect(
+      canAccessPrivateObjectKey(kakomBisnis, "tickets/res-2/proof.jpg", {
+        eventCompartmentId: "comp-medkom",
+      }),
+    ).toBe(false);
+    expect(
+      canAccessPrivateObjectKey(bendum, "tickets/res-1/proof.jpg", {
+        eventLeadOrganizerUserId: "bendum-1",
+        eventProjectId: "proj-own",
+      }),
+    ).toBe(false);
+    expect(canAccessPrivateObjectKey(bendum, "tickets/res-1/proof.jpg")).toBe(false);
+    expect(canAccessPrivateObjectKey(ketum, "tickets/res-1/proof.jpg")).toBe(false);
     expect(canAccessPrivateObjectKey(sekum, "tickets/res-1/proof.jpg")).toBe(false);
     expect(canAccessPrivateObjectKey(pureAdmin, "tickets/res-1/proof.jpg")).toBe(false);
 
@@ -978,10 +1080,22 @@ describe("Storage Route Handlers — POST /presign-upload & GET /presign-downloa
     expect((await presignUploadPost(adminFinanceReq)).status).toBe(403);
   });
 
-  it("enforces category permissions for CMS, businesses, operational uploads, and canUploadCategory helper", () => {
+  it("enforces category permissions for CMS, businesses, operational uploads, and scoped canUploadCategory", () => {
     const medkomStaff = makePerms({
       userId: "staff-medkom",
       assignments: [{ cabinet_id: "cab-1", base_role: "staff", compartment_id: "comp-medkom" }],
+    });
+    const kakomBisnis = makePerms({
+      userId: "kakom-bisnis",
+      assignments: [{ cabinet_id: "cab-1", base_role: "kakom", compartment_id: "comp-bisnis" }],
+    });
+    const ketum = makePerms({
+      userId: "ketum-1",
+      assignments: [{ cabinet_id: "cab-1", base_role: "ketum" }],
+    });
+    const sekum = makePerms({
+      userId: "sekum-1",
+      assignments: [{ cabinet_id: "cab-1", base_role: "sekum" }],
     });
     const mahasiswa = makePerms({
       userId: "mhs-1",
@@ -1009,20 +1123,49 @@ describe("Storage Route Handlers — POST /presign-upload & GET /presign-downloa
     expect(canUploadCategory(mahasiswa, "business_image", "biz-1")).toBe(false);
     expect(canUploadCategory(makePerms({ userId: "kader-1", cadreStatus: "verified" }), "business_image", "biz-1")).toBe(true);
 
+    // Scoped project_logo & lpj_attachment (no Staff, no cross-compartment Kakom bypass)
     expect(canUploadCategory(pmOwn, "project_logo", "proj-own")).toBe(true);
     expect(canUploadCategory(pmOwn, "project_logo", "proj-other")).toBe(false);
-    expect(canUploadCategory(pmOwn, "event_poster", "evt-1")).toBe(true);
-    expect(canUploadCategory(pmOwn, "event_qris", "evt-1")).toBe(true);
-    expect(canUploadCategory(pmOwn, "correspondence_file", "req-1")).toBe(true);
-    expect(canUploadCategory(pmOwn, "document_file", "doc-1")).toBe(true);
+    expect(canUploadCategory(kakomBisnis, "project_logo", "proj-bisnis", { projectCompartmentId: "comp-bisnis" })).toBe(true);
+    expect(canUploadCategory(kakomBisnis, "project_logo", "proj-medkom", { projectCompartmentId: "comp-medkom" })).toBe(false);
+    expect(canUploadCategory(kakomBisnis, "project_logo", "proj-bisnis")).toBe(false);
+
     expect(canUploadCategory(pmOwn, "lpj_attachment", "proj-own")).toBe(true);
     expect(canUploadCategory(pmOwn, "lpj_attachment", "proj-other")).toBe(false);
+    expect(canUploadCategory(kakomBisnis, "lpj_attachment", "proj-bisnis", { projectCompartmentId: "comp-bisnis" })).toBe(true);
+    expect(canUploadCategory(kakomBisnis, "lpj_attachment", "proj-medkom", { projectCompartmentId: "comp-medkom" })).toBe(false);
+    expect(canUploadCategory(medkomStaff, "lpj_attachment", "proj-medkom", { projectCompartmentId: "comp-medkom" })).toBe(false);
+
+    // correspondence_file excludes Top Management
+    expect(canUploadCategory(ketum, "correspondence_file", "req-1")).toBe(false);
+    expect(canUploadCategory(sekum, "correspondence_file", "req-1")).toBe(true);
+    expect(canUploadCategory(medkomStaff, "correspondence_file", "req-1")).toBe(true);
+    expect(canUploadCategory(pmOwn, "correspondence_file", "req-1")).toBe(true);
+
+    // finance_proposal & finance_tx_proof scoped to project/compartment
+    expect(canUploadCategory(pmOwn, "finance_proposal", "proj-own")).toBe(true);
+    expect(canUploadCategory(pmOwn, "finance_proposal", "proj-other")).toBe(false);
+    expect(canUploadCategory(kakomBisnis, "finance_proposal", "comp-bisnis")).toBe(true);
+    expect(canUploadCategory(kakomBisnis, "finance_proposal", "proj-bisnis", { projectCompartmentId: "comp-bisnis" })).toBe(true);
+    expect(canUploadCategory(kakomBisnis, "finance_proposal", "proj-medkom", { projectCompartmentId: "comp-medkom" })).toBe(false);
+    expect(canUploadCategory(medkomStaff, "finance_proposal", "proj-bisnis", { projectCompartmentId: "comp-bisnis" })).toBe(false);
+    expect(canUploadCategory(medkomStaff, "finance_proposal", "proj-medkom", { projectCompartmentId: "comp-medkom" })).toBe(true);
+    expect(canUploadCategory(medkomStaff, "finance_proposal", "proj-medkom")).toBe(false);
+    expect(canUploadCategory(medkomStaff, "finance_proposal", "comp-medkom")).toBe(true);
+    expect(canUploadCategory(bendum, "finance_proposal", "proj-other")).toBe(false);
+
     expect(canUploadCategory(pmOwn, "finance_tx_proof", "proj-own")).toBe(true);
     expect(canUploadCategory(pmOwn, "finance_tx_proof", "proj-other")).toBe(false);
-
+    expect(canUploadCategory(medkomStaff, "finance_tx_proof", "comp-medkom")).toBe(true);
+    expect(canUploadCategory(medkomStaff, "finance_tx_proof", "proj-medkom", { projectCompartmentId: "comp-medkom" })).toBe(true);
+    expect(canUploadCategory(medkomStaff, "finance_tx_proof", "proj-bisnis", { projectCompartmentId: "comp-bisnis" })).toBe(false);
     expect(canUploadCategory(bendum, "finance_disbursement_proof", "proj-other")).toBe(true);
     expect(canUploadCategory(bendum, "finance_tx_proof", "proj-other")).toBe(true);
     expect(canUploadCategory(bendum, "lpj_attachment", "proj-own")).toBe(false);
+
+    expect(canUploadCategory(pmOwn, "event_poster", "evt-1")).toBe(true);
+    expect(canUploadCategory(pmOwn, "event_qris", "evt-1")).toBe(true);
+    expect(canUploadCategory(pmOwn, "document_file", "doc-1")).toBe(true);
     expect(canUploadCategory(pureAdmin, "document_file", "doc-1")).toBe(false);
     expect(canUploadCategory(pureAdmin, "correspondence_file", "req-1")).toBe(false);
   });
@@ -1108,5 +1251,384 @@ describe("Storage Route Handlers — POST /presign-upload & GET /presign-downloa
       new NextRequest("http://localhost/api/v1/storage/presign-download?key=finance/proj-1/proof.pdf"),
     );
     expect(missingConfigRes.status).toBe(503);
+  });
+
+  it("resolves DB project/correspondence/ticket ownership in presign-upload and presign-download routes", async () => {
+    const getEqId = (call: QueryCall) =>
+      call.filters.find((f) => f.op === "eq" && f.col === "id")?.val;
+
+    const setupOwnershipTables = () => {
+      setTableResponder("projects", (call) => {
+        const id = getEqId(call);
+        if (id === "proj-bisnis") {
+          return {
+            data: { id: "proj-bisnis", field_id: "field-1", compartment_id: "comp-bisnis" },
+            error: null,
+          };
+        }
+        if (id === "proj-medkom") {
+          return {
+            data: { id: "proj-medkom", field_id: "field-2", compartment_id: "comp-medkom" },
+            error: null,
+          };
+        }
+        return { data: null, error: null };
+      });
+
+      setTableResponder("correspondence_requests", (call) => {
+        const id = getEqId(call);
+        if (id === "req-bisnis") {
+          return {
+            data: {
+              id: "req-bisnis",
+              submitter_user_id: "staff-bisnis",
+              project_id: "proj-bisnis",
+            },
+            error: null,
+          };
+        }
+        if (id === "req-medkom") {
+          return {
+            data: {
+              id: "req-medkom",
+              submitter_user_id: "staff-medkom",
+              project_id: "proj-medkom",
+            },
+            error: null,
+          };
+        }
+        return { data: null, error: null };
+      });
+
+      setTableResponder("ticket_reservations", (call) => {
+        const id = getEqId(call);
+        if (id === "res-bisnis") {
+          return { data: { id: "res-bisnis", event_id: "evt-bisnis" }, error: null };
+        }
+        if (id === "res-medkom") {
+          return { data: { id: "res-medkom", event_id: "evt-medkom" }, error: null };
+        }
+        return { data: null, error: null };
+      });
+
+      setTableResponder("events", (call) => {
+        const id = getEqId(call);
+        if (id === "evt-bisnis") {
+          return {
+            data: {
+              id: "evt-bisnis",
+              project_id: "proj-bisnis",
+              lead_organizer_user_id: "lead-bisnis",
+            },
+            error: null,
+          };
+        }
+        if (id === "evt-medkom") {
+          return {
+            data: {
+              id: "evt-medkom",
+              project_id: "proj-medkom",
+              lead_organizer_user_id: "lead-medkom",
+            },
+            error: null,
+          };
+        }
+        return { data: null, error: null };
+      });
+    };
+
+    // 1. Kakom of comp-bisnis: upload & download scoped via projects lookup
+    setupAuthenticatedUser({
+      userId: "kakom-bisnis",
+      assignments: [{ base_role: "kakom", compartment_id: "comp-bisnis" }],
+    });
+    setupOwnershipTables();
+
+    expect(
+      (
+        await presignUploadPost(
+          new NextRequest("http://localhost/api/v1/storage/presign-upload", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              category: "lpj_attachment",
+              entityId: "proj-bisnis",
+              mimeType: "application/pdf",
+              sizeBytes: 1000,
+              fileName: "lpj.pdf",
+            }),
+          }),
+        )
+      ).status,
+    ).toBe(200);
+
+    expect(
+      (
+        await presignUploadPost(
+          new NextRequest("http://localhost/api/v1/storage/presign-upload", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              category: "lpj_attachment",
+              entityId: "proj-medkom",
+              mimeType: "application/pdf",
+              sizeBytes: 1000,
+              fileName: "lpj.pdf",
+            }),
+          }),
+        )
+      ).status,
+    ).toBe(403);
+
+    expect(
+      (
+        await presignDownloadGet(
+          new NextRequest("http://localhost/api/v1/storage/presign-download?key=finance/proj-bisnis/rab.pdf"),
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await presignDownloadGet(
+          new NextRequest("http://localhost/api/v1/storage/presign-download?key=finance/proj-medkom/rab.pdf"),
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await presignDownloadGet(
+          new NextRequest("http://localhost/api/v1/storage/presign-download?key=lpj/proj-bisnis/attach.pdf"),
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await presignDownloadGet(
+          new NextRequest("http://localhost/api/v1/storage/presign-download?key=lpj/proj-medkom/attach.pdf"),
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await presignDownloadGet(
+          new NextRequest("http://localhost/api/v1/storage/presign-download?key=tickets/res-bisnis/proof.jpg"),
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await presignDownloadGet(
+          new NextRequest("http://localhost/api/v1/storage/presign-download?key=tickets/res-medkom/proof.jpg"),
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await presignDownloadGet(
+          new NextRequest("http://localhost/api/v1/storage/presign-download?key=tickets/res-missing/proof.jpg"),
+        )
+      ).status,
+    ).toBe(403);
+
+    // 2. Staff of comp-bisnis: denied on lpj_attachment & unrelated correspondence; allowed on own correspondence & compartment finance
+    setupAuthenticatedUser({
+      userId: "staff-bisnis",
+      assignments: [{ base_role: "staff", compartment_id: "comp-bisnis" }],
+    });
+    setupOwnershipTables();
+
+    expect(
+      (
+        await presignUploadPost(
+          new NextRequest("http://localhost/api/v1/storage/presign-upload", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              category: "lpj_attachment",
+              entityId: "proj-bisnis",
+              mimeType: "application/pdf",
+              sizeBytes: 1000,
+              fileName: "lpj.pdf",
+            }),
+          }),
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await presignUploadPost(
+          new NextRequest("http://localhost/api/v1/storage/presign-upload", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              category: "finance_proposal",
+              entityId: "proj-bisnis",
+              mimeType: "application/pdf",
+              sizeBytes: 1000,
+              fileName: "rab.pdf",
+            }),
+          }),
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await presignUploadPost(
+          new NextRequest("http://localhost/api/v1/storage/presign-upload", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              category: "finance_proposal",
+              entityId: "proj-medkom",
+              mimeType: "application/pdf",
+              sizeBytes: 1000,
+              fileName: "rab.pdf",
+            }),
+          }),
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await presignDownloadGet(
+          new NextRequest("http://localhost/api/v1/storage/presign-download?key=correspondence/req-bisnis/surat.pdf"),
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await presignDownloadGet(
+          new NextRequest("http://localhost/api/v1/storage/presign-download?key=correspondence/req-medkom/surat.pdf"),
+        )
+      ).status,
+    ).toBe(403);
+
+    // 3. Kabid of field-1: field-scoped LPJ & correspondence download
+    setupAuthenticatedUser({
+      userId: "kabid-1",
+      assignments: [{ base_role: "kabid", field_id: "field-1" }],
+    });
+    setupOwnershipTables();
+
+    expect(
+      (
+        await presignDownloadGet(
+          new NextRequest("http://localhost/api/v1/storage/presign-download?key=lpj/proj-bisnis/attach.pdf"),
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await presignDownloadGet(
+          new NextRequest("http://localhost/api/v1/storage/presign-download?key=lpj/proj-medkom/attach.pdf"),
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await presignDownloadGet(
+          new NextRequest("http://localhost/api/v1/storage/presign-download?key=correspondence/req-bisnis/surat.pdf"),
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await presignDownloadGet(
+          new NextRequest("http://localhost/api/v1/storage/presign-download?key=correspondence/req-medkom/surat.pdf"),
+        )
+      ).status,
+    ).toBe(403);
+
+    // 4. Bendum & Ketum: denied on tickets/ download; Ketum denied on correspondence_file upload; Bendum allowed on medpart/ download
+    setupAuthenticatedUser({
+      userId: "bendum-1",
+      assignments: [{ base_role: "bendum" }],
+    });
+    setupOwnershipTables();
+    expect(
+      (
+        await presignDownloadGet(
+          new NextRequest("http://localhost/api/v1/storage/presign-download?key=tickets/res-bisnis/proof.jpg"),
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await presignDownloadGet(
+          new NextRequest("http://localhost/api/v1/storage/presign-download?key=medpart/sub-1/proof.png"),
+        )
+      ).status,
+    ).toBe(200);
+
+    setupAuthenticatedUser({
+      userId: "ketum-1",
+      assignments: [{ base_role: "ketum" }],
+    });
+    setupOwnershipTables();
+    expect(
+      (
+        await presignDownloadGet(
+          new NextRequest("http://localhost/api/v1/storage/presign-download?key=tickets/res-bisnis/proof.jpg"),
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await presignUploadPost(
+          new NextRequest("http://localhost/api/v1/storage/presign-upload", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              category: "correspondence_file",
+              entityId: "req-1",
+              mimeType: "application/pdf",
+              sizeBytes: 1000,
+              fileName: "surat.pdf",
+            }),
+          }),
+        )
+      ).status,
+    ).toBe(403);
+
+    // 5. Lead organizer & direct helper tests
+    setupAuthenticatedUser({
+      userId: "lead-bisnis",
+    });
+    setupOwnershipTables();
+    expect(
+      (
+        await presignDownloadGet(
+          new NextRequest("http://localhost/api/v1/storage/presign-download?key=tickets/res-bisnis/proof.jpg"),
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await presignDownloadGet(
+          new NextRequest("http://localhost/api/v1/storage/presign-download?key=tickets/res-medkom/proof.jpg"),
+        )
+      ).status,
+    ).toBe(403);
+
+    expect(
+      await resolvePrivateObjectOwnership("tickets/res-bisnis/proof.jpg"),
+    ).toEqual({
+      eventLeadOrganizerUserId: "lead-bisnis",
+      eventProjectId: "proj-bisnis",
+      eventCompartmentId: "comp-bisnis",
+    });
+    expect(
+      needsPrivateObjectOwnership(
+        makePerms({ userId: "bendum-1", assignments: [{ cabinet_id: "cab-1", base_role: "bendum" }] }),
+        "tickets/res-bisnis/proof.jpg",
+      ),
+    ).toBe(false);
+    expect(
+      await resolveUploadProjectOwnership(
+        makePerms({ userId: "pm-1", projectManagers: [{ project_id: "proj-bisnis", cabinet_id: "cab-1", status: "active" }] }),
+        "lpj_attachment",
+        "proj-bisnis",
+      ),
+    ).toBeUndefined();
   });
 });

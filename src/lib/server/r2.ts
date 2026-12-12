@@ -7,6 +7,7 @@ import {
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { getR2Env } from "./env";
 import { ApiError, type ServerPermissions } from "./permissions";
+import { createSupabaseAdminClient } from "./supabase";
 
 const MB = 1024 * 1024;
 
@@ -380,6 +381,16 @@ export function sanitizePrivateObjectKey(key: string): string {
   return key;
 }
 
+export interface PrivateObjectOwnership {
+  projectCompartmentId?: string | null;
+  projectFieldId?: string | null;
+  correspondenceSubmitterId?: string | null;
+  projectId?: string | null;
+  eventLeadOrganizerUserId?: string | null;
+  eventProjectId?: string | null;
+  eventCompartmentId?: string | null;
+}
+
 /**
  * Enforce active account status, prefix validity, and entity-level ownership
  * before signing a private R2 object download URL.
@@ -387,6 +398,7 @@ export function sanitizePrivateObjectKey(key: string): string {
 export function canAccessPrivateObjectKey(
   perms: ServerPermissions,
   objectKey: string,
+  ownership?: PrivateObjectOwnership,
 ): boolean {
   if (perms.accountStatus !== "active") {
     return false;
@@ -416,7 +428,15 @@ export function canAccessPrivateObjectKey(
         perms.canManageFinance ||
         perms.isTopManagement ||
         perms.isSekum ||
-        perms.managedProjectIds.includes(entityId)
+        perms.managedProjectIds.includes(entityId) ||
+        (perms.isKakom &&
+          (perms.managedCompartmentIds.includes(entityId) ||
+            Boolean(
+              ownership?.projectCompartmentId &&
+                perms.managedCompartmentIds.includes(
+                  ownership.projectCompartmentId,
+                ),
+            )))
       );
     case "lpj":
       return (
@@ -424,17 +444,41 @@ export function canAccessPrivateObjectKey(
         perms.isTopManagement ||
         perms.isSekum ||
         perms.isBendum ||
-        perms.isKabid ||
-        perms.managedProjectIds.includes(entityId)
+        perms.managedProjectIds.includes(entityId) ||
+        (perms.isKakom &&
+          Boolean(
+            ownership?.projectCompartmentId &&
+              perms.managedCompartmentIds.includes(
+                ownership.projectCompartmentId,
+              ),
+          )) ||
+        (perms.isKabid &&
+          Boolean(
+            ownership?.projectFieldId &&
+              perms.managedFieldIds.includes(ownership.projectFieldId),
+          ))
       );
     case "correspondence":
       return (
         perms.canReviewLetter ||
         perms.isSekum ||
         perms.isTopManagement ||
-        perms.isKabid ||
-        perms.isKakom ||
-        perms.isStaff ||
+        ownership?.correspondenceSubmitterId === perms.userId ||
+        Boolean(
+          ownership?.projectId &&
+            perms.managedProjectIds.includes(ownership.projectId),
+        ) ||
+        Boolean(
+          ownership?.projectCompartmentId &&
+            perms.managedCompartmentIds.includes(
+              ownership.projectCompartmentId,
+            ),
+        ) ||
+        (perms.isKabid &&
+          Boolean(
+            ownership?.projectFieldId &&
+              perms.managedFieldIds.includes(ownership.projectFieldId),
+          )) ||
         perms.managedProjectIds.includes(entityId)
       );
     case "documents":
@@ -444,15 +488,52 @@ export function canAccessPrivateObjectKey(
         perms.canReviewMedpart || perms.isTopManagement || perms.isBendum
       );
     case "tickets":
+      if (perms.isBendum) {
+        return false;
+      }
+      if (ownership !== undefined) {
+        return (
+          ownership.eventLeadOrganizerUserId === perms.userId ||
+          Boolean(
+            ownership.eventProjectId &&
+              perms.managedProjectIds.includes(ownership.eventProjectId),
+          ) ||
+          Boolean(
+            ownership.eventCompartmentId &&
+              perms.managedCompartmentIds.includes(
+                ownership.eventCompartmentId,
+              ),
+          )
+        );
+      }
       return (
-        perms.canVerifyTicketPayment ||
-        perms.canManageEvents ||
-        perms.isTopManagement ||
-        perms.isBendum
+        perms.canVerifyTicketPayment &&
+        perms.managedProjectIds.includes(entityId)
       );
     default:
       return false;
   }
+}
+
+function matchesProjectOrCompartment(
+  perms: ServerPermissions,
+  entityId: string,
+  ownership: PrivateObjectOwnership | undefined,
+  allowCompartmentDirectMatch: boolean,
+): boolean {
+  if (perms.managedProjectIds.includes(entityId)) {
+    return true;
+  }
+  if (
+    allowCompartmentDirectMatch &&
+    perms.managedCompartmentIds.includes(entityId)
+  ) {
+    return true;
+  }
+  return Boolean(
+    ownership?.projectCompartmentId &&
+      perms.managedCompartmentIds.includes(ownership.projectCompartmentId),
+  );
 }
 
 /**
@@ -462,6 +543,7 @@ export function canUploadCategory(
   perms: ServerPermissions,
   category: UploadCategory,
   entityId: string,
+  ownership?: PrivateObjectOwnership,
 ): boolean {
   if (perms.accountStatus !== "active" || !ENTITY_ID_REGEX.test(entityId)) {
     return false;
@@ -476,7 +558,11 @@ export function canUploadCategory(
     case "cabinet_branding":
       return perms.canManageCabinets;
     case "project_logo":
-      return perms.isKakom || perms.managedProjectIds.includes(entityId);
+      return (
+        perms.managedProjectIds.includes(entityId) ||
+        (perms.isKakom &&
+          matchesProjectOrCompartment(perms, entityId, ownership, false))
+      );
     case "event_poster":
     case "event_qris":
       return perms.canManageEvents;
@@ -490,19 +576,19 @@ export function canUploadCategory(
     case "achievement_doc":
       return perms.canManageAchievements;
     case "correspondence_file":
-      return (
-        perms.canCreateLetter ||
-        perms.canReviewLetter ||
-        perms.isTopManagement
-      );
+      return perms.canCreateLetter || perms.canReviewLetter;
     case "finance_proposal":
+      return (
+        perms.managedProjectIds.includes(entityId) ||
+        ((perms.isKakom || perms.isStaff) &&
+          matchesProjectOrCompartment(perms, entityId, ownership, true))
+      );
     case "finance_tx_proof":
       return (
         perms.isBendum ||
-        perms.canManageFinance ||
-        perms.isKakom ||
-        perms.isStaff ||
-        perms.managedProjectIds.includes(entityId)
+        perms.managedProjectIds.includes(entityId) ||
+        ((perms.isKakom || perms.isStaff) &&
+          matchesProjectOrCompartment(perms, entityId, ownership, true))
       );
     case "finance_disbursement_proof":
       return perms.canDisburseFund || perms.isBendum;
@@ -511,15 +597,234 @@ export function canUploadCategory(
     case "lpj_attachment":
       return (
         !perms.isBendum &&
-        (perms.isKakom ||
-          perms.isStaff ||
-          perms.managedProjectIds.includes(entityId))
+        (perms.managedProjectIds.includes(entityId) ||
+          (perms.isKakom &&
+            matchesProjectOrCompartment(perms, entityId, ownership, false)))
       );
     default: {
       const exhaustive: never = category;
       return exhaustive;
     }
   }
+}
+
+async function fetchProjectOwnership(
+  projectId: string,
+): Promise<PrivateObjectOwnership> {
+  const admin = createSupabaseAdminClient();
+  const { data, error } = await admin
+    .from("projects")
+    .select("id, field_id, compartment_id")
+    .eq("id", projectId)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(`Failed to resolve project ownership: ${error.message}`);
+  }
+  if (!data) {
+    return {};
+  }
+
+  const row = data as {
+    id: string;
+    field_id: string | null;
+    compartment_id: string | null;
+  };
+  return {
+    projectId: row.id,
+    projectFieldId: row.field_id,
+    projectCompartmentId: row.compartment_id,
+  };
+}
+
+/**
+ * Determine whether `canAccessPrivateObjectKey` still needs entity metadata from Supabase
+ * (i.e. caller lacks cabinet-wide privilege for this prefix).
+ */
+export function needsPrivateObjectOwnership(
+  perms: ServerPermissions,
+  sanitizedKey: string,
+): boolean {
+  if (perms.accountStatus !== "active") {
+    return false;
+  }
+
+  const segments = sanitizedKey.split("/");
+  if (segments.length < 3) {
+    return false;
+  }
+  const [prefix, entityId] = segments;
+
+  switch (prefix) {
+    case "finance":
+      if (
+        perms.isBendum ||
+        perms.canManageFinance ||
+        perms.isTopManagement ||
+        perms.isSekum ||
+        perms.managedProjectIds.includes(entityId) ||
+        (perms.isKakom && perms.managedCompartmentIds.includes(entityId))
+      ) {
+        return false;
+      }
+      return perms.isKakom;
+    case "lpj":
+      if (
+        perms.canReviewLPJ ||
+        perms.isTopManagement ||
+        perms.isSekum ||
+        perms.isBendum ||
+        perms.managedProjectIds.includes(entityId)
+      ) {
+        return false;
+      }
+      return perms.isKakom || perms.isKabid;
+    case "correspondence":
+      if (perms.canReviewLetter || perms.isSekum || perms.isTopManagement) {
+        return false;
+      }
+      return perms.canAccessOrganization;
+    case "tickets":
+      return !perms.isBendum;
+    default:
+      return false;
+  }
+}
+
+/**
+ * Resolve entity ownership metadata for private objects from Supabase admin queries.
+ */
+export async function resolvePrivateObjectOwnership(
+  objectKey: string,
+): Promise<PrivateObjectOwnership> {
+  const sanitizedKey = sanitizePrivateObjectKey(objectKey);
+  const segments = sanitizedKey.split("/");
+  if (segments.length < 3) {
+    return {};
+  }
+
+  const [prefix, entityId] = segments;
+  if (!ENTITY_ID_REGEX.test(entityId)) {
+    return {};
+  }
+
+  if (prefix === "finance" || prefix === "lpj") {
+    return fetchProjectOwnership(entityId);
+  }
+
+  const admin = createSupabaseAdminClient();
+
+  if (prefix === "correspondence") {
+    const { data, error } = await admin
+      .from("correspondence_requests")
+      .select("id, submitter_user_id, project_id")
+      .eq("id", entityId)
+      .maybeSingle();
+
+    if (error) {
+      throw new Error(
+        `Failed to resolve correspondence ownership: ${error.message}`,
+      );
+    }
+
+    if (!data) {
+      return fetchProjectOwnership(entityId);
+    }
+
+    const row = data as {
+      id: string;
+      submitter_user_id: string | null;
+      project_id: string | null;
+    };
+    const projectOwnership = row.project_id
+      ? await fetchProjectOwnership(row.project_id)
+      : {};
+
+    return {
+      ...projectOwnership,
+      correspondenceSubmitterId: row.submitter_user_id,
+      projectId: row.project_id,
+    };
+  }
+
+  if (prefix === "tickets") {
+    const { data: resData, error: resError } = await admin
+      .from("ticket_reservations")
+      .select("id, event_id")
+      .eq("id", entityId)
+      .maybeSingle();
+
+    if (resError) {
+      throw new Error(
+        `Failed to resolve ticket reservation ownership: ${resError.message}`,
+      );
+    }
+
+    const resRow = resData as { id: string; event_id: string | null } | null;
+    const eventId = resRow?.event_id ?? entityId;
+
+    const { data: eventData, error: eventError } = await admin
+      .from("events")
+      .select("id, project_id, lead_organizer_user_id")
+      .eq("id", eventId)
+      .maybeSingle();
+
+    if (eventError) {
+      throw new Error(`Failed to resolve event ownership: ${eventError.message}`);
+    }
+
+    if (!eventData) {
+      return {};
+    }
+
+    const eventRow = eventData as {
+      id: string;
+      project_id: string | null;
+      lead_organizer_user_id: string | null;
+    };
+    const projectOwnership = eventRow.project_id
+      ? await fetchProjectOwnership(eventRow.project_id)
+      : {};
+
+    return {
+      eventLeadOrganizerUserId: eventRow.lead_organizer_user_id,
+      eventProjectId: eventRow.project_id,
+      eventCompartmentId: projectOwnership.projectCompartmentId ?? null,
+    };
+  }
+
+  return {};
+}
+
+/**
+ * Resolve project compartment ownership for Kakom/Staff project-scoped uploads
+ * when not already matched by `managedProjectIds` or `managedCompartmentIds`.
+ */
+export async function resolveUploadProjectOwnership(
+  perms: ServerPermissions,
+  category: UploadCategory,
+  entityId: string,
+): Promise<PrivateObjectOwnership | undefined> {
+  if (perms.accountStatus !== "active") {
+    return undefined;
+  }
+
+  const isKakomProjectUpload =
+    (category === "project_logo" || category === "lpj_attachment") &&
+    perms.isKakom &&
+    !perms.managedProjectIds.includes(entityId);
+
+  const isUnitFinanceUpload =
+    (category === "finance_proposal" || category === "finance_tx_proof") &&
+    (perms.isKakom || perms.isStaff) &&
+    !perms.managedProjectIds.includes(entityId) &&
+    !perms.managedCompartmentIds.includes(entityId);
+
+  if (!isKakomProjectUpload && !isUnitFinanceUpload) {
+    return undefined;
+  }
+
+  return fetchProjectOwnership(entityId);
 }
 
 function createR2Client(env = getR2Env()): S3Client {
