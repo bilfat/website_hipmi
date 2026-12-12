@@ -1,0 +1,412 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ConfigError } from "@/lib/server/env";
+import { ApiError } from "@/lib/server/http";
+
+const { mockSupabaseFrom, mockCreateSupabaseAdminClient } = vi.hoisted(() => {
+  const mockSupabaseFrom = vi.fn();
+  const mockCreateSupabaseAdminClient = vi.fn(() => ({
+    from: mockSupabaseFrom,
+  }));
+  return { mockSupabaseFrom, mockCreateSupabaseAdminClient };
+});
+
+vi.mock("@/lib/server/supabase", () => ({
+  createSupabaseAdminClient: mockCreateSupabaseAdminClient,
+}));
+
+import {
+  maskEmail,
+  sendBrevoEmail,
+  sendIssuedTicketEmail,
+  sendTicketOtpEmail,
+} from "@/lib/server/brevo";
+import { GET as getHealth } from "@/app/api/v1/health/route";
+
+const TEST_SECRETS = {
+  NEXT_PUBLIC_SUPABASE_URL: "https://secret-project.supabase.co",
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon-secret-token-value",
+  SUPABASE_SERVICE_ROLE_KEY: "service-role-secret-key-value",
+  R2_ACCOUNT_ID: "r2-secret-account-id",
+  R2_ACCESS_KEY_ID: "r2-secret-access-key-id",
+  R2_SECRET_ACCESS_KEY: "r2-super-secret-key",
+  R2_PUBLIC_BUCKET: "hipmi-public",
+  R2_PRIVATE_BUCKET: "hipmi-private",
+  NEXT_PUBLIC_R2_PUBLIC_URL: "https://cdn.hipmi-secret.test",
+  BREVO_API_KEY: "xkeysib-super-secret-brevo-key",
+  BREVO_SENDER_EMAIL: "noreply@hipmi.test",
+  BREVO_SENDER_NAME: "HIPMI PT Central",
+};
+
+function clearServiceEnvVars() {
+  delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+  delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  delete process.env.R2_ACCOUNT_ID;
+  delete process.env.R2_ACCESS_KEY_ID;
+  delete process.env.R2_SECRET_ACCESS_KEY;
+  delete process.env.R2_PUBLIC_BUCKET;
+  delete process.env.R2_PRIVATE_BUCKET;
+  delete process.env.NEXT_PUBLIC_R2_PUBLIC_URL;
+  delete process.env.BREVO_API_KEY;
+  delete process.env.BREVO_SENDER_EMAIL;
+  delete process.env.BREVO_SENDER_NAME;
+}
+
+function setAllServiceEnvVars() {
+  Object.assign(process.env, TEST_SECRETS);
+}
+
+describe("maskEmail", () => {
+  it("masks normal local-parts of length >= 3 keeping first 2 chars", () => {
+    expect(maskEmail("raka.pratama@gmail.com")).toBe("ra***@gmail.com");
+    expect(maskEmail("abc@hipmi.id")).toBe("ab***@hipmi.id");
+  });
+
+  it("masks 2-char local-parts keeping first 1 char", () => {
+    expect(maskEmail("ab@gmail.com")).toBe("a***@gmail.com");
+  });
+
+  it("masks 1-char local-parts without revealing the char", () => {
+    expect(maskEmail("a@gmail.com")).toBe("***@gmail.com");
+  });
+
+  it("trims surrounding whitespace before masking", () => {
+    expect(maskEmail("  raka.pratama@gmail.com  ")).toBe("ra***@gmail.com");
+  });
+
+  it("returns *** when input has no valid @", () => {
+    expect(maskEmail("")).toBe("***");
+    expect(maskEmail("not-an-email")).toBe("***");
+    expect(maskEmail("@gmail.com")).toBe("***");
+    expect(maskEmail("user@")).toBe("***");
+    expect(maskEmail("a@b@c.com")).toBe("***");
+  });
+});
+
+describe("Brevo transactional email service", () => {
+  const originalEnv = { ...process.env };
+  const originalFetch = global.fetch;
+
+  beforeEach(() => {
+    process.env = { ...originalEnv };
+    clearServiceEnvVars();
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    process.env = originalEnv;
+    global.fetch = originalFetch;
+  });
+
+  it("sendTicketOtpEmail posts to Brevo SMTP API with api-key header and expected payload", async () => {
+    process.env.BREVO_API_KEY = TEST_SECRETS.BREVO_API_KEY;
+    process.env.BREVO_SENDER_EMAIL = TEST_SECRETS.BREVO_SENDER_EMAIL;
+    process.env.BREVO_SENDER_NAME = TEST_SECRETS.BREVO_SENDER_NAME;
+
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ messageId: "<otp-msg-123@brevo>" }), {
+        status: 201,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    global.fetch = fetchMock as typeof fetch;
+
+    const result = await sendTicketOtpEmail({
+      toEmail: "peserta@example.com",
+      nim: "2210511042",
+      otpCode: "849201",
+      expiresMinutes: 10,
+    });
+
+    expect(result).toEqual({ messageId: "<otp-msg-123@brevo>" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("https://api.brevo.com/v3/smtp/email");
+    expect(init.method).toBe("POST");
+
+    const headers = new Headers(init.headers);
+    expect(headers.get("api-key")).toBe(TEST_SECRETS.BREVO_API_KEY);
+    expect(headers.get("content-type")).toBe("application/json");
+
+    const parsedBody = JSON.parse(String(init.body));
+    expect(parsedBody.sender).toEqual({
+      email: TEST_SECRETS.BREVO_SENDER_EMAIL,
+      name: TEST_SECRETS.BREVO_SENDER_NAME,
+    });
+    expect(parsedBody.to).toEqual([{ email: "peserta@example.com" }]);
+    expect(typeof parsedBody.subject).toBe("string");
+    expect(parsedBody.subject.length).toBeGreaterThan(0);
+    expect(parsedBody.htmlContent).toContain("2210511042");
+    expect(parsedBody.htmlContent).toContain("849201");
+    expect(parsedBody.htmlContent).toContain("10");
+  });
+
+  it("sendTicketOtpEmail escapes HTML entities in nim and otpCode", async () => {
+    process.env.BREVO_API_KEY = TEST_SECRETS.BREVO_API_KEY;
+    process.env.BREVO_SENDER_EMAIL = TEST_SECRETS.BREVO_SENDER_EMAIL;
+    process.env.BREVO_SENDER_NAME = TEST_SECRETS.BREVO_SENDER_NAME;
+
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ messageId: "<otp-xss@brevo>" }), { status: 201 }),
+    );
+    global.fetch = fetchMock as typeof fetch;
+
+    await sendTicketOtpEmail({
+      toEmail: "peserta@example.com",
+      nim: `<img src=x onerror="alert(1)">`,
+      otpCode: `123&'456`,
+      expiresMinutes: 5,
+    });
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const parsedBody = JSON.parse(String(init.body));
+    expect(parsedBody.htmlContent).not.toContain("<img");
+    expect(parsedBody.htmlContent).toContain("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");
+    expect(parsedBody.htmlContent).toContain("123&amp;&#39;456");
+  });
+
+  it("sendIssuedTicketEmail escapes HTML entities in user fields and returns messageId", async () => {
+    process.env.BREVO_API_KEY = TEST_SECRETS.BREVO_API_KEY;
+    process.env.BREVO_SENDER_EMAIL = TEST_SECRETS.BREVO_SENDER_EMAIL;
+    process.env.BREVO_SENDER_NAME = TEST_SECRETS.BREVO_SENDER_NAME;
+
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ messageId: "<ticket-msg-456@brevo>" }), {
+        status: 201,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    global.fetch = fetchMock as typeof fetch;
+
+    const result = await sendIssuedTicketEmail({
+      toEmail: "raka@example.com",
+      participantName: `Raka <script>alert("xss")</script> & 'Co'`,
+      eventTitle: `HIPMI "Summit" <2026> & Beyond`,
+      ticketToken: "TKT-998877",
+      scheduleLabel: "Sabtu, 19 Des 2026 • 09:00 WIB",
+      location: "Aula Utama & Gedung B",
+      ticketUrl: "https://hipmi.test/tickets/TKT-998877?source=email&v=1",
+    });
+
+    expect(result).toEqual({ messageId: "<ticket-msg-456@brevo>" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const parsedBody = JSON.parse(String(init.body));
+    expect(parsedBody.to).toEqual([
+      {
+        email: "raka@example.com",
+        name: `Raka <script>alert("xss")</script> & 'Co'`,
+      },
+    ]);
+
+    const html: string = parsedBody.htmlContent;
+    expect(html).not.toContain("<script>");
+    expect(html).toContain("&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt; &amp; &#39;Co&#39;");
+    expect(html).toContain("HIPMI &quot;Summit&quot; &lt;2026&gt; &amp; Beyond");
+    expect(html).toContain("TKT-998877");
+    expect(html).toContain("Aula Utama &amp; Gedung B");
+    expect(html).toContain('href="https://hipmi.test/tickets/TKT-998877?source=email&amp;v=1"');
+  });
+
+  it("sendIssuedTicketEmail rejects non-http(s) ticketUrl values without calling fetch", async () => {
+    process.env.BREVO_API_KEY = TEST_SECRETS.BREVO_API_KEY;
+    process.env.BREVO_SENDER_EMAIL = TEST_SECRETS.BREVO_SENDER_EMAIL;
+    process.env.BREVO_SENDER_NAME = TEST_SECRETS.BREVO_SENDER_NAME;
+
+    const fetchMock = vi.fn();
+    global.fetch = fetchMock as typeof fetch;
+
+    await expect(
+      sendIssuedTicketEmail({
+        toEmail: "raka@example.com",
+        participantName: "Raka",
+        eventTitle: "HIPMI Summit",
+        ticketToken: "TKT-1",
+        scheduleLabel: "Besok",
+        location: "Kampus",
+        ticketUrl: "javascript:alert(1)",
+      }),
+    ).rejects.toBeInstanceOf(ApiError);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("throws ApiError(502) without leaking apiKey when Brevo returns non-2xx", async () => {
+    process.env.BREVO_API_KEY = TEST_SECRETS.BREVO_API_KEY;
+    process.env.BREVO_SENDER_EMAIL = TEST_SECRETS.BREVO_SENDER_EMAIL;
+    process.env.BREVO_SENDER_NAME = TEST_SECRETS.BREVO_SENDER_NAME;
+
+    global.fetch = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ message: "Unauthorized" }), { status: 401 }),
+    ) as typeof fetch;
+
+    let caught: unknown;
+    try {
+      await sendBrevoEmail({
+        toEmail: "raka@example.com",
+        subject: "Test",
+        htmlContent: "<p>Hello</p>",
+      });
+    } catch (err) {
+      caught = err;
+    }
+
+    expect(caught).toBeInstanceOf(ApiError);
+    const apiErr = caught as ApiError;
+    expect(apiErr.status).toBe(502);
+    expect(apiErr.code).toBe("EMAIL_DELIVERY_FAILED");
+    expect(apiErr.message).not.toContain(TEST_SECRETS.BREVO_API_KEY);
+  });
+
+  it("throws ApiError(502) without leaking apiKey when fetch rejects on network failure", async () => {
+    process.env.BREVO_API_KEY = TEST_SECRETS.BREVO_API_KEY;
+    process.env.BREVO_SENDER_EMAIL = TEST_SECRETS.BREVO_SENDER_EMAIL;
+    process.env.BREVO_SENDER_NAME = TEST_SECRETS.BREVO_SENDER_NAME;
+
+    global.fetch = vi
+      .fn()
+      .mockRejectedValue(new Error(`ECONNREFUSED ${TEST_SECRETS.BREVO_API_KEY}`)) as typeof fetch;
+
+    let caught: unknown;
+    try {
+      await sendBrevoEmail({
+        toEmail: "raka@example.com",
+        subject: "Test",
+        htmlContent: "<p>Hello</p>",
+      });
+    } catch (err) {
+      caught = err;
+    }
+
+    expect(caught).toBeInstanceOf(ApiError);
+    const apiErr = caught as ApiError;
+    expect(apiErr.status).toBe(502);
+    expect(apiErr.code).toBe("EMAIL_DELIVERY_FAILED");
+    expect(apiErr.message).not.toContain(TEST_SECRETS.BREVO_API_KEY);
+  });
+
+  it("throws ConfigError when Brevo env vars are missing", async () => {
+    const fetchMock = vi.fn();
+    global.fetch = fetchMock as typeof fetch;
+
+    await expect(
+      sendBrevoEmail({
+        toEmail: "raka@example.com",
+        subject: "Test",
+        htmlContent: "<p>Hello</p>",
+      }),
+    ).rejects.toBeInstanceOf(ConfigError);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("GET /api/v1/health", () => {
+  const originalEnv = { ...process.env };
+
+  beforeEach(() => {
+    process.env = { ...originalEnv };
+    clearServiceEnvVars();
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    process.env = originalEnv;
+  });
+
+  it("returns unconfigured flags cleanly without crashing when env vars are missing", async () => {
+    const response = await getHealth();
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+
+    const body = await response.json();
+    expect(body.ok).toBe(true);
+    expect(body.services).toEqual({
+      supabase: { configured: false, reachable: false },
+      r2Configured: false,
+      brevoConfigured: false,
+    });
+    expect(typeof body.timestamp).toBe("string");
+    expect(Number.isNaN(Date.parse(body.timestamp))).toBe(false);
+    expect(mockCreateSupabaseAdminClient).not.toHaveBeenCalled();
+  });
+
+  it("checks Supabase reachability when configured and never leaks secrets", async () => {
+    setAllServiceEnvVars();
+
+    const limitMock = vi.fn().mockResolvedValue({ data: null, error: null });
+    const selectMock = vi.fn().mockReturnValue({ limit: limitMock });
+    mockSupabaseFrom.mockReturnValue({ select: selectMock });
+
+    const response = await getHealth();
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+
+    const rawText = await response.text();
+    const body = JSON.parse(rawText);
+
+    expect(body.ok).toBe(true);
+    expect(body.services).toEqual({
+      supabase: { configured: true, reachable: true },
+      r2Configured: true,
+      brevoConfigured: true,
+    });
+    expect(typeof body.timestamp).toBe("string");
+
+    expect(mockSupabaseFrom).toHaveBeenCalledWith("cabinets");
+    expect(selectMock).toHaveBeenCalledWith("id", { head: true, count: "exact" });
+    expect(limitMock).toHaveBeenCalledWith(1);
+
+    for (const secretValue of Object.values(TEST_SECRETS)) {
+      expect(rawText).not.toContain(secretValue);
+    }
+  });
+
+  it("marks supabase reachable=false when query returns error or throws without leaking details", async () => {
+    setAllServiceEnvVars();
+
+    const limitMock = vi.fn().mockResolvedValue({
+      data: null,
+      error: { message: `DB failed at ${TEST_SECRETS.NEXT_PUBLIC_SUPABASE_URL}` },
+    });
+    const selectMock = vi.fn().mockReturnValue({ limit: limitMock });
+    mockSupabaseFrom.mockReturnValue({ select: selectMock });
+
+    const response = await getHealth();
+    expect(response.status).toBe(200);
+
+    const rawText = await response.text();
+    const body = JSON.parse(rawText);
+
+    expect(body.ok).toBe(true);
+    expect(body.services).toEqual({
+      supabase: { configured: true, reachable: false },
+      r2Configured: true,
+      brevoConfigured: true,
+    });
+    expect(rawText).not.toContain(TEST_SECRETS.NEXT_PUBLIC_SUPABASE_URL);
+    expect(rawText).not.toContain("DB failed");
+  });
+
+  it("marks supabase reachable=false when query throws an exception", async () => {
+    setAllServiceEnvVars();
+
+    const limitMock = vi.fn().mockRejectedValue(new Error("ECONNREFUSED secret-stack"));
+    const selectMock = vi.fn().mockReturnValue({ limit: limitMock });
+    mockSupabaseFrom.mockReturnValue({ select: selectMock });
+
+    const response = await getHealth();
+    expect(response.status).toBe(200);
+
+    const rawText = await response.text();
+    const body = JSON.parse(rawText);
+    expect(body.ok).toBe(true);
+    expect(body.services.supabase).toEqual({ configured: true, reachable: false });
+    expect(rawText).not.toContain("ECONNREFUSED");
+    expect(rawText).not.toContain("secret-stack");
+  });
+});
