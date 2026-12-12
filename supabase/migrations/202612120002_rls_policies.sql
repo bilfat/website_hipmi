@@ -218,9 +218,12 @@ AS $$
       EXISTS (
         SELECT 1
         FROM public.project_managers pm
+        JOIN public.projects pr ON pr.id = pm.project_id
+        JOIN public.cabinets c ON c.id = pr.cabinet_id
         WHERE pm.project_id = p_project_id
           AND pm.user_id = auth.uid()
           AND pm.status = 'active'
+          AND c.status = 'active'
       )
       OR EXISTS (
         SELECT 1
@@ -263,6 +266,49 @@ AS $$
     );
 $$;
 
+CREATE OR REPLACE FUNCTION public.is_project_mutable(p_project_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT
+    p_project_id IS NOT NULL
+    AND EXISTS (
+      SELECT 1
+      FROM public.projects pr
+      JOIN public.cabinets c ON c.id = pr.cabinet_id
+      WHERE pr.id = p_project_id
+        AND c.status = 'active'
+        AND pr.operational_status <> 'archived'
+    );
+$$;
+
+CREATE OR REPLACE FUNCTION public.can_mutate_project(p_project_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT
+    public.manages_project(p_project_id)
+    AND public.is_project_mutable(p_project_id);
+$$;
+
+CREATE OR REPLACE FUNCTION public.can_kakom_mutate_project(p_project_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT
+    public.is_project_kakom(p_project_id)
+    AND public.is_project_mutable(p_project_id);
+$$;
+
 CREATE OR REPLACE FUNCTION public.is_active_project_manager()
 RETURNS boolean
 LANGUAGE sql
@@ -276,8 +322,12 @@ AS $$
     AND EXISTS (
       SELECT 1
       FROM public.project_managers pm
+      JOIN public.projects pr ON pr.id = pm.project_id
+      JOIN public.cabinets c ON c.id = pr.cabinet_id
       WHERE pm.user_id = auth.uid()
         AND pm.status = 'active'
+        AND c.status = 'active'
+        AND pr.operational_status <> 'archived'
     );
 $$;
 
@@ -773,11 +823,11 @@ CREATE POLICY projects_update_managers
   ON public.projects FOR UPDATE
   TO authenticated
   USING (
-    public.manages_project(id)
+    public.can_mutate_project(id)
     AND operational_status <> 'archived'
   )
   WITH CHECK (
-    public.manages_project(id)
+    public.can_mutate_project(id)
     AND operational_status <> 'archived'
   );
 
@@ -801,18 +851,18 @@ CREATE POLICY project_managers_select_authorized
 CREATE POLICY project_managers_insert_kakom
   ON public.project_managers FOR INSERT
   TO authenticated
-  WITH CHECK (public.is_project_kakom(project_id));
+  WITH CHECK (public.can_kakom_mutate_project(project_id));
 
 CREATE POLICY project_managers_update_kakom
   ON public.project_managers FOR UPDATE
   TO authenticated
-  USING (public.is_project_kakom(project_id))
-  WITH CHECK (public.is_project_kakom(project_id));
+  USING (public.can_kakom_mutate_project(project_id))
+  WITH CHECK (public.can_kakom_mutate_project(project_id));
 
 CREATE POLICY project_managers_delete_kakom
   ON public.project_managers FOR DELETE
   TO authenticated
-  USING (public.is_project_kakom(project_id));
+  USING (public.can_kakom_mutate_project(project_id));
 
 CREATE POLICY project_roster_select_authorized
   ON public.project_roster FOR SELECT
@@ -823,11 +873,21 @@ CREATE POLICY project_roster_select_authorized
     OR public.manages_project(project_id)
   );
 
-CREATE POLICY project_roster_manage_project
-  ON public.project_roster FOR ALL
+CREATE POLICY project_roster_insert_manager
+  ON public.project_roster FOR INSERT
   TO authenticated
-  USING (public.manages_project(project_id))
-  WITH CHECK (public.manages_project(project_id));
+  WITH CHECK (public.can_mutate_project(project_id));
+
+CREATE POLICY project_roster_update_manager
+  ON public.project_roster FOR UPDATE
+  TO authenticated
+  USING (public.can_mutate_project(project_id))
+  WITH CHECK (public.can_mutate_project(project_id));
+
+CREATE POLICY project_roster_delete_manager
+  ON public.project_roster FOR DELETE
+  TO authenticated
+  USING (public.can_mutate_project(project_id));
 
 CREATE POLICY project_progress_notes_select_authorized
   ON public.project_progress_notes FOR SELECT
@@ -842,19 +902,19 @@ CREATE POLICY project_progress_notes_insert_manager
   TO authenticated
   WITH CHECK (
     author_id = auth.uid()
-    AND public.manages_project(project_id)
+    AND public.can_mutate_project(project_id)
   );
 
 CREATE POLICY project_progress_notes_update_author
   ON public.project_progress_notes FOR UPDATE
   TO authenticated
-  USING (author_id = auth.uid() AND public.manages_project(project_id))
-  WITH CHECK (author_id = auth.uid() AND public.manages_project(project_id));
+  USING (author_id = auth.uid() AND public.can_mutate_project(project_id))
+  WITH CHECK (author_id = auth.uid() AND public.can_mutate_project(project_id));
 
 CREATE POLICY project_progress_notes_delete_author
   ON public.project_progress_notes FOR DELETE
   TO authenticated
-  USING (author_id = auth.uid() AND public.manages_project(project_id));
+  USING (author_id = auth.uid() AND public.can_mutate_project(project_id));
 
 CREATE POLICY project_tasks_select_authorized
   ON public.project_tasks FOR SELECT
@@ -864,11 +924,21 @@ CREATE POLICY project_tasks_select_authorized
     OR public.manages_project(project_id)
   );
 
-CREATE POLICY project_tasks_manage_project
-  ON public.project_tasks FOR ALL
+CREATE POLICY project_tasks_insert_manager
+  ON public.project_tasks FOR INSERT
   TO authenticated
-  USING (public.manages_project(project_id))
-  WITH CHECK (public.manages_project(project_id));
+  WITH CHECK (public.can_mutate_project(project_id));
+
+CREATE POLICY project_tasks_update_manager
+  ON public.project_tasks FOR UPDATE
+  TO authenticated
+  USING (public.can_mutate_project(project_id))
+  WITH CHECK (public.can_mutate_project(project_id));
+
+CREATE POLICY project_tasks_delete_manager
+  ON public.project_tasks FOR DELETE
+  TO authenticated
+  USING (public.can_mutate_project(project_id));
 
 CREATE POLICY pleno_notes_select_cabinet
   ON public.pleno_notes FOR SELECT
@@ -945,8 +1015,8 @@ CREATE POLICY events_insert_authorized
   TO authenticated
   WITH CHECK (
     public.is_top_management()
-    OR public.has_active_role(ARRAY['kakom']::public.base_role_enum[])
-    OR (project_id IS NOT NULL AND public.manages_project(project_id))
+    OR (project_id IS NULL AND public.has_active_role(ARRAY['kakom']::public.base_role_enum[]))
+    OR (project_id IS NOT NULL AND public.can_mutate_project(project_id))
   );
 
 CREATE POLICY events_update_authorized
@@ -955,12 +1025,12 @@ CREATE POLICY events_update_authorized
   USING (
     lead_organizer_user_id = auth.uid()
     OR public.is_top_management()
-    OR (project_id IS NOT NULL AND public.manages_project(project_id))
+    OR (project_id IS NOT NULL AND public.can_mutate_project(project_id))
   )
   WITH CHECK (
     lead_organizer_user_id = auth.uid()
     OR public.is_top_management()
-    OR (project_id IS NOT NULL AND public.manages_project(project_id))
+    OR (project_id IS NOT NULL AND public.can_mutate_project(project_id))
   );
 
 CREATE POLICY events_delete_authorized
@@ -971,7 +1041,7 @@ CREATE POLICY events_delete_authorized
     AND (
       lead_organizer_user_id = auth.uid()
       OR public.is_top_management()
-      OR (project_id IS NOT NULL AND public.manages_project(project_id))
+      OR (project_id IS NOT NULL AND public.can_mutate_project(project_id))
     )
   );
 
@@ -1252,6 +1322,28 @@ CREATE POLICY correspondence_checklists_manage_sekum
   TO authenticated
   USING (public.has_active_role(ARRAY['sekum']::public.base_role_enum[]))
   WITH CHECK (public.has_active_role(ARRAY['sekum']::public.base_role_enum[]));
+
+CREATE POLICY correspondence_checklists_manage_submitter
+  ON public.correspondence_checklists FOR ALL
+  TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1
+      FROM public.correspondence_requests cr
+      WHERE cr.id = correspondence_id
+        AND cr.submitter_user_id = auth.uid()
+        AND cr.status IN ('draft', 'revision_needed')
+    )
+  )
+  WITH CHECK (
+    EXISTS (
+      SELECT 1
+      FROM public.correspondence_requests cr
+      WHERE cr.id = correspondence_id
+        AND cr.submitter_user_id = auth.uid()
+        AND cr.status IN ('draft', 'revision_needed')
+    )
+  );
 
 CREATE POLICY fund_requests_select_authorized
   ON public.fund_requests FOR SELECT
@@ -1537,7 +1629,7 @@ CREATE POLICY lpj_reports_insert_manager
   TO authenticated
   WITH CHECK (
     submitter_user_id = auth.uid()
-    AND public.manages_project(project_id)
+    AND public.can_mutate_project(project_id)
     AND status IN ('draft', 'submitted')
   );
 
@@ -1545,11 +1637,11 @@ CREATE POLICY lpj_reports_update_submitter
   ON public.lpj_reports FOR UPDATE
   TO authenticated
   USING (
-    public.manages_project(project_id)
+    public.can_mutate_project(project_id)
     AND status IN ('draft', 'revision_needed')
   )
   WITH CHECK (
-    public.manages_project(project_id)
+    public.can_mutate_project(project_id)
     AND status IN ('draft', 'submitted')
   );
 
@@ -1558,10 +1650,12 @@ CREATE POLICY lpj_reports_update_reviewer
   TO authenticated
   USING (
     public.can_review_lpj()
+    AND public.is_project_mutable(project_id)
     AND submitter_user_id <> auth.uid()
   )
   WITH CHECK (
     public.can_review_lpj()
+    AND public.is_project_mutable(project_id)
     AND submitter_user_id <> auth.uid()
   );
 

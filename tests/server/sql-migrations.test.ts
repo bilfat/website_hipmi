@@ -349,6 +349,64 @@ describe("0002 RLS policies & Segregation of Duties invariants", () => {
     expect(sql).toMatch(/CREATE OR REPLACE FUNCTION public\.can_review_lpj\(\)[\s\S]*NOT\s+public\.has_active_role\s*\(\s*ARRAY\[\s*'bendum'\s*\]/i);
     expect(sql).toMatch(/CREATE OR REPLACE FUNCTION public\.no_bendum_sekum_conflict\(/i);
   });
+
+  it("blocks mutations on archived projects and archived cabinets across child tables while preserving reads", () => {
+    const sql = rlsSql();
+    const fns = extractFunctions(sql);
+    const managesFn = fns.find((f) => f.name === "manages_project")!.body;
+    const mutableFn = fns.find((f) => f.name === "is_project_mutable")?.body;
+    const mutateFn = fns.find((f) => f.name === "can_mutate_project")?.body;
+    const kakomMutateFn = fns.find((f) => f.name === "can_kakom_mutate_project")?.body;
+
+    expect(managesFn).toMatch(/FROM\s+public\.project_managers\s+pm[\s\S]*JOIN\s+public\.projects\s+pr[\s\S]*JOIN\s+public\.cabinets\s+c[\s\S]*c\.status\s*=\s*'active'/i);
+    expect(mutableFn, "Missing helper public.is_project_mutable").toBeDefined();
+    expect(mutableFn!).toMatch(/operational_status\s*<>\s*'archived'/i);
+    expect(mutableFn!).toMatch(/c\.status\s*=\s*'active'/i);
+
+    expect(mutateFn, "Missing helper public.can_mutate_project").toBeDefined();
+    expect(mutateFn!).toMatch(/public\.manages_project\s*\(\s*p_project_id\s*\)/i);
+    expect(mutateFn!).toMatch(/public\.is_project_mutable\s*\(\s*p_project_id\s*\)/i);
+
+    expect(kakomMutateFn, "Missing helper public.can_kakom_mutate_project").toBeDefined();
+    expect(kakomMutateFn!).toMatch(/public\.is_project_kakom\s*\(\s*p_project_id\s*\)/i);
+    expect(kakomMutateFn!).toMatch(/public\.is_project_mutable\s*\(\s*p_project_id\s*\)/i);
+
+    const pmPolicies = extractPoliciesForTable(sql, "project_managers");
+    expect(pmPolicies.some((pol) => /\bFOR\s+SELECT\b/i.test(pol))).toBe(true);
+    for (const p of pmPolicies.filter((pol) => /\bFOR\s+(INSERT|UPDATE|DELETE)\b/i.test(pol))) {
+      expect(p).toMatch(/public\.can_kakom_mutate_project\s*\(\s*project_id\s*\)/i);
+    }
+
+    for (const tbl of ["project_roster", "project_tasks", "project_progress_notes", "lpj_reports"]) {
+      const policies = extractPoliciesForTable(sql, tbl);
+      expect(policies.some((pol) => /\bFOR\s+SELECT\b/i.test(pol)), `Expected SELECT policy on ${tbl}`).toBe(true);
+      const writePolicies = policies.filter((pol) => /\bFOR\s+(INSERT|UPDATE|DELETE|ALL)\b/i.test(pol));
+      expect(writePolicies.length, `Expected write policies on ${tbl}`).toBeGreaterThan(0);
+      expect(
+        writePolicies.some((pol) => /public\.can_mutate_project\s*\(\s*project_id\s*\)/i.test(pol)),
+        `Expected ${tbl} write policies to enforce public.can_mutate_project(project_id)`
+      ).toBe(true);
+    }
+  });
+
+  it("allows correspondence submitters to manage checklist items on draft/revision_needed requests", () => {
+    const sql = rlsSql();
+    const policies = extractPoliciesForTable(sql, "correspondence_checklists");
+    const submitterPolicy = policies.find(
+      (p) => /\bFOR\s+(ALL|INSERT|UPDATE|DELETE)\b/i.test(p) && /submitter_user_id\s*=\s*auth\.uid\(\)/i.test(p)
+    );
+    expect(submitterPolicy, "Missing submitter write policy on correspondence_checklists").toBeDefined();
+    expect(submitterPolicy!).toMatch(/status\s+IN\s*\(\s*'draft'\s*,\s*'revision_needed'\s*\)/i);
+  });
+
+  it("scopes events_insert_authorized kakom rule to project_id IS NULL and requires can_mutate_project when linked", () => {
+    const sql = rlsSql();
+    const policies = extractPoliciesForTable(sql, "events");
+    const insertPolicy = policies.find((p) => /\bFOR\s+INSERT\b/i.test(p));
+    expect(insertPolicy).toBeDefined();
+    expect(insertPolicy!).toMatch(/project_id\s+IS\s+NULL\s+AND\s+public\.has_active_role\s*\(\s*ARRAY\[\s*'kakom'\s*\]/i);
+    expect(insertPolicy!).toMatch(/project_id\s+IS\s+NOT\s+NULL\s+AND\s+public\.can_mutate_project\s*\(\s*project_id\s*\)/i);
+  });
 });
 
 describe("0003 atomic RPC functions", () => {
@@ -398,6 +456,26 @@ describe("0003 atomic RPC functions", () => {
     expect(expireFn).toMatch(/RETURNS\s+integer/i);
     expect(expireFn).toMatch(/FOR\s+UPDATE\s+SKIP\s+LOCKED/i);
     expect(expireFn).toMatch(/quota_reserved/i);
+  });
+
+  it("restricts reserve_event_ticket execution to service_role, guards internal events & p_user_id, and locks tiers deterministically", () => {
+    const sql = rpcSql();
+    const fns = extractFunctions(sql);
+    const reserveFn = fns.find((f) => f.name === "reserve_event_ticket")!.body;
+
+    // Critical #1: privilege lockdown + in-function visibility & p_user_id guards
+    expect(sql).toMatch(/REVOKE\s+(?:ALL|EXECUTE)\s+ON\s+FUNCTION\s+public\.reserve_event_ticket\b[^;]*FROM\s+(?:PUBLIC|anon,\s*authenticated)/i);
+    expect(sql).toMatch(/GRANT\s+EXECUTE\s+ON\s+FUNCTION\s+public\.reserve_event_ticket\b[^;]*TO\s+service_role\s*;/i);
+    expect(sql).not.toMatch(/GRANT\s+EXECUTE\s+ON\s+FUNCTION\s+public\.reserve_event_ticket\b[^;]*\b(anon|authenticated)\b/i);
+    expect(reserveFn).toMatch(/auth\.uid\(\)\s+IS\s+NULL\s+AND\s+p_user_id\s+IS\s+NOT\s+NULL/i);
+    expect(reserveFn).toMatch(/v_event\.visibility\s*=\s*'internal'/i);
+
+    // Important #1: deterministic ORDER BY id FOR UPDATE on event_ticket_types before locking ticket_reservations
+    const lockAllTiersMatch = reserveFn.match(/FROM\s+public\.event_ticket_types[\s\S]*?WHERE\s+event_id\s*=\s*p_event_id[\s\S]*?ORDER\s+BY\s+id[\s\S]*?FOR\s+UPDATE/i);
+    const lockResMatch = reserveFn.match(/FROM\s+public\.ticket_reservations[\s\S]*?FOR\s+UPDATE/i);
+    expect(lockAllTiersMatch, "reserve_event_ticket must lock all event_ticket_types for p_event_id in ORDER BY id FOR UPDATE").not.toBeNull();
+    expect(lockResMatch).not.toBeNull();
+    expect(lockAllTiersMatch!.index!).toBeLessThan(lockResMatch!.index!);
   });
 
   it("implements disburse_fund_tranche, archive_project_if_ready, and archive_cabinet_cascade invariants", () => {

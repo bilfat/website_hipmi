@@ -33,6 +33,7 @@ DECLARE
   v_clean_phone text;
   v_expired_type_count integer := 0;
   v_stale_nim record;
+  v_is_service_role boolean := false;
   v_is_free boolean;
   v_reservation_id uuid;
   v_ticket_id uuid;
@@ -43,18 +44,25 @@ BEGIN
   v_clean_nim := btrim(COALESCE(p_participant_nim, ''));
   v_clean_email := lower(btrim(COALESCE(p_participant_email, '')));
   v_clean_phone := btrim(COALESCE(p_participant_phone, ''));
+  v_is_service_role := (COALESCE(auth.role(), '') = 'service_role' OR current_user = 'service_role');
 
   IF v_clean_name = '' OR v_clean_nim = '' OR v_clean_email = '' OR v_clean_phone = '' THEN
     RAISE EXCEPTION 'Participant name, NIM, email, and phone are required'
       USING ERRCODE = 'invalid_parameter_value';
   END IF;
 
-  IF auth.uid() IS NOT NULL AND p_user_id IS NOT NULL AND auth.uid() <> p_user_id THEN
-    RAISE EXCEPTION 'User ID mismatch with authenticated session'
-      USING ERRCODE = 'insufficient_privilege';
+  IF NOT v_is_service_role THEN
+    IF auth.uid() IS NULL AND p_user_id IS NOT NULL THEN
+      RAISE EXCEPTION 'Unauthenticated caller cannot attach a reservation to a user profile'
+        USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    IF auth.uid() IS NOT NULL AND p_user_id IS NOT NULL AND auth.uid() <> p_user_id THEN
+      RAISE EXCEPTION 'User ID mismatch with authenticated session'
+        USING ERRCODE = 'insufficient_privilege';
+    END IF;
   END IF;
 
-  -- Lock the event and target ticket tier row in deterministic order to prevent overselling
+  -- Lock the event and all its ticket tiers in deterministic ID order BEFORE touching ticket_reservations
   SELECT *
   INTO v_event
   FROM public.events
@@ -65,17 +73,32 @@ BEGIN
     RAISE EXCEPTION 'Event not found' USING ERRCODE = 'no_data_found';
   END IF;
 
+  IF v_event.visibility = 'internal' AND NOT v_is_service_role THEN
+    IF NOT (
+      public.is_cabinet_member()
+      OR (v_event.project_id IS NOT NULL AND public.manages_project(v_event.project_id))
+    ) THEN
+      RAISE EXCEPTION 'Internal event is not open to public registration'
+        USING ERRCODE = 'insufficient_privilege';
+    END IF;
+  END IF;
+
   IF v_event.status NOT IN ('published', 'ongoing') THEN
     RAISE EXCEPTION 'Event is not open for ticket registration (status: %)', v_event.status
       USING ERRCODE = 'check_violation';
   END IF;
 
+  PERFORM 1
+  FROM public.event_ticket_types
+  WHERE event_id = p_event_id
+  ORDER BY id
+  FOR UPDATE;
+
   SELECT *
   INTO v_tt
   FROM public.event_ticket_types
   WHERE id = p_ticket_type_id
-    AND event_id = p_event_id
-  FOR UPDATE;
+    AND event_id = p_event_id;
 
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Ticket type not found for this event' USING ERRCODE = 'no_data_found';
@@ -110,6 +133,7 @@ BEGIN
   END IF;
 
   -- Also reclaim any expired reservation for this same NIM on other tiers of the same event
+  -- (all event_ticket_types for p_event_id are already locked above in ORDER BY id)
   FOR v_stale_nim IN
     SELECT tr.id, tr.ticket_type_id
     FROM public.ticket_reservations tr
@@ -117,6 +141,7 @@ BEGIN
       AND lower(tr.participant_nim) = lower(v_clean_nim)
       AND tr.registration_status = 'reserved'
       AND tr.reservation_expires_at <= now()
+    ORDER BY tr.id
     FOR UPDATE OF tr
   LOOP
     UPDATE public.ticket_reservations
@@ -780,8 +805,8 @@ $$;
 -- 6. FUNCTION EXECUTION PRIVILEGES
 -- ============================================================================
 
-REVOKE ALL ON FUNCTION public.reserve_event_ticket(uuid, uuid, uuid, text, text, text, text, text, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.reserve_event_ticket(uuid, uuid, uuid, text, text, text, text, text, text) TO anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.reserve_event_ticket(uuid, uuid, uuid, text, text, text, text, text, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.reserve_event_ticket(uuid, uuid, uuid, text, text, text, text, text, text) TO service_role;
 
 REVOKE ALL ON FUNCTION public.expire_stale_reservations() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.expire_stale_reservations() TO authenticated, service_role;
