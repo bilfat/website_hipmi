@@ -412,9 +412,11 @@ export interface FundRequest {
   status: FundRequestStatus;
   reviewer_notes?: string;
   tranches: {
+    id?: string;
     tranche_number: number;
     amount: number;
     disbursement_status: DisbursementStatus;
+    proof_object_key?: string;
     proof_file_name?: string;
     transferred_at?: string;
     confirmed_at?: string;
@@ -443,10 +445,12 @@ export interface FinanceTransaction {
   description: string;
   source_account: string;
   destination_account?: string;
-  status: "draft" | "posted";
+  status: "draft" | "pending_confirmation" | "posted" | "rejected";
   reference_id?: string;
+  proof_object_key?: string;
   proof_file_name?: string;
   proof_preview_url?: string;
+  rejection_reason?: string;
 }
 
 export interface DocumentItem {

@@ -29,16 +29,15 @@ export default function FinanceRevenueMonitoringPage() {
 
   // Aggregate ticket revenue (per event — zero participant PII exposed to Bendum!)
   const eventRevenueRows = store.events.map((evt) => {
-    const evtTickets = store.tickets.filter((t) => t.event_id === evt.id);
-    const revenue = evtTickets.reduce((sum, tkt) => {
-      const tier = store.ticket_types.find((tt) => tt.id === tkt.ticket_type_id);
-      return sum + (tier ? tier.price : 0);
-    }, 0);
+    const paidReservations = store.reservations.filter(
+      (r) => r.event_id === evt.id && r.payment_status === "paid"
+    );
+    const revenue = paidReservations.reduce((sum, r) => sum + (r.amount || 0), 0);
     return {
       id: evt.id,
       title: evt.title,
       unit: evt.organizer_unit,
-      ticketCount: evtTickets.length,
+      ticketCount: paidReservations.length,
       revenue,
     };
   });
@@ -56,6 +55,7 @@ export default function FinanceRevenueMonitoringPage() {
     .filter(
       (tx) =>
         tx.type === "income" &&
+        tx.status === "posted" &&
         (tx.category.toLowerCase().includes("setoran") ||
           tx.category.toLowerCase().includes("tiket") ||
           tx.category.toLowerCase().includes("medpart"))

@@ -235,6 +235,8 @@ export default function FundRequestDetailPage({
           </div>
 
           {/* Bendum Review & Approval Action Desk */}
+          {permissions?.isBendum &&
+            ["submitted", "in_review", "revision_needed"].includes(request.status) && (
           <div className="p-5 rounded-xl bg-wine-50/40 border border-wine-200/80 space-y-4">
             <div className="flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-brand-burgundy" />
@@ -300,6 +302,7 @@ export default function FundRequestDetailPage({
               )}
             </div>
           </div>
+          )}
         </div>
       </div>
     </OrganizationShell>

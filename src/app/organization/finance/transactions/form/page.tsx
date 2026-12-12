@@ -37,7 +37,7 @@ function FinanceTransactionFormContent() {
     destination_account: existing?.destination_account || "",
     status: (existing?.status as "draft" | "posted") || "posted",
     reference_id: existing?.reference_id || `REF-${Date.now().toString().slice(-6)}`,
-    proof_object_key: "",
+    proof_object_key: existing?.proof_object_key || "",
   });
 
   const [success, setSuccess] = useState(false);
@@ -45,21 +45,38 @@ function FinanceTransactionFormContent() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await apiFetch("/api/v1/finance/transactions", {
-        method: "POST",
-        body: {
-          cabinet_id: activeCab?.id,
-          tx_date: formData.date,
-          type: formData.type as "income" | "expense" | "transfer",
-          category: formData.category,
-          amount: Number(formData.amount),
-          description: formData.description,
-          source_account: formData.source_account,
-          destination_account: formData.destination_account || null,
-          reference_code: formData.reference_id || null,
-          proof_object_key: formData.proof_object_key || null,
-        },
-      });
+      if (mode === "edit" && recordId) {
+        await apiFetch(`/api/v1/finance/transactions/${encodeURIComponent(recordId)}`, {
+          method: "PATCH",
+          body: {
+            tx_date: formData.date,
+            type: formData.type as "income" | "expense" | "transfer",
+            category: formData.category,
+            amount: Number(formData.amount),
+            description: formData.description,
+            source_account: formData.source_account,
+            destination_account: formData.destination_account || null,
+            reference_code: formData.reference_id || null,
+            proof_object_key: formData.proof_object_key || null,
+          },
+        });
+      } else {
+        await apiFetch("/api/v1/finance/transactions", {
+          method: "POST",
+          body: {
+            cabinet_id: activeCab?.id,
+            tx_date: formData.date,
+            type: formData.type as "income" | "expense" | "transfer",
+            category: formData.category,
+            amount: Number(formData.amount),
+            description: formData.description,
+            source_account: formData.source_account,
+            destination_account: formData.destination_account || null,
+            reference_code: formData.reference_id || null,
+            proof_object_key: formData.proof_object_key || null,
+          },
+        });
+      }
       await refresh();
       setSuccess(true);
       setTimeout(() => {

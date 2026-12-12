@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import { RecordTransactionModal } from "@/components/organization/finance-modals";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { FinanceTransaction } from "@/types/domain";
@@ -16,16 +17,18 @@ import {
   CheckCircle2,
   Paperclip,
   FileImage,
+  Download,
 } from "lucide-react";
 
 export default function FinanceTransactionsPage() {
-  const { store, currentUser, permissions } = useAppData();
+  const { store, currentUser, permissions, refresh } = useAppData();
 
   const [searchTerm, setSearchTerm] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
   const [txModalOpen, setTxModalOpen] = useState(false);
   const [selectedTx, setSelectedTx] = useState<FinanceTransaction | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [isUpdating, setIsUpdating] = useState(false);
 
   const canRecordTransaction =
     permissions?.isBendum ||
@@ -45,11 +48,43 @@ export default function FinanceTransactionsPage() {
   });
 
   const totalIncome = transactions
-    .filter((t) => t.type === "income")
+    .filter((t) => t.type === "income" && t.status === "posted")
     .reduce((sum, t) => sum + t.amount, 0);
   const totalExpense = transactions
-    .filter((t) => t.type === "expense")
+    .filter((t) => t.type === "expense" && t.status === "posted")
     .reduce((sum, t) => sum + t.amount, 0);
+
+  const handleReviewTx = async (txId: string, status: "posted" | "rejected") => {
+    setIsUpdating(true);
+    try {
+      await apiFetch(`/api/v1/finance/transactions/${encodeURIComponent(txId)}`, {
+        method: "PATCH",
+        body: { status },
+      });
+      await refresh();
+      setSelectedTx(null);
+      setFeedback(
+        status === "posted"
+          ? "Transaksi berhasil diverifikasi dan diposting ke Buku Kas."
+          : "Transaksi ditolak.",
+      );
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Gagal memperbarui status transaksi.");
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
+  const handleDownloadProof = async (key: string) => {
+    try {
+      const res = await apiFetch<{ url: string }>(
+        `/api/v1/storage/presign-download?key=${encodeURIComponent(key)}`,
+      );
+      if (res.url) window.open(res.url, "_blank", "noopener,noreferrer");
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Gagal membuka bukti transaksi.");
+    }
+  };
 
   return (
     <div className="space-y-6 pb-12">
@@ -289,31 +324,69 @@ export default function FinanceTransactionsPage() {
             </div>
 
             <div className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-2">
-              <strong className="text-wine-950 flex items-center gap-1.5">
-                <FileImage className="w-4 h-4 text-brand-burgundy" />
-                <span>Lampiran Bukti Transaksi</span>
-              </strong>
-              {selectedTx.proof_file_name ? (
+              <div className="flex items-center justify-between gap-2">
+                <strong className="text-wine-950 flex items-center gap-1.5">
+                  <FileImage className="w-4 h-4 text-brand-burgundy" />
+                  <span>Lampiran Bukti Transaksi</span>
+                </strong>
+                <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-white border border-[#E9E1DC] text-wine-950">
+                  {selectedTx.status}
+                </span>
+              </div>
+              {selectedTx.proof_object_key || selectedTx.proof_file_name ? (
                 <div className="space-y-2.5">
-                  <div className="px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 font-medium inline-flex items-center gap-1.5">
-                    <Paperclip className="w-3.5 h-3.5" />
-                    <span>{selectedTx.proof_file_name}</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 font-medium inline-flex items-center gap-1.5">
+                      <Paperclip className="w-3.5 h-3.5" />
+                      <span>{selectedTx.proof_file_name || selectedTx.proof_object_key}</span>
+                    </div>
+                    {selectedTx.proof_object_key && (
+                      <button
+                        type="button"
+                        onClick={() => void handleDownloadProof(selectedTx.proof_object_key!)}
+                        className="px-3 py-2 rounded-xl bg-white border border-[#E9E1DC] text-wine-950 font-semibold inline-flex items-center gap-1.5 hover:border-brand-burgundy/40"
+                      >
+                        <Download className="w-3.5 h-3.5" /> Buka Bukti R2
+                      </button>
+                    )}
                   </div>
                   {selectedTx.proof_preview_url && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={selectedTx.proof_preview_url}
-                      alt={selectedTx.proof_file_name}
+                      alt={selectedTx.proof_file_name || "Bukti transaksi"}
                       className="w-full max-h-64 object-contain rounded-xl border border-[#E9E1DC] bg-white"
                     />
                   )}
                 </div>
               ) : (
                 <p className="text-neutral-dark">
-                  Transaksi awal sistem (belum ada lampiran unggahan baru).
+                  Belum ada lampiran bukti transaksi yang diunggah.
                 </p>
               )}
             </div>
+
+            {permissions?.isBendum &&
+              (selectedTx.status === "pending_confirmation" || selectedTx.status === "draft") && (
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={isUpdating}
+                    onClick={() => void handleReviewTx(selectedTx.id, "posted")}
+                    className="px-4 py-2 rounded-full bg-emerald-700 text-white font-semibold disabled:opacity-40"
+                  >
+                    Verifikasi &amp; Posting ke Kas
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isUpdating}
+                    onClick={() => void handleReviewTx(selectedTx.id, "rejected")}
+                    className="px-4 py-2 rounded-full bg-rose-50 border border-rose-200 text-rose-700 font-semibold disabled:opacity-40"
+                  >
+                    Tolak Transaksi
+                  </button>
+                </div>
+              )}
           </div>
         )}
       </EditorialModal>

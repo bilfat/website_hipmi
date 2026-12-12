@@ -52,10 +52,10 @@ export default function FinanceMultiUnitPage() {
   const fundRequests = store.fund_requests || [];
 
   const totalIncome = transactions
-    .filter((t) => t.type === "income")
+    .filter((t) => t.type === "income" && t.status === "posted")
     .reduce((acc, t) => acc + t.amount, 0);
   const totalExpense = transactions
-    .filter((t) => t.type === "expense")
+    .filter((t) => t.type === "expense" && t.status === "posted")
     .reduce((acc, t) => acc + t.amount, 0);
   const netBalance = totalIncome - totalExpense;
 

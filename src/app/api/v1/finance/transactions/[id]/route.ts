@@ -19,10 +19,20 @@ import { resolveActorName } from "@/lib/server/workspace-domain";
 
 export const dynamic = "force-dynamic";
 
-const reviewTxSchema = z
+const patchTxSchema = z
   .object({
-    status: z.enum(["posted", "rejected"]),
+    status: z.enum(["posted", "rejected"]).optional(),
     rejection_reason: nullableTrimmed(1000).optional(),
+    tx_date: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    type: z.enum(["income", "expense", "transfer"]).optional(),
+    category: z.string().trim().min(2).max(120).optional(),
+    amount: z.number().int().positive().optional(),
+    description: z.string().trim().max(2000).optional(),
+    source_account: z.string().trim().min(2).max(150).optional(),
+    destination_account: nullableTrimmed(150).optional(),
+    reference_code: nullableTrimmed(120).optional(),
+    proof_object_key: nullableTrimmed(300).optional(),
+    proof_file_name: nullableTrimmed(200).optional(),
   })
   .strict();
 
@@ -32,22 +42,14 @@ export async function PATCH(
 ) {
   try {
     const auth = await requireAuth(request);
-    if (!auth.perms.isBendum) {
-      throw new ApiError(
-        403,
-        "Hanya Bendahara Umum yang dapat memverifikasi atau menolak transaksi kas pusat",
-        "BENDUM_REQUIRED",
-      );
-    }
-
     const { id } = await context.params;
     assertValidId(id, "Transaction ID");
-    const parsed = reviewTxSchema.parse(await parseJsonBody(request));
+    const parsed = patchTxSchema.parse(await parseJsonBody(request));
 
     const admin = createSupabaseAdminClient();
     const { data: existing } = await admin
       .from("finance_transactions")
-      .select("id, cabinet_id, status")
+      .select("id, cabinet_id, status, recorded_by, tranche_id")
       .eq("id", id)
       .maybeSingle();
 
@@ -55,18 +57,70 @@ export async function PATCH(
       throw new ApiError(404, "Transaksi tidak ditemukan", "NOT_FOUND");
     }
 
-    const row = existing as { id: string; cabinet_id: string; status: string };
+    const row = existing as {
+      id: string;
+      cabinet_id: string;
+      status: string;
+      recorded_by: string;
+      tranche_id: string | null;
+    };
     await assertCabinetActive(admin, row.cabinet_id);
     assertActiveCabinetScope(auth.perms, row.cabinet_id);
 
+    const isStatusReview = parsed.status !== undefined;
+    if (isStatusReview && !auth.perms.isBendum) {
+      throw new ApiError(
+        403,
+        "Hanya Bendahara Umum yang dapat memverifikasi atau menolak transaksi kas pusat",
+        "BENDUM_REQUIRED",
+      );
+    }
+
+    const isContentEdit =
+      parsed.tx_date !== undefined ||
+      parsed.type !== undefined ||
+      parsed.category !== undefined ||
+      parsed.amount !== undefined ||
+      parsed.description !== undefined ||
+      parsed.source_account !== undefined ||
+      parsed.destination_account !== undefined ||
+      parsed.reference_code !== undefined ||
+      parsed.proof_object_key !== undefined;
+
+    if (isContentEdit) {
+      if (!auth.perms.isBendum && row.recorded_by !== auth.userId) {
+        throw new ApiError(403, "Anda tidak berwenang mengubah transaksi ini", "FORBIDDEN");
+      }
+      if (row.tranche_id) {
+        throw new ApiError(409, "Transaksi pencairan termin otomatis tidak dapat diubah manual", "TRANCHE_TX_LOCKED");
+      }
+      if (!auth.perms.isBendum && row.status === "posted") {
+        throw new ApiError(409, "Transaksi yang sudah posted tidak dapat diubah oleh non-Bendum", "POSTED_TX_LOCKED");
+      }
+    }
+
+    const updatePayload: Record<string, unknown> = {};
+    if (parsed.tx_date !== undefined) updatePayload.tx_date = parsed.tx_date;
+    if (parsed.type !== undefined) updatePayload.type = parsed.type;
+    if (parsed.category !== undefined) updatePayload.category = parsed.category;
+    if (parsed.amount !== undefined) updatePayload.amount = parsed.amount;
+    if (parsed.description !== undefined) updatePayload.description = parsed.description;
+    if (parsed.source_account !== undefined) updatePayload.source_account = parsed.source_account;
+    if (parsed.destination_account !== undefined) updatePayload.destination_account = parsed.destination_account;
+    if (parsed.reference_code !== undefined) updatePayload.reference_code = parsed.reference_code;
+    if (parsed.proof_object_key !== undefined) updatePayload.proof_object_key = parsed.proof_object_key;
+    if (parsed.proof_file_name !== undefined) updatePayload.proof_file_name = parsed.proof_file_name;
+
+    if (parsed.status !== undefined) {
+      updatePayload.status = parsed.status;
+      updatePayload.confirmed_by = auth.userId;
+      updatePayload.confirmed_at = new Date().toISOString();
+      updatePayload.rejection_reason = parsed.status === "rejected" ? parsed.rejection_reason ?? null : null;
+    }
+
     const { data, error } = await admin
       .from("finance_transactions")
-      .update({
-        status: parsed.status,
-        confirmed_by: auth.userId,
-        confirmed_at: new Date().toISOString(),
-        rejection_reason: parsed.status === "rejected" ? parsed.rejection_reason ?? null : null,
-      })
+      .update(updatePayload)
       .eq("id", row.id)
       .select("*")
       .single();
@@ -79,11 +133,11 @@ export async function PATCH(
     await recordAuditLog({
       actorId: auth.userId,
       actorName,
-      action: "REVIEW_FINANCE_TRANSACTION",
+      action: isStatusReview ? "REVIEW_FINANCE_TRANSACTION" : "UPDATE_FINANCE_TRANSACTION",
       resourceType: "FinanceTransaction",
       resourceId: row.id,
       beforeState: { status: row.status },
-      afterState: { status: parsed.status },
+      afterState: { status: (data as { status: string }).status },
     });
 
     return apiOk({ transaction: data });

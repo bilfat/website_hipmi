@@ -30,16 +30,15 @@ function FundRequestFormContent() {
 
   const [formData, setFormData] = useState({
     purpose: existing?.purpose || "",
-    unit_name: existing?.unit_name || "Kepanitiaan HIPMI Business Expo 2026",
+    unit_name: existing?.unit_name || (store.projects[0]?.name || "Unit Organisasi"),
     project_id: existing?.project_id || (store.projects[0]?.id || ""),
-    proposal_url: existing?.proposal_url || "https://docs.google.com/spreadsheets/d/rab-anggaran-demo",
+    proposal_url: existing?.proposal_url || "",
   });
 
   const [items, setItems] = useState<{ description: string; amount: number }[]>(
-    existing?.items || [
-      { description: "Sewa Sound System & Lighting Panggung Utama", amount: 1500000 },
-      { description: "Konsumsi Pembicara & Tamu Undangan (25 Pax)", amount: 750000 },
-    ]
+    existing?.items && existing.items.length > 0
+      ? existing.items
+      : [{ description: "", amount: 0 }]
   );
 
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
@@ -62,24 +61,50 @@ function FundRequestFormContent() {
   };
 
   const handleSubmit = async (actionStatus: "draft" | "submitted") => {
-    if (!formData.purpose) {
+    if (!formData.purpose.trim()) {
       alert("Mohon isi tujuan pengajuan dana.");
       return;
     }
 
+    const validItems = items
+      .map((item) => ({
+        description: item.description.trim(),
+        amount: Math.round(Number(item.amount) || 0),
+      }))
+      .filter((item) => item.description.length > 0 && item.amount > 0);
+
+    if (validItems.length === 0) {
+      alert("Minimal harus ada 1 rincian pos RAB dengan uraian dan nominal lebih dari 0.");
+      return;
+    }
+
     try {
-      await apiFetch("/api/v1/finance/fund-requests", {
-        method: "POST",
-        body: {
-          cabinet_id: activeCab?.id,
-          project_id: formData.project_id || null,
-          unit_name: formData.unit_name,
-          purpose: formData.purpose,
-          requested_amount: totalAmount,
-          proposal_external_url: formData.proposal_url || null,
-          status: actionStatus,
-        },
-      });
+      if (mode === "edit" && recordId) {
+        await apiFetch(`/api/v1/finance/fund-requests/${encodeURIComponent(recordId)}`, {
+          method: "PATCH",
+          body: {
+            action: "resubmit",
+            unit_name: formData.unit_name,
+            purpose: formData.purpose.trim(),
+            items: validItems,
+            proposal_external_url: formData.proposal_url.trim() || null,
+            status: actionStatus,
+          },
+        });
+      } else {
+        await apiFetch("/api/v1/finance/fund-requests", {
+          method: "POST",
+          body: {
+            cabinet_id: activeCab?.id,
+            project_id: formData.project_id || null,
+            unit_name: formData.unit_name,
+            purpose: formData.purpose.trim(),
+            items: validItems,
+            proposal_external_url: formData.proposal_url.trim() || null,
+            status: actionStatus,
+          },
+        });
+      }
       await refresh();
       setStatusNotice(
         actionStatus === "submitted"

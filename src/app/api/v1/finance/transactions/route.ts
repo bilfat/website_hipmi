@@ -38,6 +38,7 @@ const createTransactionSchema = z
     destination_account: nullableTrimmed(150).optional(),
     reference_code: nullableTrimmed(120).optional(),
     proof_object_key: nullableTrimmed(300).optional(),
+    proof_file_name: nullableTrimmed(200).optional(),
   })
   .strict();
 
@@ -129,6 +130,7 @@ export async function POST(request: Request) {
         status: initialStatus,
         reference_code: parsed.reference_code ?? null,
         proof_object_key: parsed.proof_object_key ?? null,
+        proof_file_name: parsed.proof_file_name ?? null,
         recorded_by: auth.userId,
         confirmed_by: auth.perms.isBendum ? auth.userId : null,
         confirmed_at: auth.perms.isBendum ? new Date().toISOString() : null,

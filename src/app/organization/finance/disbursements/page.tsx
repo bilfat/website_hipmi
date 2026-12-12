@@ -5,18 +5,14 @@ import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
-import { DisbursementStatus } from "@/types/domain";
+import { FundRequestDetailModal } from "@/components/organization/finance-modals";
+import { FundRequest } from "@/types/domain";
 import {
-  DollarSign,
   ChevronLeft,
   CheckCircle2,
-  Clock,
   Send,
-  Building,
   ArrowRight,
-  TrendingDown,
-  ShieldCheck,
-  AlertCircle
+  Download,
 } from "lucide-react";
 
 export default function FinanceDisbursementsPage() {
@@ -31,15 +27,23 @@ export default function FinanceDisbursementsPage() {
   );
 
   const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [selectedRequest, setSelectedRequest] = useState<FundRequest | null>(null);
 
-  const handleTransferTranche = async (requestId: string, trancheIndex: number) => {
+  const handleDownloadProof = async (key: string) => {
+    try {
+      const res = await apiFetch<{ url: string }>(
+        `/api/v1/storage/presign-download?key=${encodeURIComponent(key)}`,
+      );
+      if (res.url) window.open(res.url, "_blank", "noopener,noreferrer");
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Gagal membuka bukti transfer.");
+    }
+  };
+
+  const handleTransferTranche = (requestId: string) => {
     const request = store.fund_requests.find((r) => r.id === requestId);
     if (!request) return;
-    const tranche = request.tranches[trancheIndex];
-    if (!tranche) return;
-    setActionNotice(
-      `Gunakan modal Detail Pengajuan Dana untuk mengunggah bukti transfer pencairan Termin #${tranche.tranche_number} ke Cloudflare R2.`
-    );
+    setSelectedRequest(request);
   };
 
   const handleConfirmReceipt = async (requestId: string, trancheIndex: number) => {
@@ -155,6 +159,17 @@ export default function FinanceDisbursementsPage() {
                         Rp {(req.approved_amount || req.requested_amount).toLocaleString("id-ID")}
                       </p>
                     </div>
+                    {permissions?.isBendum &&
+                      (req.status === "approved" || req.status === "partially_disbursed") && (
+                        <button
+                          type="button"
+                          onClick={() => handleTransferTranche(req.id)}
+                          className="px-3.5 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs"
+                        >
+                          <Send className="w-3.5 h-3.5" />
+                          <span>Cairkan Termin Baru</span>
+                        </button>
+                      )}
                     {permissions?.isBendum && req.status === "fully_disbursed" && (
                       <button
                         type="button"
@@ -209,11 +224,20 @@ export default function FinanceDisbursementsPage() {
                       </div>
 
                       {/* Action buttons per tranche */}
-                      <div className="pt-2 flex items-center justify-end gap-2">
-                        {tranche.disbursement_status === "pending" && (
+                      <div className="pt-2 flex flex-wrap items-center justify-end gap-2">
+                        {tranche.proof_object_key && (
                           <button
                             type="button"
-                            onClick={() => handleTransferTranche(req.id, idx)}
+                            onClick={() => void handleDownloadProof(tranche.proof_object_key!)}
+                            className="px-3 py-1.5 rounded-lg bg-white border border-wine-200 text-wine-800 text-xs font-semibold inline-flex items-center gap-1"
+                          >
+                            <Download className="w-3 h-3" /> Bukti Transfer
+                          </button>
+                        )}
+                        {tranche.disbursement_status === "pending" && permissions?.isBendum && (
+                          <button
+                            type="button"
+                            onClick={() => handleTransferTranche(req.id)}
                             className="w-full py-1.5 rounded-lg bg-brand-burgundy hover:bg-wine-900 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-2xs transition-all"
                           >
                             <Send className="w-3.5 h-3.5" />
@@ -246,6 +270,15 @@ export default function FinanceDisbursementsPage() {
           )}
         </div>
       </div>
+
+      <FundRequestDetailModal
+        request={selectedRequest}
+        onClose={() => setSelectedRequest(null)}
+        store={store}
+        isBendum={Boolean(permissions?.isBendum)}
+        canConfirmReceipt={true}
+        onUpdated={(msg) => setActionNotice(msg)}
+      />
     </OrganizationShell>
   );
 }

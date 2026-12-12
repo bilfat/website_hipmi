@@ -20,13 +20,21 @@ import { resolveActorName } from "@/lib/server/workspace-domain";
 
 export const dynamic = "force-dynamic";
 
+const fundRequestItemSchema = z
+  .object({
+    description: z.string().trim().min(1).max(300),
+    amount: z.number().int().positive(),
+  })
+  .strict();
+
 const createFundRequestSchema = z
   .object({
     cabinet_id: idParamSchema.optional(),
     project_id: optionalNullableId,
     unit_name: z.string().trim().min(2).max(200),
     purpose: z.string().trim().min(3).max(2000),
-    requested_amount: z.number().int().positive(),
+    requested_amount: z.number().int().positive().optional(),
+    items: z.array(fundRequestItemSchema).min(1).max(100).optional(),
     proposal_key: nullableTrimmed(300).optional(),
     proposal_external_url: nullableTrimmed(500).optional(),
     disbursement_bank: nullableTrimmed(80).optional(),
@@ -51,7 +59,7 @@ export async function GET(request: Request) {
     let query = db
       .from("fund_requests")
       .select(
-        "*, fund_disbursement_tranches(id, tranche_number, amount, disbursement_status, proof_object_key, proof_file_name, transferred_by, transferred_at, confirmed_by, confirmed_at)",
+        "*, fund_request_items(id, description, amount, sort_order), fund_disbursement_tranches(id, tranche_number, amount, disbursement_status, proof_object_key, proof_file_name, transferred_by, transferred_at, confirmed_by, confirmed_at)",
       )
       .order("created_at", { ascending: false });
 
@@ -100,6 +108,13 @@ export async function POST(request: Request) {
       throw new ApiError(400, "cabinet_id wajib diisi", "CABINET_ID_REQUIRED");
     }
 
+    const computedAmount = parsed.items
+      ? parsed.items.reduce((sum, item) => sum + item.amount, 0)
+      : parsed.requested_amount;
+    if (!computedAmount || computedAmount <= 0) {
+      throw new ApiError(400, "Rincian RAB atau nominal pengajuan wajib lebih dari 0", "INVALID_AMOUNT");
+    }
+
     const admin = createSupabaseAdminClient();
     const cabinet = await assertCabinetActive(admin, cabinetId);
     await assertWritableProjectScope(admin, auth.perms, cabinet.id, parsed.project_id);
@@ -112,7 +127,7 @@ export async function POST(request: Request) {
         submitter_user_id: auth.userId,
         unit_name: parsed.unit_name,
         purpose: parsed.purpose,
-        requested_amount: parsed.requested_amount,
+        requested_amount: computedAmount,
         proposal_key: parsed.proposal_key ?? null,
         proposal_external_url: parsed.proposal_external_url ?? null,
         disbursement_bank: parsed.disbursement_bank ?? null,
@@ -126,26 +141,49 @@ export async function POST(request: Request) {
       throwMappedDbError(error, { defaultMessage: "Gagal membuat pengajuan dana" });
     }
 
+    const createdId = (data as { id: string }).id;
+    let insertedItems: unknown[] = [];
+    if (parsed.items && parsed.items.length > 0) {
+      const { data: itemsData, error: itemsError } = await admin
+        .from("fund_request_items")
+        .insert(
+          parsed.items.map((item, idx) => ({
+            fund_request_id: createdId,
+            description: item.description,
+            amount: item.amount,
+            sort_order: idx,
+          })),
+        )
+        .select("id, description, amount, sort_order")
+        .order("sort_order", { ascending: true });
+
+      if (itemsError) {
+        await admin.from("fund_requests").delete().eq("id", createdId);
+        throwMappedDbError(itemsError, { defaultMessage: "Gagal menyimpan rincian item RAB" });
+      }
+      insertedItems = itemsData ?? [];
+    }
+
     const actorName = await resolveActorName(admin, auth.userId, auth.email);
     await recordAuditLog({
       actorId: auth.userId,
       actorName,
       action: "CREATE_FUND_REQUEST",
       resourceType: "FundRequest",
-      resourceId: (data as { id: string }).id,
+      resourceId: createdId,
       beforeState: null,
-      afterState: data,
+      afterState: { ...data, items: insertedItems },
     });
 
     await recordActivityLog({
       actorUserId: auth.userId,
       actorName,
       action: "mengajukan RAB / permohonan dana",
-      target: `${parsed.purpose} (Rp ${parsed.requested_amount.toLocaleString("id-ID")})`,
+      target: `${parsed.purpose} (Rp ${computedAmount.toLocaleString("id-ID")})`,
       module: "Keuangan",
     });
 
-    return apiOk({ request: data }, 201);
+    return apiOk({ request: { ...data, fund_request_items: insertedItems } }, 201);
   } catch (error) {
     return apiError(error);
   }

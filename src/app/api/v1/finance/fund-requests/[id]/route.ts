@@ -23,19 +23,35 @@ import { resolveActorName } from "@/lib/server/workspace-domain";
 
 export const dynamic = "force-dynamic";
 
+const fundRequestItemSchema = z
+  .object({
+    description: z.string().trim().min(1).max(300),
+    amount: z.number().int().positive(),
+  })
+  .strict();
+
 const patchFundSchema = z
   .object({
     action: z.enum([
       "review",
+      "resubmit",
       "disburse_tranche",
       "confirm_tranche",
       "settle",
     ]),
     status: z
-      .enum(["in_review", "revision_needed", "approved", "rejected"])
+      .enum(["draft", "submitted", "in_review", "revision_needed", "approved", "rejected"])
       .optional(),
     approved_amount: z.number().int().nonnegative().optional(),
     reviewer_notes: nullableTrimmed(2000).optional(),
+    // For resubmit
+    unit_name: z.string().trim().min(2).max(200).optional(),
+    purpose: z.string().trim().min(3).max(2000).optional(),
+    requested_amount: z.number().int().positive().optional(),
+    items: z.array(fundRequestItemSchema).min(1).max(100).optional(),
+    proposal_external_url: nullableTrimmed(500).optional(),
+    disbursement_bank: nullableTrimmed(80).optional(),
+    disbursement_account_number: nullableTrimmed(80).optional(),
     // For disburse_tranche
     tranche_number: z.number().int().positive().optional(),
     amount: z.number().int().positive().optional(),
@@ -59,7 +75,7 @@ export async function GET(
     const { data, error } = await admin
       .from("fund_requests")
       .select(
-        "*, fund_disbursement_tranches(id, tranche_number, amount, disbursement_status, proof_object_key, proof_file_name, transferred_by, transferred_at, confirmed_by, confirmed_at)",
+        "*, fund_request_items(id, description, amount, sort_order), fund_disbursement_tranches(id, tranche_number, amount, disbursement_status, proof_object_key, proof_file_name, transferred_by, transferred_at, confirmed_by, confirmed_at)",
       )
       .eq("id", id)
       .maybeSingle();
@@ -108,22 +124,86 @@ export async function PATCH(
       cabinet_id: string;
       project_id: string | null;
       submitter_user_id: string;
+      unit_name: string;
       purpose: string;
+      requested_amount: number;
+      approved_amount: number | null;
       status: string;
     };
     await assertCabinetActive(admin, row.cabinet_id);
     assertActiveCabinetScope(auth.perms, row.cabinet_id);
     const actorName = await resolveActorName(admin, auth.userId, auth.email);
 
-    if (parsed.action === "review") {
+    if (parsed.action === "resubmit") {
+      const canEdit =
+        row.submitter_user_id === auth.userId ||
+        Boolean(row.project_id && auth.perms.managedProjectIds.includes(row.project_id));
+      if (!canEdit) {
+        throw new ApiError(403, "Hanya pengaju atau pengelola proker yang dapat merevisi pengajuan", "FORBIDDEN");
+      }
+      if (!["draft", "revision_needed"].includes(row.status)) {
+        throw new ApiError(409, "Pengajuan hanya dapat diedit saat status Draf atau Perlu Revisi", "INVALID_STATUS");
+      }
+      const nextStatus = parsed.status === "draft" ? "draft" : "submitted";
+      const computedAmount = parsed.items
+        ? parsed.items.reduce((sum, item) => sum + item.amount, 0)
+        : parsed.requested_amount ?? row.requested_amount;
+
+      const { error: updErr } = await admin
+        .from("fund_requests")
+        .update({
+          unit_name: parsed.unit_name ?? row.unit_name,
+          purpose: parsed.purpose ?? row.purpose,
+          requested_amount: computedAmount,
+          ...(parsed.proposal_external_url !== undefined
+            ? { proposal_external_url: parsed.proposal_external_url }
+            : {}),
+          ...(parsed.disbursement_bank !== undefined
+            ? { disbursement_bank: parsed.disbursement_bank }
+            : {}),
+          ...(parsed.disbursement_account_number !== undefined
+            ? { disbursement_account_number: parsed.disbursement_account_number }
+            : {}),
+          status: nextStatus,
+        })
+        .eq("id", row.id);
+      if (updErr) throwMappedDbError(updErr, { defaultMessage: "Gagal memperbarui pengajuan dana" });
+
+      if (parsed.items && parsed.items.length > 0) {
+        await admin.from("fund_request_items").delete().eq("fund_request_id", row.id);
+        const { error: itemsErr } = await admin.from("fund_request_items").insert(
+          parsed.items.map((item, idx) => ({
+            fund_request_id: row.id,
+            description: item.description,
+            amount: item.amount,
+            sort_order: idx,
+          })),
+        );
+        if (itemsErr) throwMappedDbError(itemsErr, { defaultMessage: "Gagal memperbarui rincian RAB" });
+      }
+    } else if (parsed.action === "review") {
       if (!auth.perms.isBendum) {
         throw new ApiError(403, "Hanya Bendahara Umum yang dapat mereview RAB", "BENDUM_REQUIRED");
+      }
+      if (row.submitter_user_id === auth.userId) {
+        throw new ApiError(403, "Tidak dapat menyetujui pengajuan dana milik sendiri", "SELF_APPROVAL_FORBIDDEN");
+      }
+      if (!["draft", "submitted", "in_review", "revision_needed"].includes(row.status)) {
+        throw new ApiError(409, `Pengajuan berstatus ${row.status} tidak dapat direview ulang`, "INVALID_STATUS");
+      }
+      const nextReviewStatus = parsed.status ?? "in_review";
+      if (!["in_review", "revision_needed", "approved", "rejected"].includes(nextReviewStatus)) {
+        throw new ApiError(400, "Status review tidak valid", "INVALID_REVIEW_STATUS");
+      }
+      if (nextReviewStatus === "approved" && (!parsed.approved_amount || parsed.approved_amount <= 0)) {
+        throw new ApiError(400, "Nominal disetujui wajib lebih dari 0 saat menyetujui RAB", "APPROVED_AMOUNT_REQUIRED");
       }
       const { error } = await admin
         .from("fund_requests")
         .update({
-          status: parsed.status ?? "in_review",
-          approved_amount: parsed.approved_amount ?? null,
+          status: nextReviewStatus,
+          approved_amount:
+            nextReviewStatus === "approved" ? parsed.approved_amount ?? row.requested_amount : null,
           reviewer_user_id: auth.userId,
           reviewer_notes: parsed.reviewer_notes ?? null,
         })
@@ -134,25 +214,98 @@ export async function PATCH(
         userId: row.submitter_user_id,
         category: "finance",
         title: `Review Pengajuan Dana: ${row.purpose}`,
-        message: `Status pengajuan dana Anda kini: ${parsed.status ?? "in_review"}.`,
+        message: `Status pengajuan dana Anda kini: ${nextReviewStatus}.`,
         sourceRoute: `/organization/finance/requests/${row.id}`,
       });
     } else if (parsed.action === "disburse_tranche") {
       if (!auth.perms.isBendum) {
         throw new ApiError(403, "Hanya Bendahara Umum yang dapat mencairkan dana", "BENDUM_REQUIRED");
       }
+      if (row.submitter_user_id === auth.userId) {
+        throw new ApiError(403, "Tidak dapat mencairkan pengajuan dana milik sendiri", "SELF_DISBURSE_FORBIDDEN");
+      }
+      if (!["approved", "partially_disbursed"].includes(row.status)) {
+        throw new ApiError(
+          409,
+          `Pengajuan berstatus "${row.status}" belum disetujui atau sudah selesai dicairkan`,
+          "DISBURSE_INVALID_STATUS",
+        );
+      }
       if (!parsed.amount || !parsed.proof_object_key) {
         throw new ApiError(400, "Nominal dan bukti transfer pencairan wajib diisi", "PROOF_REQUIRED");
       }
+
+      const maxApproved = Number(row.approved_amount ?? row.requested_amount ?? 0);
+      const { data: existingTranches, error: trErr } = await admin
+        .from("fund_disbursement_tranches")
+        .select("id, tranche_number, amount, disbursement_status")
+        .eq("fund_request_id", row.id)
+        .order("tranche_number", { ascending: true });
+      if (trErr) throwMappedDbError(trErr, { defaultMessage: "Gagal memeriksa termin pencairan" });
+
+      const tranches = (existingTranches ?? []) as Array<{
+        id: string;
+        tranche_number: number;
+        amount: number;
+        disbursement_status: string;
+      }>;
+      const alreadyDisbursed = tranches
+        .filter((t) => t.disbursement_status === "transferred" || t.disbursement_status === "confirmed")
+        .reduce((sum, t) => sum + Number(t.amount || 0), 0);
+
+      if (alreadyDisbursed + parsed.amount > maxApproved) {
+        throw new ApiError(
+          409,
+          `Total pencairan (Rp ${(alreadyDisbursed + parsed.amount).toLocaleString("id-ID")}) melebihi nominal disetujui (Rp ${maxApproved.toLocaleString("id-ID")})`,
+          "DISBURSEMENT_EXCEEDS_APPROVED",
+        );
+      }
+
+      const matchingPending = parsed.tranche_number
+        ? tranches.find((t) => t.tranche_number === parsed.tranche_number && t.disbursement_status === "pending")
+        : undefined;
+      const targetTrancheNumber =
+        matchingPending?.tranche_number ??
+        (tranches.reduce((max, t) => Math.max(max, t.tranche_number), 0) + 1);
+
+      let insertedPendingId: string | null = null;
+      if (!matchingPending) {
+        const { data: newTranche, error: insTrErr } = await admin
+          .from("fund_disbursement_tranches")
+          .insert({
+            fund_request_id: row.id,
+            tranche_number: targetTrancheNumber,
+            amount: parsed.amount,
+            disbursement_status: "pending",
+          })
+          .select("id")
+          .single();
+        if (insTrErr || !newTranche) {
+          throwMappedDbError(insTrErr, { defaultMessage: "Gagal membuat baris termin pencairan" });
+        }
+        insertedPendingId = (newTranche as { id: string }).id;
+      }
+
       const { error: rpcErr } = await admin.rpc("disburse_fund_tranche", {
         p_fund_request_id: row.id,
-        p_amount: parsed.amount,
-        p_proof_object_key: parsed.proof_object_key,
+        p_tranche_number: targetTrancheNumber,
+        p_proof_key: parsed.proof_object_key,
         p_proof_file_name: parsed.proof_file_name ?? "bukti-transfer",
         p_actor_id: auth.userId,
       });
       if (rpcErr) {
+        if (insertedPendingId) {
+          await admin.from("fund_disbursement_tranches").delete().eq("id", insertedPendingId);
+        }
         throw new ApiError(409, rpcErr.message || "Gagal mencairkan termin dana", "DISBURSE_FAILED");
+      }
+
+      if (alreadyDisbursed + parsed.amount >= maxApproved) {
+        const { error: fullErr } = await admin
+          .from("fund_requests")
+          .update({ status: "fully_disbursed" })
+          .eq("id", row.id);
+        if (fullErr) throwMappedDbError(fullErr, { defaultMessage: "Gagal memperbarui status fully_disbursed" });
       }
     } else if (parsed.action === "confirm_tranche") {
       if (!parsed.tranche_id) {
@@ -187,6 +340,28 @@ export async function PATCH(
       if (!auth.perms.isBendum) {
         throw new ApiError(403, "Hanya Bendahara Umum yang dapat menandai pengajuan tuntas (settled)", "BENDUM_REQUIRED");
       }
+      if (row.status !== "fully_disbursed") {
+        throw new ApiError(
+          409,
+          "Pengajuan hanya dapat ditandai tuntas (settled) setelah seluruh dana cair (fully_disbursed)",
+          "SETTLE_INVALID_STATUS",
+        );
+      }
+      const { data: tranches } = await admin
+        .from("fund_disbursement_tranches")
+        .select("id, disbursement_status")
+        .eq("fund_request_id", row.id);
+      const allConfirmed =
+        Array.isArray(tranches) &&
+        tranches.length > 0 &&
+        tranches.every((t) => t.disbursement_status === "confirmed");
+      if (!allConfirmed) {
+        throw new ApiError(
+          409,
+          "Seluruh termin pencairan wajib dikonfirmasi diterima oleh unit penerima sebelum ditandai tuntas",
+          "TRANCHES_NOT_CONFIRMED",
+        );
+      }
       const { error } = await admin
         .from("fund_requests")
         .update({
@@ -201,7 +376,7 @@ export async function PATCH(
     const { data: refreshed } = await admin
       .from("fund_requests")
       .select(
-        "*, fund_disbursement_tranches(id, tranche_number, amount, disbursement_status, proof_object_key, proof_file_name, transferred_by, transferred_at, confirmed_by, confirmed_at)",
+        "*, fund_request_items(id, description, amount, sort_order), fund_disbursement_tranches(id, tranche_number, amount, disbursement_status, proof_object_key, proof_file_name, transferred_by, transferred_at, confirmed_by, confirmed_at)",
       )
       .eq("id", row.id)
       .single();

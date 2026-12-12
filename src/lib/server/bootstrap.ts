@@ -2336,10 +2336,12 @@ export async function buildAuthenticatedBootstrapPayload(
     "fund_disbursement_tranches",
     tranchesRes,
   ) as Array<{
+    id: string;
     fund_request_id: string;
     tranche_number: number;
     amount: number;
     disbursement_status: FundRequest["tranches"][number]["disbursement_status"];
+    proof_object_key: string | null;
     proof_file_name: string | null;
     transferred_at: string | null;
     confirmed_at: string | null;
@@ -2348,9 +2350,11 @@ export async function buildAuthenticatedBootstrapPayload(
   for (const tr of rawTranches) {
     const list = tranchesByFund.get(tr.fund_request_id) ?? [];
     list.push({
+      id: tr.id,
       tranche_number: tr.tranche_number,
       amount: Number(tr.amount ?? 0),
       disbursement_status: tr.disbursement_status,
+      proof_object_key: tr.proof_object_key ?? undefined,
       proof_file_name: tr.proof_file_name ?? undefined,
       transferred_at: tr.transferred_at ?? undefined,
       confirmed_at: tr.confirmed_at ?? undefined,
@@ -2405,8 +2409,9 @@ export async function buildAuthenticatedBootstrapPayload(
           description: string | null;
           source_account: string;
           destination_account: string | null;
-          status: string;
+          status: FinanceTransaction["status"];
           reference_code: string | null;
+          proof_object_key: string | null;
           proof_file_name: string | null;
           recorded_by: string;
         }>
@@ -2441,8 +2446,9 @@ export async function buildAuthenticatedBootstrapPayload(
           description: tx.description ?? "",
           source_account: tx.source_account,
           destination_account: tx.destination_account ?? undefined,
-          status: tx.status === "posted" ? "posted" : "draft",
+          status: tx.status,
           reference_id: tx.reference_code ?? undefined,
+          proof_object_key: tx.proof_object_key ?? undefined,
           proof_file_name: tx.proof_file_name ?? undefined,
         }));
 
