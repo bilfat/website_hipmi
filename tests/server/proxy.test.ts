@@ -1,0 +1,277 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+
+const { mockGetUser, mockCreateServerClient, mockCreateBrowserClient, mockCreateClient, mockCookies } =
+  vi.hoisted(() => {
+    type CookieToSet = {
+      name: string;
+      value: string;
+      options: Record<string, unknown>;
+    };
+    type ServerClientOptions = {
+      cookies: {
+        getAll: () => Array<{ name: string; value: string }>;
+        setAll: (
+          cookiesToSet: CookieToSet[],
+          headers?: Record<string, string>,
+        ) => Promise<void> | void;
+      };
+    };
+
+    const mockGetUser = vi.fn<
+      () => Promise<{ data: { user: { id: string } | null }; error: null }>
+    >();
+    const mockCreateServerClient = vi.fn(
+      (_url: string, _key: string, _options: ServerClientOptions) => ({
+        auth: {
+          getUser: mockGetUser,
+        },
+      }),
+    );
+    const mockCreateBrowserClient = vi.fn((_url: string, _key: string) => ({
+      auth: {
+        getUser: mockGetUser,
+      },
+    }));
+    const mockCreateClient = vi.fn(
+      (_url: string, _key: string, _options?: Record<string, unknown>) => ({
+        auth: {
+          getUser: mockGetUser,
+        },
+      }),
+    );
+    const mockCookies = vi.fn();
+
+    return {
+      mockGetUser,
+      mockCreateServerClient,
+      mockCreateBrowserClient,
+      mockCreateClient,
+      mockCookies,
+    };
+  });
+
+vi.mock("@supabase/ssr", () => ({
+  createServerClient: mockCreateServerClient,
+  createBrowserClient: mockCreateBrowserClient,
+}));
+
+vi.mock("@supabase/supabase-js", () => ({
+  createClient: mockCreateClient,
+}));
+
+vi.mock("next/headers", () => ({
+  cookies: mockCookies,
+}));
+
+import { config, isProtectedPath, proxy } from "@/proxy";
+import {
+  createSupabaseAdminClient,
+  createSupabaseBrowserClient,
+  createSupabaseServerClient,
+} from "@/lib/server/supabase";
+
+describe("isProtectedPath", () => {
+  it.each([
+    "/personal",
+    "/personal/dashboard",
+    "/organization",
+    "/organization/correspondence",
+    "/workspace",
+    "/workspace/comp-1",
+    "/admin",
+    "/admin/cabinets",
+  ])("returns true for protected path %s", (pathname) => {
+    expect(isProtectedPath(pathname)).toBe(true);
+  });
+
+  it.each([
+    "/",
+    "/tentang-kami",
+    "/aktivitas/agenda",
+    "/masuk",
+    "/daftar",
+    "/api/v1/public/homepage",
+    "/personal-blog",
+    "/personal-info",
+    "/administrator",
+    "/organizations",
+    "/workspaces",
+  ])("returns false for non-protected path %s", (pathname) => {
+    expect(isProtectedPath(pathname)).toBe(false);
+  });
+});
+
+describe("proxy", () => {
+  const originalEnv = { ...process.env };
+
+  beforeEach(() => {
+    process.env = {
+      ...originalEnv,
+      NEXT_PUBLIC_SUPABASE_URL: "https://demo.supabase.co",
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon-key",
+    };
+    vi.clearAllMocks();
+    mockGetUser.mockResolvedValue({ data: { user: null }, error: null });
+  });
+
+  afterEach(() => {
+    process.env = originalEnv;
+  });
+
+  it("redirects unauthenticated request on /personal/dashboard?tab=1 to /masuk?next=%2Fpersonal%2Fdashboard%3Ftab%3D1", async () => {
+    const request = new NextRequest("http://localhost:3000/personal/dashboard?tab=1");
+    const response = await proxy(request);
+
+    expect(response.status).toBe(307);
+    const location = response.headers.get("location");
+    expect(location).toBe(
+      "http://localhost:3000/masuk?next=%2Fpersonal%2Fdashboard%3Ftab%3D1",
+    );
+    expect(mockGetUser).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets authenticated request on protected path pass through and applies refreshed cookies", async () => {
+    mockCreateServerClient.mockImplementationOnce((_url, _key, options) => {
+      mockGetUser.mockImplementationOnce(async () => {
+        await options.cookies.setAll(
+          [{ name: "sb-access-token", value: "refreshed", options: { path: "/" } }],
+          { "Cache-Control": "private, no-store" },
+        );
+        return { data: { user: { id: "user-123" } }, error: null };
+      });
+      return {
+        auth: {
+          getUser: mockGetUser,
+        },
+      };
+    });
+
+    const request = new NextRequest("http://localhost:3000/personal/dashboard?tab=1");
+    const response = await proxy(request);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.cookies.get("sb-access-token")?.value).toBe("refreshed");
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+  });
+
+  it("lets public path / pass through without redirect", async () => {
+    const request = new NextRequest("http://localhost:3000/");
+    const response = await proxy(request);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("location")).toBeNull();
+    expect(mockGetUser).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets /api/v1/health pass through without redirect or Supabase auth call", async () => {
+    const request = new NextRequest("http://localhost:3000/api/v1/health");
+    const response = await proxy(request);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("location")).toBeNull();
+    expect(mockCreateServerClient).not.toHaveBeenCalled();
+  });
+
+  it("fails closed on protected paths and passes public paths when Supabase env is missing", async () => {
+    delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+    const protectedReq = new NextRequest("http://localhost:3000/admin/cabinets?view=all");
+    const protectedRes = await proxy(protectedReq);
+    expect(protectedRes.status).toBe(307);
+    expect(protectedRes.headers.get("location")).toBe(
+      "http://localhost:3000/masuk?next=%2Fadmin%2Fcabinets%3Fview%3Dall",
+    );
+
+    const publicReq = new NextRequest("http://localhost:3000/tentang-kami");
+    const publicRes = await proxy(publicReq);
+    expect(publicRes.status).toBe(200);
+    expect(publicRes.headers.get("location")).toBeNull();
+  });
+
+  it("exports matcher excluding static assets and image/font extensions", () => {
+    expect(Array.isArray(config.matcher)).toBe(true);
+    const pattern = new RegExp(`^${config.matcher[0]}$`);
+    expect(pattern.test("/personal/dashboard")).toBe(true);
+    expect(pattern.test("/api/v1/health")).toBe(true);
+    expect(pattern.test("/_next/static/chunk.js")).toBe(false);
+    expect(pattern.test("/_next/image?url=foo")).toBe(false);
+    expect(pattern.test("/favicon.ico")).toBe(false);
+    expect(pattern.test("/images/logo.png")).toBe(false);
+    expect(pattern.test("/fonts/inter.woff2")).toBe(false);
+  });
+});
+
+describe("supabase client factories", () => {
+  const originalEnv = { ...process.env };
+
+  beforeEach(() => {
+    process.env = {
+      ...originalEnv,
+      NEXT_PUBLIC_SUPABASE_URL: "https://demo.supabase.co",
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon-key",
+      SUPABASE_SERVICE_ROLE_KEY: "service-role-key",
+    };
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    process.env = originalEnv;
+  });
+
+  it("createSupabaseServerClient uses await cookies() and ignores set errors in Server Components", async () => {
+    const getAll = vi.fn(() => [{ name: "sb-token", value: "abc" }]);
+    const set = vi.fn(() => {
+      throw new Error("Cookies can only be modified in a Server Action or Route Handler");
+    });
+    mockCookies.mockResolvedValue({ getAll, set });
+
+    await createSupabaseServerClient();
+
+    expect(mockCookies).toHaveBeenCalledTimes(1);
+    expect(mockCreateServerClient).toHaveBeenCalledWith(
+      "https://demo.supabase.co",
+      "anon-key",
+      expect.objectContaining({
+        cookies: expect.objectContaining({
+          getAll: expect.any(Function),
+          setAll: expect.any(Function),
+        }),
+      }),
+    );
+
+    const passedCookies = mockCreateServerClient.mock.calls[0]?.[2]?.cookies;
+    expect(passedCookies).toBeDefined();
+    expect(passedCookies!.getAll()).toEqual([{ name: "sb-token", value: "abc" }]);
+    expect(() =>
+      passedCookies!.setAll([{ name: "sb-token", value: "xyz", options: { path: "/" } }], {}),
+    ).not.toThrow();
+    expect(set).toHaveBeenCalledWith("sb-token", "xyz", { path: "/" });
+  });
+
+  it("createSupabaseAdminClient uses service role key with autoRefreshToken=false and persistSession=false", () => {
+    createSupabaseAdminClient();
+
+    expect(mockCreateClient).toHaveBeenCalledWith(
+      "https://demo.supabase.co",
+      "service-role-key",
+      {
+        auth: {
+          autoRefreshToken: false,
+          persistSession: false,
+        },
+      },
+    );
+  });
+
+  it("createSupabaseBrowserClient uses public env vars", () => {
+    createSupabaseBrowserClient();
+
+    expect(mockCreateBrowserClient).toHaveBeenCalledWith(
+      "https://demo.supabase.co",
+      "anon-key",
+    );
+  });
+});
