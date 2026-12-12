@@ -32,6 +32,7 @@ const adminPatchUserSchema = z
     phone: nullableTrimmed(30).optional(),
     faculty_id: optionalNullableId,
     study_program_id: optionalNullableId,
+    study_program: nullableTrimmed(150).optional(),
     batch_year: nullableTrimmed(16).optional(),
     account_status: z
       .enum(["active", "verification_pending", "inactive", "suspended"])
@@ -151,6 +152,9 @@ export async function PATCH(
     if (parsed.faculty_id !== undefined) updates.faculty_id = parsed.faculty_id;
     if (parsed.study_program_id !== undefined) {
       updates.study_program_id = parsed.study_program_id;
+    }
+    if (parsed.study_program !== undefined) {
+      updates.study_program = parsed.study_program;
     }
     if (parsed.batch_year !== undefined) updates.batch_year = parsed.batch_year;
     if (parsed.account_status !== undefined) {

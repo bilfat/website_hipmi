@@ -47,7 +47,7 @@ import { resolvePublicAssetUrl } from "./r2";
 import { createSupabaseAdminClient } from "./supabase";
 
 export const PROFILE_SELECT_COLUMNS =
-  "id, name, email, nim, phone, faculty_id, study_program_id, batch_year, avatar_key, account_status, cadre_status, cadre_level, member_id, is_system_admin, notif_in_app, notif_email, notif_event, two_factor_enabled, created_at";
+  "id, name, email, nim, phone, faculty_id, study_program_id, study_program, batch_year, avatar_key, account_status, cadre_status, cadre_level, member_id, is_system_admin, notif_in_app, notif_email, notif_event, two_factor_enabled, created_at";
 
 const BASE_ROLE_PRIORITY: readonly BaseRole[] = [
   "ketum",
@@ -245,6 +245,7 @@ export interface RawProfileRow {
   phone: string | null;
   faculty_id: string | null;
   study_program_id: string | null;
+  study_program?: string | null;
   batch_year: string | null;
   avatar_key: string | null;
   account_status: AccountStatus;
@@ -436,9 +437,12 @@ export function mapProfileRowToUser(
   const facultyName = row.faculty_id
     ? options?.facultyNameMap?.get(row.faculty_id)
     : undefined;
-  const studyProgramName = row.study_program_id
-    ? options?.studyProgramNameMap?.get(row.study_program_id)
-    : undefined;
+  const studyProgramName =
+    row.study_program && row.study_program.trim() !== ""
+      ? row.study_program.trim()
+      : row.study_program_id
+        ? options?.studyProgramNameMap?.get(row.study_program_id)
+        : undefined;
 
   return {
     id: row.id,
@@ -884,7 +888,7 @@ export async function buildPublicBootstrapPayload(): Promise<BootstrapPayload> {
   if (profileIdsNeeded.length > 0) {
     const profilesRes = await admin
       .from("profiles")
-      .select("id, name, avatar_key, faculty_id, study_program_id")
+      .select("id, name, avatar_key, faculty_id, study_program_id, study_program")
       .in("id", profileIdsNeeded);
 
     const rawPublicProfiles = assertDbOk("public profiles", profilesRes) as Array<{
@@ -893,6 +897,7 @@ export async function buildPublicBootstrapPayload(): Promise<BootstrapPayload> {
       avatar_key: string | null;
       faculty_id: string | null;
       study_program_id: string | null;
+      study_program?: string | null;
     }>;
 
     for (const p of rawPublicProfiles) {
@@ -900,9 +905,12 @@ export async function buildPublicBootstrapPayload(): Promise<BootstrapPayload> {
         name: p.name,
         avatar_url: resolvePublicAssetUrl(p.avatar_key) ?? "",
         faculty_name: p.faculty_id ? (facultyNameMap.get(p.faculty_id) ?? "") : "",
-        study_program_name: p.study_program_id
-          ? (studyProgramNameMap.get(p.study_program_id) ?? "")
-          : "",
+        study_program_name:
+          p.study_program && p.study_program.trim() !== ""
+            ? p.study_program.trim()
+            : p.study_program_id
+              ? (studyProgramNameMap.get(p.study_program_id) ?? "")
+              : "",
       });
     }
   }

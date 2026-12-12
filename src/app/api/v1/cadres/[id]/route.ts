@@ -45,6 +45,7 @@ const patchCadreSchema = z
     phone: nullableTrimmed(30).optional(),
     faculty_id: optionalNullableId,
     study_program_id: optionalNullableId,
+    study_program: nullableTrimmed(150).optional(),
     batch_year: nullableTrimmed(16).optional(),
     notes: z.string().trim().max(1000).optional(),
     nim: z
@@ -214,6 +215,9 @@ export async function PATCH(
     if (parsed.faculty_id !== undefined) updates.faculty_id = parsed.faculty_id;
     if (parsed.study_program_id !== undefined) {
       updates.study_program_id = parsed.study_program_id;
+    }
+    if (parsed.study_program !== undefined) {
+      updates.study_program = parsed.study_program;
     }
     if (parsed.batch_year !== undefined) updates.batch_year = parsed.batch_year;
     if (auth.perms.isSystemAdmin) {

@@ -1874,6 +1874,49 @@ describe("Task 1 — Logging, Bootstrap SoD Isolation, Auth & Me APIs", () => {
       });
     });
 
+    it("POST /api/v1/auth/register accepts free-text study_program and numeric batch_year", async () => {
+      mockSignUp.mockResolvedValueOnce({
+        data: {
+          user: { id: "new-user-prodi", email: "prodi@gmail.com", identities: [{ id: "id-2" }] },
+          session: null,
+        },
+        error: null,
+      });
+
+      const req = new NextRequest("http://localhost:3000/api/v1/auth/register", {
+        method: "POST",
+        body: JSON.stringify({
+          name: "Rian Pratama",
+          email: "prodi@gmail.com",
+          password: "Password123!",
+          nim: "1301240100",
+          phone: "081234567891",
+          study_program: "S1 Sistem Informasi",
+          batch_year: 2026,
+        }),
+      });
+
+      const res = await registerHandler(req);
+      const body = await res.json();
+
+      expect(res.status).toBe(201);
+      expect(body.ok).toBe(true);
+      expect(mockSignUp).toHaveBeenCalledWith({
+        email: "prodi@gmail.com",
+        password: "Password123!",
+        options: {
+          emailRedirectTo: "https://hipmicentral.test/api/v1/auth/callback",
+          data: {
+            name: "Rian Pratama",
+            nim: "1301240100",
+            phone: "081234567891",
+            study_program: "S1 Sistem Informasi",
+            batch_year: "2026",
+          },
+        },
+      });
+    });
+
     it("POST /api/v1/auth/register rejects duplicate NIM with 409 without calling signUp", async () => {
       const req = new NextRequest("http://localhost:3000/api/v1/auth/register", {
         method: "POST",

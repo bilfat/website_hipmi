@@ -53,6 +53,7 @@ const createCadreSchema = z
     phone: nullableTrimmed(30).optional(),
     faculty_id: optionalNullableId,
     study_program_id: optionalNullableId,
+    study_program: nullableTrimmed(150).optional(),
     batch_year: nullableTrimmed(16).optional(),
     cadre_status: z
       .enum([
@@ -257,6 +258,9 @@ export async function POST(request: Request) {
         ...(parsed.study_program_id
           ? { study_program_id: parsed.study_program_id }
           : {}),
+        ...(parsed.study_program
+          ? { study_program: parsed.study_program }
+          : {}),
         ...(parsed.batch_year ? { batch_year: parsed.batch_year } : {}),
       },
     });
@@ -305,6 +309,9 @@ export async function POST(request: Request) {
         phone: parsed.phone ?? null,
         faculty_id: parsed.faculty_id ?? null,
         study_program_id: parsed.study_program_id ?? null,
+        ...(parsed.study_program !== undefined
+          ? { study_program: parsed.study_program }
+          : {}),
         batch_year: parsed.batch_year ?? null,
         account_status: "active",
         cadre_status: parsed.cadre_status,

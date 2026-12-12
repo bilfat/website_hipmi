@@ -14,7 +14,11 @@ const optionalUuid = z.preprocess(
 
 const optionalTrimmed = (max: number) =>
   z.preprocess(
-    (val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
+    (val) => {
+      if (typeof val === "number") return String(val);
+      if (typeof val === "string" && val.trim() === "") return undefined;
+      return val;
+    },
     z.string().trim().max(max).optional().nullable(),
   );
 
@@ -30,6 +34,7 @@ const registerBodySchema = z.object({
   phone: optionalTrimmed(30),
   faculty_id: optionalUuid,
   study_program_id: optionalUuid,
+  study_program: optionalTrimmed(150),
   batch_year: optionalTrimmed(16),
 });
 
@@ -79,6 +84,9 @@ export async function POST(request: Request) {
           ...(parsed.faculty_id ? { faculty_id: parsed.faculty_id } : {}),
           ...(parsed.study_program_id
             ? { study_program_id: parsed.study_program_id }
+            : {}),
+          ...(parsed.study_program
+            ? { study_program: parsed.study_program }
             : {}),
           ...(parsed.batch_year ? { batch_year: parsed.batch_year } : {}),
         },

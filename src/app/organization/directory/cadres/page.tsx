@@ -98,7 +98,7 @@ export default function CadreDirectoryPage() {
     setName("");
     setNim("");
     setEmail("");
-    setStudyProgram("S1 Informatika");
+    setStudyProgram("");
     setBatchYear("2024");
     setCadreStatus("verified");
     setCadreLevel("Anggota Biasa");
@@ -111,7 +111,7 @@ export default function CadreDirectoryPage() {
     setName(u.name || u.full_name || "");
     setNim(u.nim || "");
     setEmail(u.email || "");
-    setStudyProgram(u.study_program || "S1 Informatika");
+    setStudyProgram(u.study_program || "");
     setBatchYear(u.batch_year || "2024");
     setCadreStatus(u.cadre_status);
     setCadreLevel(u.cadre_level || "Anggota Biasa");
@@ -442,6 +442,7 @@ export default function CadreDirectoryPage() {
                 type="text"
                 value={studyProgram}
                 onChange={(e) => setStudyProgram(e.target.value)}
+                placeholder="Contoh: S1 Sistem Informasi"
                 className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm text-wine-950"
               />
             </div>

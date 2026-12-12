@@ -25,6 +25,9 @@ const profilePatchSchema = z
     study_program_id: z
       .preprocess(emptyStringToNull, z.string().uuid().nullable())
       .optional(),
+    study_program: z
+      .preprocess(emptyStringToNull, z.string().trim().max(150).nullable())
+      .optional(),
     batch_year: z
       .preprocess(emptyStringToNull, z.string().trim().max(16).nullable())
       .optional(),
@@ -59,6 +62,9 @@ export async function PATCH(request: Request) {
     if (parsed.faculty_id !== undefined) updates.faculty_id = parsed.faculty_id;
     if (parsed.study_program_id !== undefined) {
       updates.study_program_id = parsed.study_program_id;
+    }
+    if (parsed.study_program !== undefined) {
+      updates.study_program = parsed.study_program;
     }
     if (parsed.batch_year !== undefined) updates.batch_year = parsed.batch_year;
     if (parsed.avatar_key !== undefined) {

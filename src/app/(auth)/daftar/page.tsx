@@ -22,7 +22,7 @@ export default function RegisterPage() {
   const [phone, setPhone] = useState("");
   const [batchYear, setBatchYear] = useState(String(new Date().getFullYear()));
   const [facultyId, setFacultyId] = useState("");
-  const [studyProgramId, setStudyProgramId] = useState("");
+  const [studyProgram, setStudyProgram] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [agreed, setAgreed] = useState(false);
@@ -31,28 +31,19 @@ export default function RegisterPage() {
 
   useEffect(() => {
     if (!facultyId && store.faculties.length > 0) {
-      const firstFac = store.faculties[0];
-      setFacultyId(firstFac.id);
-      if (firstFac.study_programs && firstFac.study_programs.length > 0) {
-        setStudyProgramId(firstFac.study_programs[0].id);
-      }
+      setFacultyId(store.faculties[0].id);
     }
   }, [facultyId, store.faculties]);
 
-  const currentFaculty = store.faculties.find((f) => f.id === facultyId);
-  const availablePrograms = currentFaculty?.study_programs || [];
-
   const handleFacultyChange = (newFacId: string) => {
     setFacultyId(newFacId);
-    const fac = store.faculties.find((f) => f.id === newFacId);
-    setStudyProgramId(fac?.study_programs?.[0]?.id || "");
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
 
-    if (!name.trim() || !email.trim() || !nim.trim() || !phone.trim()) {
+    if (!name.trim() || !email.trim() || !nim.trim() || !phone.trim() || !studyProgram.trim()) {
       setErrorMsg("Semua kolom bertanda wajib harus diisi.");
       return;
     }
@@ -74,7 +65,6 @@ export default function RegisterPage() {
 
     setIsSubmitting(true);
     try {
-      const parsedYear = Number.parseInt(batchYear, 10);
       const res = await apiFetch<RegisterResponse>("/api/v1/auth/register", {
         method: "POST",
         body: {
@@ -84,8 +74,8 @@ export default function RegisterPage() {
           nim: nim.trim(),
           phone: phone.trim(),
           faculty_id: facultyId || undefined,
-          study_program_id: studyProgramId || undefined,
-          batch_year: Number.isFinite(parsedYear) ? parsedYear : undefined,
+          study_program: studyProgram.trim(),
+          batch_year: batchYear.trim() || undefined,
         },
       });
 
@@ -250,19 +240,15 @@ export default function RegisterPage() {
             <label htmlFor="reg-prodi" className="block text-xs font-medium text-neutral-black mb-1.5">
               Program Studi <span className="text-red-500">*</span>
             </label>
-            <select
+            <input
               id="reg-prodi"
+              type="text"
               required
-              value={studyProgramId}
-              onChange={(e) => setStudyProgramId(e.target.value)}
-              className="w-full px-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-xs sm:text-sm text-neutral-black focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy"
-            >
-              {availablePrograms.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
+              value={studyProgram}
+              onChange={(e) => setStudyProgram(e.target.value)}
+              placeholder="Contoh: S1 Sistem Informasi"
+              className="w-full px-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-xs sm:text-sm text-neutral-black placeholder-neutral-light/70 focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy"
+            />
           </div>
         </div>
 

@@ -50,7 +50,7 @@ function PersonalProfileContent() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [facultyId, setFacultyId] = useState("");
-  const [studyProgramId, setStudyProgramId] = useState("");
+  const [studyProgram, setStudyProgram] = useState("");
   const [avatarKey, setAvatarKey] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -67,26 +67,19 @@ function PersonalProfileContent() {
     if (!currentUser) return;
     const facId = currentUser.faculty_id || store.faculties[0]?.id || "";
     const facObj = store.faculties.find((f) => f.id === facId) || store.faculties[0];
+    const fallbackProdi =
+      facObj?.study_programs?.find((sp: { id: string; name: string }) => sp.id === currentUser.study_program_id)?.name || "";
     setName(currentUser.name);
     setPhone(currentUser.phone || "");
     setFacultyId(facId);
-    setStudyProgramId(currentUser.study_program_id || facObj?.study_programs?.[0]?.id || "");
+    setStudyProgram(currentUser.study_program || fallbackProdi);
     setAvatarKey(currentUser.avatar_key || null);
     setErrorMsg(null);
     setEditModalOpen(true);
   };
 
-  const selectedFacultyObj =
-    store.faculties.find((f) => f.id === facultyId) || store.faculties[0];
-
   const handleFacultyChange = (newFacId: string) => {
     setFacultyId(newFacId);
-    const f = store.faculties.find((item) => item.id === newFacId);
-    if (f?.study_programs && f.study_programs.length > 0) {
-      setStudyProgramId(f.study_programs[0].id);
-    } else {
-      setStudyProgramId("");
-    }
   };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
@@ -102,7 +95,7 @@ function PersonalProfileContent() {
           name: name.trim(),
           phone: phone.trim(),
           faculty_id: facultyId || null,
-          study_program_id: studyProgramId || null,
+          study_program: studyProgram.trim() || null,
           ...(avatarKey ? { avatar_key: avatarKey } : {}),
         },
       });
@@ -273,7 +266,7 @@ function PersonalProfileContent() {
               <span>Program Studi</span>
             </span>
             <strong className="text-wine-950 block text-sm">
-              {userStudyProgram?.name || "Belum dipilih"}
+              {currentUser.study_program || userStudyProgram?.name || "Belum diisi"}
             </strong>
             <span className="text-[10px] text-neutral-light">Universitas Telkom</span>
           </div>
@@ -427,17 +420,13 @@ function PersonalProfileContent() {
 
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-wine-950">Program Studi</label>
-              <select
-                value={studyProgramId}
-                onChange={(e) => setStudyProgramId(e.target.value)}
+              <input
+                type="text"
+                value={studyProgram}
+                onChange={(e) => setStudyProgram(e.target.value)}
+                placeholder="Contoh: S1 Sistem Informasi"
                 className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] focus:outline-none focus:ring-2 focus:ring-brand-burgundy/25 focus:border-brand-burgundy/50 text-xs sm:text-sm text-wine-950"
-              >
-                {selectedFacultyObj?.study_programs?.map((sp: { id: string; name: string }) => (
-                  <option key={sp.id} value={sp.id}>
-                    {sp.name}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
           </div>
         </form>
