@@ -10,7 +10,6 @@ import { BrandLoader } from "@/components/ui/brand-loader";
 import {
   KeyRound,
   Lock,
-  Smartphone,
   CheckCircle2,
   AlertCircle,
   LogOut,
@@ -29,7 +28,6 @@ export default function AccountSettingsPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showNew, setShowNew] = useState(false);
 
-  const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
   const [notifEmail, setNotifEmail] = useState(true);
   const [notifInApp, setNotifInApp] = useState(true);
   const [notifEvent, setNotifEvent] = useState(true);
@@ -42,7 +40,6 @@ export default function AccountSettingsPage() {
 
   useEffect(() => {
     if (!currentUser) return;
-    setTwoFactorEnabled(Boolean(currentUser.two_factor_enabled));
     setNotifEmail(currentUser.notif_email ?? true);
     setNotifInApp(currentUser.notif_in_app ?? true);
     setNotifEvent(currentUser.notif_event ?? true);
@@ -340,51 +337,8 @@ export default function AccountSettingsPage() {
           </div>
         </div>
 
-        {/* Right Column (5 cols): 2FA + Active Sessions + Logout */}
+        {/* Right Column (5 cols): Active Sessions + Logout */}
         <div className="lg:col-span-5 space-y-6">
-          {/* 2FA Card */}
-          <div className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E9E1DC]">
-              <div className="flex items-center gap-2">
-                <Smartphone className="w-4 h-4 text-brand-burgundy" />
-                <h3 className="font-serif text-base font-bold text-wine-950">
-                  Verifikasi 2-Langkah
-                </h3>
-              </div>
-              <span
-                className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${
-                  twoFactorEnabled
-                    ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                    : "bg-neutral-100 text-neutral-600 border-neutral-200"
-                }`}
-              >
-                {twoFactorEnabled ? "Aktif" : "Nonaktif"}
-              </span>
-            </div>
-
-            <p className="text-xs text-neutral-dark leading-relaxed">
-              Tambahkan lapisan perlindungan ekstra dengan kode OTP ke email{" "}
-              <strong className="text-wine-950">{currentUser.email}</strong> setiap kali masuk dari perangkat baru.
-            </p>
-
-            <button
-              type="button"
-              disabled={isUpdatingPref}
-              onClick={() => {
-                const next = !twoFactorEnabled;
-                setTwoFactorEnabled(next);
-                void handleTogglePreference(
-                  { two_factor_enabled: next },
-                  next
-                    ? "Verifikasi 2-Langkah berhasil diaktifkan."
-                    : "Verifikasi 2-Langkah dinonaktifkan."
-                );
-              }}
-              className="w-full py-2.5 px-4 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-xs font-semibold text-wine-950 transition-colors disabled:opacity-50"
-            >
-              {twoFactorEnabled ? "Nonaktifkan Verifikasi 2-Langkah" : "Aktifkan Verifikasi 2-Langkah"}
-            </button>
-          </div>
 
           {/* Active Sessions & Logout */}
           <div className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-4">

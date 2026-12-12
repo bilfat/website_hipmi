@@ -6,6 +6,7 @@ import {
 import { sendAccountVerificationEmail } from "@/lib/server/brevo";
 import { ApiError, apiError, apiOk, parseJsonBody } from "@/lib/server/http";
 import { recordActivityLog } from "@/lib/server/logging";
+import { enforcePublicRateLimit } from "@/lib/server/rate-limit";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 
 const optionalUuid = z.preprocess(
@@ -45,6 +46,7 @@ function escapeLikePattern(value: string): string {
 
 export async function POST(request: Request) {
   try {
+    await enforcePublicRateLimit(request, "auth-register", 10, 600);
     const rawBody = await parseJsonBody(request);
     const parsed = registerBodySchema.parse(rawBody);
 

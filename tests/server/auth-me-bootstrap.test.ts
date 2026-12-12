@@ -344,6 +344,7 @@ vi.mock("@supabase/ssr", () => ({
 vi.mock("@supabase/supabase-js", () => ({
   createClient: vi.fn(() => ({
     from: mockAdminFrom,
+    rpc: vi.fn(() => Promise.resolve({ data: true, error: null })),
     auth: {
       admin: {
         generateLink: mockGenerateLink,

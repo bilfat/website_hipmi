@@ -5,6 +5,7 @@ import {
 } from "@/lib/server/auth-email";
 import { sendAccountVerificationEmail } from "@/lib/server/brevo";
 import { apiError, apiOk, parseJsonBody } from "@/lib/server/http";
+import { enforcePublicRateLimit } from "@/lib/server/rate-limit";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 
 export const dynamic = "force-dynamic";
@@ -21,6 +22,7 @@ const resendSchema = z
 
 export async function POST(request: Request) {
   try {
+    await enforcePublicRateLimit(request, "auth-resend-verification", 5, 600);
     const rawBody = await parseJsonBody(request);
     const parsed = resendSchema.parse(rawBody);
 

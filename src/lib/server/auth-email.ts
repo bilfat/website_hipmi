@@ -25,8 +25,13 @@ export async function loadActiveCabinetEmailBranding(): Promise<ActiveCabinetEma
 
     const row = data as { name?: string | null; logo_key?: string | null } | null;
     const cabinetName = row?.name?.trim() || "Kabinet ARTHAKARSA";
-    const resolvedCabinetLogo = row?.logo_key
+    const rawCabinetLogo = row?.logo_key
       ? resolvePublicAssetUrl(row.logo_key)
+      : null;
+    const resolvedCabinetLogo = rawCabinetLogo
+      ? rawCabinetLogo.startsWith("/")
+        ? `${appUrl}${rawCabinetLogo}`
+        : rawCabinetLogo
       : null;
 
     return {

@@ -15,6 +15,7 @@ interface LoginResponse {
     is_system_admin?: boolean;
     account_status?: string;
   };
+  default_dashboard?: string;
 }
 
 function LoginContent() {
@@ -48,7 +49,9 @@ function LoginContent() {
       await refresh();
 
       if (nextParam) {
-        router.push(sanitizeNextPath(nextParam, "/personal/dashboard"));
+        router.push(sanitizeNextPath(nextParam, result.default_dashboard ?? "/personal/dashboard"));
+      } else if (result.default_dashboard) {
+        router.push(result.default_dashboard);
       } else if (result.profile?.is_system_admin) {
         router.push("/admin/cabinets");
       } else {
@@ -56,11 +59,19 @@ function LoginContent() {
       }
     } catch (err) {
       if (err instanceof ClientApiError) {
-        if (err.code === "ACCOUNT_VERIFICATION_PENDING" || err.code === "EMAIL_NOT_CONFIRMED") {
+        if (
+          err.code === "ACCOUNT_VERIFICATION_PENDING" ||
+          err.code === "EMAIL_NOT_CONFIRMED" ||
+          err.code === "EMAIL_NOT_VERIFIED"
+        ) {
           router.push(`/verifikasi-email?email=${encodeURIComponent(email.trim())}`);
           return;
         }
-        if (err.code === "ACCOUNT_SUSPENDED" || err.code === "ACCOUNT_INACTIVE") {
+        if (err.code === "ACCOUNT_INACTIVE") {
+          router.push(`/status-akun?status=inactive&email=${encodeURIComponent(email.trim())}`);
+          return;
+        }
+        if (err.code === "ACCOUNT_SUSPENDED") {
           router.push(`/status-akun?status=suspended&email=${encodeURIComponent(email.trim())}`);
           return;
         }

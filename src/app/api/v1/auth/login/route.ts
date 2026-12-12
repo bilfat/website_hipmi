@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { fetchMappedUserProfile } from "@/lib/server/bootstrap";
 import { ApiError, apiError, apiOk, parseJsonBody } from "@/lib/server/http";
+import { resolveServerPermissions } from "@/lib/server/permissions";
 import { createSupabaseServerClient } from "@/lib/server/supabase";
 
 const loginBodySchema = z.object({
@@ -79,9 +80,20 @@ export async function POST(request: Request) {
       );
     }
 
+    const perms = await resolveServerPermissions(data.user.id);
+    const defaultDashboard = perms.isSystemAdmin
+      ? "/admin/cabinets"
+      : perms.canAccessOrganization
+        ? "/organization/dashboard"
+        : perms.isPureProjectManager
+          ? "/workspace"
+          : "/personal/dashboard";
+
     return apiOk({
       user: data.user,
       profile,
+      permissions: perms,
+      default_dashboard: defaultDashboard,
     });
   } catch (error) {
     return apiError(error);

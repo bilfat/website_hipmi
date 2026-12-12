@@ -64,6 +64,8 @@ export async function POST(request: Request) {
       module: "Pengaturan Akun",
     });
 
+    await supabase.auth.signOut();
+
     return apiOk({
       updated: true,
       user: data.user,
