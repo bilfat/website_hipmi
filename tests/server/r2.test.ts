@@ -745,6 +745,11 @@ describe("canAccessPrivateObjectKey — Prefix & Entity Authorization", () => {
       }),
     ).toBe(false);
     expect(
+      canAccessPrivateObjectKey(staffMedkom, "tickets/res-2/proof.jpg", {
+        eventCompartmentId: "comp-medkom",
+      }),
+    ).toBe(false);
+    expect(
       canAccessPrivateObjectKey(bendum, "tickets/res-1/proof.jpg", {
         eventLeadOrganizerUserId: "bendum-1",
         eventProjectId: "proj-own",
@@ -1502,6 +1507,13 @@ describe("Storage Route Handlers — POST /presign-upload & GET /presign-downloa
         )
       ).status,
     ).toBe(403);
+    expect(
+      (
+        await presignDownloadGet(
+          new NextRequest("http://localhost/api/v1/storage/presign-download?key=tickets/res-bisnis/proof.jpg"),
+        )
+      ).status,
+    ).toBe(403);
 
     // 3. Kabid of field-1: field-scoped LPJ & correspondence download
     setupAuthenticatedUser({
@@ -1535,6 +1547,13 @@ describe("Storage Route Handlers — POST /presign-upload & GET /presign-downloa
       (
         await presignDownloadGet(
           new NextRequest("http://localhost/api/v1/storage/presign-download?key=correspondence/req-medkom/surat.pdf"),
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await presignDownloadGet(
+          new NextRequest("http://localhost/api/v1/storage/presign-download?key=tickets/res-bisnis/proof.jpg"),
         )
       ).status,
     ).toBe(403);

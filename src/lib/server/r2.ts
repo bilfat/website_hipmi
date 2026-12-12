@@ -498,12 +498,13 @@ export function canAccessPrivateObjectKey(
             ownership.eventProjectId &&
               perms.managedProjectIds.includes(ownership.eventProjectId),
           ) ||
-          Boolean(
-            ownership.eventCompartmentId &&
-              perms.managedCompartmentIds.includes(
-                ownership.eventCompartmentId,
-              ),
-          )
+          (perms.isKakom &&
+            Boolean(
+              ownership.eventCompartmentId &&
+                perms.managedCompartmentIds.includes(
+                  ownership.eventCompartmentId,
+                ),
+            ))
         );
       }
       return (
