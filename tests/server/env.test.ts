@@ -20,11 +20,102 @@ describe("server env validation", () => {
     process.env.NEXT_PUBLIC_SUPABASE_URL = "https://demo.supabase.co";
     delete process.env.SUPABASE_SERVICE_ROLE_KEY;
     expect(() => getSupabaseServiceEnv()).toThrow(ConfigError);
+    expect(() => getSupabaseServiceEnv()).toThrow(/SUPABASE_SERVICE_ROLE_KEY/);
   });
 
-  it("throws ConfigError when R2_PRIVATE_BUCKET is missing", () => {
+  it("throws ConfigError when NEXT_PUBLIC_SUPABASE_URL is missing or invalid in getSupabaseServiceEnv", () => {
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role-key";
+    delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    expect(() => getSupabaseServiceEnv()).toThrow(ConfigError);
+    expect(() => getSupabaseServiceEnv()).toThrow(/NEXT_PUBLIC_SUPABASE_URL/);
+
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "not-a-url";
+    expect(() => getSupabaseServiceEnv()).toThrow(ConfigError);
+    expect(() => getSupabaseServiceEnv()).toThrow(/NEXT_PUBLIC_SUPABASE_URL/);
+  });
+
+  it("throws ConfigError naming only missing/invalid env vars when R2_PRIVATE_BUCKET is missing", () => {
+    process.env.R2_ACCOUNT_ID = "acc";
+    process.env.R2_ACCESS_KEY_ID = "key";
+    process.env.R2_SECRET_ACCESS_KEY = "secret";
+    process.env.R2_PUBLIC_BUCKET = "pub-bucket";
+    process.env.NEXT_PUBLIC_R2_PUBLIC_URL = "https://pub-abc.r2.dev";
     delete process.env.R2_PRIVATE_BUCKET;
+
+    let caught: unknown;
+    try {
+      getR2Env();
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeInstanceOf(ConfigError);
+    const msg = (caught as Error).message;
+    expect(msg).toContain("R2_PRIVATE_BUCKET");
+    expect(msg).not.toContain("R2_ACCOUNT_ID");
+  });
+
+  it("strips trailing slashes from NEXT_PUBLIC_R2_PUBLIC_URL in getR2Env", () => {
+    process.env.R2_ACCOUNT_ID = "acc";
+    process.env.R2_ACCESS_KEY_ID = "key";
+    process.env.R2_SECRET_ACCESS_KEY = "secret";
+    process.env.R2_PUBLIC_BUCKET = "pub-bucket";
+    process.env.R2_PRIVATE_BUCKET = "priv-bucket";
+    process.env.NEXT_PUBLIC_R2_PUBLIC_URL = "https://pub-abc.r2.dev///";
+
+    expect(getR2Env()).toEqual({
+      accountId: "acc",
+      accessKeyId: "key",
+      secretAccessKey: "secret",
+      publicBucket: "pub-bucket",
+      privateBucket: "priv-bucket",
+      publicBaseUrl: "https://pub-abc.r2.dev",
+    });
+  });
+
+  it("throws ConfigError when NEXT_PUBLIC_R2_PUBLIC_URL is not a valid URL", () => {
+    process.env.R2_ACCOUNT_ID = "acc";
+    process.env.R2_ACCESS_KEY_ID = "key";
+    process.env.R2_SECRET_ACCESS_KEY = "secret";
+    process.env.R2_PUBLIC_BUCKET = "pub-bucket";
+    process.env.R2_PRIVATE_BUCKET = "priv-bucket";
+    process.env.NEXT_PUBLIC_R2_PUBLIC_URL = "not-a-valid-url";
+
     expect(() => getR2Env()).toThrow(ConfigError);
+    expect(() => getR2Env()).toThrow(/NEXT_PUBLIC_R2_PUBLIC_URL/);
+  });
+
+  it("throws ConfigError when required env vars are empty strings", () => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "https://demo.supabase.co";
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "";
+    expect(() => getSupabasePublicEnv()).toThrow(ConfigError);
+    expect(() => getSupabasePublicEnv()).toThrow(/NEXT_PUBLIC_SUPABASE_ANON_KEY/);
+
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "";
+    expect(() => getSupabaseServiceEnv()).toThrow(ConfigError);
+    expect(() => getSupabaseServiceEnv()).toThrow(/SUPABASE_SERVICE_ROLE_KEY/);
+
+    process.env.R2_ACCOUNT_ID = "";
+    process.env.R2_ACCESS_KEY_ID = "key";
+    process.env.R2_SECRET_ACCESS_KEY = "secret";
+    process.env.R2_PUBLIC_BUCKET = "pub-bucket";
+    process.env.R2_PRIVATE_BUCKET = "priv-bucket";
+    process.env.NEXT_PUBLIC_R2_PUBLIC_URL = "https://pub-abc.r2.dev";
+    expect(() => getR2Env()).toThrow(ConfigError);
+    expect(() => getR2Env()).toThrow(/R2_ACCOUNT_ID/);
+
+    process.env.BREVO_API_KEY = "";
+    process.env.BREVO_SENDER_EMAIL = "noreply@hipmi.test";
+    process.env.BREVO_SENDER_NAME = "HIPMI PT";
+    expect(() => getBrevoEnv()).toThrow(ConfigError);
+    expect(() => getBrevoEnv()).toThrow(/BREVO_API_KEY/);
+  });
+
+  it("throws ConfigError when BREVO_SENDER_EMAIL is not a valid email", () => {
+    process.env.BREVO_API_KEY = "xkeysib-test";
+    process.env.BREVO_SENDER_EMAIL = "not-an-email";
+    process.env.BREVO_SENDER_NAME = "HIPMI PT";
+    expect(() => getBrevoEnv()).toThrow(ConfigError);
+    expect(() => getBrevoEnv()).toThrow(/BREVO_SENDER_EMAIL/);
   });
 
   it("parses valid Brevo env vars", () => {
