@@ -115,7 +115,7 @@ export default function MedpartManagementPage() {
             .map((s) => s.trim())
             .filter(Boolean),
           requirements: pkgReqs.trim(),
-          active: true,
+          is_active: true,
         },
       });
       await refresh();
@@ -348,25 +348,60 @@ export default function MedpartManagementPage() {
                 {liveSelected.applicant_name} • {liveSelected.contact_email} • {liveSelected.contact_phone}
               </p>
               {liveSelected.poster_url && (
-                <a
-                  href={liveSelected.poster_url}
-                  target="_blank"
-                  rel="noreferrer"
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!liveSelected.poster_url) return;
+                    if (/^https?:\/\//i.test(liveSelected.poster_url)) {
+                      window.open(liveSelected.poster_url, "_blank", "noopener,noreferrer");
+                      return;
+                    }
+                    const res = await apiFetch<{ downloadUrl?: string }>(
+                      `/api/v1/storage/presign-download?key=${encodeURIComponent(liveSelected.poster_url)}`
+                    );
+                    if (res.downloadUrl) {
+                      window.open(res.downloadUrl, "_blank", "noopener,noreferrer");
+                    }
+                  }}
                   className="text-brand-burgundy font-mono text-[11px] hover:underline inline-flex items-center gap-1 pt-1"
                 >
                   <span>Lihat Poster / Materi</span>
                   <ExternalLink className="w-3 h-3" />
-                </a>
+                </button>
               )}
             </div>
 
             {liveSelected.package_type === "Berbayar" && (
-              <div className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 text-emerald-950 flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 text-emerald-700 shrink-0" />
-                <span>
-                  Bukti Pembayaran QRIS:{" "}
-                  <strong>{liveSelected.payment_proof_url || "Terlampir pada pengajuan"}</strong>
-                </span>
+              <div className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 text-emerald-950 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-emerald-700 shrink-0" />
+                  <span>
+                    Bukti Pembayaran QRIS:{" "}
+                    <strong>{liveSelected.payment_proof_url ? "Terlampir (R2 Private)" : "Belum diunggah"}</strong>
+                  </span>
+                </div>
+                {liveSelected.payment_proof_url && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!liveSelected.payment_proof_url) return;
+                      if (/^https?:\/\//i.test(liveSelected.payment_proof_url)) {
+                        window.open(liveSelected.payment_proof_url, "_blank", "noopener,noreferrer");
+                        return;
+                      }
+                      const res = await apiFetch<{ downloadUrl?: string }>(
+                        `/api/v1/storage/presign-download?key=${encodeURIComponent(liveSelected.payment_proof_url)}`
+                      );
+                      if (res.downloadUrl) {
+                        window.open(res.downloadUrl, "_blank", "noopener,noreferrer");
+                      }
+                    }}
+                    className="text-emerald-800 font-semibold text-[11px] hover:underline inline-flex items-center gap-1 shrink-0"
+                  >
+                    <span>Buka Bukti</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </button>
+                )}
               </div>
             )}
 

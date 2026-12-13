@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { ApiError, apiError, apiOk, requireAuth } from "@/lib/server/http";
 import { assertReservationAccess } from "@/lib/server/guest-reservation-access";
+import {
+  readTicketClaimCookie,
+  verifyTicketClaimToken,
+} from "@/lib/server/ticket-claim-access";
 import { assertCanManageEvent, fetchEventScope } from "@/lib/server/event-access";
 import { assertActiveCabinetScope } from "@/lib/server/scope-access";
 import { enforcePublicRateLimit } from "@/lib/server/rate-limit";
@@ -43,13 +47,19 @@ export async function POST(request: Request) {
       const admin = createSupabaseAdminClient();
       const { data: reservation, error } = await admin
         .from("ticket_reservations")
-        .select("id, user_id, payment_status, registration_status, reservation_expires_at")
+        .select("id, user_id, participant_nim, payment_status, registration_status, reservation_expires_at")
         .eq("id", parsed.entityId)
         .maybeSingle();
       if (error || !reservation) {
         throw new ApiError(404, "Reservasi tidak ditemukan", "NOT_FOUND");
       }
-      await assertReservationAccess(request, reservation);
+      const claimOk = verifyTicketClaimToken(
+        readTicketClaimCookie(request),
+        (reservation as { participant_nim?: string }).participant_nim ?? "",
+      );
+      if (!claimOk) {
+        await assertReservationAccess(request, reservation);
+      }
       const isInitialUpload =
         reservation.payment_status === "unpaid" &&
         reservation.registration_status === "reserved" &&

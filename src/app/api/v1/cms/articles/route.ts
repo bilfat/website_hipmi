@@ -71,7 +71,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const auth = await requireAuth(request);
-    if (!auth.perms.canManageArticles && !auth.perms.canCreateContent) {
+    if (!auth.perms.canManageArticles) {
       throw new ApiError(403, "Anda tidak memiliki izin membuat artikel", "FORBIDDEN");
     }
 

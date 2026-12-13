@@ -106,12 +106,21 @@ export async function PATCH(
     const isSubmitter = row.submitter_user_id === auth.userId;
     const isReviewer = auth.perms.canReviewLPJ;
 
-    if (["in_review", "revision_needed", "approved", "rejected"].includes(parsed.status) && !isReviewer) {
-      throw new ApiError(
-        403,
-        "Anda tidak memiliki kewenangan Reviewer LPJ sesuai konfigurasi sistem",
-        "LPJ_REVIEWER_REQUIRED",
-      );
+    if (["in_review", "revision_needed", "approved", "rejected"].includes(parsed.status)) {
+      if (!isReviewer) {
+        throw new ApiError(
+          403,
+          "Anda tidak memiliki kewenangan Reviewer LPJ sesuai konfigurasi sistem",
+          "LPJ_REVIEWER_REQUIRED",
+        );
+      }
+      if (isSubmitter) {
+        throw new ApiError(
+          403,
+          "Pelanggaran Separation of Duties: Pengaju LPJ tidak boleh menyetujui atau mereview LPJ buatannya sendiri",
+          "SELF_APPROVAL_FORBIDDEN",
+        );
+      }
     }
     if (parsed.status === "draft") {
       if (!isSubmitter && !isReviewer) {

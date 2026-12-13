@@ -6,7 +6,12 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   try {
     const auth = await requireAuth(request);
-    if (!auth.perms.isBendum && !auth.perms.isTopManagement && !auth.perms.isSekum) {
+    if (
+      !auth.perms.isBendum &&
+      !auth.perms.isTopManagement &&
+      !auth.perms.isSekum &&
+      !auth.perms.isSystemAdmin
+    ) {
       throw new ApiError(403, "Akses ringkasan pendapatan ditolak", "FORBIDDEN");
     }
     if (!auth.perms.activeCabinetId) throw new ApiError(403, "Kabinet aktif tidak ditemukan", "FORBIDDEN");

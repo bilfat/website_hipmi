@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useState, Suspense } from "react";
+import { use, useEffect, useState, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { PublicShell } from "@/components/layout/public-shell";
@@ -83,6 +83,15 @@ function TicketRegistrationContent({
   const [agreedConsent, setAgreedConsent] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+
+  useEffect(() => {
+    if (!faculty && userFacultyObj?.name) {
+      setFaculty(userFacultyObj.name);
+    }
+    if (!studyProgram && (currentUser?.study_program || userStudyProgramObj?.name)) {
+      setStudyProgram(currentUser?.study_program || userStudyProgramObj?.name || "");
+    }
+  }, [faculty, studyProgram, userFacultyObj?.name, userStudyProgramObj?.name, currentUser?.study_program]);
 
   const handleFacultyChange = (newFaculty: string) => {
     setFaculty(newFaculty);

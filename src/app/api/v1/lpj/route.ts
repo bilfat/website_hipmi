@@ -101,9 +101,8 @@ export async function POST(request: Request) {
       .select("id, submitter_user_id, status")
       .eq("project_id", parsed.project_id).maybeSingle();
     if (existingError) throwMappedDbError(existingError, { defaultMessage: "Gagal memeriksa LPJ" });
-    if (existingLpj && (existingLpj.submitter_user_id !== auth.userId ||
-      !["draft", "revision_needed"].includes(existingLpj.status))) {
-      throw new ApiError(403, "LPJ ini tidak dapat diubah oleh Anda", "LPJ_FORBIDDEN");
+    if (existingLpj && !["draft", "revision_needed"].includes(existingLpj.status)) {
+      throw new ApiError(409, "LPJ yang sudah diajukan atau disetujui tidak dapat disunting lagi", "LPJ_LOCKED");
     }
 
     const { data, error } = await admin

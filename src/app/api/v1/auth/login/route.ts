@@ -88,7 +88,7 @@ export async function POST(request: Request) {
       : perms.canAccessOrganization
         ? "/organization/dashboard"
         : perms.isPureProjectManager
-          ? "/workspace"
+          ? "/personal/aktivitas?tab=proker"
           : "/personal/dashboard";
 
     return apiOk({

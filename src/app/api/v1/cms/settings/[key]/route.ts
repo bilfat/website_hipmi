@@ -43,11 +43,14 @@ export async function PUT(
 ) {
   try {
     const auth = await requireAuth(request);
-    if (!auth.perms.isSystemAdmin && !auth.perms.canPublishContent) {
+    const { key } = await context.params;
+    const canEditMedpartConfig =
+      key === "medpart_config" &&
+      (auth.perms.canReviewMedpart || auth.perms.canPublishMedpart);
+    if (!auth.perms.isSystemAdmin && !auth.perms.canPublishContent && !canEditMedpartConfig) {
       throw new ApiError(403, "Anda tidak memiliki izin mengubah pengaturan CMS", "FORBIDDEN");
     }
 
-    const { key } = await context.params;
     const parsed = upsertSettingSchema.parse(await parseJsonBody(request));
     const nextPayload = parsed.payload ?? parsed.value;
     if (!nextPayload) {

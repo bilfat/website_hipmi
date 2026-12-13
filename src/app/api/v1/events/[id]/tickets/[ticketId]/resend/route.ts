@@ -12,7 +12,10 @@ export async function POST(
 ) {
   try {
     const auth = await requireAuth(request);
-    if (!auth.perms.canManageEvents && !auth.perms.canVerifyTicketPayment) {
+    if (
+      auth.perms.isBendum ||
+      (!auth.perms.canManageEvents && !auth.perms.canVerifyTicketPayment)
+    ) {
       throw new ApiError(403, "Anda tidak memiliki izin mengirim ulang e-tiket", "FORBIDDEN");
     }
 

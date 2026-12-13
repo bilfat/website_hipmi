@@ -31,7 +31,12 @@ export default function FieldDetailPage({
   const field = store.fields.find((f) => f.id === id);
   const compartments = store.compartments.filter((c) => c.field_id === field?.id);
   const projects = store.projects.filter((p) => p.field_id === field?.id);
-  const meta = getFieldMeta(field?.id || "");
+  const meta = getFieldMeta(field?.code || field?.id || "");
+  const fieldMandat = (field as (typeof field & { mandate?: string }) | undefined)?.mandate || meta.mandat;
+  const fieldFocusAreas =
+    ((field as (typeof field & { focus_areas?: string[] }) | undefined)?.focus_areas?.length
+      ? (field as typeof field & { focus_areas?: string[] }).focus_areas
+      : meta.focusAreas) || [];
 
   if (!field) {
     return (
@@ -116,7 +121,7 @@ export default function FieldDetailPage({
                 Mandat Strategis Pilar:
               </span>
               <p className="text-sm sm:text-base font-serif font-bold text-wine-950 mt-1">
-                &ldquo;{meta.mandat}&rdquo;
+                &ldquo;{fieldMandat}&rdquo;
               </p>
             </div>
 
@@ -173,7 +178,7 @@ export default function FieldDetailPage({
                 Fokus Utama Pelaksanaan:
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                {meta.focusAreas.map((area, idx) => (
+                {fieldFocusAreas.map((area, idx) => (
                   <div
                     key={idx}
                     className="p-3 rounded-xl bg-surface-ivory/70 border border-wine-950/10 flex items-start gap-2 text-xs text-neutral-dark"

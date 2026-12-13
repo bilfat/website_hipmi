@@ -37,15 +37,21 @@ export default function TicketSelectionPage({
   }
 
   const ticketTypes = store.ticket_types.filter((tt) => tt.event_id === evt.id);
-
-  const [selectedTicketId, setSelectedTicketId] = useState<string>(
-    ticketTypes[0]?.id || ""
+  const firstAvailable = ticketTypes.find(
+    (tt) => Math.max(0, tt.quota_total - tt.quota_sold - tt.quota_reserved) > 0
   );
 
-  const selectedTicket = ticketTypes.find((t) => t.id === selectedTicketId) || ticketTypes[0];
+  const [selectedTicketId, setSelectedTicketId] = useState<string>(
+    firstAvailable?.id || ticketTypes[0]?.id || ""
+  );
+
+  const selectedTicket = ticketTypes.find((t) => t.id === selectedTicketId) || firstAvailable || ticketTypes[0];
+  const selectedRemaining = selectedTicket
+    ? Math.max(0, selectedTicket.quota_total - selectedTicket.quota_sold - selectedTicket.quota_reserved)
+    : 0;
 
   const handleContinue = () => {
-    if (!selectedTicket) return;
+    if (!selectedTicket || selectedRemaining <= 0) return;
     router.push(`/aktivitas/agenda/${evt.id}/daftar?ticket_type_id=${selectedTicket.id}`);
   };
 
@@ -209,10 +215,10 @@ export default function TicketSelectionPage({
 
           <button
             onClick={handleContinue}
-            disabled={!selectedTicket}
+            disabled={!selectedTicket || selectedRemaining <= 0}
             className="w-full sm:w-auto px-8 py-3 rounded-full bg-brand-burgundy hover:bg-brand-burgundy/90 text-white font-medium text-xs sm:text-sm shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50"
           >
-            <span>Lanjut ke Formulir Data Diri</span>
+            <span>{selectedRemaining <= 0 ? "Kuota Tiket Habis" : "Lanjut ke Formulir Data Diri"}</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>

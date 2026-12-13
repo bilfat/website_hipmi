@@ -86,11 +86,13 @@ export default function PublicProjectsDirectoryPage() {
 
   // Flagship Project
   const flagshipProject = useMemo(() => {
-    return store.projects.find((p) => p.id === "proj-business-expo") || publishedProjects[0];
-  }, [store.projects, publishedProjects]);
+    return publishedProjects.find((p) => p.operational_status === "ongoing") || publishedProjects[0];
+  }, [publishedProjects]);
 
   const flagshipVisual = flagshipProject ? getProjectVisual(flagshipProject.id) : null;
+  const flagshipField = flagshipProject ? store.fields.find((f) => f.id === flagshipProject.field_id) : null;
   const flagshipComp = flagshipProject ? store.compartments.find((c) => c.id === flagshipProject.compartment_id) : null;
+  const activeCabinet = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
 
   const resetFilters = () => {
     setSearchQuery("");
@@ -154,7 +156,7 @@ export default function PublicProjectsDirectoryPage() {
               {/* Left Column: Image Banner */}
               <div className="lg:col-span-5 relative group overflow-hidden rounded-2xl aspect-[16/10] sm:aspect-[16/9] lg:aspect-[4/3] border border-gold-300/30 shadow-xl">
                 <Image
-                  src={flagshipVisual.image}
+                  src={(flagshipProject as typeof flagshipProject & { cover_url?: string }).cover_url || flagshipProject.logo_url || flagshipVisual.image}
                   alt={flagshipProject.name}
                   fill
                   className="object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
@@ -167,16 +169,19 @@ export default function PublicProjectsDirectoryPage() {
                 <div className="absolute top-3 left-3 flex items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/90 backdrop-blur-md text-white text-[11px] font-mono font-bold shadow-md">
                     <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
-                    Sedang Berjalan (Ongoing)
+                    {flagshipProject.operational_status === "ongoing"
+                      ? "Sedang Berjalan (Ongoing)"
+                      : flagshipProject.operational_status === "planned"
+                      ? "Terencana (Planned)"
+                      : flagshipProject.operational_status === "post_event"
+                      ? "Selesai (Post-Event)"
+                      : "Arsip"}
                   </span>
                 </div>
 
                 <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-xs text-gold-200 font-mono">
-                  <span className="px-2.5 py-0.5 rounded-lg bg-black/40 backdrop-blur-sm border border-gold-400/30">
-                    B-01 • Kaderisasi
-                  </span>
-                  <span className="px-2.5 py-0.5 rounded-lg bg-black/40 backdrop-blur-sm border border-gold-400/30">
-                    40+ Tenant Bisnis
+                  <span className="px-2.5 py-0.5 rounded-lg bg-black/40 backdrop-blur-sm border border-gold-400/30 truncate max-w-[65%]">
+                    {flagshipField ? `${flagshipField.code} • ${flagshipField.name}` : flagshipComp?.name || "HIPMI PT Telkom"}
                   </span>
                 </div>
               </div>
@@ -188,7 +193,7 @@ export default function PublicProjectsDirectoryPage() {
                     ★ Program Kerja Unggulan (Flagship)
                   </span>
                   <span className="text-xs text-white/70 font-mono">
-                    Periode 2026/2027
+                    {activeCabinet?.period || "Periode Aktif"}
                   </span>
                 </div>
 
@@ -224,7 +229,15 @@ export default function PublicProjectsDirectoryPage() {
                     <Calendar className="w-4 h-4 text-gold-400 shrink-0" />
                     <div>
                       <span className="text-[10px] text-white/60 block uppercase font-mono">Puncak Acara:</span>
-                      <strong>15 Desember 2026</strong>
+                      <strong>
+                        {flagshipProject.hide_main_event_date_public || !flagshipProject.main_event_date
+                          ? "Segera Diumumkan"
+                          : new Date(flagshipProject.main_event_date).toLocaleDateString("id-ID", {
+                              day: "numeric",
+                              month: "long",
+                              year: "numeric",
+                            })}
+                      </strong>
                     </div>
                   </div>
 
@@ -359,7 +372,7 @@ export default function PublicProjectsDirectoryPage() {
                 { id: "all", label: "Semua Status" },
                 { id: "ongoing", label: "Sedang Berjalan (Ongoing)" },
                 { id: "planned", label: "Direncanakan (Planned)" },
-                { id: "completed", label: "Selesai (Completed)" },
+                { id: "post_event", label: "Selesai (Post-Event)" },
                 { id: "archived", label: "Arsip (Archived)" },
               ].map((tab) => (
                 <button
@@ -456,7 +469,7 @@ export default function PublicProjectsDirectoryPage() {
                   {/* CARD COVER IMAGE CONTAINER (16:9 Aspect Ratio) */}
                   <div className="relative aspect-[16/9] w-full overflow-hidden bg-neutral-900">
                     <Image
-                      src={visual.image}
+                      src={(proj as typeof proj & { cover_url?: string }).cover_url || proj.logo_url || visual.image}
                       alt={proj.name}
                       fill
                       className="object-cover group-hover:scale-105 transition-transform duration-700 ease-out"

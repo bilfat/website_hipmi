@@ -11,7 +11,10 @@ export async function GET(
 ) {
   try {
     const auth = await requireAuth(request);
-    if (!auth.perms.canManageEvents && !auth.perms.canVerifyTicketPayment && !auth.perms.isSystemAdmin) {
+    if (
+      auth.perms.isBendum ||
+      (!auth.perms.canManageEvents && !auth.perms.canVerifyTicketPayment && !auth.perms.isSystemAdmin)
+    ) {
       throw new ApiError(403, "Anda tidak memiliki izin melihat log pengiriman e-tiket", "FORBIDDEN");
     }
 

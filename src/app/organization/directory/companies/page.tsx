@@ -21,7 +21,7 @@ import {
 export default function CompaniesAndSponsorsPage() {
   const { store, currentUser, permissions, refresh } = useAppData();
 
-  const canManage = permissions?.canManagePartnerships || permissions?.isSystemAdmin;
+  const canManage = Boolean(permissions?.canManagePartnerships);
 
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");

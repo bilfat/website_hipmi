@@ -53,7 +53,9 @@ export default function CadreBusinessesPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [activeModalBiz, setActiveModalBiz] = useState<BusinessCatalogItem | null>(null);
 
-  const liveBusinesses: BusinessCatalogItem[] = (store.businesses || []).map((b) => ({
+  const liveBusinesses: BusinessCatalogItem[] = (store.businesses || [])
+    .filter((b) => b.publication_status === "published")
+    .map((b) => ({
     id: b.id,
     name: b.name,
     category: b.category,
@@ -166,11 +168,13 @@ export default function CadreBusinessesPage() {
           <div className="flex flex-wrap gap-2 border-b border-wine-950/10 pb-4">
             {[
               { id: "all", label: "Semua Kategori" },
-              { id: "Food & Beverage", label: "🍲 Food & Beverage" },
-              { id: "Teknologi & Jasa Kreatif", label: "💻 Teknologi & Digital" },
-              { id: "Fashion & Merchandise", label: "👕 Fashion & Apparel" },
-              { id: "Manufaktur & Ramah Lingkungan", label: "🌿 Eco & Manufaktur" },
-              { id: "Pendidikan & Edutech", label: "📚 Edukasi & Edutech" },
+              { id: "Kuliner & F&B", label: "🍲 Kuliner & F&B" },
+              { id: "Teknologi & Digital", label: "💻 Teknologi & Digital" },
+              { id: "Fashion & Lifestyle", label: "👕 Fashion & Lifestyle" },
+              { id: "Jasa Kreatif & Media", label: "🎨 Jasa Kreatif & Media" },
+              { id: "Konsultan & Edukasi", label: "📚 Konsultan & Edukasi" },
+              { id: "Agribisnis & Manufaktur", label: "🌿 Agribisnis & Manufaktur" },
+              { id: "Retail & E-commerce", label: "🛍️ Retail & E-commerce" },
             ].map((tab) => (
               <button
                 key={tab.id}

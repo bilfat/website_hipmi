@@ -35,6 +35,7 @@ export default function OrganizationActionCenterPage() {
   const showTickets = permissions?.isTopManagement || permissions?.canVerifyTicketPayment || permissions?.canManageEvents;
   const showServices =
     permissions?.isTopManagement ||
+    permissions?.canManageBusinesses ||
     permissions?.canManagePartnerships ||
     permissions?.canReviewMedpart ||
     permissions?.canPublishMedpart;

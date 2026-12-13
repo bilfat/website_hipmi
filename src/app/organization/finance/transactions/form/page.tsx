@@ -220,16 +220,11 @@ function FinanceTransactionFormContent() {
 
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-wine-900 uppercase tracking-wider">
-                Status Pembukuan
+                Status Pembukuan (Otomatis)
               </label>
-              <select
-                value={formData.status}
-                onChange={(e) => setFormData({ ...formData, status: e.target.value as "draft" | "posted" })}
-                className="w-full text-sm px-4 py-2.5 rounded-xl border border-wine-200 focus:outline-none focus:ring-2 focus:ring-brand-burgundy/20 focus:border-brand-burgundy text-wine-900 bg-white"
-              >
-                <option value="posted">Posted (Tercatat di Saldo)</option>
-                <option value="draft">Draft (Belum Mempengaruhi Saldo)</option>
-              </select>
+              <div className="w-full text-xs px-4 py-2.5 rounded-xl border border-wine-200 bg-surface-base text-wine-700">
+                Pencatatan oleh Bendahara Umum langsung berstatus <strong>Posted</strong>; setoran internal dari unit/proker menunggu konfirmasi Bendum.
+              </div>
             </div>
           </div>
 

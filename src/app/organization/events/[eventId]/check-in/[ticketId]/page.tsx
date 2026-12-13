@@ -176,15 +176,16 @@ export default function ManualCheckInDetailPage({
 
             <button
               type="button"
+              disabled={ticket.is_checked_in}
               onClick={handleToggleCheckIn}
               className={`px-5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-2 shadow-xs transition-all ${
                 ticket.is_checked_in
-                  ? "bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200"
+                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-not-allowed opacity-80"
                   : "bg-emerald-600 hover:bg-emerald-700 text-white"
               }`}
             >
               <UserCheck className="w-4 h-4" />
-              <span>{ticket.is_checked_in ? "Batalkan Hadir (Reset)" : "Tandai Hadir Manual"}</span>
+              <span>{ticket.is_checked_in ? "Sudah Check-in" : "Tandai Hadir Manual"}</span>
             </button>
           </div>
         </div>

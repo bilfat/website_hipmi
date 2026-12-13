@@ -310,7 +310,7 @@ export default function CorrespondenceDetailPage({
           {/* Action Bar */}
           <div className="pt-4 border-t border-wine-100 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              {letter.status === "issued" && (
+              {["approved", "completed"].includes(letter.status) && (
                 <button
                   type="button"
                   onClick={() => setShowReopenModal(true)}

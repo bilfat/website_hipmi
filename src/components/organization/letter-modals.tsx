@@ -435,15 +435,25 @@ export function LetterDetailModal({
           </div>
           {docUrl && (
             <div className="sm:col-span-2 pt-1">
-              <a
-                href={docUrl}
-                target="_blank"
-                rel="noopener noreferrer"
+              <button
+                type="button"
+                onClick={async () => {
+                  if (/^https?:\/\//i.test(docUrl)) {
+                    window.open(docUrl, "_blank", "noopener,noreferrer");
+                    return;
+                  }
+                  const res = await apiFetch<{ downloadUrl?: string }>(
+                    `/api/v1/storage/presign-download?key=${encodeURIComponent(docUrl)}`
+                  );
+                  if (res.downloadUrl) {
+                    window.open(res.downloadUrl, "_blank", "noopener,noreferrer");
+                  }
+                }}
                 className="inline-flex items-center gap-1.5 text-brand-burgundy font-semibold hover:underline"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 <span>Buka Tautan Dokumen Surat</span>
-              </a>
+              </button>
             </div>
           )}
         </div>

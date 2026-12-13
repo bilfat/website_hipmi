@@ -12,7 +12,10 @@ export async function GET(
 ) {
   try {
     const auth = await requireAuth(request);
-    if (!auth.perms.canVerifyTicketPayment && !auth.perms.canManageEvents && !auth.perms.isSystemAdmin) {
+    if (
+      auth.perms.isBendum ||
+      (!auth.perms.canVerifyTicketPayment && !auth.perms.canManageEvents && !auth.perms.isSystemAdmin)
+    ) {
       throw new ApiError(403, "Anda tidak memiliki izin melihat bukti pembayaran", "FORBIDDEN");
     }
 

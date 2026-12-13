@@ -115,14 +115,29 @@ export default function MedpartPublicationDeskPage() {
                         </span>
                       </td>
                       <td className="py-3.5 px-4">
-                        <a
-                          href={m.poster_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="font-medium text-brand-burgundy hover:underline inline-flex items-center gap-1"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" /> Buka Poster
-                        </a>
+                        {m.poster_url ? (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (!m.poster_url) return;
+                              if (/^https?:\/\//i.test(m.poster_url)) {
+                                window.open(m.poster_url, "_blank", "noopener,noreferrer");
+                                return;
+                              }
+                              const res = await apiFetch<{ downloadUrl?: string }>(
+                                `/api/v1/storage/presign-download?key=${encodeURIComponent(m.poster_url)}`
+                              );
+                              if (res.downloadUrl) {
+                                window.open(res.downloadUrl, "_blank", "noopener,noreferrer");
+                              }
+                            }}
+                            className="font-medium text-brand-burgundy hover:underline inline-flex items-center gap-1"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" /> Buka Poster
+                          </button>
+                        ) : (
+                          <span className="text-wine-400">-</span>
+                        )}
                       </td>
                       <td className="py-3.5 px-4">
                         <span

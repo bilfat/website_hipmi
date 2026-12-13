@@ -79,7 +79,6 @@ export async function PATCH(
 ) {
   try {
     const auth = await requireAuth(request);
-    requireSystemAdmin(auth.perms);
 
     const { id, compId } = await context.params;
     const rawBody = await parseJsonBody(request);
@@ -88,6 +87,33 @@ export async function PATCH(
     const admin = createSupabaseAdminClient();
     const existing = await fetchCompartmentInCabinetOrThrow(admin, id, compId);
     await assertCabinetActive(admin, existing.cabinet_id);
+
+    const isOwnKakom =
+      auth.perms.isKakom &&
+      auth.perms.activeCabinetId === existing.cabinet_id &&
+      auth.perms.managedCompartmentIds.includes(existing.id);
+
+    if (!auth.perms.isSystemAdmin) {
+      if (!isOwnKakom) {
+        throw new ApiError(
+          403,
+          "Hanya Admin Sistem atau Kepala Kompartemen terkait yang dapat mengubah data kompartemen ini",
+          "FORBIDDEN",
+        );
+      }
+      if (
+        parsed.field_id !== undefined ||
+        parsed.code !== undefined ||
+        parsed.name !== undefined ||
+        parsed.sort_order !== undefined
+      ) {
+        throw new ApiError(
+          403,
+          "Kepala Kompartemen hanya dapat memperbarui deskripsi kompartemen",
+          "FORBIDDEN",
+        );
+      }
+    }
 
     const updates: Record<string, unknown> = {};
     if (parsed.field_id !== undefined) {

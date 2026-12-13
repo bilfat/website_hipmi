@@ -195,8 +195,10 @@ export default function DitmawaCorrespondencePage() {
                   onChange={(e) => setDitmawaStatus(e.target.value as DitmawaDispatchStatus)}
                   className="w-full text-xs p-2.5 rounded-lg border border-wine-200 focus:outline-none focus:ring-1 focus:ring-brand-burgundy bg-white text-wine-900"
                 >
-                  <option value="pending_submission">pending_submission (Menunggu Pengiriman)</option>
+                  <option value="not_required">not_required (Tidak Memerlukan Ditmawa)</option>
+                  <option value="not_dispatched">not_dispatched (Belum Diserahkan ke Ditmawa)</option>
                   <option value="submitted_to_ditmawa">submitted_to_ditmawa (Telah Diserahkan ke Ditmawa)</option>
+                  <option value="under_review_ditmawa">under_review_ditmawa (Sedang Diteliti Ditmawa)</option>
                   <option value="revision_requested">revision_requested (Ditmawa Minta Perbaikan)</option>
                   <option value="approved_by_ditmawa">approved_by_ditmawa (Disetujui / Pengesahan Terbit)</option>
                   <option value="completed">completed (Selesai &amp; Diarsipkan)</option>

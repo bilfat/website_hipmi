@@ -100,7 +100,8 @@ function AgendaFormContent() {
 
     try {
       const isTicketingEvent =
-        !existingCalendarEvent && (source === "events" || formData.visibility === "public");
+        Boolean(existingEvent) ||
+        (!existingCalendarEvent && (source === "events" || formData.visibility === "public"));
       if (isTicketingEvent) {
         if (existingEvent) {
           await apiFetch(`/api/v1/events/${encodeURIComponent(existingEvent.id)}`, {

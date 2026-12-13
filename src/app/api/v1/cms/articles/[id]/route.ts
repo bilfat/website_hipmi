@@ -24,7 +24,7 @@ export async function PATCH(
 ) {
   try {
     const auth = await requireAuth(request);
-    if (!auth.perms.canManageArticles && !auth.perms.canPublishContent) {
+    if (!auth.perms.canManageArticles) {
       throw new ApiError(403, "Anda tidak memiliki izin mengubah artikel", "FORBIDDEN");
     }
 

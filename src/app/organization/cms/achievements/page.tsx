@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
 import { EditorialModal } from "@/components/ui/editorial-modal";
+import { FileUploadField } from "@/components/shared/file-upload-field";
 import { AchievementItem } from "@/types/domain";
 import {
   Search,
@@ -25,8 +26,8 @@ const STATUS_MAP: Record<string, { label: string; tone: string }> = {
 export default function AchievementsManagementPage() {
   const { store, currentUser, permissions, refresh } = useAppData();
 
-  const canCreate = permissions?.canCreateContent || permissions?.canPublishContent;
-  const canPublish = permissions?.canPublishContent;
+  const canCreate = Boolean(permissions?.canManageAchievements);
+  const canPublish = Boolean(permissions?.canManageAchievements);
 
   const [searchTerm, setSearchTerm] = useState("");
   const [levelFilter, setLevelFilter] = useState("all");
@@ -42,6 +43,7 @@ export default function AchievementsManagementPage() {
   const [cadreNamesInput, setCadreNamesInput] = useState("");
   const [description, setDescription] = useState("");
   const [docUrl, setDocUrl] = useState("");
+  const [docKey, setDocKey] = useState<string | null>(null);
 
   const achievements = (store.achievements || []).filter((ach) => {
     if (levelFilter !== "all" && ach.level !== levelFilter) return false;
@@ -63,6 +65,7 @@ export default function AchievementsManagementPage() {
     setCadreNamesInput("");
     setDescription("");
     setDocUrl("");
+    setDocKey(null);
     setModalOpen(true);
   };
 
@@ -75,6 +78,7 @@ export default function AchievementsManagementPage() {
     setCadreNamesInput(ach.cadre_names.join(", "));
     setDescription(ach.description);
     setDocUrl(ach.documentation_url);
+    setDocKey(null);
     setModalOpen(true);
   };
 
@@ -92,6 +96,7 @@ export default function AchievementsManagementPage() {
       year: Number(year) || new Date().getFullYear(),
       description: description.trim() || title.trim(),
       publication_status: pubStatus,
+      ...(docKey ? { documentation_key: docKey } : {}),
     };
 
     try {
@@ -395,13 +400,16 @@ export default function AchievementsManagementPage() {
           </div>
 
           <div className="space-y-1">
-            <label className="font-semibold text-wine-950">URL Dokumentasi / Foto</label>
-            <input
-              type="text"
-              value={docUrl}
-              onChange={(e) => setDocUrl(e.target.value)}
-              placeholder="https://drive.google.com/... atau /assets/..."
-              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950"
+            <FileUploadField
+              category="achievement_doc"
+              entityId={editingItem?.id || "achievement-new"}
+              label="Foto Dokumentasi / Piagam Prestasi (Maks 5 MB → dikompres ≤ 1 MB)"
+              accept="image/jpeg,image/png,image/webp"
+              previewUrl={docUrl || undefined}
+              onUploaded={(res) => {
+                setDocKey(res.objectKey);
+                if (res.publicUrl) setDocUrl(res.publicUrl);
+              }}
             />
           </div>
 

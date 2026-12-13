@@ -49,7 +49,7 @@ export const CommunityCtaSection: React.FC = () => {
               </div>
 
               <p className="font-ui text-xs sm:text-sm text-neutral-muted leading-relaxed text-pretty line-clamp-2 sm:line-clamp-none">
-                Punya kritik, masukan, atau ide program kerja untuk Kabinet ARTHAKARSA? Kirim aspirasi Anda secara aman dan pantau status tindak lanjutnya melalui kode tiket unik.
+                Punya kritik, masukan, atau ide program kerja untuk pengurus HIPMI PT Telkom? Kirim aspirasi Anda secara aman dengan tanda terima kode tiket unik.
               </p>
             </div>
 
@@ -60,14 +60,6 @@ export const CommunityCtaSection: React.FC = () => {
               >
                 <span>Kirim Aspirasi</span>
                 <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              </Link>
-
-              <Link
-                href="/kotak-suara?tab=track"
-                className="min-h-[40px] inline-flex items-center gap-1.5 text-xs font-semibold text-neutral-muted hover:text-brand-burgundy transition-colors focus-visible:underline focus-visible:outline-none"
-              >
-                <Search className="w-3.5 h-3.5" />
-                <span>Lacak Tiket</span>
               </Link>
             </div>
           </div>

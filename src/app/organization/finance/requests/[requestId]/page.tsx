@@ -185,19 +185,31 @@ export default function FundRequestDetailPage({
           </div>
 
           {/* Proposal Link */}
-          <div className="text-xs">
-            <span className="text-wine-500">Berkas Proposal / RAB:</span>
-            <p className="mt-1">
-              <a
-                href={request.proposal_url}
-                target="_blank"
-                rel="noreferrer"
-                className="font-semibold text-brand-burgundy hover:underline inline-flex items-center gap-1.5"
-              >
-                <ExternalLink className="w-4 h-4" /> Buka Lembar RAB Online (Spreadsheet)
-              </a>
-            </p>
-          </div>
+          {request.proposal_url && (
+            <div className="text-xs">
+              <span className="text-wine-500">Berkas Proposal / RAB:</span>
+              <p className="mt-1">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (/^https?:\/\//i.test(request.proposal_url)) {
+                      window.open(request.proposal_url, "_blank", "noopener,noreferrer");
+                      return;
+                    }
+                    const res = await apiFetch<{ downloadUrl?: string }>(
+                      `/api/v1/storage/presign-download?key=${encodeURIComponent(request.proposal_url)}`
+                    );
+                    if (res.downloadUrl) {
+                      window.open(res.downloadUrl, "_blank", "noopener,noreferrer");
+                    }
+                  }}
+                  className="font-semibold text-brand-burgundy hover:underline inline-flex items-center gap-1.5"
+                >
+                  <ExternalLink className="w-4 h-4" /> Buka Berkas Proposal / RAB
+                </button>
+              </p>
+            </div>
+          )}
 
           {/* Itemized Budget Table */}
           <div className="space-y-3">
@@ -291,17 +303,20 @@ export default function FundRequestDetailPage({
                 <CheckCircle2 className="w-4 h-4" />
                 Setujui Anggaran Ini
               </button>
-
-              {request.status === "approved" && (
-                <Link
-                  href="/organization/finance/disbursements"
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm transition-all"
-                >
-                  <DollarSign className="w-4 h-4" /> Kelola Pencairan Termin
-                </Link>
-              )}
             </div>
           </div>
+          )}
+
+          {permissions?.isBendum &&
+            ["approved", "partially_disbursed"].includes(request.status) && (
+            <div className="pt-2 flex justify-end">
+              <Link
+                href="/organization/finance/disbursements"
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm transition-all"
+              >
+                <DollarSign className="w-4 h-4" /> Kelola Pencairan Termin
+              </Link>
+            </div>
           )}
         </div>
       </div>

@@ -21,7 +21,7 @@ import {
 
 export default function CadreBusinessesManagementPage() {
   const { store, currentUser, permissions, refresh } = useAppData();
-  const canCurate = permissions?.canManageBusinesses || permissions?.isSystemAdmin;
+  const canCurate = Boolean(permissions?.canManageBusinesses);
 
   const [searchTerm, setSearchTerm] = useState("");
   const [reviewFilter, setReviewFilter] = useState("all");

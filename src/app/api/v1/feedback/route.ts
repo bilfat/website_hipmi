@@ -65,7 +65,7 @@ export async function POST(request: Request) {
         title,
         message: parsed.message,
         sender_name_optional: parsed.is_anonymous ? null : (parsed.sender_name ?? null),
-        sender_contact_optional: parsed.is_anonymous ? null : senderContact,
+        sender_contact_optional: senderContact || null,
         status: "submitted",
       })
       .select("id, receipt_code, category, title, status, created_at")

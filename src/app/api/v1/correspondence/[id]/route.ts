@@ -48,11 +48,12 @@ const updateCorrespondenceSchema = z
       .optional(),
     ditmawa_status: z
       .enum([
-        "not_applicable",
-        "pending_submission",
+        "not_required",
+        "not_dispatched",
         "submitted_to_ditmawa",
-        "revision_requested",
+        "under_review_ditmawa",
         "approved_by_ditmawa",
+        "revision_requested",
         "completed",
       ])
       .optional(),

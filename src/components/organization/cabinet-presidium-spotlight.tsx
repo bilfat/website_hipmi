@@ -53,6 +53,10 @@ interface PresidiumMember {
 export const CabinetPresidiumSpotlight: React.FC = () => {
   const { data } = useAppData();
   const [selectedLeader, setSelectedLeader] = useState<PresidiumMember | null>(null);
+  const activeCabinet =
+    data.cabinets.find((c) => c.id === data.activeCabinetId) ||
+    data.cabinets.find((c) => c.status === "active") ||
+    data.cabinets[0];
 
   const leaders = useMemo<PresidiumMember[]>(() => {
     const activeCabId = data.activeCabinetId;
@@ -166,7 +170,7 @@ export const CabinetPresidiumSpotlight: React.FC = () => {
                     {/* Official badge overlay */}
                     <div className="absolute bottom-2 left-2 right-2 py-1 px-2 rounded-lg bg-brand-darkWine/90 backdrop-blur-sm border border-gold-400/40 text-center">
                       <span className="text-[10px] font-mono font-bold tracking-widest text-gold-200 uppercase">
-                        RESMI • 2026/2027
+                        RESMI • {activeCabinet?.period || "PERIODE AKTIF"}
                       </span>
                     </div>
                   </div>
@@ -219,24 +223,28 @@ export const CabinetPresidiumSpotlight: React.FC = () => {
             {/* Bottom Action Footer */}
             <div className="px-5 sm:px-6 py-3.5 sm:py-4 bg-surface-warm-white border-t border-wine-950/10 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <a
-                  href={`mailto:${leader.contactEmail}`}
-                  aria-label={`Kirim Email ke ${leader.name}`}
-                  title="Kirim Email"
-                  className="min-h-[40px] min-w-[40px] rounded-full bg-white hover:bg-gold-50 border border-gold-300/60 text-brand-burgundy flex items-center justify-center transition-colors shadow-sm"
-                >
-                  <Mail className="w-4 h-4" />
-                </a>
-                <a
-                  href={leader.linkedinUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`Profil LinkedIn ${leader.name}`}
-                  title="Profil LinkedIn"
-                  className="min-h-[40px] min-w-[40px] rounded-full bg-white hover:bg-gold-50 border border-gold-300/60 text-brand-burgundy flex items-center justify-center transition-colors shadow-sm"
-                >
-                  <LinkedinIcon className="w-4 h-4" />
-                </a>
+                {leader.contactEmail && (
+                  <a
+                    href={`mailto:${leader.contactEmail}`}
+                    aria-label={`Kirim Email ke ${leader.name}`}
+                    title="Kirim Email"
+                    className="min-h-[40px] min-w-[40px] rounded-full bg-white hover:bg-gold-50 border border-gold-300/60 text-brand-burgundy flex items-center justify-center transition-colors shadow-sm"
+                  >
+                    <Mail className="w-4 h-4" />
+                  </a>
+                )}
+                {leader.linkedinUrl && (
+                  <a
+                    href={leader.linkedinUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Profil LinkedIn ${leader.name}`}
+                    title="Profil LinkedIn"
+                    className="min-h-[40px] min-w-[40px] rounded-full bg-white hover:bg-gold-50 border border-gold-300/60 text-brand-burgundy flex items-center justify-center transition-colors shadow-sm"
+                  >
+                    <LinkedinIcon className="w-4 h-4" />
+                  </a>
+                )}
               </div>
 
               <button
