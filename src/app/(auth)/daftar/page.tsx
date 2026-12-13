@@ -109,7 +109,7 @@ export default function RegisterPage() {
           Buat Akun HIPMI CENTRAL
         </h1>
         <p className="text-xs sm:text-sm text-neutral-dark">
-          Daftarkan diri Anda dengan email aktif apa saja dan NIM yang valid. Sistem otomatis mencocokkan status kader bila NIM terdaftar di Database Kader.
+          Daftarkan akun mahasiswa Anda dengan email aktif dan NIM yang valid untuk mengakses agenda acara dan layanan HIPMI CENTRAL.
         </p>
       </div>
 

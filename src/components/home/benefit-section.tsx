@@ -38,8 +38,8 @@ const BENEFITS: BenefitSlide[] = [
       "Belajar dari praktisi bisnis dan CEO alumni HIPMI—dari validasi produk siap jual (MVP), strategi harga, hingga arus kas.",
     highlights: ["Kurikulum MVP", "Mentor Beromzet", "Bedah Studi Kasus"],
     iconVariant: "mentoring",
-    ctaLabel: "Ikuti Program Mentoring",
-    ctaHref: "/daftar",
+    ctaLabel: "Lihat Agenda Terkini",
+    ctaHref: "/aktivitas/agenda",
   },
   {
     id: "b-02",
@@ -52,8 +52,8 @@ const BENEFITS: BenefitSlide[] = [
       "Gerbang menuju ekosistem wirausaha mahasiswa terbesar dari BPC Kab. Bandung, BPD Jabar, hingga BPP HIPMI se-Indonesia.",
     highlights: ["Business Matching", "Sinergi Supply Chain", "Temu Investor"],
     iconVariant: "network",
-    ctaLabel: "Jelajahi Ekosistem",
-    ctaHref: "/daftar",
+    ctaLabel: "Jelajahi Struktur Kabinet",
+    ctaHref: "/organisasi/kabinet",
   },
   {
     id: "b-03",
@@ -66,8 +66,8 @@ const BENEFITS: BenefitSlide[] = [
       "Naikkan skala pasar lewat etalase prioritas HIPMI CENTRAL, panggung expo tahunan, pendampingan NIB/HAKI, dan akses modal.",
     highlights: ["Etalase Prioritas", "NIB & HAKI", "Panggung Expo"],
     iconVariant: "growth",
-    ctaLabel: "Akselerasi Bisnismu",
-    ctaHref: "/daftar",
+    ctaLabel: "Jelajahi Etalase Bisnis",
+    ctaHref: "/karya-kader/bisnis",
   },
 ];
 
@@ -237,14 +237,6 @@ export const BenefitSection: React.FC = () => {
               nasional, dan pendampingan legalitas kader.
             </p>
           </div>
-
-          <Link
-            href="/daftar"
-            className="min-h-[44px] w-fit inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#E8B577] hover:bg-[#f0c793] text-[#19060B] text-xs sm:text-sm font-semibold shadow-lg transition-colors shrink-0 self-start md:self-end focus-visible:ring-2 focus-visible:ring-[#FDF7F2] focus-visible:outline-none"
-          >
-            <span>Daftar Menjadi Kader</span>
-            <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-          </Link>
         </div>
 
         {/* 3D Perspective Coverflow Stage */}

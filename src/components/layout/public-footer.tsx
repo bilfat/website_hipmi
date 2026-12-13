@@ -385,7 +385,7 @@ export function PublicFooter() {
               className="w-full flex items-center justify-between md:pointer-events-none text-left pb-1 md:pb-1.5 md:border-b md:border-gold-400/25"
             >
               <h4 className="font-serif font-bold text-sm text-gold-200 tracking-wide">
-                Area Akun &amp; Demo
+                Area Akun &amp; Portal
               </h4>
               <ChevronDown
                 className={`w-4 h-4 text-gold-300 md:hidden transition-transform duration-200 ${

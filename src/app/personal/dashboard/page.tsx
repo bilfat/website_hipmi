@@ -602,57 +602,25 @@ export default function PersonalDashboardPage() {
               </div>
             </>
           ) : (
-            <>
-              {/* Non-Cadre (Mahasiswa Biasa) Membership Info Card */}
-              <div className="p-5 sm:p-6 rounded-3xl bg-white/90 backdrop-blur-sm border border-[#E9E1DC] shadow-[0_8px_28px_rgba(61,15,22,0.05)] space-y-4">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-[#E8B577]/25 text-[#8A5A2B] flex items-center justify-center shrink-0">
-                    <Award className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h2 className="font-serif text-base font-bold text-wine-950">
-                      Status Keanggotaan
-                    </h2>
-                    <span className="text-[11px] text-neutral-dark">
-                      {formatCadreStatus(currentUser.cadre_status)}
-                    </span>
-                  </div>
-                </div>
-
-                <p className="text-xs text-neutral-dark leading-relaxed">
-                  Akun Anda saat ini berstatus <strong>Mahasiswa Umum</strong>. Ikuti rangkaian{" "}
-                  <strong>Diklat Pengenalan Organisasi (DPO)</strong> HIPMI PT Telkom University untuk mendapatkan e-KTA digital resmi, akses direktori promosi bisnis kader, dan peluang kepengurusan.
-                </p>
-
-                <Link
-                  href="/tentang-kami"
-                  className="w-full py-2.5 px-4 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors shadow-sm"
-                >
-                  <span>Pelajari Manfaat Menjadi Kader</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
+            /* Public Business Directory Quick Link for General Students */
+            <div className="p-5 sm:p-6 rounded-3xl bg-white/90 backdrop-blur-sm border border-[#E9E1DC] shadow-[0_8px_28px_rgba(61,15,22,0.05)] space-y-3">
+              <div className="flex items-center gap-2">
+                <Store className="w-4 h-4 text-brand-burgundy" />
+                <h2 className="font-serif text-base font-bold text-wine-950">
+                  Eksplorasi Karya Kader
+                </h2>
               </div>
-
-              {/* Public Business Directory Quick Link */}
-              <div className="p-5 sm:p-6 rounded-3xl bg-white/90 backdrop-blur-sm border border-[#E9E1DC] shadow-[0_8px_28px_rgba(61,15,22,0.05)] space-y-3">
-                <div className="flex items-center gap-2">
-                  <Store className="w-4 h-4 text-brand-burgundy" />
-                  <h2 className="font-serif text-base font-bold text-wine-950">
-                    Eksplorasi Karya Kader
-                  </h2>
-                </div>
-                <p className="text-xs text-neutral-dark leading-relaxed">
-                  Temukan produk, layanan, dan kolaborasi bisnis dari wirausaha muda mahasiswa Telkom University di Direktori Bisnis HIPMI.
-                </p>
-                <Link
-                  href="/karya-kader/bisnis"
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-burgundy hover:underline"
-                >
-                  <span>Buka Direktori Bisnis Publik</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
-              </div>
-            </>
+              <p className="text-xs text-neutral-dark leading-relaxed">
+                Temukan produk, layanan, dan kolaborasi bisnis dari wirausaha muda mahasiswa Telkom University di Direktori Bisnis HIPMI.
+              </p>
+              <Link
+                href="/karya-kader/bisnis"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-burgundy hover:underline"
+              >
+                <span>Buka Direktori Bisnis Publik</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
           )}
         </div>
       </div>

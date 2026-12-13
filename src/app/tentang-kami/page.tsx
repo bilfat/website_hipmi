@@ -840,29 +840,28 @@ export default function AboutPage() {
         >
           <div className="rounded-3xl bg-gradient-to-r from-[#19060B] via-brand-darkWine to-brand-burgundy text-white p-8 sm:p-12 shadow-2xl border border-[#E8B577]/35 text-center space-y-5 relative overflow-hidden">
             <h2 className="font-serif text-2xl sm:text-4xl font-extrabold tracking-tight leading-tight max-w-2xl mx-auto">
-              Siap Bertumbuh Bersama{" "}
+              Jelajahi Ekosistem{" "}
               <span className="text-[#E8B577] italic">
-                HIPMI-PT Universitas Telkom?
+                HIPMI-PT Universitas Telkom
               </span>
             </h2>
             <p className="font-ui text-xs sm:text-sm text-[#E7DDD5]/90 max-w-xl mx-auto leading-relaxed">
-              Ikuti jejak ratusan kader wirausaha dari Young Entrepreneur Camp
-              hingga membangun bisnis nyata yang berdampak.
+              Temukan karya bisnis mahasiswa, rekam jejak prestasi kader, dan agenda kewirausahaan terbuka di lingkungan Universitas Telkom.
             </p>
             <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
               <Link
-                href="/daftar"
+                href="/karya-kader/bisnis"
                 className="min-h-[44px] px-6 py-3 rounded-full bg-[#E8B577] hover:bg-[#f0c793] text-[#19060B] font-semibold text-xs sm:text-sm shadow-lg transition-colors inline-flex items-center gap-2"
               >
-                <span>Daftar Menjadi Kader</span>
-                <ArrowRight className="w-4 h-4" />
+                <span>Jelajahi Karya Bisnis Kader</span>
+                <ExternalLink className="w-3.5 h-3.5" />
               </Link>
               <Link
-                href="/karya-kader/bisnis"
+                href="/aktivitas/agenda"
                 className="min-h-[44px] px-6 py-3 rounded-full bg-white/10 hover:bg-white/20 text-white font-semibold text-xs sm:text-sm border border-white/25 transition-colors inline-flex items-center gap-2"
               >
-                <span>Jelajahi Karya Bisnis Kader</span>
-                <ExternalLink className="w-3.5 h-3.5 text-[#E8B577]" />
+                <span>Lihat Agenda Terbuka</span>
+                <ArrowRight className="w-4 h-4 text-[#E8B577]" />
               </Link>
             </div>
           </div>
