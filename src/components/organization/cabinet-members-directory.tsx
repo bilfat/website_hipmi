@@ -18,7 +18,7 @@ interface CabinetRosterItem {
   name: string;
   role: string;
   department: string;
-  departmentKey: "all" | "presidium" | "b-01" | "b-02" | "b-03" | "b-04";
+  departmentKey: "all" | "top_management" | "b-01" | "b-02" | "b-03" | "b-04";
   faculty: string;
   program: string;
   nim: string;
@@ -27,13 +27,13 @@ interface CabinetRosterItem {
   realPhoto?: string;
   isFullBodyPhoto?: boolean;
   isVerified: boolean;
-  tier: "Presidium" | "BPH" | "Kabid" | "Kakom" | "Staff";
+  tier: "Top Management" | "Kabid" | "Kakom" | "Staff";
   bio: string;
 }
 
 const DEPARTMENT_TABS = [
   { key: "all", label: "Semua Fungsionaris" },
-  { key: "presidium", label: "Presidium & BPH" },
+  { key: "top_management", label: "Top Management" },
   { key: "b-01", label: "Bidang 1: OKK" },
   { key: "b-02", label: "Bidang 2: Ekraf" },
   { key: "b-03", label: "Bidang 3: Eksternal" },
@@ -57,12 +57,21 @@ export const CabinetMembersDirectory: React.FC = () => {
 
     for (const p of activeLeaders) {
       seenLeaderRoles.add(p.leader_role);
+      const roleTitle =
+        p.leader_role === "ketum" ? "Ketua Umum" : "Wakil Ketua Umum";
+      const cleanSubRole =
+        p.sub_role && !/presidium/i.test(p.sub_role)
+          ? p.sub_role
+          : "Top Management Kabinet";
       items.push({
         id: `leader-${p.id}`,
         name: p.display_name,
-        role: p.role_title,
-        department: p.sub_role || "Presidium Kabinet",
-        departmentKey: "presidium",
+        role:
+          p.role_title && !/presidium/i.test(p.role_title)
+            ? p.role_title
+            : roleTitle,
+        department: cleanSubRole,
+        departmentKey: "top_management",
         faculty: p.faculty_name || "Universitas Telkom",
         program: p.study_program_name || "-",
         nim: "-",
@@ -70,8 +79,8 @@ export const CabinetMembersDirectory: React.FC = () => {
         realPhoto: p.photo_url || undefined,
         isFullBodyPhoto: p.is_full_body_photo,
         isVerified: true,
-        tier: "Presidium",
-        bio: p.quote || p.role_title,
+        tier: "Top Management",
+        bio: p.quote || roleTitle,
       });
     }
 
@@ -89,17 +98,15 @@ export const CabinetMembersDirectory: React.FC = () => {
       const departmentKey: CabinetRosterItem["departmentKey"] =
         codeLower === "b-01" || codeLower === "b-02" || codeLower === "b-03" || codeLower === "b-04"
           ? codeLower
-          : "presidium";
+          : "top_management";
       const tier: CabinetRosterItem["tier"] =
-        a.base_role === "ketum" || a.base_role === "waketum"
-          ? "Presidium"
-          : a.base_role === "kabid"
+        a.base_role === "kabid"
           ? "Kabid"
           : a.base_role === "kakom"
           ? "Kakom"
           : a.base_role === "staff"
           ? "Staff"
-          : "BPH";
+          : "Top Management";
 
       const linkedUser = "user_id" in a ? store.users.find((u) => u.id === a.user_id) : undefined;
       const displayName =
@@ -117,7 +124,7 @@ export const CabinetMembersDirectory: React.FC = () => {
         id: a.id,
         name: displayName,
         role: a.position_title,
-        department: comp?.name || field?.name || "Badan Pengurus Harian",
+        department: comp?.name || field?.name || "Top Management Kabinet",
         departmentKey,
         faculty: facultyName || "Universitas Telkom",
         program: studyProgram || "-",

@@ -21,7 +21,7 @@ interface NodeDetail {
   code?: string;
   description: string;
   href?: string;
-  type: "presidium" | "bph" | "bidang" | "kompartemen" | "anggota";
+  type: "top management" | "bidang" | "kompartemen" | "anggota";
 }
 
 interface CompartmentSpec {
@@ -256,7 +256,7 @@ export const CabinetOrgChart: React.FC = () => {
                   leader: ketumName,
                   description:
                     "Pemegang otoritas tertinggi kebijakan strategis dan representasi kelembagaan HIPMI-PT Universitas Telkom.",
-                  type: "presidium",
+                  type: "top management",
                 })
               }
               className="w-full max-w-sm p-4 rounded-2xl bg-brand-darkWine text-white border border-gold-400 shadow-md text-center"
@@ -279,7 +279,7 @@ export const CabinetOrgChart: React.FC = () => {
                   leader: waketumName,
                   description:
                     "Pengendali operasional harian bidang-bidang dan penyelarasan eksekusi program kerja kabinet.",
-                  type: "presidium",
+                  type: "top management",
                 })
               }
               className="w-full max-w-sm p-3.5 rounded-2xl bg-brand-burgundy text-white border border-gold-400/70 shadow-sm text-center"
@@ -301,7 +301,7 @@ export const CabinetOrgChart: React.FC = () => {
                   leader: sekjenName,
                   description:
                     "Pengendali tata kelola birokrasi, regulasi internal, kepatuhan AD/ART, dan koordinasi administratif lintas bidang.",
-                  type: "bph",
+                  type: "top management",
                 })
               }
               className="w-full max-w-sm p-3.5 rounded-2xl bg-white border-2 border-brand-burgundy/40 shadow-sm text-center"
@@ -327,7 +327,7 @@ export const CabinetOrgChart: React.FC = () => {
                     leader: bendumName,
                     description:
                       "Pengendali arus kas organisasi, perumus anggaran kabinet, dan penanggung jawab transparansi keuangan.",
-                    type: "bph",
+                    type: "top management",
                   })
                 }
                 className="w-full text-left"
@@ -350,7 +350,7 @@ export const CabinetOrgChart: React.FC = () => {
                       leader: "Wakil Bendahara Umum",
                       description:
                         "Membantu pengelolaan administrasi keuangan, verifikasi bukti transaksi, dan pencairan dana program kerja.",
-                      type: "bph",
+                      type: "top management",
                     })
                   }
                   className="w-full text-left text-xs font-semibold text-brand-burgundy"
@@ -370,7 +370,7 @@ export const CabinetOrgChart: React.FC = () => {
                     leader: sekumName,
                     description:
                       "Otoritas manajemen arsip legalitas, penomoran surat resmi, notulensi pleno, dan koordinasi Ditmawa.",
-                    type: "bph",
+                    type: "top management",
                   })
                 }
                 className="w-full text-left"
@@ -393,7 +393,7 @@ export const CabinetOrgChart: React.FC = () => {
                       leader: "Wakil Sekretaris Umum",
                       description:
                         "Membantu pencatatan agenda rapat, pengelolaan database surat menyurat, dan pengarsipan dokumen kabinet.",
-                      type: "bph",
+                      type: "top management",
                     })
                   }
                   className="w-full text-left text-xs font-semibold text-brand-burgundy"
@@ -501,7 +501,7 @@ export const CabinetOrgChart: React.FC = () => {
                     leader: ketumName,
                     description:
                       "Pemegang otoritas tertinggi kebijakan strategis dan representasi kelembagaan HIPMI-PT Universitas Telkom.",
-                    type: "presidium",
+                    type: "top management",
                   })
                 }
                 className="w-60 px-4 py-3 rounded-2xl bg-brand-darkWine hover:bg-brand-burgundy text-white border-2 border-gold-400 shadow-lg transition-colors text-center cursor-pointer"
@@ -529,7 +529,7 @@ export const CabinetOrgChart: React.FC = () => {
                     leader: waketumName,
                     description:
                       "Pengendali operasional harian bidang-bidang dan penyelarasan eksekusi program kerja kabinet.",
-                    type: "presidium",
+                    type: "top management",
                   })
                 }
                 className="w-60 px-4 py-2.5 rounded-2xl bg-brand-burgundy hover:bg-brand-darkWine text-white border border-gold-400/70 shadow-md transition-colors text-center cursor-pointer"
@@ -555,7 +555,7 @@ export const CabinetOrgChart: React.FC = () => {
                     leader: sekjenName,
                     description:
                       "Pengendali tata kelola birokrasi, regulasi internal, kepatuhan AD/ART, dan koordinasi administratif lintas bidang.",
-                    type: "bph",
+                    type: "top management",
                   })
                 }
                 className="w-60 px-4 py-2.5 rounded-2xl bg-white hover:bg-surface-ivory text-wine-950 border-2 border-brand-burgundy/50 shadow-md transition-colors text-center cursor-pointer"
@@ -597,7 +597,7 @@ export const CabinetOrgChart: React.FC = () => {
                         leader: bendumName,
                         description:
                           "Pengendali arus kas organisasi, perumus anggaran kabinet, dan penanggung jawab transparansi keuangan.",
-                        type: "bph",
+                        type: "top management",
                       })
                     }
                     className="w-full px-4 py-2.5 rounded-2xl bg-white hover:bg-surface-ivory border border-gold-400/70 shadow-sm text-center cursor-pointer"
@@ -625,7 +625,7 @@ export const CabinetOrgChart: React.FC = () => {
                         leader: "Wakil Bendahara Umum",
                         description:
                           "Membantu pengelolaan administrasi keuangan, verifikasi bukti transaksi, dan pencairan dana program kerja.",
-                        type: "bph",
+                        type: "top management",
                       })
                     }
                     className="w-full px-3 py-2.5 rounded-xl bg-[#FDF7F2] hover:bg-gold-50 border border-gold-300 text-center cursor-pointer"
@@ -648,7 +648,7 @@ export const CabinetOrgChart: React.FC = () => {
                         leader: sekumName,
                         description:
                           "Otoritas manajemen arsip legalitas, penomoran surat resmi, notulensi pleno, dan koordinasi Ditmawa.",
-                        type: "bph",
+                        type: "top management",
                       })
                     }
                     className="w-full px-4 py-2.5 rounded-2xl bg-white hover:bg-surface-ivory border border-gold-400/70 shadow-sm text-center cursor-pointer"
@@ -676,7 +676,7 @@ export const CabinetOrgChart: React.FC = () => {
                         leader: "Wakil Sekretaris Umum",
                         description:
                           "Membantu pencatatan agenda rapat, pengelolaan database surat menyurat, dan pengarsipan dokumen kabinet.",
-                        type: "bph",
+                        type: "top management",
                       })
                     }
                     className="w-full px-3 py-2.5 rounded-xl bg-[#FDF7F2] hover:bg-gold-50 border border-gold-300 text-center cursor-pointer"

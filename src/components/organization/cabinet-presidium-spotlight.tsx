@@ -33,7 +33,7 @@ const LinkedinIcon = ({ className = "w-3.5 h-3.5" }: { className?: string }) => 
   </svg>
 );
 
-interface PresidiumMember {
+interface LeadershipSpotlightMember {
   id: string;
   name: string;
   role: string;
@@ -50,15 +50,26 @@ interface PresidiumMember {
   linkedinUrl: string;
 }
 
+function sanitizeLeadershipText(
+  value: string | null | undefined,
+  fallback: string,
+): string {
+  const cleaned = (value ?? "").trim();
+  if (!cleaned || /presidium/i.test(cleaned)) {
+    return fallback;
+  }
+  return cleaned;
+}
+
 export const CabinetPresidiumSpotlight: React.FC = () => {
   const { data } = useAppData();
-  const [selectedLeader, setSelectedLeader] = useState<PresidiumMember | null>(null);
+  const [selectedLeader, setSelectedLeader] = useState<LeadershipSpotlightMember | null>(null);
   const activeCabinet =
     data.cabinets.find((c) => c.id === data.activeCabinetId) ||
     data.cabinets.find((c) => c.status === "active") ||
     data.cabinets[0];
 
-  const leaders = useMemo<PresidiumMember[]>(() => {
+  const leaders = useMemo<LeadershipSpotlightMember[]>(() => {
     const activeCabId = data.activeCabinetId;
     const rows = data.leadershipProfiles.filter(
       (p) => !activeCabId || p.cabinet_id === activeCabId
@@ -66,22 +77,32 @@ export const CabinetPresidiumSpotlight: React.FC = () => {
     const ordered = [...rows].sort((a, b) =>
       a.leader_role === "ketum" ? -1 : b.leader_role === "ketum" ? 1 : 0
     );
-    return ordered.map((p) => ({
-      id: p.id,
-      name: p.display_name,
-      role: p.role_title,
-      subRole: p.sub_role,
-      tag: p.tag,
-      faculty: p.faculty_name,
-      program: p.study_program_name,
-      photo: p.photo_url || "/assets/assets_logo/logo_ARTHAKARSA.PNG",
-      isFullBodyPhoto: p.is_full_body_photo,
-      quote: p.quote,
-      duties: p.duties,
-      achievements: p.achievements,
-      contactEmail: p.official_email || "",
-      linkedinUrl: p.linkedin_url || "",
-    }));
+    return ordered.map((p) => {
+      const defaultRole = p.leader_role === "ketum" ? "Ketua Umum" : "Wakil Ketua Umum";
+      const defaultSubRole =
+        p.leader_role === "ketum"
+          ? "Mandataris Utama Muscab"
+          : "Pengarah Operasional Internal & Sinergi Bidang";
+      const defaultTag =
+        p.leader_role === "ketum" ? "KETUA UMUM" : "WAKIL KETUA UMUM";
+
+      return {
+        id: p.id,
+        name: p.display_name,
+        role: sanitizeLeadershipText(p.role_title, defaultRole),
+        subRole: sanitizeLeadershipText(p.sub_role, defaultSubRole),
+        tag: sanitizeLeadershipText(p.tag, defaultTag),
+        faculty: p.faculty_name,
+        program: p.study_program_name,
+        photo: p.photo_url || "/assets/assets_logo/logo_ARTHAKARSA.PNG",
+        isFullBodyPhoto: p.is_full_body_photo,
+        quote: p.quote,
+        duties: p.duties,
+        achievements: p.achievements,
+        contactEmail: p.official_email || "",
+        linkedinUrl: p.linkedin_url || "",
+      };
+    });
   }, [data.leadershipProfiles, data.activeCabinetId]);
 
   if (leaders.length === 0) {

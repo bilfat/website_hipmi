@@ -11,7 +11,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
-const BPH_ORDER = ["ketum", "waketum", "sekjen", "sekum", "bendum"] as const;
+const BPH_ORDER = ["ketum", "waketum", "sekjen", "bendum", "sekum"] as const;
 
 export default function OrganizationStructureOverviewPage() {
   const { store } = useAppData();
@@ -51,7 +51,7 @@ export default function OrganizationStructureOverviewPage() {
             Struktur Organisasi {activeCab.name}
           </h1>
           <p className="text-xs text-neutral-dark max-w-2xl">
-            Pantau susunan Badan Pengurus Harian (BPH), Bidang Koordinasi, Kompartemen, serta akses cepat ke Workspace masing-masing unit.
+            Pantau susunan Top Management (Ketum, Waketum, Sekjen, Bendum, Sekum), Bidang Koordinasi, Kompartemen, serta akses cepat ke Workspace masing-masing unit.
           </p>
         </div>
 
@@ -68,17 +68,17 @@ export default function OrganizationStructureOverviewPage() {
         <div className="pb-3 border-b border-[#E9E1DC] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h2 className="font-serif text-lg font-bold text-wine-950">
-              Badan Pengurus Harian (BPH)
+              Top Management Kabinet (BPH)
             </h2>
             <p className="text-xs text-neutral-dark">
-              Pimpinan Kabinet (Ketum, Waketum, Sekjen) serta Pejabat Administrasi &amp; Keuangan (Sekum, Bendum).
+              Jajaran Top Management Kabinet: Ketua Umum, Wakil Ketua Umum, Sekretaris Jenderal, Bendahara Umum, dan Sekretaris Umum.
             </p>
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 text-xs">
           {bphMembers.map(({ roleKey, roleLabel, user }) => {
-            const isTopman = ["ketum", "waketum", "sekjen"].includes(roleKey);
+            const isTopman = ["ketum", "waketum", "sekjen", "bendum", "sekum"].includes(roleKey);
             return (
               <div
                 key={roleKey}

@@ -116,10 +116,10 @@ export default function CabinetDetailPage({
             </p>
           </div>
 
-          {/* Top Level BPH */}
+          {/* Top Level Top Management */}
           <div className="p-6 rounded-3xl bg-brand-darkWine text-white border border-gold-500/40 text-center space-y-4">
             <p className="text-xs font-mono font-bold text-gold-300 uppercase tracking-widest">
-              Badan Pengurus Harian (BPH Inti)
+              Top Management Kabinet
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3">
               <span className="px-4 py-2 rounded-xl bg-wine-900/90 border border-gold-500/30 text-xs font-semibold text-gold-200">
@@ -132,10 +132,10 @@ export default function CabinetDetailPage({
                 Sekretaris Jenderal
               </span>
               <span className="px-4 py-2 rounded-xl bg-wine-900/90 border border-gold-500/30 text-xs font-semibold text-gold-200">
-                Sekretaris Umum
+                Bendahara Umum
               </span>
               <span className="px-4 py-2 rounded-xl bg-wine-900/90 border border-gold-500/30 text-xs font-semibold text-gold-200">
-                Bendahara Umum
+                Sekretaris Umum
               </span>
             </div>
           </div>

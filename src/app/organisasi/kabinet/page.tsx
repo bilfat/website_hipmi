@@ -19,7 +19,7 @@ export default function CabinetsListPage() {
         {/* 1. LOGO & NAMA KABINET DI TENGAH (Hero Identity & Visi-Misi) */}
         <CabinetHeaderHero cabinet={activeCab} />
 
-        {/* 2. KETUA UMUM DAN WAKIL KETUA UMUM (Presidium Spotlight) */}
+        {/* 2. KETUA UMUM DAN WAKIL KETUA UMUM (Spotlight Top Management) */}
         <CabinetPresidiumSpotlight />
 
         {/* 3. FILOSOFI LOGO (Mindmap Anatomi & Filosofi Pecahan Lambang ARTHAKARSA) */}

@@ -54,7 +54,7 @@ const emptyLeadershipForm = (role: "ketum" | "waketum"): LeadershipFormState => 
   display_name: "",
   role_title: role === "ketum" ? "Ketua Umum" : "Wakil Ketua Umum",
   sub_role: "",
-  tag: role === "ketum" ? "Presidium" : "Presidium",
+  tag: role === "ketum" ? "KETUA UMUM" : "WAKIL KETUA UMUM",
   faculty_name: "",
   study_program_name: "",
   photo_key: "",
@@ -892,7 +892,7 @@ export default function AdminStructurePage({
           <div className="p-4 rounded-2xl bg-amber-50/85 border border-amber-200 text-xs text-amber-950 flex items-start gap-2.5">
             <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
             <span>
-              <strong>Kewenangan Penunjukan Berjenjang:</strong> Admin Sistem menempatkan jabatan <strong>BPH (Ketum, Waketum, Sekjen, Sekum, Bendum), Kepala Bidang, dan Kepala Kompartemen</strong>. Penunjukan &amp; pencabutan <strong>Staff Kompartemen</strong> ({staffAssignmentsCount} staff aktif saat ini) dilakukan oleh masing-masing <strong>Kepala Kompartemen</strong> di Workspace Kompartemen.
+              <strong>Kewenangan Penunjukan Berjenjang:</strong> Admin Sistem menempatkan jabatan <strong>Top Management (Ketum, Waketum, Sekjen, Bendum, Sekum), Kepala Bidang, dan Kepala Kompartemen</strong>. Penunjukan &amp; pencabutan <strong>Staff Kompartemen</strong> ({staffAssignmentsCount} staff aktif saat ini) dilakukan oleh masing-masing <strong>Kepala Kompartemen</strong> di Workspace Kompartemen.
             </span>
           </div>
 
@@ -924,7 +924,7 @@ export default function AdminStructurePage({
                           </span>
                         </div>
                         <span className="text-[11px] font-mono text-neutral-dark block">
-                          NIM: {u.nim || "-"} • {ledComp ? ledComp.name : ledField ? ledField.name : "Tingkat Kabinet / BPH"}
+                          NIM: {u.nim || "-"} • {ledComp ? ledComp.name : ledField ? ledField.name : "Tingkat Kabinet / Top Management"}
                           {asg.sk_number ? ` • ${asg.sk_number}` : ""}
                         </span>
                       </div>
@@ -1279,7 +1279,7 @@ export default function AdminStructurePage({
             <div className="space-y-1">
               <label className="font-semibold text-wine-950">Tingkatan</label>
               <select value={posLevel} onChange={(e) => setPosLevel(e.target.value as MasterPositionItem["level"])} className="w-full px-3 py-2 rounded-xl bg-white border border-[#E9E1DC] text-xs">
-                <option value="BPH">BPH</option>
+                <option value="BPH">Top Management (BPH)</option>
                 <option value="Bidang">Bidang</option>
                 <option value="Kompartemen">Kompartemen</option>
                 <option value="Staff">Staff</option>

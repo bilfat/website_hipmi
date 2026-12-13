@@ -425,7 +425,7 @@ VALUES
     'ketum',
     'Reysa Tridesta Caesyar',
     'Ketua Umum',
-    'Presidium Utama Mandataris Muscab',
+    'Mandataris Utama Muscab',
     'KETUA UMUM',
     'Fakultas Ilmu Terapan',
     'D4 Sistem Informasi Kota Cerdas (SIKC)',
