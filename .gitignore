@@ -69,3 +69,14 @@ supabase/.temp/
 Thumbs.db
 
 
+
+# Additional security
+.vercel/
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+service-account.json
+.claude/settings.local.json
+.npmrc
