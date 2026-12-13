@@ -21,7 +21,8 @@ export function buildAdminCabinetTopNav(cabinetId: string): TopNavItem[] {
   return [
     { id: "adm-overview", label: "Ringkasan", href: `/admin/cabinets/${cabinetId}` },
     { id: "adm-structure", label: "Struktur & Jabatan", href: `/admin/cabinets/${cabinetId}/structure` },
-    { id: "adm-users", label: "Pengguna & Kader", href: `/admin/cabinets/${cabinetId}/users` },
+    { id: "adm-users", label: "Pengguna", href: `/admin/cabinets/${cabinetId}/users` },
+    { id: "adm-cadres", label: "Database Kader", href: `/admin/cabinets/${cabinetId}/cadres` },
     { id: "adm-services", label: "7 Layanan", href: `/admin/cabinets/${cabinetId}/modules` },
     { id: "adm-audit", label: "Audit", href: `/admin/cabinets/${cabinetId}/audit` },
     {

@@ -18,6 +18,7 @@ import {
   Archive,
   History,
   CheckCircle2,
+  Award,
 } from "lucide-react";
 
 export default function AdminCabinetDashboardPage({
@@ -87,7 +88,7 @@ export default function AdminCabinetDashboardPage({
             label: "Kader Terverifikasi",
             value: verifiedCadres.length,
             sub: `Dari ${store.users.length} total akun global`,
-            href: `/admin/cabinets/${cabinet.id}/users`,
+            href: `/admin/cabinets/${cabinet.id}/cadres`,
             icon: Users,
           },
           {
@@ -135,10 +136,16 @@ export default function AdminCabinetDashboardPage({
             icon: Building,
           },
           {
-            title: "Pengguna & Kader Global",
-            desc: "Verifikasi mahasiswa jadi kader + e-KTA, tambah/edit kader, dan cek rekam jejak 7-tab.",
+            title: "Manajemen Pengguna",
+            desc: "Kelola akun terdaftar, koreksi NIM, verifikasi kader manual, dan cek rekam jejak 7-tab.",
             href: `/admin/cabinets/${cabinet.id}/users`,
             icon: Users,
+          },
+          {
+            title: "Database Kader (NIM)",
+            desc: "Input NIM manual atau impor Excel, unduh template, dan auto-verifikasi e-KTA kader.",
+            href: `/admin/cabinets/${cabinet.id}/cadres`,
+            icon: Award,
           },
           {
             title: "Hak Akses Admin",

@@ -41,6 +41,7 @@ import {
   ClipboardList,
   ArrowLeftRight,
   History,
+  UserCheck,
 } from "lucide-react";
 
 interface NavItem {
@@ -457,7 +458,50 @@ export function DashboardSidebar({
         }
         unitItems.push({ label: "Kalender Bertingkat", href: "/organization/calendar", icon: Calendar });
 
-        return [
+        const kakomServices: NavItem[] = [];
+        if (permissions.canManageCadres) {
+          kakomServices.push(
+            { label: "Database Kader", href: "/organization/directory/cadres", icon: Users },
+            { label: "Verifikasi Kader", href: "/organization/directory/cadres/verification", icon: UserCheck },
+          );
+        }
+        if (permissions.canManageBusinesses) {
+          kakomServices.push({
+            label: "Pengelolaan Bisnis Kader",
+            href: "/organization/directory/businesses",
+            icon: Store,
+          });
+        }
+        if (permissions.canReviewMedpart || permissions.canPublishMedpart) {
+          kakomServices.push({
+            label: "Media Partner",
+            href: "/organization/cms/medpart",
+            icon: Megaphone,
+          });
+        }
+        if (permissions.assignedSpecialServices.includes("articles")) {
+          kakomServices.push({
+            label: "Berita & Artikel",
+            href: "/organization/cms/articles",
+            icon: Newspaper,
+          });
+        }
+        if (permissions.assignedSpecialServices.includes("achievements")) {
+          kakomServices.push({
+            label: "Kader Berprestasi",
+            href: "/organization/cms/achievements",
+            icon: Award,
+          });
+        }
+        if (permissions.canManageFeedback) {
+          kakomServices.push({
+            label: "Kotak Suara",
+            href: "/organization/cms/feedback",
+            icon: MessageSquareHeart,
+          });
+        }
+
+        const kakomSections: NavSection[] = [
           {
             title: "Workspace Kompartemen",
             items: unitItems,
@@ -473,6 +517,15 @@ export function DashboardSidebar({
             ],
           },
         ];
+
+        if (kakomServices.length > 0) {
+          kakomSections.push({
+            title: "Layanan Khusus Unit",
+            items: kakomServices,
+          });
+        }
+
+        return kakomSections;
       }
 
       const staffCore: NavItem[] = [
@@ -496,11 +549,10 @@ export function DashboardSidebar({
       ];
 
       if (permissions.canManageCadres) {
-        staffServices.push({
-          label: "Database Kader",
-          href: "/organization/directory/cadres",
-          icon: Users,
-        });
+        staffServices.push(
+          { label: "Database Kader", href: "/organization/directory/cadres", icon: Users },
+          { label: "Verifikasi Kader", href: "/organization/directory/cadres/verification", icon: UserCheck },
+        );
       }
       if (permissions.canManageBusinesses) {
         staffServices.push({
@@ -516,11 +568,19 @@ export function DashboardSidebar({
           icon: Megaphone,
         });
       }
-      if (permissions.canCreateContent || permissions.canPublishContent) {
-        staffServices.push(
-          { label: "Berita & Artikel", href: "/organization/cms/articles", icon: Newspaper },
-          { label: "Kader Berprestasi", href: "/organization/cms/achievements", icon: Award },
-        );
+      if (permissions.assignedSpecialServices.includes("articles")) {
+        staffServices.push({
+          label: "Berita & Artikel",
+          href: "/organization/cms/articles",
+          icon: Newspaper,
+        });
+      }
+      if (permissions.assignedSpecialServices.includes("achievements")) {
+        staffServices.push({
+          label: "Kader Berprestasi",
+          href: "/organization/cms/achievements",
+          icon: Award,
+        });
       }
       if (permissions.canManageFeedback) {
         staffServices.push({
@@ -591,8 +651,8 @@ export function DashboardSidebar({
           title: "Akun & Keamanan",
           items: [
             { label: "Manajemen Pengguna", href: `/admin/cabinets/${cabId}/users`, icon: Users },
-            { label: "Peran & Hak Akses", href: `/admin/cabinets/${cabId}/permissions`, icon: Shield },
-            { label: "Verifikasi Kader PSDM", href: "/organization/directory/cadres/verification", icon: Award },
+            { label: "Database Kader (NIM)", href: `/admin/cabinets/${cabId}/cadres`, icon: Award },
+            { label: "Hak Akses Admin", href: `/admin/cabinets/${cabId}/permissions`, icon: Shield },
           ],
         },
         {

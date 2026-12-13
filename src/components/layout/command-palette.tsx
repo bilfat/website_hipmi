@@ -153,11 +153,15 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
   }
 
   if (permissions.isTopManagement || permissions.isSekum || permissions.canManageCadres) {
+    const adminCadreHref =
+      permissions.isSystemAdmin && data.activeCabinetId
+        ? `/admin/cabinets/${data.activeCabinetId}/cadres`
+        : "/organization/directory/cadres";
     moduleItems.push({
       id: "mod-cadre",
-      title: "Database Kader",
-      subtitle: "Data kader resmi, verifikasi & penautan NIM",
-      href: "/organization/directory/cadres",
+      title: "Database Kader (NIM)",
+      subtitle: "Input NIM manual/Excel, verifikasi kader & penautan e-KTA otomatis",
+      href: adminCadreHref,
       icon: Users,
       category: "modules",
       badge: "Layanan",

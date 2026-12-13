@@ -299,10 +299,13 @@ export function DashboardTopbar({
         );
       }
       if (item.id === "adm-users") {
+        return <span>Pengguna</span>;
+      }
+      if (item.id === "adm-cadres") {
         return (
           <>
-            <span>Pengguna</span>
-            <span className="hidden xl:inline"> &amp; Kader</span>
+            <span className="hidden xl:inline">Database </span>
+            <span>Kader</span>
           </>
         );
       }
@@ -519,13 +522,22 @@ export function DashboardTopbar({
           {/* Right: Global Users Shortcut (on Cabinet Center) + Quick Search + Back to Dashboard */}
           <div className="flex items-center gap-2 shrink-0">
             {isCabinetCenter && cabId && (
-              <Link
-                href={`/admin/cabinets/${cabId}/users`}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-xs font-semibold text-wine-950 hover:text-brand-burgundy transition-colors whitespace-nowrap"
-              >
-                <User className="w-3.5 h-3.5 text-brand-burgundy" />
-                <span>Pengguna &amp; Kader Global</span>
-              </Link>
+              <>
+                <Link
+                  href={`/admin/cabinets/${cabId}/users`}
+                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-xs font-semibold text-wine-950 hover:text-brand-burgundy transition-colors whitespace-nowrap"
+                >
+                  <User className="w-3.5 h-3.5 text-brand-burgundy" />
+                  <span>Pengguna</span>
+                </Link>
+                <Link
+                  href={`/admin/cabinets/${cabId}/cadres`}
+                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-xs font-semibold text-wine-950 hover:text-brand-burgundy transition-colors whitespace-nowrap"
+                >
+                  <Award className="w-3.5 h-3.5 text-brand-burgundy" />
+                  <span>Database Kader</span>
+                </Link>
+              </>
             )}
 
             <button

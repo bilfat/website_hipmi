@@ -16,6 +16,7 @@ import {
   Building,
   FolderKanban,
   Layers,
+  Award,
 } from "lucide-react";
 
 export default function CabinetCenterPage() {
@@ -149,7 +150,14 @@ export default function CabinetCenterPage() {
             className="px-4 py-2.5 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs"
           >
             <Users className="w-3.5 h-3.5 text-brand-burgundy" />
-            <span>Pengguna &amp; Kader Global ({store.users.length})</span>
+            <span>Pengguna ({store.users.length})</span>
+          </Link>
+          <Link
+            href={`/admin/cabinets/${activeCabId}/cadres`}
+            className="px-4 py-2.5 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs"
+          >
+            <Award className="w-3.5 h-3.5 text-brand-burgundy" />
+            <span>Database Kader (NIM)</span>
           </Link>
           <button
             type="button"

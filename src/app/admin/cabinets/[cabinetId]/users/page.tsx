@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useState } from "react";
+import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch, ClientApiError } from "@/lib/client/api";
@@ -9,7 +9,6 @@ import { EditorialModal } from "@/components/ui/editorial-modal";
 import { User, AccountStatus, CadreStatus } from "@/types/domain";
 import {
   Search,
-  Plus,
   Edit3,
   Trash2,
   UserCheck,
@@ -19,6 +18,7 @@ import {
   CalendarCheck,
   Store,
   Award,
+  Database,
 } from "lucide-react";
 
 const CADRE_STATUS_MAP: Record<string, { label: string; tone: string }> = {
@@ -44,15 +44,21 @@ export default function AdminUsersAndCadresPage({
   const [deleteTarget, setDeleteTarget] = useState<User | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  // Form states (Add / Edit / Verify / Correct NIM)
+  // Form states (Edit / Verify / Correct NIM)
   const [name, setName] = useState("");
   const [nim, setNim] = useState("");
   const [email, setEmail] = useState("");
-  const [studyProgram, setStudyProgram] = useState("S1 Informatika");
-  const [batchYear, setBatchYear] = useState("2024");
   const [accountStatus, setAccountStatus] = useState<AccountStatus>("active");
   const [cadreStatus, setCadreStatus] = useState<CadreStatus>("verified");
   const [memberId, setMemberId] = useState("");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const f = new URLSearchParams(window.location.search).get("filter");
+    if (f && ["all", "verified", "pending_verification", "candidate", "not_verified", "rejected"].includes(f)) {
+      setCadreFilter(f);
+    }
+  }, []);
 
   const filteredUsers = store.users.filter((u) => {
     if (cadreFilter !== "all" && u.cadre_status !== cadreFilter) return false;
@@ -86,26 +92,11 @@ export default function AdminUsersAndCadresPage({
     return { prokerCount, eventCount, businessCount, achievementCount };
   };
 
-  const openCreateModal = () => {
-    setEditingUser(null);
-    setName("");
-    setNim("");
-    setEmail("");
-    setStudyProgram("S1 Informatika");
-    setBatchYear("2024");
-    setAccountStatus("active");
-    setCadreStatus("verified");
-    setMemberId("");
-    setModalOpen(true);
-  };
-
   const openEditModal = (u: User) => {
     setEditingUser(u);
     setName(u.name);
     setNim(u.nim || "");
     setEmail(u.email);
-    setStudyProgram(u.study_program || "S1 Informatika");
-    setBatchYear(u.batch_year || "2024");
     setAccountStatus(u.account_status);
     setCadreStatus(u.cadre_status);
     setMemberId(u.member_id || "");
@@ -129,44 +120,30 @@ export default function AdminUsersAndCadresPage({
 
   const handleSaveUser = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !nim.trim()) return;
+    if (!editingUser || !nim.trim()) return;
 
     try {
-      if (editingUser) {
-        if (nim.trim() !== (editingUser.nim || "") || accountStatus !== editingUser.account_status) {
-          await apiFetch(`/api/v1/admin/users/${encodeURIComponent(editingUser.id)}`, {
-            method: "PATCH",
-            body: {
-              nim: nim.trim(),
-              account_status: accountStatus,
-            },
-          });
-        }
-        await apiFetch(`/api/v1/cadres/${encodeURIComponent(editingUser.id)}`, {
+      if (nim.trim() !== (editingUser.nim || "") || accountStatus !== editingUser.account_status) {
+        await apiFetch(`/api/v1/admin/users/${encodeURIComponent(editingUser.id)}`, {
           method: "PATCH",
           body: {
-            cadre_status: cadreStatus,
-            member_id: memberId.trim() || undefined,
-          },
-        });
-        setFeedback(`Data akun & kader "${name.trim()}" berhasil diperbarui.`);
-      } else {
-        await apiFetch("/api/v1/cadres/registry", {
-          method: "POST",
-          body: {
             nim: nim.trim(),
-            name: name.trim(),
-            study_program: studyProgram.trim(),
-            batch_year: batchYear.trim(),
-            preset_member_id: memberId.trim() || undefined,
+            account_status: accountStatus,
           },
         });
-        setFeedback(`NIM kader "${name.trim()}" (${nim.trim()}) berhasil ditambahkan ke Database Kader.`);
       }
+      await apiFetch(`/api/v1/cadres/${encodeURIComponent(editingUser.id)}`, {
+        method: "PATCH",
+        body: {
+          cadre_status: cadreStatus,
+          member_id: memberId.trim() || undefined,
+        },
+      });
+      setFeedback(`Data akun & status kader "${name.trim() || editingUser.name}" berhasil diperbarui.`);
       await refresh();
       setModalOpen(false);
     } catch (err) {
-      setFeedback(err instanceof ClientApiError ? err.message : "Gagal menyimpan data akun/kader.");
+      setFeedback(err instanceof ClientApiError ? err.message : "Gagal menyimpan data akun.");
     }
   };
 
@@ -196,21 +173,20 @@ export default function AdminUsersAndCadresPage({
             Sumber Data Tunggal (Global Lintas Kabinet)
           </span>
           <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
-            Pengguna, Database Kader &amp; Rekam Jejak
+            Manajemen Pengguna &amp; Rekam Jejak Akun
           </h1>
           <p className="text-xs text-neutral-dark max-w-2xl">
-            Kelola seluruh akun, ubah mahasiswa biasa menjadi Kader Terverifikasi beserta e-KTA, koreksi NIM, dan pantau rekam jejak proker, kegiatan, bisnis, serta prestasi kader.
+            Kelola seluruh akun pengguna terdaftar, koreksi NIM, status akun, verifikasi kader manual beserta e-KTA, serta pantau rekam jejak proker, kegiatan, bisnis, dan prestasi. Untuk input/impor NIM kader baru, gunakan menu <strong>Database Kader</strong>.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={openCreateModal}
+        <Link
+          href={`/admin/cabinets/${cabinetId}/cadres`}
           className="px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm inline-flex items-center gap-1.5 self-start sm:self-auto"
         >
-          <Plus className="w-4 h-4" />
-          <span>Tambah Data Kader</span>
-        </button>
+          <Database className="w-4 h-4" />
+          <span>Database Kader (Input NIM / Excel)</span>
+        </Link>
       </div>
 
       {feedback && (
@@ -351,12 +327,12 @@ export default function AdminUsersAndCadresPage({
         })}
       </div>
 
-      {/* Modal Tambah / Edit Kader & Koreksi NIM */}
+      {/* Modal Edit Akun & Koreksi NIM */}
       <EditorialModal
-        isOpen={modalOpen}
+        isOpen={modalOpen && Boolean(editingUser)}
         onClose={() => setModalOpen(false)}
-        badge="Manajemen Pengguna & Kader Global"
-        title={editingUser ? "Edit Akun, Koreksi NIM & Status Kader" : "Tambah Data Kader Baru"}
+        badge="Manajemen Akun Pengguna"
+        title="Edit Akun, Koreksi NIM & Status Kader"
         subtitle="Status Terverifikasi otomatis menerbitkan e-KTA dan membuka akses fitur Keanggotaan bagi akun tersebut."
         maxWidth="md"
         footer={
@@ -372,25 +348,14 @@ export default function AdminUsersAndCadresPage({
       >
         <form id="admin-user-crud-form" onSubmit={handleSaveUser} className="space-y-3.5 text-xs">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="sm:col-span-2 space-y-1">
-              <label className="font-semibold text-wine-950">Nama Lengkap *</label>
-              <input type="text" required value={name} onChange={(e) => setName(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm" />
+            <div className="sm:col-span-2 p-3 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC]">
+              <span className="text-[10px] font-mono uppercase text-neutral-light block">Nama &amp; Email Akun</span>
+              <strong className="text-sm text-wine-950 block">{name || "-"}</strong>
+              <span className="text-[11px] text-neutral-dark">{email || "-"}</span>
             </div>
-            <div className="space-y-1">
+            <div className="sm:col-span-2 space-y-1">
               <label className="font-semibold text-wine-950">NIM (Koreksi khusus Admin) *</label>
               <input type="text" required value={nim} onChange={(e) => setNim(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm font-mono" />
-            </div>
-            <div className="space-y-1">
-              <label className="font-semibold text-wine-950">Email</label>
-              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs" />
-            </div>
-            <div className="space-y-1">
-              <label className="font-semibold text-wine-950">Program Studi</label>
-              <input type="text" value={studyProgram} onChange={(e) => setStudyProgram(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs" />
-            </div>
-            <div className="space-y-1">
-              <label className="font-semibold text-wine-950">Angkatan</label>
-              <input type="text" value={batchYear} onChange={(e) => setBatchYear(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs font-mono" />
             </div>
             <div className="space-y-1">
               <label className="font-semibold text-wine-950">Status Kader</label>

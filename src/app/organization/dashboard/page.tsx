@@ -228,8 +228,12 @@ export default function OrganizationDashboardPage() {
       {
         label: "Kader Terverifikasi",
         value: store.users.filter((u) => u.cadre_status === "verified").length,
-        sub: `${store.compartments.length} kompartemen aktif`,
-        href: "/organization/structure",
+        sub: permissions?.canManageCadres
+          ? "Klik untuk kelola Database Kader"
+          : `${store.compartments.length} kompartemen aktif`,
+        href: permissions?.canManageCadres
+          ? "/organization/directory/cadres"
+          : "/organization/structure",
         icon: Users,
       },
     ];

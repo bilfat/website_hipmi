@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch, ClientApiError } from "@/lib/client/api";
 import {
@@ -120,8 +119,7 @@ export default function CadreVerificationDeskPage() {
   };
 
   return (
-    <OrganizationShell>
-      <div className="space-y-6">
+    <div className="space-y-6 pb-12">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-wine-100 pb-5">
           <div>
@@ -266,6 +264,5 @@ export default function CadreVerificationDeskPage() {
           )}
         </div>
       </div>
-    </OrganizationShell>
   );
 }
