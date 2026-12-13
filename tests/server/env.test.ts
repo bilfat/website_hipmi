@@ -139,7 +139,12 @@ describe("server env validation", () => {
   });
 
   it("getAppUrl defaults to http://localhost:3000 when unset or blank", () => {
+    delete process.env.APP_URL;
     delete process.env.NEXT_PUBLIC_APP_URL;
+    delete process.env.NEXT_PUBLIC_VERCEL_URL;
+    delete process.env.VERCEL_PROJECT_PRODUCTION_URL;
+    delete process.env.VERCEL_BRANCH_URL;
+    delete process.env.VERCEL_URL;
     expect(getAppUrl()).toBe("http://localhost:3000");
 
     process.env.NEXT_PUBLIC_APP_URL = "   ";
@@ -149,6 +154,23 @@ describe("server env validation", () => {
   it("getAppUrl trims whitespace and strips trailing slashes", () => {
     process.env.NEXT_PUBLIC_APP_URL = "  https://central.hipmitelkom.org///  ";
     expect(getAppUrl()).toBe("https://central.hipmitelkom.org");
+  });
+
+  it("getAppUrl prefers active deployed Request host and Vercel env over stale localhost env", () => {
+    process.env.NEXT_PUBLIC_APP_URL = "http://localhost:3000";
+    process.env.VERCEL_PROJECT_PRODUCTION_URL = "hipmi-central.vercel.app";
+
+    // Without request, ignores localhost env and uses Vercel production domain
+    expect(getAppUrl()).toBe("https://hipmi-central.vercel.app");
+
+    // With forwarded host on deployed domain, uses exact live request origin
+    const deployedReq = new Request("http://internal-edge/api/v1/auth/register", {
+      headers: {
+        "x-forwarded-host": "preview-hipmi.vercel.app",
+        "x-forwarded-proto": "https",
+      },
+    });
+    expect(getAppUrl(deployedReq)).toBe("https://preview-hipmi.vercel.app");
   });
 
   it("keeps src/lib/supabase/browser.ts strictly client-safe without next/headers or server imports", () => {

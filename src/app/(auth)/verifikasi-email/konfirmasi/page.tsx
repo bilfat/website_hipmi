@@ -153,7 +153,7 @@ function ConfirmEmailContent() {
               Pastikan Ini Anda
             </h1>
             <p className="text-xs sm:text-sm text-neutral-dark leading-relaxed">
-              Klik tombol di bawah ini untuk memastikan Anda adalah pemilik email berikut dan langsung mengaktifkan akun HIPMI CENTRAL Anda — tanpa perlu memasukkan kode.
+              Klik tombol di bawah ini untuk memastikan Anda adalah pemilik email berikut dan langsung mengaktifkan akun HIPMI CENTRAL Anda — tanpa perlu memasukkan kode. Tautan verifikasi berlaku selama <strong>30 menit</strong> sejak pendaftaran.
             </p>
           </div>
 

@@ -76,11 +76,123 @@ function parseEnv<T extends z.ZodRawShape>(
 // Lazy getters — each one validates only when called, never on import
 // ---------------------------------------------------------------------------
 
-export function getAppUrl(): string {
-  return (process.env.NEXT_PUBLIC_APP_URL?.trim() || "http://localhost:3000").replace(
-    /\/+$/,
-    "",
-  );
+function normalizeOriginUrl(
+  raw?: string | null,
+  defaultProtocol: "https" | "http" = "https",
+): string | null {
+  const trimmed = (raw ?? "").trim().replace(/\/+$/, "");
+  if (!trimmed) return null;
+  const withScheme = /^[a-zA-Z][a-zA-Z\d+\-.]*:\/\//.test(trimmed)
+    ? trimmed
+    : `${defaultProtocol}://${trimmed}`;
+  try {
+    const parsed = new URL(withScheme);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return null;
+    }
+    return parsed.origin;
+  } catch {
+    return null;
+  }
+}
+
+function isLoopbackHost(urlString: string): boolean {
+  try {
+    const host = new URL(urlString).hostname.toLowerCase();
+    return (
+      host === "localhost" ||
+      host === "127.0.0.1" ||
+      host === "0.0.0.0" ||
+      host === "::1" ||
+      host === "[::1]"
+    );
+  } catch {
+    return true;
+  }
+}
+
+function extractRequestOrigin(request?: Request): string | null {
+  if (!request) return null;
+
+  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const hostHeader = request.headers.get("host")?.split(",")[0]?.trim();
+  const activeHost = forwardedHost || hostHeader;
+
+  if (activeHost) {
+    const forwardedProto = request.headers
+      .get("x-forwarded-proto")
+      ?.split(",")[0]
+      ?.trim()
+      .toLowerCase();
+    let proto: "http" | "https" =
+      forwardedProto === "http" || forwardedProto === "https"
+        ? forwardedProto
+        : activeHost.startsWith("localhost") || activeHost.startsWith("127.0.0.1")
+          ? "http"
+          : "https";
+    if (!forwardedProto && request.url) {
+      try {
+        const urlProto = new URL(request.url).protocol;
+        if (urlProto === "http:") proto = "http";
+        else if (urlProto === "https:") proto = "https";
+      } catch {
+        // ignore malformed URL
+      }
+    }
+    const normalized = normalizeOriginUrl(`${proto}://${activeHost}`, proto);
+    if (normalized) return normalized;
+  }
+
+  return normalizeOriginUrl(request.url, "https");
+}
+
+/**
+ * Resolves the canonical application origin for transactional email links & assets.
+ * Prioritizes non-loopback runtime Request host, then non-loopback configured URLs,
+ * then Vercel deployment domains (`VERCEL_PROJECT_PRODUCTION_URL` / `VERCEL_URL`),
+ * so deployed emails never leak `http://localhost:3000`.
+ */
+export function getAppUrl(request?: Request): string {
+  const requestOrigin = extractRequestOrigin(request);
+  if (requestOrigin && !isLoopbackHost(requestOrigin)) {
+    return requestOrigin;
+  }
+
+  const configuredCandidates = [
+    normalizeOriginUrl(process.env.APP_URL, "https"),
+    normalizeOriginUrl(process.env.NEXT_PUBLIC_APP_URL, "https"),
+    normalizeOriginUrl(process.env.NEXT_PUBLIC_VERCEL_URL, "https"),
+  ];
+
+  for (const candidate of configuredCandidates) {
+    if (candidate && !isLoopbackHost(candidate)) {
+      return candidate;
+    }
+  }
+
+  const vercelCandidates = [
+    normalizeOriginUrl(process.env.VERCEL_PROJECT_PRODUCTION_URL, "https"),
+    normalizeOriginUrl(process.env.VERCEL_BRANCH_URL, "https"),
+    normalizeOriginUrl(process.env.VERCEL_URL, "https"),
+  ];
+
+  for (const candidate of vercelCandidates) {
+    if (candidate && !isLoopbackHost(candidate)) {
+      return candidate;
+    }
+  }
+
+  if (requestOrigin) {
+    return requestOrigin;
+  }
+
+  for (const candidate of configuredCandidates) {
+    if (candidate) {
+      return candidate;
+    }
+  }
+
+  return "http://localhost:3000";
 }
 
 export function getSupabasePublicEnv(): {

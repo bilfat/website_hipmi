@@ -41,10 +41,11 @@ export async function POST(request: Request) {
       // Anti-enumeration: log internally, still return 200 to caller.
       console.warn("[auth/forgot-password] reset request warning:", error.message);
     } else if (data?.properties?.hashed_token) {
-      const branding = await loadActiveCabinetEmailBranding();
+      const branding = await loadActiveCabinetEmailBranding(request);
       const resetUrl = buildPasswordResetConfirmUrl({
         tokenHash: data.properties.hashed_token,
         email: parsed.email,
+        request,
       });
 
       try {

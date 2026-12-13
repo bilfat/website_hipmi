@@ -101,7 +101,7 @@ export async function POST(request: Request) {
     }
 
     if (result.ticket_token && result.ticket_id) {
-      const delivery = await dispatchIssuedTicketEmail(result.ticket_token);
+      const delivery = await dispatchIssuedTicketEmail(result.ticket_token, request);
       await admin.from("ticket_delivery_logs").insert({
         ticket_id: result.ticket_id,
         recipient_email: parsed.participant_email,

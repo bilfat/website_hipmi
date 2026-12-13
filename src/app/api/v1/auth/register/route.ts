@@ -8,6 +8,7 @@ import { ApiError, apiError, apiOk, parseJsonBody } from "@/lib/server/http";
 import { recordActivityLog } from "@/lib/server/logging";
 import { enforcePublicRateLimit } from "@/lib/server/rate-limit";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
+import { safePurgeExpiredUnverifiedAccounts } from "@/lib/server/unverified-cleanup";
 
 const optionalUuid = z.preprocess(
   (val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
@@ -51,6 +52,7 @@ export async function POST(request: Request) {
     const parsed = registerBodySchema.parse(rawBody);
 
     const admin = createSupabaseAdminClient();
+    await safePurgeExpiredUnverifiedAccounts(admin);
     const { data: existingNim, error: nimCheckError } = await admin
       .from("profiles")
       .select("id")
@@ -129,11 +131,12 @@ export async function POST(request: Request) {
       );
     }
 
-    const branding = await loadActiveCabinetEmailBranding();
+    const branding = await loadActiveCabinetEmailBranding(request);
     const verificationUrl = buildEmailVerificationConfirmUrl({
       tokenHash: hashedToken,
       type: "signup",
       email: parsed.email,
+      request,
     });
 
     let emailSent = true;

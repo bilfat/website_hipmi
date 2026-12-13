@@ -48,7 +48,7 @@ export async function POST(
       .eq("ticket_id", ticket.id);
 
     const nextAttempts = (prevAttempts ?? 0) + 1;
-    const result = await dispatchIssuedTicketEmail(ticket.ticket_token);
+    const result = await dispatchIssuedTicketEmail(ticket.ticket_token, request);
 
     await admin.from("ticket_delivery_logs").insert({
       ticket_id: ticket.id,

@@ -118,6 +118,9 @@ describe("Brevo transactional email service", () => {
       nim: "2210511042",
       otpCode: "849201",
       expiresMinutes: 10,
+      cabinetName: "Kabinet ARTHAKARSA",
+      hipmiLogoUrl: "https://hipmicentral.test/assets/assets_logo/logo_hipmi.png",
+      cabinetLogoUrl: "https://hipmicentral.test/assets/assets_logo/logo_ARTHAKARSA.PNG",
     });
 
     expect(result).toEqual({ messageId: "<otp-msg-123@brevo>" });
@@ -143,6 +146,10 @@ describe("Brevo transactional email service", () => {
     expect(parsedBody.htmlContent).toContain("2210511042");
     expect(parsedBody.htmlContent).toContain("849201");
     expect(parsedBody.htmlContent).toContain("10");
+    expect(parsedBody.htmlContent).toContain("logo_hipmi.png");
+    expect(parsedBody.htmlContent).toContain("logo_ARTHAKARSA.PNG");
+    expect(parsedBody.htmlContent).toContain("#5A1722");
+    expect(parsedBody.htmlContent).toContain("#E8B577");
   });
 
   it("sendTicketOtpEmail escapes HTML entities in nim and otpCode", async () => {
@@ -412,6 +419,8 @@ describe("Brevo transactional email service", () => {
       participantName: "Raka Pratama",
       participantNim: "1301220001",
       cabinetName: "ARTHAKARSA 2026/2027",
+      hipmiLogoUrl: "https://hipmi.test/assets/assets_logo/logo_hipmi.png",
+      cabinetLogoUrl: "https://hipmi.test/assets/assets_logo/logo_ARTHAKARSA.PNG",
       eventTitle: "HIPMI PT Telkom Founders Summit",
       ticketTypeName: "Reguler Mahasiswa",
       ticketToken: "EVT-A1B2C3-001122334455",
@@ -433,6 +442,8 @@ describe("Brevo transactional email service", () => {
 
     expect(html).toContain("EVENT HIPMI PT TELKOM");
     expect(html).toContain("Kabinet ARTHAKARSA 2026/2027");
+    expect(html).toContain("logo_hipmi.png");
+    expect(html).toContain("logo_ARTHAKARSA.PNG");
     expect(html).not.toContain("Kabinet Kabinet");
     expect(html).toContain("Reguler Mahasiswa");
     expect(html).toContain("1301220001");
@@ -653,6 +664,7 @@ describe("GET /api/v1/health", () => {
     expect(verifyBody.htmlContent).toContain("logo_hipmi.png");
     expect(verifyBody.htmlContent).toContain("logo_ARTHAKARSA.PNG");
     expect(verifyBody.htmlContent).toContain("Verifikasi Email Sekarang");
+    expect(verifyBody.htmlContent).toContain("30 menit");
     expect(verifyBody.htmlContent).toContain("1301220001");
     expect(verifyBody.htmlContent).not.toContain("<script>");
 

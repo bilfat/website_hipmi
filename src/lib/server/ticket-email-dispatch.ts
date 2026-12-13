@@ -1,3 +1,4 @@
+import { loadActiveCabinetEmailBranding } from "@/lib/server/auth-email";
 import { sendIssuedTicketEmail } from "@/lib/server/brevo";
 import { getAppUrl } from "@/lib/server/env";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
@@ -10,6 +11,7 @@ import { generateTicketPdfBytes } from "@/lib/server/ticket-pdf";
  */
 export async function dispatchIssuedTicketEmail(
   ticketToken: string,
+  request?: Request,
 ): Promise<{ status: "sent" | "failed"; error: string | null }> {
   try {
     const record = await loadIssuedTicketPdfRecord(ticketToken);
@@ -18,7 +20,8 @@ export async function dispatchIssuedTicketEmail(
     }
 
     const pdfBytes = await generateTicketPdfBytes(record);
-    const appUrl = getAppUrl().replace(/\/+$/, "");
+    const appUrl = getAppUrl(request).replace(/\/+$/, "");
+    const branding = await loadActiveCabinetEmailBranding(request);
     const encodedToken = encodeURIComponent(record.ticketToken);
     const startDate = new Date(record.scheduleStart);
     const dayLabel = Number.isNaN(startDate.getTime())
@@ -44,7 +47,9 @@ export async function dispatchIssuedTicketEmail(
       toEmail: record.participantEmail,
       participantName: record.participantName,
       eventTitle: record.eventTitle,
-      cabinetName: record.cabinetName ?? undefined,
+      cabinetName: record.cabinetName ?? branding.cabinetName,
+      hipmiLogoUrl: branding.hipmiLogoUrl,
+      cabinetLogoUrl: branding.cabinetLogoUrl,
       ticketToken: record.ticketToken,
       ticketTypeName: record.ticketTypeName ?? undefined,
       participantNim: record.participantNim,

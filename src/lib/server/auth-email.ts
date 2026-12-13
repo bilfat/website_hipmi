@@ -8,8 +8,10 @@ export interface ActiveCabinetEmailBranding {
   cabinetLogoUrl: string;
 }
 
-export async function loadActiveCabinetEmailBranding(): Promise<ActiveCabinetEmailBranding> {
-  const appUrl = getAppUrl().replace(/\/+$/, "");
+export async function loadActiveCabinetEmailBranding(
+  request?: Request,
+): Promise<ActiveCabinetEmailBranding> {
+  const appUrl = getAppUrl(request).replace(/\/+$/, "");
   const defaultHipmiLogo = `${appUrl}/assets/assets_logo/logo_hipmi.png`;
   const defaultCabinetLogo = `${appUrl}/assets/assets_logo/logo_ARTHAKARSA.PNG`;
 
@@ -52,8 +54,9 @@ export function buildEmailVerificationConfirmUrl(params: {
   tokenHash: string;
   type: "signup" | "magiclink" | "email";
   email: string;
+  request?: Request;
 }): string {
-  const appUrl = getAppUrl().replace(/\/+$/, "");
+  const appUrl = getAppUrl(params.request).replace(/\/+$/, "");
   const query = new URLSearchParams({
     token_hash: params.tokenHash,
     type: params.type,
@@ -65,8 +68,9 @@ export function buildEmailVerificationConfirmUrl(params: {
 export function buildPasswordResetConfirmUrl(params: {
   tokenHash: string;
   email: string;
+  request?: Request;
 }): string {
-  const appUrl = getAppUrl().replace(/\/+$/, "");
+  const appUrl = getAppUrl(params.request).replace(/\/+$/, "");
   const query = new URLSearchParams({
     token_hash: params.tokenHash,
     type: "recovery",

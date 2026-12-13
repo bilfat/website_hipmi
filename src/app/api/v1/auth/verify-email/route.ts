@@ -5,6 +5,7 @@ import {
   createSupabaseAdminClient,
   createSupabaseServerClient,
 } from "@/lib/server/supabase";
+import { safePurgeExpiredUnverifiedAccounts } from "@/lib/server/unverified-cleanup";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +21,9 @@ export async function POST(request: Request) {
     const rawBody = await parseJsonBody(request);
     const parsed = verifyEmailSchema.parse(rawBody);
 
+    const admin = createSupabaseAdminClient();
+    await safePurgeExpiredUnverifiedAccounts(admin);
+
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.auth.verifyOtp({
       token_hash: parsed.token_hash,
@@ -29,13 +33,12 @@ export async function POST(request: Request) {
     if (error || !data?.user) {
       throw new ApiError(
         400,
-        "Tautan verifikasi tidak valid atau sudah kedaluwarsa. Silakan minta kirim ulang email verifikasi.",
+        "Tautan verifikasi tidak valid atau batas waktu 30 menit telah berakhir. Akun yang belum diverifikasi dalam 30 menit dihapus permanen otomatis — silakan daftar ulang.",
         "INVALID_VERIFICATION_TOKEN",
       );
     }
 
     // Fetch updated profile (trigger handle_auth_user_email_confirmed already ran)
-    const admin = createSupabaseAdminClient();
     const { data: profile } = await admin
       .from("profiles")
       .select("id, name, email, nim, account_status, cadre_status, member_id")

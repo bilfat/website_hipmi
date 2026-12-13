@@ -154,10 +154,38 @@ export interface SendTicketOtpEmailInput {
   nim: string;
   otpCode: string;
   expiresMinutes: number;
+  cabinetName?: string | null;
+  hipmiLogoUrl?: string | null;
+  cabinetLogoUrl?: string | null;
+}
+
+function renderDualLogosRow(
+  hipmiLogoUrl?: string | null,
+  cabinetLogoUrl?: string | null,
+): string {
+  const hipmiLogo = hipmiLogoUrl?.trim() ? validateHttpUrl(hipmiLogoUrl) : null;
+  const cabLogo = cabinetLogoUrl?.trim() ? validateHttpUrl(cabinetLogoUrl) : null;
+
+  if (!hipmiLogo && !cabLogo) {
+    return "";
+  }
+
+  return [
+    '    <table role="presentation" style="margin:0 auto 14px;border-collapse:collapse;"><tr>',
+    hipmiLogo
+      ? `<td style="padding:0 8px;"><img src="${escapeHtml(hipmiLogo)}" alt="Logo HIPMI PT Telkom" width="44" height="44" style="display:block;width:44px;height:44px;object-fit:contain;background:#ffffff;border-radius:10px;padding:4px;border:1px solid #E8B577;" /></td>`
+      : "",
+    cabLogo
+      ? `<td style="padding:0 8px;"><img src="${escapeHtml(cabLogo)}" alt="Logo Kabinet" width="44" height="44" style="display:block;width:44px;height:44px;object-fit:contain;background:#ffffff;border-radius:10px;padding:4px;border:1px solid #E8B577;" /></td>`
+      : "",
+    "    </tr></table>",
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 /**
- * Send a 6-digit ticket verification OTP email to a participant.
+ * Send a branded 6-digit ticket verification OTP email to a participant.
  */
 export async function sendTicketOtpEmail(
   input: SendTicketOtpEmailInput,
@@ -165,15 +193,32 @@ export async function sendTicketOtpEmail(
   const safeNim = escapeHtml(input.nim);
   const safeOtpCode = escapeHtml(input.otpCode);
   const safeExpires = escapeHtml(String(input.expiresMinutes));
+  const safeCabinet = escapeHtml(formatCabinetHeaderLabel(input.cabinetName));
+  const logosRow = renderDualLogosRow(input.hipmiLogoUrl, input.cabinetLogoUrl);
 
   const htmlContent = [
-    '<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#0f172a;background:#ffffff;">',
-    '  <h2 style="margin:0 0 12px;font-size:20px;">Kode Verifikasi Tiket Event HIPMI PT</h2>',
-    `  <p style="margin:0 0 16px;font-size:14px;line-height:1.5;">Gunakan kode OTP berikut untuk memverifikasi klaim tiket untuk NIM <strong>${safeNim}</strong>:</p>`,
-    `  <div style="margin:20px 0;padding:16px;background:#f1f5f9;border-radius:8px;text-align:center;font-size:28px;font-weight:700;letter-spacing:6px;">${safeOtpCode}</div>`,
-    `  <p style="margin:0;font-size:13px;color:#475569;">Kode ini berlaku selama <strong>${safeExpires} menit</strong>. Jangan bagikan kode ini kepada siapa pun.</p>`,
+    '<div style="background:#F8EFF1;padding:28px 16px;font-family:Arial,Helvetica,sans-serif;color:#171313;">',
+    '  <div style="max-width:580px;margin:0 auto;background:#ffffff;border:1px solid #E9E1DC;border-radius:16px;overflow:hidden;box-shadow:0 8px 24px rgba(90,23,34,0.08);">',
+    '    <div style="background:linear-gradient(135deg,#3D0F16 0%,#5A1722 60%,#7A2030 100%);background-color:#5A1722;padding:24px 24px 20px;text-align:center;border-bottom:4px solid #E8B577;">',
+    logosRow,
+    '      <div style="font-size:17px;font-weight:800;letter-spacing:0.8px;color:#ffffff;text-transform:uppercase;">HIPMI PT UNIVERSITAS TELKOM</div>',
+    `      <div style="margin-top:4px;font-size:12px;font-weight:700;letter-spacing:1.2px;color:#E8B577;text-transform:uppercase;">${safeCabinet}</div>`,
+    "    </div>",
+    '    <div style="padding:26px 26px 22px;">',
+    '      <div style="margin:0 0 12px;"><span style="display:inline-block;padding:5px 12px;border-radius:999px;background:#FDF6EC;border:1px solid #E8B577;color:#5A1722;font-size:11px;font-weight:800;letter-spacing:0.7px;text-transform:uppercase;">Verifikasi Klaim E-Ticket</span></div>',
+    '      <h2 style="margin:0 0 12px;font-size:20px;color:#26090E;">Kode Verifikasi Tiket Event HIPMI PT</h2>',
+    `      <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#3B3331;">Gunakan kode OTP berikut untuk memverifikasi klaim e-ticket untuk NIM <strong style="color:#5A1722;font-family:monospace;">${safeNim}</strong>:</p>`,
+    `      <div style="margin:20px 0;padding:18px;background:#FCF8F6;border:2px dashed #E8B577;border-radius:12px;text-align:center;font-size:30px;font-weight:800;letter-spacing:8px;font-family:monospace;color:#5A1722;">${safeOtpCode}</div>`,
+    `      <p style="margin:0;font-size:13px;line-height:1.5;color:#5C524F;">Kode ini berlaku selama <strong>${safeExpires} menit</strong>. Demi keamanan, jangan bagikan kode ini kepada siapa pun.</p>`,
+    "    </div>",
+    '    <div style="background:#FCF8F6;border-top:1px solid #E9E1DC;padding:14px 24px;text-align:center;font-size:11px;color:#7D726F;">',
+    '      <div><strong>HIPMI CENTRAL</strong> • Portal Resmi HIPMI PT Universitas Telkom</div>',
+    "    </div>",
+    "  </div>",
     "</div>",
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 
   return sendBrevoEmail({
     toEmail: input.toEmail,
@@ -191,6 +236,8 @@ export interface SendIssuedTicketEmailInput {
   location: string;
   ticketUrl: string;
   cabinetName?: string;
+  hipmiLogoUrl?: string | null;
+  cabinetLogoUrl?: string | null;
   ticketTypeName?: string;
   participantNim?: string;
   dayLabel?: string;
@@ -203,14 +250,15 @@ export interface SendIssuedTicketEmailInput {
 }
 
 /**
- * Send a branded official HIPMI PT Telkom E-Ticket email with structured
- * schedule details, hosted QR/Code128 barcode images, download CTA, and
- * optional base64 PDF attachment.
+ * Send a branded official HIPMI PT Telkom E-Ticket email with dual logos,
+ * structured schedule details, hosted QR/Code128 barcode images, download CTA,
+ * and optional base64 PDF attachment.
  */
 export async function sendIssuedTicketEmail(
   input: SendIssuedTicketEmailInput,
 ): Promise<{ messageId: string }> {
   const validatedTicketUrl = validateHttpUrl(input.ticketUrl);
+  const logosRow = renderDualLogosRow(input.hipmiLogoUrl, input.cabinetLogoUrl);
   const validatedQrUrl = input.qrImageUrl?.trim()
     ? validateHttpUrl(input.qrImageUrl)
     : null;
@@ -291,29 +339,35 @@ export async function sendIssuedTicketEmail(
   ].filter(Boolean);
 
   const htmlContent = [
-    '<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;border:1px solid #E9E1DC;border-radius:12px;overflow:hidden;color:#171313;background:#ffffff;">',
-    '  <div style="background:#5A1722;padding:20px 24px;border-bottom:4px solid #E8B577;">',
-    '    <div style="font-size:18px;font-weight:700;letter-spacing:0.6px;color:#ffffff;">EVENT HIPMI PT TELKOM</div>',
-    `    <div style="margin-top:4px;font-size:13px;font-weight:600;color:#E8B577;">${safeCabinetHeader}</div>`,
-    "  </div>",
-    '  <div style="padding:24px;">',
-    `    <h2 style="margin:0 0 8px;font-size:20px;color:#171313;">${safeTitle}</h2>`,
+    '<div style="background:#F8EFF1;padding:24px 14px;font-family:Arial,Helvetica,sans-serif;color:#171313;">',
+    '  <div style="max-width:600px;margin:0 auto;border:1px solid #E9E1DC;border-radius:16px;overflow:hidden;background:#ffffff;box-shadow:0 8px 24px rgba(90,23,34,0.08);">',
+    '    <div style="background:linear-gradient(135deg,#3D0F16 0%,#5A1722 60%,#7A2030 100%);background-color:#5A1722;padding:24px 24px 20px;text-align:center;border-bottom:4px solid #E8B577;">',
+    logosRow,
+    '      <div style="font-size:18px;font-weight:800;letter-spacing:0.8px;color:#ffffff;">EVENT HIPMI PT TELKOM</div>',
+    `      <div style="margin-top:4px;font-size:13px;font-weight:700;letter-spacing:0.8px;color:#E8B577;">${safeCabinetHeader}</div>`,
+    "    </div>",
+    '    <div style="padding:24px;">',
+    `      <h2 style="margin:0 0 8px;font-size:20px;color:#171313;">${safeTitle}</h2>`,
     safeTicketType
-      ? `    <div style="margin:0 0 16px;"><span style="display:inline-block;padding:4px 10px;background:#F8EFF1;border:1px solid #5A1722;border-radius:999px;font-size:12px;font-weight:700;color:#5A1722;">${safeTicketType}</span></div>`
+      ? `      <div style="margin:0 0 16px;"><span style="display:inline-block;padding:4px 10px;background:#F8EFF1;border:1px solid #5A1722;border-radius:999px;font-size:12px;font-weight:700;color:#5A1722;">${safeTicketType}</span></div>`
       : "",
-    `    <p style="margin:0 0 16px;font-size:14px;line-height:1.5;">Halo <strong>${safeName}</strong>, E-Ticket resmi Anda telah diterbitkan.</p>`,
-    '    <table style="width:100%;border-collapse:collapse;margin:12px 0;font-size:14px;border-top:1px solid #E9E1DC;border-bottom:1px solid #E9E1DC;">',
+    `      <p style="margin:0 0 16px;font-size:14px;line-height:1.5;">Halo <strong>${safeName}</strong>, E-Ticket resmi Anda telah diterbitkan.</p>`,
+    '      <table style="width:100%;border-collapse:collapse;margin:12px 0;font-size:14px;border-top:1px solid #E9E1DC;border-bottom:1px solid #E9E1DC;">',
     ...scheduleRows,
-    `      <tr><td style="padding:7px 0;color:#6B6260;width:130px;vertical-align:top;">Lokasi</td><td style="padding:7px 0;color:#171313;">${safeLocation}</td></tr>`,
-    `      <tr><td style="padding:7px 0;color:#6B6260;width:130px;vertical-align:top;">Nama</td><td style="padding:7px 0;font-weight:600;color:#171313;">${safeName}</td></tr>`,
+    `        <tr><td style="padding:7px 0;color:#6B6260;width:130px;vertical-align:top;">Lokasi</td><td style="padding:7px 0;color:#171313;">${safeLocation}</td></tr>`,
+    `        <tr><td style="padding:7px 0;color:#6B6260;width:130px;vertical-align:top;">Nama</td><td style="padding:7px 0;font-weight:600;color:#171313;">${safeName}</td></tr>`,
     safeNim
-      ? `      <tr><td style="padding:7px 0;color:#6B6260;width:130px;vertical-align:top;">NIM</td><td style="padding:7px 0;font-weight:600;color:#171313;">${safeNim}</td></tr>`
+      ? `        <tr><td style="padding:7px 0;color:#6B6260;width:130px;vertical-align:top;">NIM</td><td style="padding:7px 0;font-weight:600;color:#171313;">${safeNim}</td></tr>`
       : "",
-    `      <tr><td style="padding:7px 0;color:#6B6260;width:130px;vertical-align:top;">Kode Tiket</td><td style="padding:7px 0;font-weight:700;color:#5A1722;">${safeToken}</td></tr>`,
-    "    </table>",
+    `        <tr><td style="padding:7px 0;color:#6B6260;width:130px;vertical-align:top;">Kode Tiket</td><td style="padding:7px 0;font-weight:700;color:#5A1722;">${safeToken}</td></tr>`,
+    "      </table>",
     ...barcodeSection,
-    `    <div style="margin:20px 0;">${ctaButtons.join(" ")}</div>`,
-    `    <p style="margin:0;font-size:12px;color:#64748b;">Jika tombol tidak berfungsi, salin tautan ini: ${safeTicketUrl}</p>`,
+    `      <div style="margin:20px 0;">${ctaButtons.join(" ")}</div>`,
+    `      <p style="margin:0;font-size:12px;color:#64748b;">Jika tombol tidak berfungsi, salin tautan ini: ${safeTicketUrl}</p>`,
+    "    </div>",
+    '    <div style="background:#FCF8F6;border-top:1px solid #E9E1DC;padding:14px 24px;text-align:center;font-size:11px;color:#7D726F;">',
+    `      <div><strong>HIPMI CENTRAL</strong> • ${safeCabinetHeader} • HIPMI PT Universitas Telkom</div>`,
+    "    </div>",
     "  </div>",
     "</div>",
   ]
@@ -375,28 +429,7 @@ function buildBrandedAuthEmailLayout(params: {
   const safeCtaUrl = escapeHtml(validateHttpUrl(params.ctaUrl));
   const safeFootnote = escapeHtml(params.footnoteText);
 
-  const hipmiLogo = params.hipmiLogoUrl?.trim()
-    ? validateHttpUrl(params.hipmiLogoUrl)
-    : null;
-  const cabLogo = params.cabinetLogoUrl?.trim()
-    ? validateHttpUrl(params.cabinetLogoUrl)
-    : null;
-
-  const logosRow =
-    hipmiLogo || cabLogo
-      ? [
-          '    <table role="presentation" style="margin:0 auto 14px;border-collapse:collapse;"><tr>',
-          hipmiLogo
-            ? `<td style="padding:0 8px;"><img src="${escapeHtml(hipmiLogo)}" alt="Logo HIPMI PT Telkom" width="44" height="44" style="display:block;width:44px;height:44px;object-fit:contain;background:#ffffff;border-radius:10px;padding:4px;border:1px solid #E8B577;" /></td>`
-            : "",
-          cabLogo
-            ? `<td style="padding:0 8px;"><img src="${escapeHtml(cabLogo)}" alt="Logo Kabinet" width="44" height="44" style="display:block;width:44px;height:44px;object-fit:contain;background:#ffffff;border-radius:10px;padding:4px;border:1px solid #E8B577;" /></td>`
-            : "",
-          "    </tr></table>",
-        ]
-          .filter(Boolean)
-          .join("\n")
-      : "";
+  const logosRow = renderDualLogosRow(params.hipmiLogoUrl, params.cabinetLogoUrl);
 
   return [
     '<div style="background:#F8EFF1;padding:28px 16px;font-family:Arial,Helvetica,sans-serif;color:#171313;">',
@@ -453,12 +486,15 @@ export async function sendAccountVerificationEmail(
     `      <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#3B3331;">Halo <strong>${safeName}</strong>,</p>`,
     '      <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#3B3331;">Ini adalah <strong>tautan verifikasi email resmi</strong> untuk pendaftaran akun Anda di <strong>HIPMI CENTRAL Universitas Telkom</strong>. Setelah membuka tautan di bawah, Anda cukup menekan tombol konfirmasi di halaman web — tanpa perlu memasukkan kode OTP secara manual.</p>',
     infoBox,
+    '      <div style="margin:14px 0 4px;padding:12px 14px;border-radius:10px;background:#FDF6EC;border:1px solid #E8B577;font-size:12px;line-height:1.6;color:#5A1722;">',
+    '        <strong>Batas Waktu 30 Menit:</strong> Harap selesaikan verifikasi email dalam waktu <strong>30 menit</strong> setelah pendaftaran. Jika melewati 30 menit tanpa verifikasi, data pendaftaran akan otomatis dihapus permanen dari database dan Anda perlu mendaftar ulang.',
+    "      </div>",
   ]
     .filter(Boolean)
     .join("\n");
 
   const htmlContent = buildBrandedAuthEmailLayout({
-    badgeText: "Verifikasi Alamat Email",
+    badgeText: "Verifikasi Alamat Email • Berlaku 30 Menit",
     headingText: "Konfirmasi & Aktifkan Akun HIPMI CENTRAL Anda",
     cabinetName: input.cabinetName,
     hipmiLogoUrl: input.hipmiLogoUrl,
@@ -467,7 +503,7 @@ export async function sendAccountVerificationEmail(
     ctaLabel: "Verifikasi Email Sekarang",
     ctaUrl: input.verificationUrl,
     footnoteText:
-      "Demi keamanan, tautan verifikasi ini hanya berlaku sementara. Jika Anda tidak merasa mendaftar akun di HIPMI CENTRAL, silakan abaikan email ini.",
+      "Demi keamanan dan kebersihan database, akun yang belum diverifikasi dalam 30 menit akan dihapus permanen otomatis. Jika Anda tidak merasa mendaftar akun di HIPMI CENTRAL, silakan abaikan email ini.",
   });
 
   return sendBrevoEmail({

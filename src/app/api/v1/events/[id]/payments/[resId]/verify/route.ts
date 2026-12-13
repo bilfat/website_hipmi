@@ -189,7 +189,7 @@ export async function POST(
       ticket = createdTicket as { id: string; ticket_token: string };
     }
 
-    const delivery = await dispatchIssuedTicketEmail(ticket.ticket_token);
+    const delivery = await dispatchIssuedTicketEmail(ticket.ticket_token, request);
 
     await admin.from("ticket_delivery_logs").insert({
       ticket_id: ticket.id,

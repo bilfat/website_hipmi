@@ -1,5 +1,6 @@
 import { createHmac, randomInt } from "node:crypto";
 import { z } from "zod";
+import { loadActiveCabinetEmailBranding } from "@/lib/server/auth-email";
 import { sendTicketOtpEmail } from "@/lib/server/brevo";
 import { getSupabaseServiceEnv } from "@/lib/server/env";
 import { apiError, apiOk, parseJsonBody } from "@/lib/server/http";
@@ -64,11 +65,15 @@ export async function POST(request: Request) {
       });
 
       try {
+        const branding = await loadActiveCabinetEmailBranding(request);
         await sendTicketOtpEmail({
           toEmail: targetEmail,
           nim: nimClean,
           otpCode,
           expiresMinutes,
+          cabinetName: branding.cabinetName,
+          hipmiLogoUrl: branding.hipmiLogoUrl,
+          cabinetLogoUrl: branding.cabinetLogoUrl,
         });
       } catch (mailError) {
         console.error("[ticketing/otp/request] Failed to send OTP via Brevo:", mailError);

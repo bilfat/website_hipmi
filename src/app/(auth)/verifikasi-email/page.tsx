@@ -84,8 +84,9 @@ function EmailVerificationContent() {
       )}
 
       <div className="p-4 rounded-2xl bg-surface-ivory/80 border border-wine-950/10 text-xs text-neutral-dark space-y-2 mb-6">
-        <p className="font-semibold text-wine-950">Belum menerima email?</p>
+        <p className="font-semibold text-wine-950">Penting: Batas Waktu Verifikasi 30 Menit</p>
         <ul className="list-disc pl-4 space-y-1">
+          <li>Harap selesaikan verifikasi email dalam <strong>30 menit</strong> setelah mendaftar. Jika lewat 30 menit tanpa verifikasi, data pendaftaran dihapus permanen otomatis dan Anda harus daftar ulang.</li>
           <li>Periksa folder Spam atau Promosi pada email Anda.</li>
           <li>Pastikan penulisan alamat email sudah benar saat mendaftar.</li>
           <li>Tunggu beberapa saat lalu gunakan tombol kirim ulang di bawah.</li>
