@@ -15,6 +15,7 @@ import {
   CLIENT_CATEGORY_ALLOWED_MIMES,
   type ClientUploadCategory,
   fetchPrivateDownloadUrl,
+  inferClientMimeType,
   isClientPrivateCategory,
   MAX_COMPRESSED_IMAGE_BYTES,
   resolveClientPublicAssetUrl,
@@ -96,6 +97,7 @@ export function FileUploadField({
   const [localPreviewUrl, setLocalPreviewUrl] = useState<string | null>(null);
   const lastUploadedKeyRef = useRef<string | null>(null);
   const [imageLoadFailed, setImageLoadFailed] = useState(false);
+  const [proxyFallbackUrl, setProxyFallbackUrl] = useState<string | null>(null);
   const [openingPrivateFile, setOpeningPrivateFile] = useState(false);
 
   const effectivePrivate = isPrivate ?? isClientPrivateCategory(category);
@@ -117,6 +119,7 @@ export function FileUploadField({
 
   useEffect(() => {
     setImageLoadFailed(false);
+    setProxyFallbackUrl(null);
   }, [value, previewUrl]);
 
   useEffect(() => {
@@ -145,7 +148,8 @@ export function FileUploadField({
   const resolvedPublicUrl = effectivePrivate
     ? null
     : (effectiveLocalPreviewUrl ??
-      previewUrl ??
+      proxyFallbackUrl ??
+      resolveClientPublicAssetUrl(previewUrl) ??
       effectiveLastUploaded?.publicUrl ??
       resolveClientPublicAssetUrl(activeObjectKey));
 
@@ -173,7 +177,8 @@ export function FileUploadField({
         ? customMimes.filter((m) => categoryMimes.includes(m))
         : categoryMimes;
 
-    const isImageFile = file.type.toLowerCase().startsWith("image/");
+    const detectedMime = inferClientMimeType(file);
+    const isImageFile = detectedMime.startsWith("image/");
     setStage(
       isImageFile && file.size > MAX_COMPRESSED_IMAGE_BYTES
         ? "compressing"
@@ -190,7 +195,11 @@ export function FileUploadField({
         onStageChange: (nextStage) => setStage(nextStage),
       });
 
-      if (!effectivePrivate && isImageFile) {
+      const shouldCreateBlobPreview =
+        typeof URL !== "undefined" &&
+        typeof URL.createObjectURL === "function" &&
+        (effectivePrivate || isImageFile);
+      if (shouldCreateBlobPreview) {
         const nextPreview = URL.createObjectURL(file);
         setLocalPreviewUrl((prev) => {
           if (prev) URL.revokeObjectURL(prev);
@@ -220,6 +229,10 @@ export function FileUploadField({
   const handleOpenPrivateFile = async () => {
     if (!activeObjectKey || openingPrivateFile) return;
     setErrorMessage(null);
+    if (effectiveLocalPreviewUrl) {
+      window.open(effectiveLocalPreviewUrl, "_blank", "noopener,noreferrer");
+      return;
+    }
     setOpeningPrivateFile(true);
     try {
       const downloadUrl = await fetchPrivateDownloadUrl(activeObjectKey);
@@ -312,7 +325,20 @@ export function FileUploadField({
                   alt={`Pratinjau ${label}`}
                   width={64}
                   height={64}
-                  onError={() => setImageLoadFailed(true)}
+                  onError={() => {
+                    if (
+                      !proxyFallbackUrl &&
+                      activeObjectKey &&
+                      !activeObjectKey.startsWith("/") &&
+                      !/^https?:\/\//i.test(activeObjectKey)
+                    ) {
+                      setProxyFallbackUrl(
+                        `/api/v1/storage/public?key=${encodeURIComponent(activeObjectKey)}`,
+                      );
+                      return;
+                    }
+                    setImageLoadFailed(true);
+                  }}
                   className="h-16 w-16 shrink-0 rounded-xl border border-[#D8CBC4] bg-white object-cover"
                 />
               ) : (

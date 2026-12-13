@@ -285,7 +285,7 @@ function CorrespondenceFormContent() {
             category="correspondence_file"
             entityId={existing?.id || "new"}
             label="Lampiran Berkas Surat Privat (Opsional, Maks 5 MB, R2 Private)"
-            accept="application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/jpeg,image/png"
+            accept="application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/jpeg,image/png,image/webp"
             value={formData.document_key || undefined}
             isPrivate
             onUploaded={(res) => setFormData({ ...formData, document_key: res.objectKey })}

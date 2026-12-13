@@ -261,13 +261,21 @@ export default function EventPaymentsVerificationPage({
                 </button>
               </div>
 
-              <div className="w-full h-80 rounded-xl bg-slate-900 overflow-hidden flex items-center justify-center">
-                {selectedProof.startsWith("http") ? (
-                  <img
-                    src={selectedProof}
-                    alt="Bukti Transfer"
-                    className="w-full h-full object-contain"
-                  />
+              <div className="w-full h-80 rounded-xl bg-slate-900 overflow-hidden flex flex-col items-center justify-center relative">
+                {selectedProof.startsWith("http") || selectedProof.startsWith("/") ? (
+                  selectedProof.split("?")[0].toLowerCase().endsWith(".pdf") ? (
+                    <iframe
+                      src={selectedProof}
+                      title="Pratinjau PDF Bukti Pembayaran"
+                      className="w-full h-full bg-white"
+                    />
+                  ) : (
+                    <img
+                      src={selectedProof}
+                      alt="Bukti Transfer"
+                      className="w-full h-full object-contain"
+                    />
+                  )
                 ) : (
                   <p className="text-xs text-white/75 px-6 text-center">
                     Bukti pembayaran belum diunggah atau tidak tersedia untuk pratinjau.
@@ -275,7 +283,17 @@ export default function EventPaymentsVerificationPage({
                 )}
               </div>
 
-              <div className="text-right">
+              <div className="flex items-center justify-between gap-2">
+                {(selectedProof.startsWith("http") || selectedProof.startsWith("/")) ? (
+                  <a
+                    href={selectedProof}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs font-semibold text-brand-burgundy underline"
+                  >
+                    Buka Bukti di Tab Baru
+                  </a>
+                ) : <span />}
                 <button
                   type="button"
                   onClick={() => setSelectedProof(null)}

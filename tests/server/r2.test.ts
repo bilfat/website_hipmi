@@ -14,6 +14,7 @@ const {
   putCommands,
   getCommands,
   mockGetSignedUrl,
+  mockS3Send,
   mockRpc,
   mockGetUser,
   mockFrom,
@@ -28,8 +29,21 @@ const {
   const putCommands: Array<Record<string, unknown>> = [];
   const getCommands: Array<Record<string, unknown>> = [];
 
+  const mockS3Send = vi.fn(async (command: { input?: Record<string, unknown> }) => {
+    if (command && command.input && "Key" in command.input && !("Body" in command.input)) {
+      return {
+        ContentType: "image/webp",
+        Body: {
+          transformToByteArray: async () => new Uint8Array([1, 2, 3, 4]),
+        },
+      };
+    }
+    return {};
+  });
+
   class MockS3Client {
     config: Record<string, unknown>;
+    send = mockS3Send;
     constructor(config: Record<string, unknown>) {
       this.config = config;
       s3ClientConfigs.push(config);
@@ -126,6 +140,7 @@ const {
     getCommands.length = 0;
     tableResponders = {};
     mockGetSignedUrl.mockClear();
+    mockS3Send.mockClear();
     mockRpc.mockClear();
     mockGetUser.mockReset();
     mockFrom.mockClear();
@@ -136,6 +151,7 @@ const {
     putCommands,
     getCommands,
     mockGetSignedUrl,
+    mockS3Send,
     mockRpc,
     mockGetUser,
     mockFrom,
@@ -202,6 +218,8 @@ import {
 } from "@/lib/server/r2";
 import { POST as presignUploadPost } from "@/app/api/v1/storage/presign-upload/route";
 import { GET as presignDownloadGet } from "@/app/api/v1/storage/presign-download/route";
+import { POST as storageUploadPost } from "@/app/api/v1/storage/upload/route";
+import { GET as storagePublicGet } from "@/app/api/v1/storage/public/route";
 import { issueReservationAccess, reservationAccessCookieName } from "@/lib/server/guest-reservation-access";
 
 const ALL_SERVICES: PermissionContextInput["serviceAssignments"] = [
@@ -2098,8 +2116,93 @@ describe("Unified 1 MB Image Policy, New Categories & resolvePublicAssetUrl", ()
       "https://media.hipmitelkom.org/avatars/u-1/ava.webp",
     );
 
+    // Blocked *.r2.dev domains automatically route via same-origin public streamer
+    process.env.NEXT_PUBLIC_R2_PUBLIC_URL = "https://pub-abc123.r2.dev/";
+    expect(resolvePublicAssetUrl("avatars/u-1/ava.webp")).toBe(
+      "/api/v1/storage/public?key=avatars%2Fu-1%2Fava.webp",
+    );
+    expect(resolvePublicAssetUrl("https://pub-abc123.r2.dev/events/e1/poster.jpg")).toBe(
+      "/api/v1/storage/public?key=events%2Fe1%2Fposter.jpg",
+    );
+
     delete process.env.NEXT_PUBLIC_R2_PUBLIC_URL;
     expect(resolvePublicAssetUrl("avatars/u-1/ava.webp")).toBeNull();
     expect(resolvePublicAssetUrl("/local/fallback.png")).toBe("/local/fallback.png");
+  });
+
+  it("handles server upload proxy (POST /api/v1/storage/upload), public media streamer (GET /api/v1/storage/public), Kakom compartment project_logo/cover, and correspondence images", async () => {
+    const kakomBisnis = makePerms({
+      userId: "kakom-bisnis",
+      assignments: [{ cabinet_id: "cab-1", base_role: "kakom", compartment_id: "comp-bisnis" }],
+    });
+    const sekum = makePerms({
+      userId: "sekum-1",
+      assignments: [{ cabinet_id: "cab-1", base_role: "sekum" }],
+    });
+    expect(canUploadCategory(kakomBisnis, "project_logo", "comp-bisnis")).toBe(true);
+    expect(canUploadCategory(kakomBisnis, "project_cover", "comp-bisnis")).toBe(true);
+    expect(canUploadCategory(kakomBisnis, "project_logo", "comp-other")).toBe(false);
+    expect(canUploadCategory(sekum, "correspondence_file", "req-1")).toBe(true);
+    expect(
+      validateAndBuildObjectKey({
+        category: "correspondence_file",
+        entityId: "req-1",
+        mimeType: "image/jpeg",
+        sizeBytes: 300_000,
+        fileName: "scan.jpg",
+      }).bucketType,
+    ).toBe("private");
+
+    // 1) POST /api/v1/storage/upload proxies authenticated avatar upload straight to R2
+    process.env.NEXT_PUBLIC_R2_PUBLIC_URL = "https://pub-abc123.r2.dev";
+    setupAuthenticatedUser({ userId: "user-42" });
+    const avatarForm = new FormData();
+    avatarForm.append("category", "avatar");
+    avatarForm.append("entityId", "user-42");
+    avatarForm.append(
+      "file",
+      new File([new Uint8Array([10, 20, 30, 40])], "avatar.webp", { type: "image/webp" }),
+    );
+
+    const uploadRes = await storageUploadPost(
+      new NextRequest("http://localhost/api/v1/storage/upload", {
+        method: "POST",
+        body: avatarForm,
+      }),
+    );
+    expect(uploadRes.status).toBe(200);
+    const uploadJson = (await uploadRes.json()) as {
+      ok: boolean;
+      data: { objectKey: string; publicUrl: string; bucketType: string };
+    };
+    expect(uploadJson.ok).toBe(true);
+    expect(uploadJson.data.bucketType).toBe("public");
+    expect(uploadJson.data.objectKey).toMatch(/^avatars\/user-42\/.+-avatar\.webp$/);
+    expect(uploadJson.data.publicUrl).toBe(
+      `/api/v1/storage/public?key=${encodeURIComponent(uploadJson.data.objectKey)}`,
+    );
+    expect(mockS3Send).toHaveBeenCalledTimes(1);
+
+    // 2) GET /api/v1/storage/public streams public object & blocks private vault / traversal
+    const pubOk = await storagePublicGet(
+      new NextRequest(
+        "http://localhost/api/v1/storage/public?key=avatars%2Fuser-42%2Fava.webp",
+      ),
+    );
+    expect(pubOk.status).toBe(200);
+    expect(pubOk.headers.get("content-type")).toBe("image/webp");
+    expect(new Uint8Array(await pubOk.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3, 4]));
+
+    const privBlocked = await storagePublicGet(
+      new NextRequest(
+        "http://localhost/api/v1/storage/public?key=tickets%2Fres-1%2Fproof.jpg",
+      ),
+    );
+    expect(privBlocked.status).toBe(403);
+
+    const travBlocked = await storagePublicGet(
+      new NextRequest("http://localhost/api/v1/storage/public?key=..%2Fsecret.png"),
+    );
+    expect(travBlocked.status).toBe(400);
   });
 });

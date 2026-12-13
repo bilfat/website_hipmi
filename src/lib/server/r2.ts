@@ -167,7 +167,7 @@ export const UPLOAD_POLICIES: Record<UploadCategory, UploadPolicy> = {
   correspondence_file: {
     bucketType: "private",
     prefix: "correspondence",
-    allowedMimeTypes: ["application/pdf", DOCX_MIME],
+    allowedMimeTypes: ["application/pdf", DOCX_MIME, ...PUBLIC_IMAGE_MIMES],
     maxBytes: 5 * MB,
   },
   finance_proposal: {
@@ -600,7 +600,7 @@ export function canUploadCategory(
       return (
         perms.managedProjectIds.includes(entityId) ||
         (perms.isKakom &&
-          matchesProjectOrCompartment(perms, entityId, ownership, false))
+          matchesProjectOrCompartment(perms, entityId, ownership, true))
       );
     case "event_poster":
     case "event_qris":
@@ -902,6 +902,50 @@ function createR2Client(env = getR2Env()): S3Client {
   });
 }
 
+function isR2DevHostname(urlString: string): boolean {
+  try {
+    return new URL(urlString).hostname.toLowerCase().endsWith(".r2.dev");
+  } catch {
+    return false;
+  }
+}
+
+const PUBLIC_BUCKET_PREFIXES = Array.from(
+  new Set(
+    Object.values(UPLOAD_POLICIES)
+      .filter((p) => p.bucketType === "public")
+      .map((p) => `${p.prefix}/`),
+  ),
+);
+
+/**
+ * Validates that an object key cleanly belongs to one of the public R2 prefixes
+ * and never points to a private vault prefix.
+ */
+export function isPublicStorageObjectKey(key: string): boolean {
+  let sanitized: string;
+  try {
+    sanitized = sanitizePrivateObjectKey(key);
+  } catch {
+    return false;
+  }
+  return PUBLIC_BUCKET_PREFIXES.some((prefix) => sanitized.startsWith(prefix));
+}
+
+function buildEffectivePublicAssetUrl(
+  objectKey: string,
+  publicBaseUrl: string,
+): string | null {
+  const cleanKey = objectKey.replace(/^\/+/, "");
+  if (!publicBaseUrl) {
+    return null;
+  }
+  if (isR2DevHostname(publicBaseUrl)) {
+    return `/api/v1/storage/public?key=${encodeURIComponent(cleanKey)}`;
+  }
+  return `${publicBaseUrl}/${cleanKey}`;
+}
+
 /**
  * Validate upload policy first, then create a 120s PutObject presigned URL
  * targeting either the public CDN bucket or private vault bucket.
@@ -931,8 +975,95 @@ export async function createPresignedUploadUrl(
     objectKey,
     bucketType: policy.bucketType,
     publicUrl:
-      policy.bucketType === "public" ? `${env.publicBaseUrl}/${objectKey}` : null,
+      policy.bucketType === "public"
+        ? buildEffectivePublicAssetUrl(objectKey, env.publicBaseUrl)
+        : null,
     expiresInSec: UPLOAD_PRESIGN_TTL_SEC,
+  };
+}
+
+/**
+ * Upload an already-validated file buffer directly from the server to Cloudflare R2.
+ * Used as a CORS-free same-origin path when direct browser PUT to R2 fails or is blocked.
+ */
+export async function uploadBufferToR2(
+  input: ValidateObjectKeyInput & { buffer: Uint8Array },
+): Promise<{
+  objectKey: string;
+  bucketType: BucketType;
+  publicUrl: string | null;
+  mimeType: string;
+  sizeBytes: number;
+}> {
+  const { policy, normalizedMimeType, objectKey } = validateUploadInput(input);
+  if (input.buffer.byteLength !== input.sizeBytes) {
+    throw new ApiError(400, "Uploaded byte length mismatch", "INVALID_FILE_SIZE");
+  }
+
+  const env = getR2Env();
+  const bucket =
+    policy.bucketType === "public" ? env.publicBucket : env.privateBucket;
+
+  const client = createR2Client(env);
+  await client.send(
+    new PutObjectCommand({
+      Bucket: bucket,
+      Key: objectKey,
+      Body: input.buffer,
+      ContentType: normalizedMimeType,
+      ContentLength: input.sizeBytes,
+    }),
+  );
+
+  return {
+    objectKey,
+    bucketType: policy.bucketType,
+    publicUrl:
+      policy.bucketType === "public"
+        ? buildEffectivePublicAssetUrl(objectKey, env.publicBaseUrl)
+        : null,
+    mimeType: normalizedMimeType,
+    sizeBytes: input.sizeBytes,
+  };
+}
+
+/**
+ * Fetch a validated public-bucket object directly from R2 S3 API for same-origin delivery
+ * (protects against blocked *.r2.dev domains in regions like Indonesia).
+ */
+export async function readPublicObjectFromR2(objectKey: string): Promise<{
+  body: Uint8Array;
+  contentType: string;
+}> {
+  const sanitizedKey = sanitizePrivateObjectKey(objectKey);
+  if (!isPublicStorageObjectKey(sanitizedKey)) {
+    throw new ApiError(403, "Forbidden object prefix", "FORBIDDEN");
+  }
+
+  const env = getR2Env();
+  const client = createR2Client(env);
+  const res = await client.send(
+    new GetObjectCommand({
+      Bucket: env.publicBucket,
+      Key: sanitizedKey,
+    }),
+  );
+
+  if (!res.Body) {
+    throw new ApiError(404, "Berkas publik tidak ditemukan", "NOT_FOUND");
+  }
+
+  const bytes = await res.Body.transformToByteArray();
+  const rawType = (res.ContentType ?? "").trim().toLowerCase();
+  const safeContentType =
+    PUBLIC_IMAGE_MIMES.includes(rawType as (typeof PUBLIC_IMAGE_MIMES)[number]) ||
+    rawType === "application/pdf"
+      ? rawType
+      : "application/octet-stream";
+
+  return {
+    body: bytes,
+    contentType: safeContentType,
   };
 }
 
@@ -973,8 +1104,9 @@ export async function createPresignedDownloadUrl(
 }
 
 /**
- * Resolve a stored R2 object key or URL into a public CDN URL.
- * Preserves existing http(s) or root-relative URLs; returns null if empty or public R2 base URL is unset.
+ * Resolve a stored R2 object key or URL into a usable public URL.
+ * Rewrites blocked `*.r2.dev` URLs to `/api/v1/storage/public?key=...` so Indonesian ISPs never block media.
+ * Preserves custom HTTPS CDN domains and root-relative URLs; returns null if empty or public R2 base URL is unset.
  */
 export function resolvePublicAssetUrl(
   objectKey: string | null | undefined,
@@ -984,11 +1116,22 @@ export function resolvePublicAssetUrl(
     return null;
   }
 
-  if (
-    trimmed.startsWith("http://") ||
-    trimmed.startsWith("https://") ||
-    trimmed.startsWith("/")
-  ) {
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+    if (isR2DevHostname(trimmed)) {
+      try {
+        const parsed = new URL(trimmed);
+        const extractedKey = parsed.pathname.replace(/^\/+/, "");
+        if (extractedKey && isPublicStorageObjectKey(extractedKey)) {
+          return `/api/v1/storage/public?key=${encodeURIComponent(extractedKey)}`;
+        }
+      } catch {
+        // fallback below
+      }
+    }
+    return trimmed;
+  }
+
+  if (trimmed.startsWith("/")) {
     return trimmed;
   }
 
@@ -996,9 +1139,5 @@ export function resolvePublicAssetUrl(
     process.env.NEXT_PUBLIC_R2_PUBLIC_URL?.trim() || ""
   ).replace(/\/+$/, "");
 
-  if (!publicBaseUrl) {
-    return null;
-  }
-
-  return `${publicBaseUrl}/${trimmed.replace(/^\/+/, "")}`;
+  return buildEffectivePublicAssetUrl(trimmed, publicBaseUrl);
 }

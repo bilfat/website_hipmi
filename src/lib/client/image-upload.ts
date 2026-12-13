@@ -64,7 +64,11 @@ export const CLIENT_CATEGORY_ALLOWED_MIMES: Record<
   achievement_doc: HYBRID_PROOF_MIMES,
   ticket_payment_proof: HYBRID_PROOF_MIMES,
   medpart_submission: HYBRID_PROOF_MIMES,
-  correspondence_file: ["application/pdf", DOCX_MIME],
+  correspondence_file: [
+    "application/pdf",
+    DOCX_MIME,
+    ...PUBLIC_IMAGE_MIMES,
+  ],
   finance_proposal: ["application/pdf", XLSX_MIME],
   finance_disbursement_proof: HYBRID_PROOF_MIMES,
   finance_tx_proof: HYBRID_PROOF_MIMES,
@@ -129,6 +133,35 @@ export interface UploadedAssetResult {
   bucketType: "public" | "private";
 }
 
+const CLIENT_EXT_MIME_MAP: Record<string, string> = {
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".png": "image/png",
+  ".webp": "image/webp",
+  ".pdf": "application/pdf",
+  ".docx": DOCX_MIME,
+  ".xlsx": XLSX_MIME,
+  ".zip": "application/zip",
+};
+
+const MAX_PROXY_UPLOAD_BYTES = 4 * 1024 * 1024;
+
+export function inferClientMimeType(file: {
+  type?: string | null;
+  name?: string | null;
+}): string {
+  const normalizedType = (file.type || "").trim().toLowerCase();
+  if (normalizedType && normalizedType !== "application/octet-stream") {
+    return normalizedType;
+  }
+  const fileName = (file.name || "").trim().toLowerCase();
+  const extMatch = fileName.match(/(\.[a-z0-9]+)$/);
+  if (extMatch && CLIENT_EXT_MIME_MAP[extMatch[1]]) {
+    return CLIENT_EXT_MIME_MAP[extMatch[1]];
+  }
+  return normalizedType;
+}
+
 /**
  * Validate raw file size (max 5 MB, non-empty) and optional allowed MIME types before upload.
  */
@@ -150,7 +183,7 @@ export function validateRawUploadFile(
   }
 
   if (allowedMimes && allowedMimes.length > 0) {
-    const normalizedType = (file.type || "").trim().toLowerCase();
+    const normalizedType = inferClientMimeType(file);
     const normalizedAllowed = allowedMimes.map((m) => m.trim().toLowerCase());
     const matchesAllowed =
       normalizedType.length > 0 &&
@@ -176,13 +209,17 @@ interface LoadedCanvasSource {
 
 async function loadCanvasSource(file: File): Promise<LoadedCanvasSource> {
   if (typeof createImageBitmap === "function") {
-    const bitmap = await createImageBitmap(file);
-    return {
-      width: bitmap.width,
-      height: bitmap.height,
-      draw: (ctx, width, height) => ctx.drawImage(bitmap, 0, 0, width, height),
-      cleanup: () => bitmap.close(),
-    };
+    try {
+      const bitmap = await createImageBitmap(file);
+      return {
+        width: bitmap.width,
+        height: bitmap.height,
+        draw: (ctx, width, height) => ctx.drawImage(bitmap, 0, 0, width, height),
+        cleanup: () => bitmap.close(),
+      };
+    } catch {
+      // Fallback to HTMLImageElement if createImageBitmap rejects specific EXIF/color profile
+    }
   }
 
   if (typeof Image === "undefined" || typeof URL === "undefined") {
@@ -296,7 +333,7 @@ export async function compressImageToMax1MB(
   file: File,
   options?: CompressImageOptions,
 ): Promise<File> {
-  const normalizedType = (file.type || "").trim().toLowerCase();
+  const normalizedType = inferClientMimeType(file);
   if (!normalizedType.startsWith("image/")) {
     return file;
   }
@@ -382,8 +419,9 @@ export async function uploadAssetToR2(
     input.allowedMimes ?? CLIENT_CATEGORY_ALLOWED_MIMES[input.category];
   validateRawUploadFile(input.file, allowedMimes);
 
+  const rawMime = inferClientMimeType(input.file);
   const needsCompression =
-    (input.file.type || "").trim().toLowerCase().startsWith("image/") &&
+    rawMime.startsWith("image/") &&
     input.file.size > MAX_COMPRESSED_IMAGE_BYTES;
 
   if (needsCompression) {
@@ -399,8 +437,7 @@ export async function uploadAssetToR2(
 
   const fetcher = input.fetchImpl ?? fetch;
   const mimeType =
-    (preparedFile.type || "").trim().toLowerCase() ||
-    "application/octet-stream";
+    inferClientMimeType(preparedFile) || "application/octet-stream";
 
   const presignRes = await fetcher("/api/v1/storage/presign-upload", {
     method: "POST",
@@ -451,28 +488,96 @@ export async function uploadAssetToR2(
     );
   }
 
-  const putRes = await fetcher(parsedData.uploadUrl, {
-    method: "PUT",
-    headers: {
-      "Content-Type": mimeType,
-    },
-    body: preparedFile,
-  });
+  let directPutStatus: number | null = null;
+  try {
+    const putRes = await fetcher(parsedData.uploadUrl, {
+      method: "PUT",
+      headers: {
+        "Content-Type": mimeType,
+      },
+      body: preparedFile,
+    });
+    if (putRes.ok) {
+      return {
+        objectKey: parsedData.objectKey,
+        publicUrl: parsedData.publicUrl ?? null,
+        fileName: preparedFile.name,
+        sizeBytes: preparedFile.size,
+        mimeType,
+        bucketType: parsedData.bucketType,
+      };
+    }
+    directPutStatus = putRes.status;
+  } catch {
+    // Network or CORS failure on direct browser->R2 PUT: fall back below
+    directPutStatus = null;
+  }
 
-  if (!putRes.ok) {
+  // Fallback via same-origin API upload route (immune to R2 CORS & domain mismatch)
+  if (preparedFile.size <= MAX_PROXY_UPLOAD_BYTES && typeof FormData !== "undefined") {
+    const formData = new FormData();
+    formData.append("file", preparedFile, preparedFile.name);
+    formData.append("category", input.category);
+    formData.append("entityId", input.entityId);
+
+    const proxyRes = await fetcher("/api/v1/storage/upload", {
+      method: "POST",
+      body: formData,
+    });
+
+    let proxyPayload: unknown = null;
+    try {
+      proxyPayload = await proxyRes.json();
+    } catch {
+      proxyPayload = null;
+    }
+
+    const proxyData =
+      proxyPayload &&
+      typeof proxyPayload === "object" &&
+      "ok" in proxyPayload &&
+      proxyPayload.ok === true &&
+      "data" in proxyPayload &&
+      proxyPayload.data &&
+      typeof proxyPayload.data === "object"
+        ? (proxyPayload.data as {
+            objectKey?: string;
+            bucketType?: "public" | "private";
+            publicUrl?: string | null;
+            fileName?: string;
+            sizeBytes?: number;
+            mimeType?: string;
+          })
+        : null;
+
+    if (
+      proxyRes.ok &&
+      proxyData?.objectKey &&
+      proxyData?.bucketType
+    ) {
+      return {
+        objectKey: proxyData.objectKey,
+        publicUrl: proxyData.publicUrl ?? null,
+        fileName: proxyData.fileName ?? preparedFile.name,
+        sizeBytes: proxyData.sizeBytes ?? preparedFile.size,
+        mimeType: proxyData.mimeType ?? mimeType,
+        bucketType: proxyData.bucketType,
+      };
+    }
+
     throw new Error(
-      `Gagal mengunggah file ke penyimpanan R2 (HTTP ${putRes.status})`,
+      extractApiErrorMessage(
+        proxyPayload,
+        `Gagal mengunggah file ke penyimpanan R2 (HTTP ${proxyRes.status})`,
+      ),
     );
   }
 
-  return {
-    objectKey: parsedData.objectKey,
-    publicUrl: parsedData.publicUrl ?? null,
-    fileName: preparedFile.name,
-    sizeBytes: preparedFile.size,
-    mimeType,
-    bucketType: parsedData.bucketType,
-  };
+  throw new Error(
+    directPutStatus !== null
+      ? `Gagal mengunggah file ke penyimpanan R2 (HTTP ${directPutStatus})`
+      : "Gagal terhubung langsung ke penyimpanan Cloudflare R2 (periksa CORS bucket atau ukuran file ≤ 4 MB).",
+  );
 }
 
 /**
@@ -525,8 +630,17 @@ export async function fetchPrivateDownloadUrl(
   return downloadUrl;
 }
 
+function isClientR2DevHostname(urlString: string): boolean {
+  try {
+    return new URL(urlString).hostname.toLowerCase().endsWith(".r2.dev");
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Browser-safe resolver for public R2 object keys and existing URLs.
+ * Automatically routes blocked `*.r2.dev` URLs through `/api/v1/storage/public?key=...`.
  */
 export function resolveClientPublicAssetUrl(
   objectKey: string | null | undefined,
@@ -536,9 +650,21 @@ export function resolveClientPublicAssetUrl(
     return null;
   }
 
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+    if (isClientR2DevHostname(trimmed)) {
+      try {
+        const keyPath = new URL(trimmed).pathname.replace(/^\/+/, "");
+        if (keyPath) {
+          return `/api/v1/storage/public?key=${encodeURIComponent(keyPath)}`;
+        }
+      } catch {
+        // fallback below
+      }
+    }
+    return trimmed;
+  }
+
   if (
-    trimmed.startsWith("http://") ||
-    trimmed.startsWith("https://") ||
     trimmed.startsWith("/") ||
     trimmed.startsWith("blob:") ||
     trimmed.startsWith("data:")
@@ -546,13 +672,14 @@ export function resolveClientPublicAssetUrl(
     return trimmed;
   }
 
+  const cleanKey = trimmed.replace(/^\/+/, "");
   const baseUrl = (
     process.env.NEXT_PUBLIC_R2_PUBLIC_URL?.trim() || ""
   ).replace(/\/+$/, "");
 
-  if (!baseUrl) {
-    return null;
+  if (!baseUrl || isClientR2DevHostname(baseUrl)) {
+    return `/api/v1/storage/public?key=${encodeURIComponent(cleanKey)}`;
   }
 
-  return `${baseUrl}/${trimmed.replace(/^\/+/, "")}`;
+  return `${baseUrl}/${cleanKey}`;
 }

@@ -334,4 +334,61 @@ describe("Client Image Upload Policy & Compression Pipeline", () => {
       }
     }
   });
+
+  it("uploadAssetToR2 falls back to same-origin POST /api/v1/storage/upload when direct R2 PUT fails (CORS) and infers empty file.type from extension", async () => {
+    const fetchMock = vi.fn<typeof fetch>();
+    fetchMock
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            ok: true,
+            data: {
+              uploadUrl: "https://r2-upload.example.com/blocked-cors",
+              objectKey: "tickets/res-1/uuid-bukti.jpg",
+              bucketType: "private",
+              publicUrl: null,
+              expiresInSec: 120,
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      )
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            ok: true,
+            data: {
+              objectKey: "tickets/res-1/proxy-bukti.jpg",
+              bucketType: "private",
+              publicUrl: null,
+              fileName: "bukti.jpg",
+              sizeBytes: 120_000,
+              mimeType: "image/jpeg",
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+
+    // Simulate OS reporting empty MIME type ("") on a valid .jpg payment proof
+    const emptyMimeProof = makeFakeFile(120_000, "", "bukti.jpg");
+    const result = await uploadAssetToR2({
+      file: emptyMimeProof,
+      category: "ticket_payment_proof",
+      entityId: "res-1",
+      fetchImpl: fetchMock,
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock.mock.calls[2][0]).toBe("/api/v1/storage/upload");
+    expect(result).toEqual({
+      objectKey: "tickets/res-1/proxy-bukti.jpg",
+      publicUrl: null,
+      fileName: "bukti.jpg",
+      sizeBytes: 120_000,
+      mimeType: "image/jpeg",
+      bucketType: "private",
+    });
+  });
 });
