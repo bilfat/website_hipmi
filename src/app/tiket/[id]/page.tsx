@@ -189,7 +189,7 @@ export default function TicketDetailPage({
                   EVENT HIPMI PT TELKOM
                 </span>
                 <span className="text-xs font-serif text-blush-200 block">
-                  Kabinet {cabinetName}
+                  Kabinet {cabinetName.replace(/^kabinet\s+/i, "")}
                 </span>
                 <h1 className="font-serif text-2xl sm:text-3xl font-bold tracking-tight pt-1">
                   {evt?.title || "Event Resmi HIPMI PT Telkom"}

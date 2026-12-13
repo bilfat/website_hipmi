@@ -81,7 +81,7 @@ export default function CabinetArchivePage({
       pending: unfinishedProjects.length,
       total: projects.length,
       icon: FolderKanban,
-      href: "/organization/projects",
+      href: "/organisasi/program-kerja",
       detail:
         unfinishedProjects.length === 0
           ? "Seluruh program kerja telah berstatus Selesai atau Diarsipkan."
@@ -165,27 +165,19 @@ export default function CabinetArchivePage({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setConfirmText("");
-            setConfirmModalOpen(true);
-          }}
-          className={`px-5 py-2.5 rounded-full text-xs font-semibold shadow-sm inline-flex items-center gap-2 self-start sm:self-auto transition-colors ${
-            isArchivingAction
-              ? "bg-amber-700 hover:bg-amber-800 text-white"
-              : "bg-emerald-700 hover:bg-emerald-800 text-white"
-          }`}
-        >
-          {isArchivingAction ? (
+        {isArchivingAction && (
+          <button
+            type="button"
+            onClick={() => {
+              setConfirmText("");
+              setConfirmModalOpen(true);
+            }}
+            className="px-5 py-2.5 rounded-full text-xs font-semibold shadow-sm inline-flex items-center gap-2 self-start sm:self-auto transition-colors bg-amber-700 hover:bg-amber-800 text-white"
+          >
             <Archive className="w-3.5 h-3.5" />
-          ) : (
-            <RefreshCw className="w-3.5 h-3.5" />
-          )}
-          <span>
-            {isArchivingAction ? "Arsipkan Periode Kabinet" : "Aktifkan Kembali Kabinet"}
-          </span>
-        </button>
+            <span>Arsipkan Periode Kabinet</span>
+          </button>
+        )}
       </div>
 
       {feedback && (
@@ -281,7 +273,7 @@ export default function CabinetArchivePage({
             </strong>
             <p>
               {totalPendingCount > 0
-                ? "Disarankan menyelesaikan item berikut sebelum mengarsipkan kabinet. Anda tetap dapat mengarsipkan secara paksa dengan konfirmasi eksplisit apabila masa bakti telah berakhir."
+                ? "Selesaikan seluruh tanggungan operasional berikut terlebih dahulu sebelum mengarsipkan kabinet. Sistem akan memvalidasi kesiapan sebelum pengarsipan disahkan."
                 : "Tidak ada proker terbuka, LPJ tertunda, antrean surat, atau pencairan dana yang masih menggantung. Kabinet aman untuk diarsipkan."}
             </p>
           </div>

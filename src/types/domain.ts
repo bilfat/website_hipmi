@@ -41,6 +41,8 @@ export type CorrespondenceStatus =
   | "archived";
 
 export type DitmawaDispatchStatus = 
+  | "not_applicable"
+  | "pending_submission"
   | "not_required" 
   | "not_dispatched" 
   | "pending" 
@@ -378,8 +380,13 @@ export interface CorrespondenceRequest {
   routing: CorrespondenceType;
   description: string;
   document_url: string;
+  document_key?: string;
+  document_external_url?: string;
+  destination_scope?: "internal" | "external";
+  destination_target?: string;
+  event_name?: string;
   status: CorrespondenceStatus;
-  checklist: { item: string; checked: boolean }[];
+  checklist: { id?: string; item: string; checked: boolean }[];
   reviewer_notes?: string;
   generated_letter_number?: string;
   issued_at?: string;
@@ -635,6 +642,7 @@ export interface MedpartPackageConfig {
   benefits: string[];
   requirements: string;
   qris_note?: string;
+  qris_image_url?: string | null;
   active: boolean;
 }
 

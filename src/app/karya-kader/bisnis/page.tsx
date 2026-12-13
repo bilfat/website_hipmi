@@ -401,7 +401,11 @@ export default function CadreBusinessesPage() {
                       {/* Instagram Button */}
                       {activeModalBiz.instagram && (
                         <a
-                          href={`https://instagram.com/${activeModalBiz.instagram.replace("@", "")}`}
+                          href={
+                            /^https?:\/\//i.test(activeModalBiz.instagram)
+                              ? activeModalBiz.instagram
+                              : `https://instagram.com/${activeModalBiz.instagram.replace(/^@/, "")}`
+                          }
                           target="_blank"
                           rel="noreferrer"
                           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-pink-500 via-rose-500 to-amber-500 text-white text-xs font-semibold shadow hover:opacity-95 transition-opacity"
@@ -414,7 +418,11 @@ export default function CadreBusinessesPage() {
                       {/* TikTok Button */}
                       {activeModalBiz.tiktok && (
                         <a
-                          href={`https://tiktok.com/@${activeModalBiz.tiktok.replace("@", "")}`}
+                          href={
+                            /^https?:\/\//i.test(activeModalBiz.tiktok)
+                              ? activeModalBiz.tiktok
+                              : `https://tiktok.com/@${activeModalBiz.tiktok.replace(/^@/, "")}`
+                          }
                           target="_blank"
                           rel="noreferrer"
                           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-black text-white text-xs font-semibold shadow hover:bg-neutral-900 transition-colors"

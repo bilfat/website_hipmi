@@ -165,7 +165,7 @@ export default function CompanyDetailPage({
                 <option value="Sponsor">Sponsor</option>
                 <option value="Mitra Strategis">Mitra Strategis</option>
                 <option value="Media Partner">Media Partner</option>
-                <option value="Vendor">Vendor</option>
+                <option value="Instansi">Instansi</option>
               </select>
             </div>
 
@@ -179,6 +179,7 @@ export default function CompanyDetailPage({
                 <option value="Aktif">Aktif</option>
                 <option value="Penjajakan">Penjajakan (MoU In Progress)</option>
                 <option value="Selesai">Selesai (Periode Berakhir)</option>
+                <option value="Tidak Aktif">Tidak Aktif</option>
               </select>
             </div>
           </div>

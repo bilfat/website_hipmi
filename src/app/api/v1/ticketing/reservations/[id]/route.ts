@@ -3,6 +3,10 @@ import { assertValidId } from "@/lib/server/admin-domain";
 import { ApiError, apiError, apiOk, parseJsonBody } from "@/lib/server/http";
 import { assertReservationAccess } from "@/lib/server/guest-reservation-access";
 import { sanitizePrivateObjectKey } from "@/lib/server/r2";
+import {
+  readTicketClaimCookie,
+  verifyTicketClaimToken,
+} from "@/lib/server/ticket-claim-access";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 import { enforcePublicRateLimit } from "@/lib/server/rate-limit";
 
@@ -36,7 +40,13 @@ export async function GET(
       throw new ApiError(404, "Reservasi tidak ditemukan", "NOT_FOUND");
     }
 
-    await assertReservationAccess(request, data);
+    const claimOk = verifyTicketClaimToken(
+      readTicketClaimCookie(request),
+      (data as { participant_nim?: string }).participant_nim ?? "",
+    );
+    if (!claimOk) {
+      await assertReservationAccess(request, data);
+    }
     const { user_id: _userId, ...reservation } = data;
     const response = apiOk({ reservation });
     response.headers.set("Cache-Control", "private, no-store");
@@ -63,7 +73,7 @@ export async function PATCH(
     const admin = createSupabaseAdminClient();
     const { data: existing } = await admin
       .from("ticket_reservations")
-      .select("id, user_id, payment_status, registration_status, reservation_expires_at")
+      .select("id, user_id, participant_nim, payment_status, registration_status, reservation_expires_at")
       .eq("id", id)
       .maybeSingle();
 
@@ -74,11 +84,18 @@ export async function PATCH(
     const row = existing as {
       id: string;
       user_id: string | null;
+      participant_nim?: string;
       payment_status: string;
       registration_status: string;
       reservation_expires_at: string;
     };
-    await assertReservationAccess(request, row);
+    const claimOk = verifyTicketClaimToken(
+      readTicketClaimCookie(request),
+      row.participant_nim ?? "",
+    );
+    if (!claimOk) {
+      await assertReservationAccess(request, row);
+    }
     const canUploadInitial =
       row.payment_status === "unpaid" &&
       row.registration_status === "reserved" &&

@@ -177,7 +177,7 @@ export default function CorrespondenceDetailPage({
             <div className="flex flex-wrap items-center gap-2">
               <span
                 className={`px-2.5 py-0.5 rounded text-xs font-bold uppercase ${
-                  letter.status === "issued"
+                  letter.status === "completed"
                     ? "bg-emerald-100 text-emerald-800"
                     : letter.status === "revision_needed"
                     ? "bg-rose-100 text-rose-800"
@@ -223,14 +223,28 @@ export default function CorrespondenceDetailPage({
             <div>
               <span className="text-wine-500">Tautan Berkas Dokumen:</span>
               <p className="mt-0.5">
-                <a
-                  href={letter.document_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-semibold text-brand-burgundy hover:underline inline-flex items-center gap-1.5"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" /> Buka Google Docs Surat
-                </a>
+                {letter.document_url ? (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (/^https?:\/\//i.test(letter.document_url)) {
+                        window.open(letter.document_url, "_blank", "noopener,noreferrer");
+                        return;
+                      }
+                      const res = await apiFetch<{ downloadUrl?: string }>(
+                        `/api/v1/storage/presign-download?key=${encodeURIComponent(letter.document_url)}`
+                      );
+                      if (res.downloadUrl) {
+                        window.open(res.downloadUrl, "_blank", "noopener,noreferrer");
+                      }
+                    }}
+                    className="font-semibold text-brand-burgundy hover:underline inline-flex items-center gap-1.5"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" /> Buka Berkas Surat
+                  </button>
+                ) : (
+                  <span className="text-wine-500">Belum ada tautan berkas</span>
+                )}
               </p>
             </div>
           </div>

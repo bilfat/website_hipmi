@@ -150,7 +150,11 @@ export default function BusinessDetailPage({
               <div className="flex flex-wrap gap-2.5">
                 {biz.instagram && (
                   <a
-                    href={`https://instagram.com/${biz.instagram.replace("@", "")}`}
+                    href={
+                      /^https?:\/\//i.test(biz.instagram)
+                        ? biz.instagram
+                        : `https://instagram.com/${biz.instagram.replace(/^@/, "")}`
+                    }
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-pink-500 via-rose-500 to-amber-500 text-white text-xs font-semibold shadow hover:opacity-95 transition-opacity"
@@ -162,7 +166,11 @@ export default function BusinessDetailPage({
 
                 {biz.tiktok && (
                   <a
-                    href={`https://tiktok.com/@${biz.tiktok.replace("@", "")}`}
+                    href={
+                      /^https?:\/\//i.test(biz.tiktok)
+                        ? biz.tiktok
+                        : `https://tiktok.com/@${biz.tiktok.replace(/^@/, "")}`
+                    }
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-black text-white text-xs font-semibold shadow hover:bg-neutral-900 transition-colors"

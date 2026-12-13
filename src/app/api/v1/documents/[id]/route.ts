@@ -118,7 +118,25 @@ export async function PATCH(
       await assertWritableProjectScope(admin, auth.perms, doc.cabinet_id, parsed.project_id);
     }
 
-    const hasNewVersion = Boolean(parsed.file_object_key || parsed.external_url);
+    let hasNewVersion = Boolean(parsed.file_object_key || parsed.external_url);
+    if (hasNewVersion) {
+      const { data: latestVer } = await admin
+        .from("document_versions")
+        .select("file_object_key, external_url")
+        .eq("document_id", doc.id)
+        .order("version_number", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      const latest = latestVer as {
+        file_object_key?: string | null;
+        external_url?: string | null;
+      } | null;
+      const sameFileKey = (parsed.file_object_key ?? null) === (latest?.file_object_key ?? null);
+      const sameExternalUrl = (parsed.external_url ?? null) === (latest?.external_url ?? null);
+      if (latest && sameFileKey && sameExternalUrl) {
+        hasNewVersion = false;
+      }
+    }
     const nextVersion = hasNewVersion ? doc.current_version + 1 : doc.current_version;
 
     if (hasNewVersion) {

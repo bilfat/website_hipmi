@@ -265,10 +265,10 @@ function SubmitMedpartContent() {
                       Rp {(resolvedPkg?.price ?? 0).toLocaleString("id-ID")}
                     </span>
                   </div>
-                  {medpartConfig.qris_url && (
+                  {(resolvedPkg?.qris_image_url || medpartConfig.qris_url) && (
                     <div className="flex flex-col items-center gap-2 p-3 rounded-xl bg-white border border-wine-950/10">
                       <img
-                        src={medpartConfig.qris_url}
+                        src={resolvedPkg?.qris_image_url || medpartConfig.qris_url}
                         alt="QRIS Pembayaran Media Partner"
                         className="w-44 h-44 object-contain"
                       />

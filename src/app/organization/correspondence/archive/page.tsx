@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import {
   Archive,
   Search,
@@ -20,8 +21,26 @@ export default function CorrespondenceArchivePage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [cabinetFilter, setCabinetFilter] = useState("all");
 
+  const handleOpenDocument = async (docUrl?: string) => {
+    if (!docUrl) return;
+    if (/^https?:\/\//i.test(docUrl)) {
+      window.open(docUrl, "_blank", "noopener,noreferrer");
+      return;
+    }
+    try {
+      const res = await apiFetch<{ downloadUrl?: string }>(
+        `/api/v1/storage/presign-download?key=${encodeURIComponent(docUrl)}`
+      );
+      if (res.downloadUrl) {
+        window.open(res.downloadUrl, "_blank", "noopener,noreferrer");
+      }
+    } catch {
+      // ignore
+    }
+  };
+
   const archivedLetters = store.correspondence.filter((c) => {
-    if (c.status !== "issued" && c.status !== "approved") return false;
+    if (c.status !== "completed" && c.status !== "approved") return false;
     if (cabinetFilter !== "all" && c.cabinet_id !== cabinetFilter) return false;
     if (searchTerm) {
       const q = searchTerm.toLowerCase();
@@ -128,14 +147,13 @@ export default function CorrespondenceArchivePage() {
                         {l.issued_at ? new Date(l.issued_at).toLocaleDateString("id-ID") : "-"}
                       </td>
                       <td className="py-3.5 px-4">
-                        <a
-                          href={l.document_url}
-                          target="_blank"
-                          rel="noreferrer"
+                        <button
+                          type="button"
+                          onClick={() => handleOpenDocument(l.document_url)}
                           className="font-medium text-brand-burgundy hover:underline inline-flex items-center gap-1"
                         >
                           <ExternalLink className="w-3.5 h-3.5" /> Buka Dokumen
-                        </a>
+                        </button>
                       </td>
                       <td className="py-3.5 px-4 text-right">
                         <Link

@@ -113,8 +113,29 @@ export async function PATCH(
         "LPJ_REVIEWER_REQUIRED",
       );
     }
-    if (parsed.status === "submitted" && !isSubmitter && !isReviewer) {
-      throw new ApiError(403, "Hanya pengaju LPJ yang dapat mengirim LPJ", "FORBIDDEN");
+    if (parsed.status === "draft") {
+      if (!isSubmitter && !isReviewer) {
+        throw new ApiError(403, "Anda tidak berwenang mengubah LPJ ini menjadi draf", "FORBIDDEN");
+      }
+      if (!["draft", "revision_needed"].includes(row.status)) {
+        throw new ApiError(
+          409,
+          "LPJ yang sudah diajukan atau disetujui tidak dapat dikembalikan ke draf",
+          "INVALID_STATUS_TRANSITION",
+        );
+      }
+    }
+    if (parsed.status === "submitted") {
+      if (!isSubmitter && !isReviewer) {
+        throw new ApiError(403, "Hanya pengaju LPJ yang dapat mengirim LPJ", "FORBIDDEN");
+      }
+      if (!isReviewer && !["draft", "revision_needed"].includes(row.status)) {
+        throw new ApiError(
+          409,
+          "LPJ hanya dapat diajukan saat berstatus draf atau perlu revisi",
+          "INVALID_STATUS_TRANSITION",
+        );
+      }
     }
 
     const patch: Record<string, unknown> = { status: parsed.status };

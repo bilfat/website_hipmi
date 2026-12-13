@@ -97,7 +97,7 @@ export default function ArticleDetailPage({
         {/* Cover Photo */}
         <div className="relative aspect-[16/9] w-full rounded-3xl overflow-hidden shadow-xl border border-wine-950/10 bg-neutral-900">
           <Image
-            src={visual.image}
+            src={article.cover_url || visual.image}
             alt={article.title}
             fill
             className="object-cover"
@@ -137,7 +137,7 @@ export default function ArticleDetailPage({
                   <div className="space-y-2">
                     <div className="relative aspect-[16/9] w-full rounded-xl overflow-hidden bg-neutral-900">
                       <Image
-                        src={relVisual.image}
+                        src={rel.cover_url || relVisual.image}
                         alt={rel.title}
                         fill
                         className="object-cover group-hover:scale-105 transition-transform"

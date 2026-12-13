@@ -166,12 +166,16 @@ export default function DetailedReportViewerPage({
             <div>
               <p className="text-wine-500">Ketua Umum HIPMI Telkom</p>
               <div className="h-14"></div>
-              <p className="font-bold underline text-wine-950">Ahmad Fauzan Pratama</p>
+              <p className="font-bold underline text-wine-950">
+                {store.users.find((u) => u.base_role === "ketum")?.name || "Ketua Umum"}
+              </p>
             </div>
             <div>
               <p className="text-wine-500">Sekretaris Jenderal</p>
               <div className="h-14"></div>
-              <p className="font-bold underline text-wine-950">Bima Arya Wicaksana</p>
+              <p className="font-bold underline text-wine-950">
+                {store.users.find((u) => u.base_role === "sekjen")?.name || "Sekretaris Jenderal"}
+              </p>
             </div>
           </div>
         </div>

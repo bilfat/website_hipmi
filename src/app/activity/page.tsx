@@ -22,8 +22,21 @@ export default function ActivityHistoryPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [moduleFilter, setModuleFilter] = useState("all");
 
+  const MODULE_ALIASES: Record<string, string[]> = {
+    Correspondence: ["correspondence", "persuratan", "surat"],
+    Finance: ["finance", "keuangan", "dana", "kas"],
+    Events: ["events", "event", "agenda", "tiket"],
+    Workspace: ["workspace", "proker", "program kerja"],
+    Cadre: ["cadre", "kader", "kaderisasi", "direktori", "bisnis", "mitra"],
+    CMS: ["cms", "publikasi", "berita", "medpart", "prestasi"],
+  };
+
   const activities = (store.activity_history || []).filter((act) => {
-    if (moduleFilter !== "all" && act.module !== moduleFilter) return false;
+    if (moduleFilter !== "all") {
+      const mod = (act.module || "").toLowerCase();
+      const aliases = MODULE_ALIASES[moduleFilter] || [moduleFilter.toLowerCase()];
+      if (!aliases.some((alias) => mod.includes(alias))) return false;
+    }
     if (searchTerm) {
       const q = searchTerm.toLowerCase();
       const matchActor = act.actor_name.toLowerCase().includes(q);

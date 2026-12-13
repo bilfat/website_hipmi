@@ -39,6 +39,33 @@ export async function POST(request: Request) {
     }
 
     const admin = createSupabaseAdminClient();
+    const { data: evCheck } = await admin
+      .from("events")
+      .select("id, visibility, cabinet_id")
+      .eq("id", parsed.event_id)
+      .maybeSingle();
+
+    if (!evCheck) {
+      throw new ApiError(404, "Event tidak ditemukan", "EVENT_NOT_FOUND");
+    }
+
+    if ((evCheck as { visibility?: string }).visibility === "internal") {
+      if (!userId) {
+        throw new ApiError(403, "Event internal hanya untuk anggota organisasi aktif", "INTERNAL_EVENT_FORBIDDEN");
+      }
+      const { data: assign } = await admin
+        .from("cabinet_assignments")
+        .select("id")
+        .eq("user_id", userId)
+        .eq("cabinet_id", (evCheck as { cabinet_id: string }).cabinet_id)
+        .eq("status", "active")
+        .limit(1)
+        .maybeSingle();
+      if (!assign) {
+        throw new ApiError(403, "Event internal hanya untuk pengurus kabinet aktif", "INTERNAL_EVENT_FORBIDDEN");
+      }
+    }
+
     const { data: rpcResult, error: rpcErr } = await admin.rpc(
       "reserve_event_ticket",
       {

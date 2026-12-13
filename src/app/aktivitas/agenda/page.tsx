@@ -191,7 +191,7 @@ export default function PublicEventsPage() {
                   {/* 1. Top Image Header */}
                   <div className="relative h-40 sm:h-40 w-full overflow-hidden bg-wine-950/20 shrink-0">
                     <Image
-                      src={visual.image}
+                      src={evt.poster_url || visual.image}
                       alt={evt.title}
                       fill
                       sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"

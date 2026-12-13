@@ -70,7 +70,7 @@ export default function EventDetailPage({
           {/* Cover Photo */}
           <div className="relative aspect-[21/9] sm:aspect-[24/9] w-full bg-neutral-900 overflow-hidden">
             <Image
-              src={visual.image}
+              src={evt.poster_url || visual.image}
               alt={evt.title}
               fill
               className="object-cover"

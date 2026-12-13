@@ -38,11 +38,13 @@ export default function EventCameraScannerPage({
   const [lastResult, setLastResult] = useState<ScanResult | null>(null);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const scannerRef = useRef<{ stop: () => Promise<void>; clear: () => void } | null>(null);
+  const checkingRef = useRef(false);
   const readerId = "hipmi-qr-camera-reader";
 
   const performCheckIn = async (token: string, method: "qr_scan" | "manual_token") => {
     const clean = token.trim().toUpperCase();
-    if (!clean || isChecking) return;
+    if (!clean || checkingRef.current) return;
+    checkingRef.current = true;
     setIsChecking(true);
     try {
       const res = await apiFetch<{
@@ -68,6 +70,7 @@ export default function EventCameraScannerPage({
         code: msg.toLowerCase().includes("event lain") ? "WRONG_EVENT_TICKET" : "CHECK_IN_ERROR",
       });
     } finally {
+      checkingRef.current = false;
       setIsChecking(false);
     }
   };

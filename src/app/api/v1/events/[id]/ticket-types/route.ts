@@ -51,6 +51,13 @@ export async function POST(
     const salesEnd = parsed.sales_end
       ? new Date(parsed.sales_end).toISOString()
       : defaultEnd;
+    if (new Date(salesEnd).getTime() < new Date(salesStart).getTime()) {
+      throw new ApiError(
+        400,
+        "Waktu akhir penjualan tiket tidak boleh lebih awal dari waktu mulai",
+        "INVALID_SALES_WINDOW",
+      );
+    }
 
     if (new Date(salesEnd).getTime() < new Date(salesStart).getTime()) {
       throw new ApiError(400, "Jadwal akhir penjualan harus setelah jadwal mulai", "INVALID_SALES_WINDOW");
@@ -95,6 +102,39 @@ export async function PATCH(
 
     const admin = createSupabaseAdminClient();
     assertCanManageEvent(auth.perms, await fetchEventScope(admin, eventId));
+
+    const { data: existingTier } = await admin
+      .from("event_ticket_types")
+      .select("id, quota_reserved, quota_sold, sales_start, sales_end")
+      .eq("id", parsed.id)
+      .eq("event_id", eventId)
+      .maybeSingle();
+    if (!existingTier) {
+      throw new ApiError(404, "Jenis tiket tidak ditemukan", "NOT_FOUND");
+    }
+    const existingRow = existingTier as {
+      quota_reserved: number;
+      quota_sold: number;
+      sales_start: string;
+      sales_end: string;
+    };
+    const minQuota = (existingRow.quota_reserved || 0) + (existingRow.quota_sold || 0);
+    if (parsed.quota_total < minQuota) {
+      throw new ApiError(
+        400,
+        `Total kuota tidak boleh kurang dari jumlah tiket terpesan & terjual (${minQuota})`,
+        "QUOTA_BELOW_USED",
+      );
+    }
+    const startMs = new Date(parsed.sales_start || existingRow.sales_start).getTime();
+    const endMs = new Date(parsed.sales_end || existingRow.sales_end).getTime();
+    if (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs < startMs) {
+      throw new ApiError(
+        400,
+        "Waktu akhir penjualan tiket tidak boleh lebih awal dari waktu mulai",
+        "INVALID_SALES_WINDOW",
+      );
+    }
 
     const updatePayload: Record<string, unknown> = {
       name: parsed.name,

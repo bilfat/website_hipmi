@@ -244,7 +244,7 @@ export default function CadreAchievementsPage() {
                     aria-label={`Buka Piagam ${item.title}`}
                   >
                     <Image
-                      src={visual.image}
+                      src={item.documentation_url || visual.image}
                       alt={item.title}
                       fill
                       className="object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
@@ -369,7 +369,7 @@ export default function CadreAchievementsPage() {
                     {/* Modal Cover Photo Banner */}
                     <div className="relative aspect-[16/9] sm:aspect-[21/9] w-full bg-neutral-900 overflow-hidden">
                       <Image
-                        src={visual.image}
+                        src={selectedAchievement.documentation_url || visual.image}
                         alt={selectedAchievement.title}
                         fill
                         className="object-cover"

@@ -103,7 +103,7 @@ export default function PublicArticlesPage() {
               {/* Left Column: Cover Photo */}
               <div className="lg:col-span-7 relative group overflow-hidden rounded-xl sm:rounded-2xl aspect-[16/9] bg-neutral-900 border border-wine-950/10 shadow-md">
                 <Image
-                  src={getArticleVisual(featuredArticle.id).image}
+                  src={featuredArticle.cover_url || getArticleVisual(featuredArticle.id).image}
                   alt={featuredArticle.title}
                   fill
                   className="object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
@@ -241,7 +241,7 @@ export default function PublicArticlesPage() {
                   {/* THUMBNAIL (Compact left thumbnail on mobile, full 16:9 top cover on sm+) */}
                   <div className="relative w-28 min-h-[112px] sm:w-full sm:min-h-0 sm:aspect-[16/9] shrink-0 overflow-hidden bg-neutral-900">
                     <Image
-                      src={visual.image}
+                      src={art.cover_url || visual.image}
                       alt={art.title}
                       fill
                       className="object-cover group-hover:scale-105 transition-transform duration-700 ease-out"

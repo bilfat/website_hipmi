@@ -220,22 +220,24 @@ function TicketRegistrationContent({
           </div>
         </div>
 
-        {/* Demo Autofill Hint */}
-        <div className="p-3.5 rounded-xl bg-gold-400/10 border border-gold-400/20 flex items-center justify-between text-xs text-wine-950">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-gold-600 shrink-0" />
-            <span>
-              Sedang login sebagai <strong>{currentUser?.name || "Pengguna Demo"}</strong>?
-            </span>
+        {/* Logged-in User Autofill Hint */}
+        {currentUser && (
+          <div className="p-3.5 rounded-xl bg-gold-400/10 border border-gold-400/20 flex items-center justify-between text-xs text-wine-950">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-gold-600 shrink-0" />
+              <span>
+                Sedang login sebagai <strong>{currentUser.name}</strong>?
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handlePrefillCurrentUser}
+              className="px-3 py-1 rounded-lg bg-white border border-gold-500/30 text-wine-950 font-medium hover:bg-gold-50 transition-colors text-[11px]"
+            >
+              Gunakan Data Akun Ini
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={handlePrefillCurrentUser}
-            className="px-3 py-1 rounded-lg bg-white border border-gold-500/30 text-wine-950 font-medium hover:bg-gold-50 transition-colors text-[11px]"
-          >
-            Gunakan Data Akun Ini
-          </button>
-        </div>
+        )}
 
         {/* Registration Form */}
         <form onSubmit={handleSubmit} className="space-y-6">

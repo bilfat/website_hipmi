@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import {
   CreateFundRequestModal,
   RecordTransactionModal,
@@ -47,6 +48,31 @@ export default function FinanceMultiUnitPage() {
   const [reqModalOpen, setReqModalOpen] = useState(false);
   const [txModalOpen, setTxModalOpen] = useState(false);
   const [selectedRequest, setSelectedRequest] = useState<FundRequest | null>(null);
+  const [serverRevenueTotal, setServerRevenueTotal] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!permissions?.isBendum && !permissions?.isTopManagement && !permissions?.isSekum) {
+      return;
+    }
+    let cancelled = false;
+    apiFetch<{
+      ticket_revenue_aggregate: number;
+      medpart_revenue_aggregate: number;
+    }>("/api/v1/finance/revenue-summary")
+      .then((res) => {
+        if (!cancelled) {
+          setServerRevenueTotal(
+            (res.ticket_revenue_aggregate || 0) + (res.medpart_revenue_aggregate || 0),
+          );
+        }
+      })
+      .catch(() => {
+        // fallback to client store
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [permissions?.isBendum, permissions?.isTopManagement, permissions?.isSekum]);
 
   const transactions = store.finance_transactions || [];
   const fundRequests = store.fund_requests || [];
@@ -64,16 +90,17 @@ export default function FinanceMultiUnitPage() {
   );
 
   const ticketAndMedpartRevenue =
+    serverRevenueTotal ??
     store.reservations
       .filter((r) => r.payment_status === "paid")
       .reduce((acc, r) => acc + (r.amount || 0), 0) +
-    (store.medpart_submissions || [])
-      .filter(
-        (m) =>
-          m.package_type === "Berbayar" &&
-          ["payment_verified", "approved", "published"].includes(m.status)
-      )
-      .reduce((acc, m) => acc + (m.amount || 0), 0);
+      (store.medpart_submissions || [])
+        .filter(
+          (m) =>
+            m.package_type === "Berbayar" &&
+            ["payment_verified", "approved", "published"].includes(m.status)
+        )
+        .reduce((acc, m) => acc + (m.amount || 0), 0);
 
   const filteredRequests = fundRequests.filter((f) => {
     const proj = f.project_id ? store.projects.find((p) => p.id === f.project_id) : null;

@@ -221,7 +221,7 @@ export default function RegistrationStatusPage({
                   Bukti Pembayaran Diterima
                 </h2>
                 <p className="text-xs text-neutral-dark">
-                  Tim Bendahara sedang memeriksa bukti transfer Anda. Status tiket akan otomatis terbarui setelah diverifikasi.
+                  Panitia Penyelenggara sedang memeriksa bukti transfer Anda. Status tiket akan otomatis terbarui setelah diverifikasi.
                 </p>
               </div>
             </div>

@@ -22,7 +22,7 @@ export async function PATCH(
 ) {
   try {
     const auth = await requireAuth(request);
-    if (auth.perms.isSystemAdmin || !auth.perms.canManageFeedback) {
+    if (!auth.perms.canManageFeedback) {
       throw new ApiError(403, "Hanya kompartemen berwenang yang dapat mengelola Kotak Suara", "FORBIDDEN");
     }
 

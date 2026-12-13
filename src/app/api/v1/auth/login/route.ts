@@ -2,6 +2,7 @@ import { z } from "zod";
 import { fetchMappedUserProfile } from "@/lib/server/bootstrap";
 import { ApiError, apiError, apiOk, parseJsonBody } from "@/lib/server/http";
 import { resolveServerPermissions } from "@/lib/server/permissions";
+import { enforcePublicRateLimit } from "@/lib/server/rate-limit";
 import { createSupabaseServerClient } from "@/lib/server/supabase";
 
 const loginBodySchema = z.object({
@@ -15,6 +16,7 @@ const loginBodySchema = z.object({
 
 export async function POST(request: Request) {
   try {
+    await enforcePublicRateLimit(request, "auth-login", 20, 600);
     const rawBody = await parseJsonBody(request);
     const parsed = loginBodySchema.parse(rawBody);
 

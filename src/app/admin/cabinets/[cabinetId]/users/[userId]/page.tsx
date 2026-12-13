@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useState } from "react";
+import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { useAppData } from "@/lib/client/app-data";
@@ -37,6 +37,13 @@ export default function AdminUserTrackRecordPage({
   const [cadreStatus, setCadreStatus] = useState<CadreStatus>(user?.cadre_status || "not_verified");
   const [memberId, setMemberId] = useState(user?.member_id || "");
   const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    setNim(user.nim || "");
+    setCadreStatus(user.cadre_status || "not_verified");
+    setMemberId(user.member_id || "");
+  }, [user]);
 
   if (!user) {
     return (
@@ -84,6 +91,7 @@ export default function AdminUserTrackRecordPage({
       if (cadreStatus === "verified" && user.cadre_status !== "verified") {
         await apiFetch(`/api/v1/cadres/${encodeURIComponent(user.id)}/verify`, {
           method: "POST",
+          body: memberId.trim() ? { member_id: memberId.trim() } : undefined,
         });
       } else {
         await apiFetch(`/api/v1/cadres/${encodeURIComponent(user.id)}`, {

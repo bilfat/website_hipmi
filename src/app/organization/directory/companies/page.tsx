@@ -173,7 +173,7 @@ export default function CompaniesAndSponsorsPage() {
           <option value="Sponsor">Sponsor</option>
           <option value="Mitra Strategis">Mitra Strategis</option>
           <option value="Media Partner">Media Partner</option>
-          <option value="Vendor">Vendor</option>
+          <option value="Instansi">Instansi</option>
         </select>
       </div>
 
@@ -275,7 +275,7 @@ export default function CompaniesAndSponsorsPage() {
                 <option value="Sponsor">Sponsor</option>
                 <option value="Mitra Strategis">Mitra Strategis</option>
                 <option value="Media Partner">Media Partner</option>
-                <option value="Vendor">Vendor</option>
+                <option value="Instansi">Instansi</option>
               </select>
             </div>
             <div className="space-y-1">

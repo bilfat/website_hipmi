@@ -7,7 +7,7 @@ import { ChevronLeft, Printer, Download } from "lucide-react";
 export default function CentralFinanceReportPage() {
   const { store } = useAppData();
   const activeCab = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
-  const transactions = store.finance_transactions || [];
+  const transactions = (store.finance_transactions || []).filter((t) => t.status === "posted");
 
   const totalIncome = transactions
     .filter((t) => t.type === "income" && t.status === "posted")

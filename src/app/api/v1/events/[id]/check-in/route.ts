@@ -90,11 +90,15 @@ export async function POST(
         check_in_notes: parsed.notes ?? null,
       })
       .eq("id", ticket.id)
+      .eq("is_checked_in", false)
       .select("*")
-      .single();
+      .maybeSingle();
 
-    if (updateErr || !updated) {
+    if (updateErr) {
       throw new ApiError(500, "Gagal menyimpan presensi check-in", "CHECK_IN_FAILED");
+    }
+    if (!updated) {
+      throw new ApiError(409, "Tiket sudah digunakan untuk check-in", "ALREADY_CHECKED_IN");
     }
 
     const actorName = await resolveActorName(admin, auth.userId, auth.email);

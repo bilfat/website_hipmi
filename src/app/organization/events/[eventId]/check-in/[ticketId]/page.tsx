@@ -59,7 +59,11 @@ export default function ManualCheckInDetailPage({
     try {
       await apiFetch(`/api/v1/events/${encodeURIComponent(eventId)}/check-in`, {
         method: "POST",
-        body: { ticket_token: ticket.ticket_token, method: "manual_token" },
+        body: {
+          ticket_token: ticket.ticket_token,
+          method: "manual_token",
+          notes: operatorNotes.trim() || undefined,
+        },
       });
       await refresh();
       setActionNotice(
@@ -163,7 +167,7 @@ export default function ManualCheckInDetailPage({
 
           <div className="pt-4 border-t border-wine-100 flex items-center justify-between">
             <Link
-              href={`/tiket/${ticket.id}`}
+              href={`/tiket/${ticket.ticket_token}`}
               target="_blank"
               className="text-xs font-semibold text-brand-burgundy hover:underline"
             >

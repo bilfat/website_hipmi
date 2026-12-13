@@ -22,6 +22,7 @@ export default function DocumentArchivesPage() {
   const [cabinetFilter, setCabinetFilter] = useState("all");
 
   const archivedDocs = store.documents.filter((d) => {
+    if (d.status !== "archived") return false;
     if (cabinetFilter !== "all" && d.cabinet_id !== cabinetFilter) return false;
     if (searchTerm) {
       const q = searchTerm.toLowerCase();

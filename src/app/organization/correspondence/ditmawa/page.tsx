@@ -29,13 +29,31 @@ export default function DitmawaCorrespondencePage() {
   const [followupNotes, setFollowupNotes] = useState("");
   const [updateNotice, setUpdateNotice] = useState<string | null>(null);
 
+  const handleOpenDocument = async (docUrl?: string) => {
+    if (!docUrl) return;
+    if (/^https?:\/\//i.test(docUrl)) {
+      window.open(docUrl, "_blank", "noopener,noreferrer");
+      return;
+    }
+    try {
+      const res = await apiFetch<{ downloadUrl?: string }>(
+        `/api/v1/storage/presign-download?key=${encodeURIComponent(docUrl)}`
+      );
+      if (res.downloadUrl) {
+        window.open(res.downloadUrl, "_blank", "noopener,noreferrer");
+      }
+    } catch (err) {
+      setUpdateNotice(err instanceof Error ? err.message : "Gagal membuka dokumen.");
+    }
+  };
+
   const handleUpdateDitmawa = async (letterId: string) => {
     try {
       await apiFetch(`/api/v1/correspondence/${encodeURIComponent(letterId)}`, {
         method: "PATCH",
         body: {
           ditmawa_status: ditmawaStatus,
-          ...(followupNotes.trim() ? { reviewer_notes: followupNotes.trim() } : {}),
+          ditmawa_notes: followupNotes.trim() || null,
         },
       });
       await refresh();
@@ -109,14 +127,13 @@ export default function DitmawaCorrespondencePage() {
                     <tr key={l.id} className="hover:bg-surface-base">
                       <td className="py-3.5 px-4 max-w-xs">
                         <p className="font-bold text-wine-950 font-display text-sm">{l.title}</p>
-                        <a
-                          href={l.document_url}
-                          target="_blank"
-                          rel="noreferrer"
+                        <button
+                          type="button"
+                          onClick={() => handleOpenDocument(l.document_url)}
                           className="text-[11px] text-brand-burgundy hover:underline inline-flex items-center gap-1 mt-0.5"
                         >
                           <ExternalLink className="w-3 h-3" /> Berkas Dokumen
-                        </a>
+                        </button>
                       </td>
                       <td className="py-3.5 px-4">
                         <span className="font-medium text-wine-900">{l.unit_name}</span>
@@ -178,11 +195,11 @@ export default function DitmawaCorrespondencePage() {
                   onChange={(e) => setDitmawaStatus(e.target.value as DitmawaDispatchStatus)}
                   className="w-full text-xs p-2.5 rounded-lg border border-wine-200 focus:outline-none focus:ring-1 focus:ring-brand-burgundy bg-white text-wine-900"
                 >
-                  <option value="not_dispatched">not_dispatched (Belum Diserahkan)</option>
-                  <option value="submitted_to_ditmawa">submitted_to_ditmawa (Telah Diserahkan ke Front Desk)</option>
-                  <option value="under_review_ditmawa">under_review_ditmawa (Sedang Diteliti Pembina/Kasie)</option>
-                  <option value="approved_by_ditmawa">approved_by_ditmawa (Surat Izin / Pengesahan Terbit)</option>
+                  <option value="pending_submission">pending_submission (Menunggu Pengiriman)</option>
+                  <option value="submitted_to_ditmawa">submitted_to_ditmawa (Telah Diserahkan ke Ditmawa)</option>
                   <option value="revision_requested">revision_requested (Ditmawa Minta Perbaikan)</option>
+                  <option value="approved_by_ditmawa">approved_by_ditmawa (Disetujui / Pengesahan Terbit)</option>
+                  <option value="completed">completed (Selesai &amp; Diarsipkan)</option>
                 </select>
               </div>
 

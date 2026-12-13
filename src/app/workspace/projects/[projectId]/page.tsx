@@ -8,6 +8,7 @@ import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
 import { PROJECT_STATUS_LABELS } from "@/lib/personal/labels";
 import { EditorialModal } from "@/components/ui/editorial-modal";
+import { FileUploadField } from "@/components/shared/file-upload-field";
 import {
   CreateLetterModal,
   LetterDetailModal,
@@ -107,8 +108,9 @@ function Project360Content({ project }: { project: Project }) {
   const isClosed = project?.operational_status === "archived";
   const isOwnerKakom =
     Boolean(permissions?.isKakom) &&
-    (!permissions?.managedCompartmentId ||
-      permissions.managedCompartmentId === project?.compartment_id);
+    Boolean(project?.compartment_id) &&
+    (Boolean(permissions?.managedCompartmentIds?.includes(project.compartment_id)) ||
+      permissions?.managedCompartmentId === project.compartment_id);
   const isAssignedManager =
     (project?.managers || []).some(
       (m) => m.user_id === currentUser?.id && m.status === "active"
@@ -170,6 +172,7 @@ function Project360Content({ project }: { project: Project }) {
   const [editPurpose, setEditPurpose] = useState(project?.purpose || "");
   const [editLocation, setEditLocation] = useState(project?.location || "");
   const [editLogoUrl, setEditLogoUrl] = useState(project?.logo_url || "");
+  const [editLogoKey, setEditLogoKey] = useState<string | null>(null);
   const [editOpStatus, setEditOpStatus] = useState<ProjectOperationalStatus>(
     project?.operational_status || "draft"
   );
@@ -219,7 +222,7 @@ function Project360Content({ project }: { project: Project }) {
   const allLettersDone =
     projectLetters.length === 0 ||
     projectLetters.every((l) =>
-      ["issued", "completed", "rejected", "archived"].includes(l.status)
+      ["completed", "rejected", "archived"].includes(l.status)
     );
   const allFundsSettled =
     projectFunds.length === 0 ||
@@ -237,6 +240,7 @@ function Project360Content({ project }: { project: Project }) {
     setEditPurpose(project?.purpose || "");
     setEditLocation(project?.location || "");
     setEditLogoUrl(project?.logo_url || "");
+    setEditLogoKey(null);
     setEditOpStatus(project?.operational_status || "draft");
     setEditPubStatus(project?.publication_status || "unpublished");
     setEditError("");
@@ -247,9 +251,9 @@ function Project360Content({ project }: { project: Project }) {
     e.preventDefault();
     setEditError("");
 
-    if ((editOpStatus === "ongoing" || editPubStatus === "published") && !editLogoUrl.trim()) {
+    if ((editOpStatus === "ongoing" || editPubStatus === "published") && !editLogoUrl.trim() && !editLogoKey) {
       setEditError(
-        "Sesuai aturan sistem, Logo Proker wajib diisi sebelum status berubah menjadi Sedang Berjalan (Ongoing) atau Terpublikasi."
+        "Sesuai aturan sistem, Logo Proker wajib diunggah sebelum status berubah menjadi Sedang Berjalan (Ongoing) atau Terpublikasi."
       );
       return;
     }
@@ -261,6 +265,7 @@ function Project360Content({ project }: { project: Project }) {
           name: editName.trim(),
           purpose: editPurpose.trim(),
           location: editLocation.trim(),
+          logo_key: editLogoKey ?? undefined,
           operational_status: editOpStatus === "archived" ? "post_event" : editOpStatus,
           publication_status: editPubStatus,
         },
@@ -1483,14 +1488,17 @@ function Project360Content({ project }: { project: Project }) {
               />
             </div>
 
-            <div className="space-y-1.5">
-              <label className="font-semibold text-wine-950">URL / Path Logo Proker</label>
-              <input
-                type="text"
-                value={editLogoUrl}
-                onChange={(e) => setEditLogoUrl(e.target.value)}
-                placeholder="/assets/assets_logo/logo_hipmi.png"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm text-wine-950"
+            <div className="sm:col-span-2 space-y-1.5">
+              <FileUploadField
+                category="project_logo"
+                entityId={project.id}
+                label="Logo Program Kerja (Maks 5 MB → dikompres ≤ 1 MB)"
+                accept="image/jpeg,image/png,image/webp"
+                previewUrl={editLogoUrl || undefined}
+                onUploaded={(res) => {
+                  setEditLogoKey(res.objectKey);
+                  if (res.publicUrl) setEditLogoUrl(res.publicUrl);
+                }}
               />
             </div>
 

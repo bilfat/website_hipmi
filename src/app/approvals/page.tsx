@@ -196,6 +196,78 @@ export default function UniversalApprovalCenterPage() {
             </div>
           )}
 
+          {/* Section: Media Partner */}
+          {pendingMedparts.length > 0 && (
+            <div className="p-5 rounded-2xl bg-white border border-wine-100 shadow-xs space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="font-display font-bold text-sm text-wine-950 flex items-center gap-2">
+                  <Share2 className="w-4 h-4 text-pink-600" />
+                  Pengajuan Media Partner Menunggu Kurasi ({pendingMedparts.length})
+                </h3>
+                <Link
+                  href="/organization/cms/medpart"
+                  className="text-xs font-semibold text-brand-burgundy hover:underline"
+                >
+                  Buka Desk Medpart →
+                </Link>
+              </div>
+
+              <div className="divide-y divide-wine-50">
+                {pendingMedparts.map((m) => (
+                  <div key={m.id} className="py-2.5 flex items-center justify-between text-xs">
+                    <div>
+                      <p className="font-bold text-wine-900">{m.event_name}</p>
+                      <p className="text-[11px] text-wine-500">
+                        {m.organization} • {m.package_type} ({m.tracking_code})
+                      </p>
+                    </div>
+                    <Link
+                      href={`/organization/cms/medpart/${m.id}`}
+                      className="px-3 py-1 rounded-lg bg-surface-base hover:bg-wine-100 text-wine-900 font-semibold border border-wine-100"
+                    >
+                      Kurasi
+                    </Link>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Section: LPJ Menunggu Pengesahan */}
+          {pendingLPJs.length > 0 && (
+            <div className="p-5 rounded-2xl bg-white border border-wine-100 shadow-xs space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="font-display font-bold text-sm text-wine-950 flex items-center gap-2">
+                  <Award className="w-4 h-4 text-amber-600" />
+                  Dokumen LPJ Menunggu Pemeriksaan ({pendingLPJs.length})
+                </h3>
+                <Link
+                  href="/organization/lpj"
+                  className="text-xs font-semibold text-brand-burgundy hover:underline"
+                >
+                  Buka Modul LPJ →
+                </Link>
+              </div>
+
+              <div className="divide-y divide-wine-50">
+                {pendingLPJs.map((lpj) => (
+                  <div key={lpj.id} className="py-2.5 flex items-center justify-between text-xs">
+                    <div>
+                      <p className="font-bold text-wine-900">{lpj.title}</p>
+                      <p className="text-[11px] text-wine-500">Status: {lpj.status}</p>
+                    </div>
+                    <Link
+                      href={`/organization/lpj/${lpj.id}`}
+                      className="px-3 py-1 rounded-lg bg-surface-base hover:bg-wine-100 text-wine-900 font-semibold border border-wine-100"
+                    >
+                      Review LPJ
+                    </Link>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Section: Verifikasi Kader PSDM */}
           {pendingCadres.length > 0 && (
             <div className="p-5 rounded-2xl bg-white border border-wine-100 shadow-xs space-y-3">

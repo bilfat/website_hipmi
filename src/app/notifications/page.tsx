@@ -37,8 +37,11 @@ export default function UniversalNotificationCenterPage() {
     await refresh();
   };
 
-  const handleToggleRead = async (id: string) => {
-    await apiFetch("/api/v1/notifications/read", { method: "POST", body: { id } });
+  const handleToggleRead = async (id: string, currentRead: boolean) => {
+    await apiFetch("/api/v1/notifications/read", {
+      method: "POST",
+      body: { id, is_read: !currentRead },
+    });
     await refresh();
   };
 
@@ -146,7 +149,7 @@ export default function UniversalNotificationCenterPage() {
                 <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
                   <button
                     type="button"
-                    onClick={() => handleToggleRead(notif.id)}
+                    onClick={() => handleToggleRead(notif.id, notif.read)}
                     className="text-[11px] text-wine-500 hover:text-wine-900 font-medium px-2 py-1"
                   >
                     {notif.read ? "Tandai Belum Dibaca" : "Tandai Dibaca"}

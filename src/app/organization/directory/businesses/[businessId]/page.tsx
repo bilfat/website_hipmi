@@ -29,7 +29,9 @@ export default function BusinessDetailVerificationPage({
   const business = store.businesses.find((b) => b.id === businessId);
 
   const [reviewStatus, setReviewStatus] = useState(business?.review_status || "in_review");
-  const [publicationStatus, setPublicationStatus] = useState(business?.publication_status || "draft");
+  const [publicationStatus, setPublicationStatus] = useState<"unpublished" | "published">(
+    business?.publication_status === "published" ? "published" : "unpublished",
+  );
   const [reviewerNotes, setReviewerNotes] = useState(business?.reviewer_notes || "");
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -56,13 +58,12 @@ export default function BusinessDetailVerificationPage({
       await apiFetch(`/api/v1/businesses/${encodeURIComponent(business.id)}`, {
         method: "PATCH",
         body: {
+          review_status: reviewStatus,
           publication_status:
-            publicationStatus === "published"
+            reviewStatus === "approved" && publicationStatus === "published"
               ? "published"
-              : reviewStatus === "rejected"
-              ? "rejected"
-              : "pending_review",
-          reviewer_notes: reviewerNotes || null,
+              : "unpublished",
+          reviewer_notes: reviewerNotes.trim() || null,
         },
       });
       await refresh();
@@ -193,12 +194,11 @@ export default function BusinessDetailVerificationPage({
                 <label className="font-bold text-wine-900">2. Status Publikasi ke Katalog Publik *</label>
                 <select
                   value={publicationStatus}
-                  onChange={(e) => setPublicationStatus(e.target.value as any)}
+                  onChange={(e) => setPublicationStatus(e.target.value as "unpublished" | "published")}
                   className="w-full p-2.5 rounded-lg border border-wine-200 bg-white text-wine-900 font-medium"
                 >
-                  <option value="draft">Draft (Belum Ditampilkan di Beranda/Katalog)</option>
+                  <option value="unpublished">Unpublished (Belum Ditampilkan di Katalog Publik)</option>
                   <option value="published">Published (Tayang Resmi di Katalog Publik)</option>
-                  <option value="archived">Archived (Diarsipkan)</option>
                 </select>
               </div>
             </div>

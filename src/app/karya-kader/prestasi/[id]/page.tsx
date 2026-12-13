@@ -69,7 +69,7 @@ export default function AchievementDetailPage({
           {/* Photo Banner (16:9 Documentation) */}
           <div className="relative aspect-[21/9] sm:aspect-[24/9] w-full bg-neutral-900 overflow-hidden">
             <Image
-              src={visual.image}
+              src={ach.documentation_url || visual.image}
               alt={ach.title}
               fill
               className="object-cover"

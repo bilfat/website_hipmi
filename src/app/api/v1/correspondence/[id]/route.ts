@@ -48,14 +48,15 @@ const updateCorrespondenceSchema = z
       .optional(),
     ditmawa_status: z
       .enum([
-        "not_required",
-        "not_dispatched",
+        "not_applicable",
+        "pending_submission",
         "submitted_to_ditmawa",
-        "under_review_ditmawa",
-        "revision_needed_ditmawa",
-        "approved_ditmawa",
+        "revision_requested",
+        "approved_by_ditmawa",
+        "completed",
       ])
       .optional(),
+    ditmawa_notes: nullableTrimmed(2000).optional(),
     reviewer_notes: nullableTrimmed(2000).optional(),
     toggle_checklist_id: z.string().uuid().optional(),
     toggle_checklist_checked: z.boolean().optional(),
@@ -172,6 +173,13 @@ export async function PATCH(
       if (!isSubmitter && !isReviewer) {
         throw new ApiError(403, "Anda tidak berwenang menyunting isi surat ini", "FORBIDDEN");
       }
+      if (["approved", "completed"].includes(row.status)) {
+        throw new ApiError(
+          409,
+          "Isi surat yang telah disetujui atau selesai tidak dapat disunting lagi",
+          "LETTER_LOCKED",
+        );
+      }
       if (!isReviewer && !["draft", "revision_needed"].includes(row.status)) {
         throw new ApiError(
           409,
@@ -207,7 +215,14 @@ export async function PATCH(
     }
 
     if (parsed.status !== undefined) {
-      if ((parsed.status === "draft" || parsed.status === "submitted") && isSubmitter) {
+      if ((parsed.status === "draft" || parsed.status === "submitted") && isSubmitter && !isReviewer) {
+        if (!["draft", "revision_needed"].includes(row.status)) {
+          throw new ApiError(
+            409,
+            "Surat hanya dapat dikirim ulang saat berstatus draf atau perlu revisi",
+            "INVALID_STATUS_TRANSITION",
+          );
+        }
         patch.status = parsed.status;
       } else if (isReviewer) {
         patch.status = parsed.status;
@@ -228,6 +243,12 @@ export async function PATCH(
         throw new ApiError(403, "Hanya Sekretaris Umum yang dapat memperbarui status Ditmawa", "SEKUM_REQUIRED");
       }
       patch.ditmawa_status = parsed.ditmawa_status;
+    }
+    if (parsed.ditmawa_notes !== undefined) {
+      if (!isReviewer) {
+        throw new ApiError(403, "Hanya Sekretaris Umum yang dapat menambahkan catatan Ditmawa", "SEKUM_REQUIRED");
+      }
+      patch.ditmawa_notes = parsed.ditmawa_notes;
     }
     if (parsed.reviewer_notes !== undefined) {
       if (!isReviewer) {

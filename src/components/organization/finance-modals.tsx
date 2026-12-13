@@ -309,9 +309,11 @@ export function RecordTransactionModal({
   sourceAccountLabel,
   onSuccess,
 }: RecordTransactionModalProps) {
-  const { refresh } = useAppData();
-  const [txType, setTxType] = useState<"income" | "expense">("expense");
-  const [category, setCategory] = useState(EXPENSE_CATEGORIES[0]);
+  const { refresh, permissions } = useAppData();
+  const isBendum = Boolean(permissions?.isBendum);
+  const [txType, setTxType] = useState<"income" | "expense">(isBendum ? "expense" : "income");
+  const [category, setCategory] = useState(isBendum ? EXPENSE_CATEGORIES[0] : INCOME_CATEGORIES[0]);
+  const [selectedProjectId, setSelectedProjectId] = useState(lockedProjectId || "");
   const [amount, setAmount] = useState("");
   const [txDate, setTxDate] = useState(new Date().toISOString().slice(0, 10));
   const [description, setDescription] = useState("");
@@ -321,14 +323,16 @@ export function RecordTransactionModal({
 
   useEffect(() => {
     if (!isOpen) return;
-    setTxType("expense");
-    setCategory(EXPENSE_CATEGORIES[0]);
+    const defaultType = isBendum ? "expense" : "income";
+    setTxType(defaultType);
+    setCategory(defaultType === "income" ? INCOME_CATEGORIES[0] : EXPENSE_CATEGORIES[0]);
+    setSelectedProjectId(lockedProjectId || "");
     setAmount("");
     setTxDate(new Date().toISOString().slice(0, 10));
     setDescription("");
     setProofKey("");
     setErrorMsg("");
-  }, [isOpen]);
+  }, [isOpen, isBendum, lockedProjectId]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -350,7 +354,7 @@ export function RecordTransactionModal({
         method: "POST",
         body: {
           cabinet_id: activeCab?.id,
-          project_id: lockedProjectId || null,
+          project_id: lockedProjectId || selectedProjectId || null,
           tx_date: txDate,
           type: txType,
           category,
@@ -436,6 +440,23 @@ export function RecordTransactionModal({
             />
           </div>
         </div>
+        {!lockedProjectId && (
+          <div className="space-y-1">
+            <label className="font-semibold text-wine-950">
+              Cakupan Program Kerja {isBendum ? "(Opsional — Kosongkan untuk Kas Pusat)" : "(Wajib untuk Pengeluaran Proker)"}
+            </label>
+            <select
+              value={selectedProjectId}
+              onChange={(e) => setSelectedProjectId(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl bg-white border border-[#E9E1DC]"
+            >
+              <option value="">-- Kas Pusat / Setoran Internal Umum --</option>
+              {store.projects.map((p) => (
+                <option key={p.id} value={p.id}>{p.name}</option>
+              ))}
+            </select>
+          </div>
+        )}
         <div className="space-y-1">
           <label className="font-semibold text-wine-950">Kategori</label>
           <select

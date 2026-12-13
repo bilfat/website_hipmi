@@ -291,7 +291,9 @@ function KeanggotaanContent() {
                     <p className="text-xs font-mono text-[#E8B577]">NIM: {currentUser.nim || "-"}</p>
                     <p className="text-[11px] text-white/80 truncate">
                       {userFaculty?.name || "Telkom University"}
-                      {userStudyProgram ? ` • ${userStudyProgram.name}` : ""}
+                      {currentUser.study_program || userStudyProgram?.name
+                        ? ` • ${currentUser.study_program || userStudyProgram?.name}`
+                        : ""}
                     </p>
                   </div>
                 </div>
@@ -377,25 +379,34 @@ function KeanggotaanContent() {
               {[
                 {
                   title: "Pelantikan Anggota & Penerbitan e-KTA Resmi",
-                  desc: "Lulus rangkaian pembinaan kader dan resmi dilantik pada periode Kabinet Arthakarsa.",
-                  meta: "14 September 2026 • Status: Sah",
+                  desc: `Terdaftar sebagai kader terverifikasi pada ${activeCabinet?.name || "Kabinet Aktif"} dengan Nomor Induk Anggota ${ktaNumber}.`,
+                  meta: "Status: Sah & Terverifikasi",
+                  achieved: true,
                 },
                 {
-                  title: "Latihan Kepemimpinan Kader (LKK) HIPMI",
-                  desc: "Menyelesaikan pelatihan kepemimpinan wirausaha, simulasi model bisnis, dan etika organisasi.",
-                  meta: "Predikat: Sangat Memuaskan",
+                  title: "Latihan Kepemimpinan Kader (LKK) & Kepengurusan",
+                  desc: "Pembinaan kepemimpinan wirausaha, tata kelola organisasi, dan amanah kepengurusan/kepanitiaan.",
+                  meta: cadreLevel.level >= 2 ? "Status: Tercapai (Tingkat 2+)" : "Tahap Selanjutnya",
+                  achieved: cadreLevel.level >= 2,
                 },
                 {
                   title: "Diklat Pengenalan Organisasi (DPO)",
                   desc: "Orientasi visi-misi HIPMI Perguruan Tinggi serta pengenalan jejaring BPC/BPD HIPMI Jawa Barat.",
-                  meta: "22 Agustus 2026 • Lulus",
+                  meta: "Status: Lulus & Tervalidasi PSDM",
+                  achieved: true,
                 },
               ].map((stage) => (
                 <div
                   key={stage.title}
                   className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] flex items-start gap-3.5"
                 >
-                  <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
+                  <div
+                    className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
+                      stage.achieved
+                        ? "bg-emerald-100 text-emerald-700"
+                        : "bg-neutral-200 text-neutral-500"
+                    }`}
+                  >
                     <CheckCircle2 className="w-4 h-4" />
                   </div>
                   <div className="space-y-1">
@@ -609,7 +620,8 @@ function KeanggotaanContent() {
                 const isPublished = biz.publication_status === "published";
                 const canRequestReview =
                   biz.review_status === "draft" ||
-                  biz.review_status === "revision_needed";
+                  biz.review_status === "revision_needed" ||
+                  biz.review_status === "rejected";
 
                 return (
                   <div
@@ -644,6 +656,13 @@ function KeanggotaanContent() {
                       <p className="text-xs text-neutral-dark leading-relaxed line-clamp-3">
                         {biz.description}
                       </p>
+
+                      {biz.reviewer_notes && (biz.review_status === "revision_needed" || biz.review_status === "rejected") && (
+                        <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900">
+                          <strong className="block font-semibold">Catatan Kurator:</strong>
+                          <span>{biz.reviewer_notes}</span>
+                        </div>
+                      )}
 
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-neutral-dark pt-1">
                         <span className="inline-flex items-center gap-1.5">

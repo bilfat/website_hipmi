@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useAppData } from "@/lib/client/app-data";
+import { apiFetch } from "@/lib/client/api";
 import { RecordTransactionModal } from "@/components/organization/finance-modals";
 import {
   ChevronLeft,
@@ -26,6 +27,30 @@ export default function FinanceRevenueMonitoringPage() {
 
   const [depositModalOpen, setDepositModalOpen] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [serverRevenue, setServerRevenue] = useState<{
+    ticket_revenue_aggregate: number;
+    medpart_revenue_aggregate: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!permissions?.isBendum && !permissions?.isTopManagement && !permissions?.isSekum) {
+      return;
+    }
+    let cancelled = false;
+    apiFetch<{
+      ticket_revenue_aggregate: number;
+      medpart_revenue_aggregate: number;
+    }>("/api/v1/finance/revenue-summary")
+      .then((res) => {
+        if (!cancelled) setServerRevenue(res);
+      })
+      .catch(() => {
+        // fallback to client store if endpoint unavailable
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [permissions?.isBendum, permissions?.isTopManagement, permissions?.isSekum]);
 
   // Aggregate ticket revenue (per event — zero participant PII exposed to Bendum!)
   const eventRevenueRows = store.events.map((evt) => {
@@ -42,13 +67,17 @@ export default function FinanceRevenueMonitoringPage() {
     };
   });
 
-  const ticketRevenue = eventRevenueRows.reduce((sum, r) => sum + r.revenue, 0);
+  const ticketRevenue =
+    serverRevenue?.ticket_revenue_aggregate ??
+    eventRevenueRows.reduce((sum, r) => sum + r.revenue, 0);
   const medpartPaid = store.medpart_submissions.filter(
     (m) =>
       m.package_type === "Berbayar" &&
       ["payment_verified", "approved", "published"].includes(m.status)
   );
-  const medpartRevenue = medpartPaid.reduce((sum, m) => sum + m.amount, 0);
+  const medpartRevenue =
+    serverRevenue?.medpart_revenue_aggregate ??
+    medpartPaid.reduce((sum, m) => sum + m.amount, 0);
   const grandTotalRevenue = ticketRevenue + medpartRevenue;
 
   const depositedIncomeTotal = (store.finance_transactions || [])

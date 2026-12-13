@@ -120,7 +120,11 @@ export default function EventsDashboardPage() {
           </Link>
 
           <Link
-            href="/organization/events/evt-business-expo/payments"
+            href={
+              store.events[0]
+                ? `/organization/events/${store.events[0].id}/payments`
+                : "/organization/events"
+            }
             className="p-4 rounded-xl bg-surface-base border border-wine-100 hover:border-wine-300 hover:bg-white transition-all group"
           >
             <div className="flex items-center justify-between mb-2">
@@ -131,7 +135,11 @@ export default function EventsDashboardPage() {
           </Link>
 
           <Link
-            href="/organization/events/evt-business-expo/check-in"
+            href={
+              store.events[0]
+                ? `/organization/events/${store.events[0].id}/check-in`
+                : "/organization/events"
+            }
             className="p-4 rounded-xl bg-surface-base border border-wine-100 hover:border-wine-300 hover:bg-white transition-all group"
           >
             <div className="flex items-center justify-between mb-2">

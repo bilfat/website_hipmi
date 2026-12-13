@@ -59,7 +59,7 @@ export async function GET(request: Request) {
       admin
         .from("issued_tickets")
         .select(
-          "id, ticket_token, event_id, ticket_type_id, reservation_id, participant_name, participant_nim, participant_email, is_checked_in, checked_in_at, status, issued_at, events(id, title, schedule_start, schedule_end, location, organizer_unit), event_ticket_types(id, name, price)",
+          "id, ticket_token, event_id, ticket_type_id, reservation_id, participant_name, participant_nim, participant_email, is_checked_in, checked_in_at, issued_at, events(id, title, schedule_start, schedule_end, location, organizer_unit), event_ticket_types(id, name, price)",
         )
         .ilike("participant_nim", escapeLikeExact(nimClean))
         .order("issued_at", { ascending: false }),

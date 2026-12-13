@@ -17,41 +17,10 @@ import {
   ExternalLink,
 } from "lucide-react";
 
-const DEFAULT_MEDPART_PACKAGES: MedpartPackageConfig[] = [
-  {
-    id: "pkg-free",
-    name: "Paket Medpart Gratis (Barter Follow)",
-    type: "Gratis",
-    price: 0,
-    benefits: ["1x IG Story Poster Event", "Pencantuman logo pada media partner"],
-    requirements: "Wajib follow akun resmi HIPMI Telkom minimal 15 panitia.",
-    active: true,
-  },
-  {
-    id: "pkg-silver",
-    name: "Paket Silver (Berbayar)",
-    type: "Berbayar",
-    price: 50000,
-    benefits: ["2x IG Story + 1x Feed Carousel", "Tag & Repost H-3 acara"],
-    requirements: "Transfer ke QRIS Resmi HIPMI Telkom dan unggah bukti bayar.",
-    qris_note: "QRIS Resmi BPC HIPMI PT Telkom — No. Ref Medkom",
-    active: true,
-  },
-  {
-    id: "pkg-gold",
-    name: "Paket Gold Spotlight (Berbayar)",
-    type: "Berbayar",
-    price: 120000,
-    benefits: ["3x IG Story + 1x Feed Utama + 1x Reels Teaser", "Tampil di Portal Berita HIPMI"],
-    requirements: "Transfer ke QRIS Resmi HIPMI Telkom minimal H-7 tayang.",
-    qris_note: "QRIS Resmi BPC HIPMI PT Telkom — Paket Prioritas",
-    active: true,
-  },
-];
-
 const MEDPART_STATUS_MAP: Record<string, { label: string; tone: string }> = {
   submitted: { label: "Menunggu Review Medkom", tone: "bg-amber-50 text-amber-800 border-amber-200" },
   in_review: { label: "Sedang Diperiksa", tone: "bg-amber-50 text-amber-800 border-amber-200" },
+  payment_verified: { label: "Pembayaran Terverifikasi", tone: "bg-emerald-50 text-emerald-800 border-emerald-200" },
   revision_needed: { label: "Perlu Revisi", tone: "bg-rose-50 text-rose-700 border-rose-200" },
   approved: { label: "Disetujui (Siap Tayang)", tone: "bg-sky-50 text-sky-800 border-sky-200" },
   published: { label: "Sudah Tayang (Manual)", tone: "bg-emerald-50 text-emerald-800 border-emerald-200" },
@@ -80,10 +49,7 @@ export default function MedpartManagementPage() {
   const [pkgBenefits, setPkgBenefits] = useState("");
   const [pkgReqs, setPkgReqs] = useState("");
 
-  const packages =
-    store.medpart_packages && store.medpart_packages.length > 0
-      ? store.medpart_packages
-      : DEFAULT_MEDPART_PACKAGES;
+  const packages: MedpartPackageConfig[] = store.medpart_packages || [];
 
   const submissions = (store.medpart_submissions || []).filter((m) => {
     if (typeFilter !== "all" && m.package_type !== typeFilter) return false;
@@ -118,7 +84,7 @@ export default function MedpartManagementPage() {
       await apiFetch(`/api/v1/medpart/submissions/${encodeURIComponent(liveSelected.id)}`, {
         method: "PATCH",
         body: {
-          review_status: nextStatus,
+          status: nextStatus,
           reviewer_notes: reviewNotes.trim() || null,
         },
       });
@@ -134,14 +100,44 @@ export default function MedpartManagementPage() {
     }
   };
 
-  const handleAddPackage = (e: React.FormEvent) => {
+  const handleAddPackage = async (e: React.FormEvent) => {
     e.preventDefault();
-    setFeedback("Pengelolaan master paket media partner dikonfigurasi melalui database paket medpart.");
+    if (!pkgName.trim()) return;
+    try {
+      await apiFetch("/api/v1/medpart/packages", {
+        method: "POST",
+        body: {
+          name: pkgName.trim(),
+          type: pkgType,
+          price: pkgType === "Gratis" ? 0 : Math.max(0, Number(pkgPrice) || 0),
+          benefits: pkgBenefits
+            .split("\n")
+            .map((s) => s.trim())
+            .filter(Boolean),
+          requirements: pkgReqs.trim(),
+          active: true,
+        },
+      });
+      await refresh();
+      setPkgName("");
+      setPkgBenefits("");
+      setPkgReqs("");
+      setFeedback(`Paket media partner "${pkgName.trim()}" berhasil disimpan ke database.`);
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : "Gagal menambahkan paket media partner.");
+    }
   };
 
-  const handleDeletePackage = (pkgId: string) => {
-    void pkgId;
-    setFeedback("Pengelolaan master paket media partner dikonfigurasi melalui database paket medpart.");
+  const handleDeletePackage = async (pkgId: string) => {
+    try {
+      await apiFetch(`/api/v1/medpart/packages?id=${encodeURIComponent(pkgId)}`, {
+        method: "DELETE",
+      });
+      await refresh();
+      setFeedback("Paket media partner berhasil dihapus.");
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : "Gagal menghapus paket media partner.");
+    }
   };
 
   return (

@@ -119,7 +119,15 @@ export async function POST(
       return apiOk({ reservation: rejected });
     }
 
-    const wasPaid = reservation.payment_status === "paid";
+    if (reservation.payment_status === "paid") {
+      const { data: alreadyTicket } = await admin
+        .from("issued_tickets")
+        .select("*")
+        .eq("reservation_id", reservation.id)
+        .maybeSingle();
+      return apiOk({ reservation, ticket: alreadyTicket ?? null });
+    }
+
     const { data: updatedRes, error: updErr } = await admin
       .from("ticket_reservations")
       .update({
@@ -129,14 +137,18 @@ export async function POST(
         verified_at: new Date().toISOString(),
       })
       .eq("id", reservation.id)
+      .neq("payment_status", "paid")
       .select("*")
-      .single();
+      .maybeSingle();
 
-    if (updErr || !updatedRes) {
+    if (updErr) {
       throw new ApiError(500, "Gagal memperbarui status pembayaran tiket", "PAYMENT_VERIFY_FAILED");
     }
+    if (!updatedRes) {
+      throw new ApiError(409, "Pembayaran tiket sudah diverifikasi sebelumnya", "ALREADY_PAID");
+    }
 
-    if (!wasPaid && tier) {
+    if (tier) {
       const nextReserved = Math.max(0, tier.quota_reserved - 1);
       const nextSold = tier.quota_sold + 1;
       await admin

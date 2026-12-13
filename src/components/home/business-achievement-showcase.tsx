@@ -429,26 +429,38 @@ export const BusinessAchievementShowcase: React.FC = () => {
                   </span>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {/* Instagram Button */}
-                    <a
-                      href={`https://instagram.com/${selectedBusiness.instagram.replace(/^@/, "")}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="min-h-[44px] p-2.5 rounded-xl bg-gradient-to-r from-purple-600 via-pink-600 to-rose-500 text-white font-ui font-semibold text-xs flex items-center justify-center gap-2 shadow-sm hover:opacity-90 transition-opacity"
-                    >
-                      <InstagramIcon className="w-4 h-4 shrink-0" />
-                      <span className="truncate">{selectedBusiness.instagram}</span>
-                    </a>
+                    {selectedBusiness.instagram && (
+                      <a
+                        href={
+                          /^https?:\/\//i.test(selectedBusiness.instagram)
+                            ? selectedBusiness.instagram
+                            : `https://instagram.com/${selectedBusiness.instagram.replace(/^@/, "")}`
+                        }
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="min-h-[44px] p-2.5 rounded-xl bg-gradient-to-r from-purple-600 via-pink-600 to-rose-500 text-white font-ui font-semibold text-xs flex items-center justify-center gap-2 shadow-sm hover:opacity-90 transition-opacity"
+                      >
+                        <InstagramIcon className="w-4 h-4 shrink-0" />
+                        <span className="truncate">{selectedBusiness.instagram}</span>
+                      </a>
+                    )}
 
                     {/* TikTok Button */}
-                    <a
-                      href={`https://tiktok.com/@${selectedBusiness.tiktok.replace(/^@/, "")}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="min-h-[44px] p-2.5 rounded-xl bg-black text-white font-ui font-semibold text-xs flex items-center justify-center gap-2 shadow-sm hover:bg-neutral-900 transition-colors"
-                    >
-                      <TikTokIcon className="w-4 h-4 shrink-0" />
-                      <span className="truncate">{selectedBusiness.tiktok}</span>
-                    </a>
+                    {selectedBusiness.tiktok && (
+                      <a
+                        href={
+                          /^https?:\/\//i.test(selectedBusiness.tiktok)
+                            ? selectedBusiness.tiktok
+                            : `https://tiktok.com/@${selectedBusiness.tiktok.replace(/^@/, "")}`
+                        }
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="min-h-[44px] p-2.5 rounded-xl bg-black text-white font-ui font-semibold text-xs flex items-center justify-center gap-2 shadow-sm hover:bg-neutral-900 transition-colors"
+                      >
+                        <TikTokIcon className="w-4 h-4 shrink-0" />
+                        <span className="truncate">{selectedBusiness.tiktok}</span>
+                      </a>
+                    )}
                   </div>
                 </div>
 

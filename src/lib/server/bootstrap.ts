@@ -2265,17 +2265,18 @@ export async function buildAuthenticatedBootstrapPayload(
     "correspondence_checklists",
     checklistsRes,
   ) as Array<{
+    id: string;
     correspondence_id: string;
     item_label: string;
     is_checked: boolean;
   }>;
   const checklistsByCorr = new Map<
     string,
-    Array<{ item: string; checked: boolean }>
+    Array<{ id: string; item: string; checked: boolean }>
   >();
   for (const cl of rawChecklists) {
     const list = checklistsByCorr.get(cl.correspondence_id) ?? [];
-    list.push({ item: cl.item_label, checked: Boolean(cl.is_checked) });
+    list.push({ id: cl.id, item: cl.item_label, checked: Boolean(cl.is_checked) });
     checklistsByCorr.set(cl.correspondence_id, list);
   }
 
@@ -2293,6 +2294,11 @@ export async function buildAuthenticatedBootstrapPayload(
         routing: cr.routing,
         description: cr.description ?? "",
         document_url: cr.document_external_url ?? cr.document_key ?? "",
+        document_key: cr.document_key ?? undefined,
+        document_external_url: cr.document_external_url ?? undefined,
+        destination_scope: cr.destination_scope as "internal" | "external" | undefined,
+        destination_target: cr.destination_target ?? undefined,
+        event_name: cr.event_name ?? undefined,
         status: cr.status,
         checklist: checklistsByCorr.get(cr.id) ?? [],
         reviewer_notes: cr.reviewer_notes ?? undefined,

@@ -237,7 +237,12 @@ export async function computeProjectClosureReadiness(
   admin: SupabaseClient,
   projectId: string,
 ) {
-  const [lpjRes, lettersRes, fundsRes, tasksRes] = await Promise.all([
+  const [projectRes, lpjRes, lettersRes, fundsRes, tasksRes] = await Promise.all([
+    admin
+      .from("projects")
+      .select("id, operational_status")
+      .eq("id", projectId)
+      .maybeSingle(),
     admin
       .from("lpj_reports")
       .select("id, status, updated_at")
@@ -245,12 +250,12 @@ export async function computeProjectClosureReadiness(
       .order("updated_at", { ascending: false })
       .limit(1),
     admin
-      .from("letters")
+      .from("correspondence_requests")
       .select("id, title, status")
       .eq("project_id", projectId),
     admin
       .from("fund_requests")
-      .select("id, title, status")
+      .select("id, purpose, status")
       .eq("project_id", projectId),
     admin
       .from("project_tasks")
@@ -258,10 +263,22 @@ export async function computeProjectClosureReadiness(
       .eq("project_id", projectId),
   ]);
 
+  if (projectRes.error || lpjRes.error || lettersRes.error || fundsRes.error || tasksRes.error) {
+    throw new ApiError(
+      500,
+      "Gagal memeriksa kesiapan penutupan program kerja",
+      "CLOSURE_CHECK_FAILED",
+    );
+  }
+
+  const isCancelled =
+    (projectRes.data as { operational_status?: string } | null)?.operational_status ===
+    "cancelled";
+
   const latestLpj = (lpjRes.data?.[0] ?? null) as
     | { id: string; status: string; updated_at: string }
     | null;
-  const lpjApproved = latestLpj?.status === "approved";
+  const lpjApproved = isCancelled || latestLpj?.status === "approved";
 
   const letters = (lettersRes.data ?? []) as Array<{
     id: string;
@@ -269,16 +286,16 @@ export async function computeProjectClosureReadiness(
     status: string;
   }>;
   const blockingLetters = letters.filter(
-    (l) => !["completed", "rejected"].includes(l.status),
+    (l) => !["draft", "completed", "rejected", "archived"].includes(l.status),
   );
 
   const funds = (fundsRes.data ?? []) as Array<{
     id: string;
-    title: string;
+    purpose: string;
     status: string;
   }>;
   const blockingFunds = funds.filter(
-    (f) => !["settled", "rejected"].includes(f.status),
+    (f) => !["draft", "settled", "rejected"].includes(f.status),
   );
 
   const tasks = (tasksRes.data ?? []) as Array<{

@@ -23,8 +23,8 @@ const submitFeedbackSchema = z
 export async function GET(request: Request) {
   try {
     const auth = await requireAuth(request);
-    // Strict SoD: System Admin CANNOT read Kotak Suara / Feedback submissions
-    if (auth.perms.isSystemAdmin || !auth.perms.canReadFeedback) {
+    // Strict SoD: System Admin CANNOT read Kotak Suara / Feedback submissions unless explicitly assigned to feedback compartment
+    if (!auth.perms.canReadFeedback) {
       throw new ApiError(403, "Akses kotak suara dibatasi untuk kompartemen berwenang", "FORBIDDEN");
     }
 
