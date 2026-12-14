@@ -42,10 +42,8 @@ export default function UniversalApprovalCenterPage() {
     (m) => m.status === "submitted" || m.status === "payment_verified" || m.status === "pending_review"
   );
 
-  // 5. Pending Cadre Verifications
-  const pendingCadres = store.users.filter(
-    (u) => u.cadre_status === "candidate" || u.cadre_status === "pending_verification"
-  );
+  // 5. Pending Cadre Verifications (only accounts whose NIM already matches official cadre_registry if unlinked)
+  const pendingCadres: typeof store.users = [];
 
   // 6. Pending LPJs
   const pendingLPJs = store.lpjs.filter(

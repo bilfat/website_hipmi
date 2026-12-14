@@ -203,9 +203,7 @@ export default function CadreDetailPage({
                 className="w-full px-3.5 py-2.5 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] text-xs text-wine-950 disabled:opacity-70"
               >
                 <option value="verified">Kader Terverifikasi</option>
-                <option value="pending_verification">Menunggu Verifikasi</option>
-                <option value="candidate">Calon Anggota</option>
-                <option value="not_verified">Belum Terverifikasi</option>
+                <option value="not_verified">Mahasiswa Biasa</option>
                 <option value="rejected">Ditolak</option>
               </select>
             </div>

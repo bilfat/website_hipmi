@@ -98,6 +98,16 @@ const config: Config = {
         navbar: "0 8px 28px rgba(61, 15, 22, 0.08)",
         modal: "0 24px 64px rgba(61, 15, 22, 0.18)",
       },
+      keyframes: {
+        "spin-reverse": {
+          from: { transform: "rotate(360deg)" },
+          to: { transform: "rotate(0deg)" },
+        },
+      },
+      animation: {
+        "spin-slow": "spin 6s linear infinite",
+        "spin-reverse": "spin-reverse 2.4s linear infinite",
+      },
     },
   },
   plugins: [],

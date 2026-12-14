@@ -20,11 +20,10 @@ import {
 } from "lucide-react";
 
 /**
- * DIR-03 Cadre Verification Desk (Decision #7):
- * - Mahasiswa does NOT upload DPO proof in Personal Area.
+ * DIR-03 Cadre Verification Desk:
  * - PSDM / Admin inputs official cadre NIMs into `cadre_registry`.
- * - Registered accounts whose NIM matches `cadre_registry` are auto-flagged `pending_verification`
- *   so PSDM/Admin clicks "Jadikan Akun Kader" -> status `verified`, e-KTA issued, Keanggotaan unlocked.
+ * - Registered accounts whose NIM matches `cadre_registry` are automatically verified (`verified` + e-KTA).
+ * - This page catches any legacy unverified accounts whose NIM matches `cadre_registry` for manual review/promotion.
  */
 export default function CadreVerificationDeskPage() {
   const { store, currentUser, uiPermissions: permissions, patchPayload, refreshMeOnly } = useAppData();
@@ -33,15 +32,9 @@ export default function CadreVerificationDeskPage() {
   const registry = store.cadre_registry || [];
   const registryNimSet = new Set(registry.map((r) => r.nim.trim().toLowerCase()));
 
-  // Candidates: explicitly pending/candidate OR registered mahasiswa whose NIM matches official cadre_registry
   const candidates = store.users.filter((u) => {
     if (u.cadre_status === "verified") return false;
-    const nimMatched = !!u.nim && registryNimSet.has(u.nim.trim().toLowerCase());
-    return (
-      u.cadre_status === "pending_verification" ||
-      u.cadre_status === "candidate" ||
-      nimMatched
-    );
+    return !!u.nim && registryNimSet.has(u.nim.trim().toLowerCase());
   });
 
   const [newNim, setNewNim] = useState("");
@@ -86,8 +79,8 @@ export default function CadreVerificationDeskPage() {
       setNewNim("");
       setActionNotice(
         res.autoVerifiedCount && res.autoVerifiedCount > 0
-          ? `NIM resmi ${cleanNim} disimpan & akun mahasiswa yang cocok langsung otomatis menjadi Kader Terverifikasi + e-KTA!`
-          : `NIM resmi ${cleanNim} disimpan ke Database Kader. Akun mahasiswa dengan NIM cocok akan otomatis terverifikasi saat mendaftar & konfirmasi email.`
+          ? `NIM resmi ${cleanNim} disimpan & ${res.autoVerifiedCount} akun mahasiswa yang cocok langsung otomatis menjadi Kader Terverifikasi + e-KTA!`
+          : `NIM resmi ${cleanNim} disimpan ke Database Kader. Akun mahasiswa dengan NIM cocok akan otomatis terverifikasi saat mendaftar.`
       );
     } catch (err) {
       setActionNotice(err instanceof ClientApiError ? err.message : "Gagal menyimpan NIM resmi.");
@@ -178,7 +171,7 @@ export default function CadreVerificationDeskPage() {
               Verifikasi &amp; Pencocokan NIM Kader (PSDM / Admin)
             </h1>
             <p className="text-xs text-wine-600 mt-1">
-              PSDM/Admin menginput data NIM resmi lulusan DPO; sistem otomatis menandai akun mahasiswa yang cocok agar dikonfirmasi menjadi Kader Resmi + e-KTA.
+              PSDM/Admin menginput data NIM resmi kader ke Database Kader; sistem otomatis menetapkan akun yang cocok sebagai Kader Terverifikasi + menerbitkan e-KTA.
             </p>
           </div>
 
@@ -237,14 +230,14 @@ export default function CadreVerificationDeskPage() {
           <div className="flex items-center justify-between">
             <h3 className="font-display font-bold text-base text-wine-950 flex items-center gap-2">
               <Clock className="w-4 h-4 text-amber-500" />
-              Akun Menunggu Konfirmasi Kader ({candidates.length})
+              Akun Cocok Belum Tersinkron ({candidates.length})
             </h3>
-            <span className="text-xs text-wine-500">Konfirmasi membuka e-KTA &amp; menu Keanggotaan</span>
+            <span className="text-xs text-wine-500">Sinkronisasi membuka e-KTA &amp; menu Keanggotaan</span>
           </div>
 
           {candidates.length === 0 ? (
             <div className="p-8 text-center rounded-xl bg-surface-base border border-wine-100 text-wine-500 text-xs">
-              Tidak ada akun mahasiswa menunggu konfirmasi kader saat ini.
+              Semua akun yang NIM-nya tercatat di Database Kader sudah tersinkron otomatis.
             </div>
           ) : (
             <div className="space-y-3">
@@ -258,8 +251,8 @@ export default function CadreVerificationDeskPage() {
                   >
                     <div>
                       <div className="flex flex-wrap items-center gap-2 mb-1">
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-amber-100 text-amber-800">
-                          {c.cadre_status}
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-stone-100 text-stone-700">
+                          {c.cadre_status === "verified" ? "Kader Terverifikasi" : "Mahasiswa Biasa"}
                         </span>
                         {isNimMatched && (
                           <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 inline-flex items-center gap-1">

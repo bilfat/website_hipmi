@@ -1994,6 +1994,46 @@ describe("Task 2 — Cabinets, Structure, Tiered Assignments, Admin & Cadres API
       const cleanBody = await cleanRes.json();
       expect(cleanBody.data.saved).toBe(true);
       expect(cleanBody.data.entries).toHaveLength(2);
+
+      // Matching a verification_pending user also auto-verifies cadre_status directly (no pending_verification staging)
+      const profiles = getTableRows("profiles");
+      profiles.push({
+        id: "user-email-pending",
+        name: "Email Pending User",
+        email: "email-pending@gmail.com",
+        nim: "1301260099",
+        phone: "0819999999",
+        faculty_id: "fac-1",
+        study_program_id: "sp-1",
+        batch_year: "2026",
+        avatar_key: null,
+        account_status: "verification_pending",
+        cadre_status: "not_verified",
+        cadre_level: null,
+        member_id: null,
+        is_system_admin: false,
+        notif_in_app: true,
+        notif_email: true,
+        notif_event: true,
+        two_factor_enabled: false,
+        created_at: "2026-01-01T00:00:00Z",
+      });
+      const directVerifyRes = await importRegistryHandler(
+        new NextRequest("http://localhost:3000/api/v1/cadres/registry", {
+          method: "POST",
+          body: JSON.stringify({
+            nims: ["1301260099"],
+            strictDuplicateCheck: true,
+          }),
+        }),
+      );
+      expect(directVerifyRes.status).toBe(201);
+      const directBody = await directVerifyRes.json();
+      expect(directBody.data.autoVerifiedCount).toBe(1);
+      expect(directBody.data.flaggedPendingCount).toBe(0);
+      const syncedEmailPending = getTableRows("profiles").find((p) => p.id === "user-email-pending");
+      expect(syncedEmailPending?.cadre_status).toBe("verified");
+      expect(syncedEmailPending?.member_id).toBeTruthy();
     });
 
     it("POST /api/v1/cadres/[id]/verify generates unique e-KTA member_id & sets verified; reject keeps profiles.nim intact", async () => {

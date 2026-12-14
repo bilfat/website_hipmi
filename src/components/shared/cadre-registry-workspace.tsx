@@ -105,11 +105,9 @@ export function CadreRegistryWorkspace({
   // Banner notice
   const [notice, setNotice] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
-  const pendingAccountsCount = useMemo(
+  const emailPendingCount = useMemo(
     () =>
-      store.users.filter(
-        (u) => u.cadre_status === "pending_verification" || u.cadre_status === "candidate",
-      ).length,
+      store.users.filter((u) => u.account_status === "verification_pending").length,
     [store.users],
   );
 
@@ -206,7 +204,7 @@ export function CadreRegistryWorkspace({
       }
       if (pendingVer > 0) {
         extraInfoParts.push(
-          `${pendingVer} akun menunggu verifikasi email untuk aktif otomatis`,
+          `${pendingVer} akun tercatat (silakan pastikan email akunnya diaktifkan)`,
         );
       }
 
@@ -456,7 +454,7 @@ export function CadreRegistryWorkspace({
 
   const verificationHref =
     mode === "admin" && cabinetId
-      ? `/admin/cabinets/${cabinetId}/users?filter=pending_verification`
+      ? `/admin/cabinets/${cabinetId}/users?filter=email_pending`
       : "/organization/directory/cadres/verification";
 
   const profileHref = (profileId: string) =>
@@ -478,7 +476,7 @@ export function CadreRegistryWorkspace({
             Database Kader (NIM)
           </h1>
           <p className="text-xs text-neutral-dark max-w-2xl">
-            Cukup input <strong>NIM</strong> kader resmi (manual atau impor Excel). Nama, Program Studi, Angkatan, serta <strong>Nomor e-KTA otomatis</strong> terhubung langsung dari akun mahasiswa saat mereka mendaftar dan memverifikasi email.
+            Cukup input <strong>NIM</strong> kader resmi (manual atau impor Excel). Akun yang cocok otomatis langsung berstatus <strong>Kader Terverifikasi</strong> + <strong>e-KTA terbit</strong> (baik saat mendaftar baru maupun saat NIM baru ditambahkan ke sini).
           </p>
         </div>
 
@@ -489,7 +487,8 @@ export function CadreRegistryWorkspace({
           >
             <UserCheck className="w-3.5 h-3.5 text-brand-burgundy" />
             <span>
-              Antrean Konfirmasi{pendingAccountsCount > 0 ? ` (${pendingAccountsCount})` : ""}
+              {mode === "admin" ? "Email Belum Aktif" : "Sinkronisasi Kader"}
+              {emailPendingCount > 0 ? ` (${emailPendingCount})` : ""}
             </span>
           </Link>
 
@@ -1115,18 +1114,19 @@ export function CadreRegistryWorkspace({
                             <CheckCircle2 className="w-3 h-3" />
                             Kader Terverifikasi
                           </span>
-                        ) : isWaitingEmail ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold">
-                            <Clock className="w-3 h-3" />
-                            Menunggu Verif Email
-                          </span>
                         ) : entry.account_linked ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-800 text-[11px] font-semibold">
-                            Terhubung ({entry.cadre_status})
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-stone-100 border border-stone-200 text-stone-700 text-[11px] font-semibold">
+                            Mahasiswa Biasa
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-stone-100 border border-stone-200 text-stone-700 text-[11px] font-medium">
                             Menunggu Registrasi
+                          </span>
+                        )}
+                        {isWaitingEmail && (
+                          <span className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-semibold">
+                            <Clock className="w-3 h-3" />
+                            Email Belum Aktif
                           </span>
                         )}
                       </td>

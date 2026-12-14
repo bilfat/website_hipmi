@@ -120,6 +120,8 @@ export function CadreNimLookup({
           {matchedUsers.map((u) => {
             const isVerified =
               u.account_status === "active" && u.cadre_status === "verified";
+            const isEmailPending = u.account_status === "verification_pending";
+            const isCadreVerified = u.cadre_status === "verified";
             const isAlreadyAssigned = assignedUserIds.includes(u.id);
             const isPicked = selectedUserId === u.id;
 
@@ -131,7 +133,7 @@ export function CadreNimLookup({
                     ? "bg-brand-burgundy/5 border-brand-burgundy/40"
                     : isVerified
                     ? "bg-[#FCF8F6] border-[#E9E1DC] hover:border-brand-burgundy/35"
-                    : "bg-neutral-50 border-neutral-200 opacity-80"
+                    : "bg-neutral-50 border-neutral-200 opacity-85"
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
@@ -149,15 +151,26 @@ export function CadreNimLookup({
                       <strong className="text-wine-950 font-semibold truncate">
                         {u.name}
                       </strong>
-                      {isVerified ? (
+                      {isCadreVerified ? (
                         <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 shrink-0">
                           <CheckCircle2 className="w-3 h-3" />
                           <span>Kader Terverifikasi</span>
                         </span>
                       ) : (
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-stone-100 border border-stone-200 text-stone-700 shrink-0">
+                          <span>Mahasiswa Biasa</span>
+                        </span>
+                      )}
+                      {isEmailPending && (
                         <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 shrink-0">
                           <ShieldAlert className="w-3 h-3" />
-                          <span>Belum Terverifikasi</span>
+                          <span>Email Belum Aktif</span>
+                        </span>
+                      )}
+                      {!isEmailPending && u.account_status !== "active" && (
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 shrink-0">
+                          <ShieldAlert className="w-3 h-3" />
+                          <span>Akun Nonaktif</span>
                         </span>
                       )}
                     </div>
@@ -174,6 +187,11 @@ export function CadreNimLookup({
                         {u.member_id ? ` • e-KTA: ${u.member_id}` : ""}
                       </span>
                     )}
+                    {isCadreVerified && isEmailPending && (
+                      <span className="text-[10px] text-amber-800 block">
+                        Kader sudah terdaftar, tetapi pengguna belum konfirmasi email. Aktifkan di menu Pengguna bila perlu.
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -185,8 +203,12 @@ export function CadreNimLookup({
                       <span>Aktif</span>
                     </span>
                   ) : !isVerified ? (
-                    <span className="px-2.5 py-1 rounded-full bg-neutral-100 text-neutral-500 text-[10px] font-medium">
-                      Tidak Memenuhi
+                    <span className="px-2.5 py-1 rounded-full bg-neutral-100 text-neutral-600 text-[10px] font-medium">
+                      {isEmailPending
+                        ? "Email Belum Aktif"
+                        : !isCadreVerified
+                          ? "Bukan Kader"
+                          : "Akun Nonaktif"}
                     </span>
                   ) : (
                     <button

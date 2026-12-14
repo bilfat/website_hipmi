@@ -16,16 +16,16 @@ export const ROLE_LABELS: Record<string, string> = {
 
 export const CADRE_STATUS_LABELS: Record<string, string> = {
   verified: "Kader Resmi Terverifikasi",
-  candidate: "Calon Kader (Diklat)",
-  pending_verification: "Menunggu Verifikasi Kader",
-  not_verified: "Mahasiswa Umum",
-  unverified: "Mahasiswa Umum",
+  candidate: "Mahasiswa Biasa",
+  pending_verification: "Mahasiswa Biasa",
+  not_verified: "Mahasiswa Biasa",
+  unverified: "Mahasiswa Biasa",
   rejected: "Pengajuan Ditolak",
 };
 
 export const ACCOUNT_STATUS_LABELS: Record<string, string> = {
   active: "Akun Aktif",
-  verification_pending: "Menunggu Verifikasi",
+  verification_pending: "Email Belum Aktif",
   inactive: "Tidak Aktif",
   suspended: "Ditangguhkan",
 };

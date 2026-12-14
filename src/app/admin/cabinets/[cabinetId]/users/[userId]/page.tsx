@@ -269,8 +269,6 @@ export default function AdminUserTrackRecordPage({
                 className="w-full px-3.5 py-2.5 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] text-xs"
               >
                 <option value="verified">Kader Terverifikasi (Aktifkan e-KTA)</option>
-                <option value="pending_verification">Menunggu Verifikasi</option>
-                <option value="candidate">Calon Anggota</option>
                 <option value="not_verified">Mahasiswa Biasa</option>
                 <option value="rejected">Ditolak</option>
               </select>

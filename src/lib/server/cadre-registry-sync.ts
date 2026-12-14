@@ -112,11 +112,11 @@ export interface ProfileMatchCandidate {
 }
 
 /**
- * Option B Automatic Cadre Promotion:
- * - If account is active (email confirmed) and status is not_verified / candidate / pending_verification:
- *   automatically promotes to verified, generates unique e-KTA member_id, and sends in-app notification.
- * - If account is still verification_pending:
- *   flags pending_verification so handle_auth_user_email_confirmed() promotes it upon email confirmation.
+ * Direct Automatic Cadre Synchronization:
+ * - Whenever a profile's NIM matches `cadre_registry` (on registration, NIM import/edit, or Admin NIM update),
+ *   immediately set `cadre_status = "verified"`, issue a unique e-KTA `member_id`, and send a notification.
+ * - No intermediate `pending_verification` / `candidate` state is used for cadre membership;
+ *   email confirmation stays tracked separately in `profiles.account_status`.
  */
 export async function syncProfileWithCadreRegistry(
   admin: ReturnType<typeof createSupabaseAdminClient>,
@@ -144,54 +144,39 @@ export async function syncProfileWithCadreRegistry(
     return { outcome: "skipped", memberId: profile.member_id };
   }
 
-  if (profile.account_status === "active") {
-    const resolvedMemberId =
-      profile.member_id && profile.member_id.trim().length > 0
-        ? profile.member_id
-        : await resolveOrGenerateUniqueMemberId(admin, {
-            userId: profile.id,
-            nim,
-            explicitMemberId: presetMemberId ?? undefined,
-          });
+  const resolvedMemberId =
+    profile.member_id && profile.member_id.trim().length > 0
+      ? profile.member_id
+      : await resolveOrGenerateUniqueMemberId(admin, {
+          userId: profile.id,
+          nim,
+          explicitMemberId: presetMemberId ?? undefined,
+        });
 
-    const { error: updateErr } = await admin
-      .from("profiles")
-      .update({
-        cadre_status: "verified",
-        cadre_level: profile.cadre_level ?? 1,
-        member_id: resolvedMemberId,
-      })
-      .eq("id", profile.id);
+  const { error: updateErr } = await admin
+    .from("profiles")
+    .update({
+      cadre_status: "verified",
+      cadre_level: profile.cadre_level ?? 1,
+      member_id: resolvedMemberId,
+    })
+    .eq("id", profile.id);
 
-    if (updateErr) {
-      throw updateErr;
-    }
-
-    try {
-      await admin.from("notifications").insert({
-        user_id: profile.id,
-        category: "system",
-        title: "Akun Kader Resmi Terverifikasi",
-        message: `Selamat! NIM Anda (${nim}) tercatat di Database Kader HIPMI PT Universitas Telkom. Status Kader aktif dan e-KTA ${resolvedMemberId} telah diterbitkan otomatis.`,
-        source_route: "/personal/keanggotaan",
-      });
-    } catch {
-      // Non-fatal notification insert
-    }
-
-    return { outcome: "auto_verified", memberId: resolvedMemberId };
+  if (updateErr) {
+    throw updateErr;
   }
 
-  // Account exists but email is still verification_pending
-  if (profile.cadre_status !== "pending_verification") {
-    const { error: flagErr } = await admin
-      .from("profiles")
-      .update({ cadre_status: "pending_verification" })
-      .eq("id", profile.id);
-    if (flagErr) {
-      throw flagErr;
-    }
+  try {
+    await admin.from("notifications").insert({
+      user_id: profile.id,
+      category: "system",
+      title: "Akun Kader Resmi Terverifikasi",
+      message: `Selamat! NIM Anda (${nim}) tercatat di Database Kader HIPMI PT Universitas Telkom. Status Kader aktif dan e-KTA ${resolvedMemberId} telah diterbitkan otomatis.`,
+      source_route: "/personal/keanggotaan",
+    });
+  } catch {
+    // Non-fatal notification insert
   }
 
-  return { outcome: "flagged_pending", memberId: profile.member_id };
+  return { outcome: "auto_verified", memberId: resolvedMemberId };
 }

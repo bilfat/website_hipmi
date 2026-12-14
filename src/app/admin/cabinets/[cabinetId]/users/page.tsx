@@ -26,8 +26,8 @@ import {
 
 const CADRE_STATUS_MAP: Record<string, { label: string; tone: string }> = {
   verified: { label: "Kader Terverifikasi", tone: "bg-emerald-50 text-emerald-800 border-emerald-200" },
-  pending_verification: { label: "Menunggu Verifikasi", tone: "bg-amber-50 text-amber-800 border-amber-200" },
-  candidate: { label: "Calon Anggota", tone: "bg-sky-50 text-sky-800 border-sky-200" },
+  pending_verification: { label: "Mahasiswa Biasa", tone: "bg-neutral-100 text-neutral-700 border-neutral-200" },
+  candidate: { label: "Mahasiswa Biasa", tone: "bg-neutral-100 text-neutral-700 border-neutral-200" },
   not_verified: { label: "Mahasiswa Biasa", tone: "bg-neutral-100 text-neutral-700 border-neutral-200" },
   rejected: { label: "Ditolak", tone: "bg-rose-50 text-rose-700 border-rose-200" },
 };
@@ -58,13 +58,17 @@ export default function AdminUsersAndCadresPage({
   useEffect(() => {
     if (typeof window === "undefined") return;
     const f = new URLSearchParams(window.location.search).get("filter");
-    if (f && ["all", "verified", "pending_verification", "candidate", "not_verified", "rejected"].includes(f)) {
+    if (f && ["all", "verified", "not_verified", "email_pending", "rejected"].includes(f)) {
       setCadreFilter(f);
     }
   }, []);
 
   const filteredUsers = store.users.filter((u) => {
-    if (cadreFilter !== "all" && u.cadre_status !== cadreFilter) return false;
+    if (cadreFilter === "email_pending") {
+      if (u.account_status !== "verification_pending") return false;
+    } else if (cadreFilter !== "all" && u.cadre_status !== cadreFilter) {
+      return false;
+    }
     if (searchTerm.trim()) {
       const q = searchTerm.trim().toLowerCase();
       if (
@@ -140,6 +144,33 @@ export default function AdminUsersAndCadresPage({
     }
   };
 
+  const handleQuickActivateEmail = async (u: User) => {
+    try {
+      const res = await apiFetch<{ user?: BootstrapUser }>(
+        `/api/v1/admin/users/${encodeURIComponent(u.id)}`,
+        {
+          method: "PATCH",
+          skipGlobalMutationEvent: true,
+          body: { account_status: "active" },
+        },
+      );
+      patchPayload((prev) => ({
+        ...prev,
+        users: res.user
+          ? upsertEntityInSlice(prev.users, res.user)
+          : prev.users.map((item) =>
+              item.id === u.id ? { ...item, account_status: "active" } : item,
+            ),
+      }));
+      setFeedback(`Akun email "${u.name}" telah diaktifkan oleh Admin.`);
+      if (u.id === currentUser?.id) {
+        await refreshMeOnly();
+      }
+    } catch (err) {
+      setFeedback(err instanceof ClientApiError ? err.message : "Gagal mengaktifkan akun.");
+    }
+  };
+
   const handleSaveUser = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingUser || !nim.trim()) return;
@@ -160,18 +191,28 @@ export default function AdminUsersAndCadresPage({
         );
         latestUser = uRes.user;
       }
-      const cRes = await apiFetch<{ cadre: BootstrapUser }>(
-        `/api/v1/cadres/${encodeURIComponent(editingUser.id)}`,
-        {
-          method: "PATCH",
-          skipGlobalMutationEvent: true,
-          body: {
-            cadre_status: cadreStatus,
-            member_id: memberId.trim() || undefined,
+      const nextCadreStatus =
+        latestUser?.cadre_status === "verified" && cadreStatus === editingUser.cadre_status
+          ? "verified"
+          : cadreStatus;
+      const shouldPatchCadre =
+        nextCadreStatus !== (latestUser?.cadre_status ?? editingUser.cadre_status) ||
+        memberId.trim() !== (latestUser?.member_id ?? editingUser.member_id ?? "");
+      let updatedUser = latestUser;
+      if (shouldPatchCadre) {
+        const cRes = await apiFetch<{ cadre: BootstrapUser }>(
+          `/api/v1/cadres/${encodeURIComponent(editingUser.id)}`,
+          {
+            method: "PATCH",
+            skipGlobalMutationEvent: true,
+            body: {
+              cadre_status: nextCadreStatus,
+              member_id: memberId.trim() || undefined,
+            },
           },
-        },
-      );
-      const updatedUser = cRes.cadre ?? latestUser;
+        );
+        updatedUser = cRes.cadre ?? latestUser;
+      }
       if (updatedUser) {
         patchPayload((prev) => ({
           ...prev,
@@ -278,9 +319,8 @@ export default function AdminUsersAndCadresPage({
         >
           <option value="all">Semua Akun ({store.users.length})</option>
           <option value="verified">Kader Terverifikasi</option>
-          <option value="pending_verification">Menunggu Verifikasi</option>
-          <option value="candidate">Calon Anggota</option>
           <option value="not_verified">Mahasiswa Biasa</option>
+          <option value="email_pending">Email Belum Aktif</option>
         </select>
       </div>
 
@@ -298,14 +338,14 @@ export default function AdminUsersAndCadresPage({
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse min-w-[820px]">
+              <table className="w-full text-left border-collapse min-w-[1040px]">
                 <thead className="bg-[#FAF6F3] border-b border-[#E2D7D0]">
                   <tr className="text-[11px] font-mono uppercase tracking-wider text-[#5C5350] font-bold">
-                    <th className="py-3.5 px-4 sm:px-5 font-semibold">Akun &amp; Identitas</th>
-                    <th className="py-3.5 px-4 font-semibold">NIM &amp; e-KTA</th>
-                    <th className="py-3.5 px-4 font-semibold">Status &amp; Jabatan</th>
-                    <th className="py-3.5 px-4 font-semibold">Rekam Jejak</th>
-                    <th className="py-3.5 px-4 sm:px-5 text-right font-semibold">Aksi</th>
+                    <th className="py-3.5 px-4 sm:px-5 font-semibold min-w-[220px]">Akun &amp; Identitas</th>
+                    <th className="py-3.5 px-4 font-semibold min-w-[180px]">NIM &amp; e-KTA</th>
+                    <th className="py-3.5 px-4 font-semibold min-w-[165px]">Status &amp; Jabatan</th>
+                    <th className="py-3.5 px-4 font-semibold min-w-[195px]">Rekam Jejak</th>
+                    <th className="py-3.5 px-4 sm:px-5 text-right font-semibold min-w-[260px]">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E7DDD5] text-xs">
@@ -314,13 +354,13 @@ export default function AdminUsersAndCadresPage({
                     const tr = getTrackRecord(u);
 
                     return (
-                      <tr key={u.id} className="hover:bg-[#FAF6F3]/80 transition-colors">
+                      <tr key={u.id} className="hover:bg-[#FAF6F3]/80 transition-colors align-middle">
                         <td className="py-3.5 px-4 sm:px-5">
-                          <div className="flex items-center gap-3 min-w-[190px]">
+                          <div className="flex items-center gap-3 min-w-[200px] max-w-[260px]">
                             <UserAvatar
                               src={u.avatar_url}
                               name={u.name}
-                              className="w-9 h-9 rounded-xl"
+                              className="w-9 h-9 rounded-xl shrink-0"
                               textClassName="text-xs"
                             />
                             <div className="min-w-0">
@@ -346,6 +386,11 @@ export default function AdminUsersAndCadresPage({
                             <span className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${st.tone}`}>
                               {st.label}
                             </span>
+                            {u.account_status === "verification_pending" && (
+                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800">
+                                Email Belum Aktif
+                              </span>
+                            )}
                             <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-[#FAF6F3] border border-[#E7DDD5] text-wine-950">
                               {formatRoleLabel(u.base_role)}
                             </span>
@@ -353,35 +398,45 @@ export default function AdminUsersAndCadresPage({
                         </td>
 
                         <td className="py-3.5 px-4">
-                          <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-neutral-dark whitespace-nowrap">
-                            <span className="inline-flex items-center gap-1 font-medium">
-                              <FolderKanban className="w-3.5 h-3.5 text-brand-burgundy" />
+                          <div className="grid grid-cols-[max-content_max-content] gap-x-4 gap-y-1.5 text-[11px] text-neutral-dark">
+                            <span className="inline-flex items-center gap-1.5 font-medium whitespace-nowrap">
+                              <FolderKanban className="w-3.5 h-3.5 text-brand-burgundy shrink-0" />
                               <span>{tr.prokerCount} Proker</span>
                             </span>
-                            <span className="inline-flex items-center gap-1 font-medium">
-                              <CalendarCheck className="w-3.5 h-3.5 text-[#8C563E]" />
+                            <span className="inline-flex items-center gap-1.5 font-medium whitespace-nowrap">
+                              <CalendarCheck className="w-3.5 h-3.5 text-[#8C563E] shrink-0" />
                               <span>{tr.eventCount} Event</span>
                             </span>
-                            <span className="inline-flex items-center gap-1 font-medium">
-                              <Store className="w-3.5 h-3.5 text-emerald-700" />
+                            <span className="inline-flex items-center gap-1.5 font-medium whitespace-nowrap">
+                              <Store className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
                               <span>{tr.businessCount} Bisnis</span>
                             </span>
-                            <span className="inline-flex items-center gap-1 font-medium">
-                              <Award className="w-3.5 h-3.5 text-amber-600" />
+                            <span className="inline-flex items-center gap-1.5 font-medium whitespace-nowrap">
+                              <Award className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                               <span>{tr.achievementCount} Prestasi</span>
                             </span>
                           </div>
                         </td>
 
-                        <td className="py-3.5 px-4 sm:px-5 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center justify-end gap-1.5">
+                        <td className="py-3.5 px-4 sm:px-5 text-right">
+                          <div className="flex flex-wrap items-center justify-end gap-1.5">
+                            {u.account_status === "verification_pending" && (
+                              <button
+                                type="button"
+                                onClick={() => handleQuickActivateEmail(u)}
+                                className="min-h-[36px] px-3 py-1.5 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 shadow-xs transition-colors whitespace-nowrap"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                                <span>Aktifkan Email</span>
+                              </button>
+                            )}
                             {u.cadre_status !== "verified" && (
                               <button
                                 type="button"
                                 onClick={() => handleQuickPromoteToCadre(u)}
-                                className="min-h-[40px] px-3 py-1.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white font-semibold inline-flex items-center gap-1 shadow-xs transition-colors"
+                                className="min-h-[36px] px-3 py-1.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-semibold inline-flex items-center gap-1 shadow-xs transition-colors whitespace-nowrap"
                               >
-                                <UserCheck className="w-3.5 h-3.5" />
+                                <UserCheck className="w-3.5 h-3.5 shrink-0" />
                                 <span>Jadikan Kader</span>
                               </button>
                             )}
@@ -389,9 +444,9 @@ export default function AdminUsersAndCadresPage({
                             <button
                               type="button"
                               onClick={() => openEditModal(u)}
-                              className="min-h-[40px] px-3 py-1.5 rounded-full bg-[#FAF6F3] border border-[#E2D7D0] hover:border-brand-burgundy/40 text-wine-950 font-semibold inline-flex items-center gap-1 transition-colors"
+                              className="min-h-[36px] px-3 py-1.5 rounded-full bg-[#FAF6F3] border border-[#E2D7D0] hover:border-brand-burgundy/40 text-wine-950 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap"
                             >
-                              <Edit3 className="w-3 h-3" />
+                              <Edit3 className="w-3 h-3 shrink-0" />
                               <span>Edit / NIM</span>
                             </button>
 
@@ -399,7 +454,7 @@ export default function AdminUsersAndCadresPage({
                               <button
                                 type="button"
                                 onClick={() => setDeleteTarget(u)}
-                                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 transition-colors"
+                                className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 transition-colors shrink-0"
                                 title="Hapus akun"
                                 aria-label={`Hapus akun ${u.name}`}
                               >
@@ -409,10 +464,10 @@ export default function AdminUsersAndCadresPage({
 
                             <Link
                               href={`/admin/cabinets/${cabinetId}/users/${u.id}`}
-                              className="min-h-[40px] px-3 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white font-semibold inline-flex items-center gap-1 shadow-xs transition-colors"
+                              className="min-h-[36px] px-3 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-[11px] font-semibold inline-flex items-center gap-1 shadow-xs transition-colors whitespace-nowrap"
                             >
                               <span>Rekam Jejak</span>
-                              <ChevronRight className="w-3.5 h-3.5" />
+                              <ChevronRight className="w-3.5 h-3.5 shrink-0" />
                             </Link>
                           </div>
                         </td>
@@ -460,8 +515,6 @@ export default function AdminUsersAndCadresPage({
               <label className="font-semibold text-wine-950">Status Kader</label>
               <select value={cadreStatus} onChange={(e) => setCadreStatus(e.target.value as CadreStatus)} className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs">
                 <option value="verified">Kader Terverifikasi</option>
-                <option value="pending_verification">Menunggu Verifikasi</option>
-                <option value="candidate">Calon Anggota</option>
                 <option value="not_verified">Mahasiswa Biasa</option>
                 <option value="rejected">Ditolak</option>
               </select>
@@ -469,8 +522,8 @@ export default function AdminUsersAndCadresPage({
             <div className="space-y-1">
               <label className="font-semibold text-wine-950">Status Akun</label>
               <select value={accountStatus} onChange={(e) => setAccountStatus(e.target.value as AccountStatus)} className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs">
-                <option value="active">Aktif</option>
-                <option value="verification_pending">Menunggu Verifikasi Email</option>
+                <option value="active">Aktif (Email Terkonfirmasi)</option>
+                <option value="verification_pending">Email Belum Aktif</option>
                 <option value="inactive">Nonaktif</option>
                 <option value="suspended">Ditangguhkan (Suspended)</option>
               </select>

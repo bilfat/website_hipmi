@@ -25,7 +25,7 @@ export default function MediaPartnerLandingPage() {
   return (
     <PublicShell>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12 pb-16">
-        
+
         {/* ==================== 1. EDITORIAL HEADER ==================== */}
         <section className="relative pt-4 sm:pt-6 space-y-4">
           <div className="max-w-3xl space-y-4">
@@ -122,11 +122,10 @@ export default function MediaPartnerLandingPage() {
                 return (
                   <div
                     key={pkg.id}
-                    className={`relative p-6 sm:p-8 rounded-3xl bg-surface-card flex flex-col justify-between space-y-6 transition-all ${
-                      isFeatured
+                    className={`relative p-6 sm:p-8 rounded-3xl bg-surface-card flex flex-col justify-between space-y-6 transition-all ${isFeatured
                         ? "mt-3 md:mt-0 border-2 border-gold-400 shadow-xl ring-2 ring-gold-400/20 transform md:-translate-y-2"
                         : "border border-wine-950/10 shadow-sm hover:shadow-xl"
-                    }`}
+                      }`}
                   >
                     {isFeatured && (
                       <div className="absolute -top-3.5 left-1/2 -translate-x-1/2">
@@ -138,18 +137,17 @@ export default function MediaPartnerLandingPage() {
 
                     <div className="space-y-4 pt-1">
                       <span
-                        className={`inline-block px-3 py-1 rounded-full text-xs font-mono font-bold uppercase border ${
-                          isPaid
+                        className={`inline-block px-3 py-1 rounded-full text-xs font-mono font-bold uppercase border ${isPaid
                             ? "bg-gold-100 text-gold-900 border-gold-300"
                             : "bg-emerald-100 text-emerald-800 border-emerald-200"
-                        }`}
+                          }`}
                       >
                         {pkg.type}
                       </span>
 
                       <div>
                         <h3 className="font-serif font-bold text-2xl sm:text-3xl text-wine-950">
-                          {pkg.price === 0 ? "Gratis (Barter)" : `Rp ${pkg.price.toLocaleString("id-ID")}`}
+                          {pkg.price === 0 ? "" : `Rp ${pkg.price.toLocaleString("id-ID")}`}
                         </h3>
                         <p className="text-xs font-semibold text-brand-burgundy mt-1">{pkg.name}</p>
                         {pkg.requirements && (
@@ -162,9 +160,8 @@ export default function MediaPartnerLandingPage() {
                           {pkg.benefits.map((benefit, bIdx) => (
                             <li key={bIdx} className="flex items-start gap-2">
                               <CheckCircle2
-                                className={`w-4 h-4 shrink-0 mt-0.5 ${
-                                  isPaid ? "text-gold-600" : "text-emerald-600"
-                                }`}
+                                className={`w-4 h-4 shrink-0 mt-0.5 ${isPaid ? "text-gold-600" : "text-emerald-600"
+                                  }`}
                               />
                               <span>{benefit}</span>
                             </li>
@@ -175,11 +172,10 @@ export default function MediaPartnerLandingPage() {
 
                     <Link
                       href={`/aktivitas/media-partner/ajukan?packageId=${pkg.id}`}
-                      className={`w-full py-3 rounded-2xl font-semibold text-xs transition-all flex items-center justify-center gap-2 ${
-                        isPaid
+                      className={`w-full py-3 rounded-2xl font-semibold text-xs transition-all flex items-center justify-center gap-2 ${isPaid
                           ? "bg-brand-burgundy hover:bg-brand-darkWine text-white shadow-md"
                           : "bg-surface-ivory hover:bg-gold-50 text-wine-950 border border-wine-950/15 shadow-2xs"
-                      }`}
+                        }`}
                     >
                       <span>Pilih {pkg.name}</span>
                       <ArrowRight className="w-3.5 h-3.5" />

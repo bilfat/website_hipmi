@@ -195,18 +195,50 @@ export async function PATCH(
     }
 
     let updated = updatedRow as RawProfileRow;
+
+    // When Admin activates an account that was waiting for email verification,
+    // also confirm email in Supabase Auth so the user can sign in cleanly.
+    if (
+      parsed.account_status === "active" &&
+      existing.account_status === "verification_pending"
+    ) {
+      try {
+        const authAdmin = admin.auth?.admin as
+          | {
+              updateUserById?: (
+                userId: string,
+                attributes: { email_confirm?: boolean },
+              ) => Promise<unknown>;
+            }
+          | undefined;
+        if (typeof authAdmin?.updateUserById === "function") {
+          await authAdmin.updateUserById(id, { email_confirm: true });
+        }
+      } catch (confirmErr) {
+        console.warn("[admin/users PATCH] Failed to sync auth email_confirm:", confirmErr);
+      }
+    }
+
     await syncLeadershipFromProfileUpdate(admin, id);
 
-    // Option B auto-verify: if Admin updated NIM and it now matches cadre_registry
-    if (
+    // Automatic cadre sync: if Admin updated/kept NIM and it matches cadre_registry
+    // (unless explicitly set to 'rejected' or already 'verified')
+    const effectiveNimForSync = parsed.nim ?? updated.nim;
+    const nimChanged =
       parsed.nim !== undefined &&
       parsed.nim !== null &&
-      parsed.cadre_status === undefined
-    ) {
+      parsed.nim.trim().toLowerCase() !== (existing.nim ?? "").trim().toLowerCase();
+    const shouldCheckRegistry =
+      Boolean(effectiveNimForSync) &&
+      parsed.cadre_status !== "rejected" &&
+      updated.cadre_status !== "verified" &&
+      (nimChanged || parsed.cadre_status === undefined || parsed.cadre_status === "not_verified");
+
+    if (shouldCheckRegistry && effectiveNimForSync) {
       const { data: matchedReg } = await admin
         .from("cadre_registry")
         .select("id, preset_member_id")
-        .ilike("nim", escapeLikePattern(parsed.nim))
+        .ilike("nim", escapeLikePattern(effectiveNimForSync))
         .limit(1)
         .maybeSingle();
 
@@ -227,7 +259,7 @@ export async function PATCH(
             cadre_level: updated.cadre_level,
             member_id: updated.member_id,
           },
-          parsed.nim,
+          effectiveNimForSync,
           (matchedReg as { preset_member_id?: string | null }).preset_member_id,
         );
 
