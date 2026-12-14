@@ -73,7 +73,7 @@ export async function PATCH(
     const admin = createSupabaseAdminClient();
     const { data: existing } = await admin
       .from("ticket_reservations")
-      .select("id, user_id, participant_nim, payment_status, registration_status, reservation_expires_at")
+      .select("id, event_id, user_id, participant_nim, payment_status, registration_status, reservation_expires_at")
       .eq("id", id)
       .maybeSingle();
 
@@ -83,6 +83,7 @@ export async function PATCH(
 
     const row = existing as {
       id: string;
+      event_id: string;
       user_id: string | null;
       participant_nim?: string;
       payment_status: string;

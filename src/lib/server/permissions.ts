@@ -523,6 +523,48 @@ export async function resolveServerPermissions(
 ): Promise<ServerPermissions> {
   const admin = createSupabaseAdminClient();
 
+  // Newer databases return all permission inputs in one transaction and one
+  // Data API request. Keep the legacy reads during a staged code/DB rollout.
+  if (typeof admin.rpc === "function") {
+    const contextResult = await admin.rpc(
+      "get_permission_context",
+      { p_user_id: userId },
+    );
+    const context = contextResult?.data;
+    const contextError = contextResult?.error;
+    if (!contextError && context && typeof context === "object" &&
+        !Array.isArray(context) && "profile" in context && "assignments" in context) {
+      const input = context as {
+        cabinet?: { id: string } | null;
+        profile?: {
+          email?: string | null;
+          account_status: AccountStatus;
+          cadre_status: CadreStatus;
+          is_system_admin: boolean;
+        } | null;
+        assignments?: PermissionAssignmentInput[];
+        project_managers?: PermissionProjectManagerInput[];
+        service_assignments?: PermissionServiceAssignmentInput[];
+        policy?: { lpj_reviewer_scope?: LpjReviewerScope | null } | null;
+      };
+      return computeServerPermissions({
+        userId,
+        email: input.profile?.email ?? null,
+        accountStatus: input.profile?.account_status ?? "inactive",
+        cadreStatus: input.profile?.cadre_status ?? "not_verified",
+        isSystemAdmin: Boolean(input.profile?.is_system_admin),
+        activeCabinetId: input.cabinet?.id ?? null,
+        assignments: input.assignments ?? [],
+        projectManagers: input.project_managers ?? [],
+        serviceAssignments: input.service_assignments ?? [],
+        lpjReviewerScope: input.policy?.lpj_reviewer_scope ?? "both",
+      });
+    }
+    if (contextError && contextError.code !== "PGRST202") {
+      throw new Error(`Failed to resolve permissions: ${contextError.message}`);
+    }
+  }
+
   const [
     cabinetRes,
     profileRes,

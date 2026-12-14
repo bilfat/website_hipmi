@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import {
   ChevronDown,
   Menu,
@@ -176,6 +177,8 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
               onMouseLeave={handleMouseLeave}
             >
               <button
+                type="button"
+                onClick={() => setActiveDropdown(activeDropdown === "organisasi" ? null : "organisasi")}
                 className={`px-3.5 xl:px-4 py-2 rounded-full text-xs xl:text-sm font-medium flex items-center gap-1 transition-all whitespace-nowrap ${pathname.startsWith("/organisasi")
                     ? "bg-brand-burgundy text-white font-semibold shadow-sm"
                     : "text-neutral-black hover:text-brand-burgundy hover:bg-wine-950/5"
@@ -269,6 +272,8 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
               onMouseLeave={handleMouseLeave}
             >
               <button
+                type="button"
+                onClick={() => setActiveDropdown(activeDropdown === "aktivitas" ? null : "aktivitas")}
                 className={`px-3.5 xl:px-4 py-2 rounded-full text-xs xl:text-sm font-medium flex items-center gap-1 transition-all whitespace-nowrap ${pathname.startsWith("/aktivitas")
                     ? "bg-brand-burgundy text-white font-semibold shadow-sm"
                     : "text-neutral-black hover:text-brand-burgundy hover:bg-wine-950/5"
@@ -356,6 +361,8 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
               onMouseLeave={handleMouseLeave}
             >
               <button
+                type="button"
+                onClick={() => setActiveDropdown(activeDropdown === "karya" ? null : "karya")}
                 className={`px-3.5 xl:px-4 py-2 rounded-full text-xs xl:text-sm font-medium flex items-center gap-1 transition-all whitespace-nowrap ${pathname.startsWith("/karya-kader")
                     ? "bg-brand-burgundy text-white font-semibold shadow-sm"
                     : "text-neutral-black hover:text-brand-burgundy hover:bg-wine-950/5"
@@ -464,12 +471,16 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
             ) : (
               <div className="relative shrink-0">
                 <button
+                  type="button"
                   onClick={() => setUserMenuOpen(!userMenuOpen)}
                   className="flex items-center gap-2 px-3 xl:px-3.5 py-1.5 xl:py-2 rounded-full bg-surface-ivory/90 hover:bg-white border border-wine-950/15 text-xs text-wine-950 transition-all shadow-sm whitespace-nowrap shrink-0"
                 >
-                  <div className="w-6 h-6 rounded-full bg-brand-burgundy text-gold-300 font-bold text-[11px] flex items-center justify-center shrink-0">
-                    {currentUser.name.charAt(0)}
-                  </div>
+                  <UserAvatar
+                    src={currentUser.avatar_url}
+                    name={currentUser.name}
+                    className="w-6 h-6 rounded-full"
+                    textClassName="text-[11px]"
+                  />
                   <span className="font-medium max-w-[100px] xl:max-w-[125px] truncate whitespace-nowrap">{currentUser.name}</span>
                   <ChevronDown className="w-3 h-3 text-neutral-dark shrink-0" />
                 </button>
@@ -493,34 +504,71 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
 
                     <Link
                       href="/personal/dashboard"
-                      className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs text-neutral-black hover:bg-gold-50/80 hover:text-brand-burgundy transition-colors"
+                      aria-current={pathname.startsWith("/personal") ? "page" : undefined}
+                      className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-colors ${
+                        pathname.startsWith("/personal")
+                          ? "bg-brand-burgundy/10 text-brand-burgundy font-semibold border border-brand-burgundy/25"
+                          : "text-neutral-black hover:bg-gold-50/80 hover:text-brand-burgundy"
+                      }`}
                     >
-                      <LayoutDashboard className="w-3.5 h-3.5" />
-                      <span>Dasbor Pribadi</span>
+                      <span className="flex items-center gap-2">
+                        <LayoutDashboard className="w-3.5 h-3.5" />
+                        <span>Dasbor Pribadi</span>
+                      </span>
+                      {pathname.startsWith("/personal") && (
+                        <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded-full bg-brand-burgundy text-white">
+                          Aktif
+                        </span>
+                      )}
                     </Link>
 
                     {permissions.canAccessOrganization && (
                       <Link
                         href="/organization/dashboard"
-                        className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs text-neutral-black hover:bg-gold-50/80 hover:text-brand-burgundy transition-colors"
+                        aria-current={pathname.startsWith("/organization") ? "page" : undefined}
+                        className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-colors ${
+                          pathname.startsWith("/organization")
+                            ? "bg-brand-burgundy/10 text-brand-burgundy font-semibold border border-brand-burgundy/25"
+                            : "text-neutral-black hover:bg-gold-50/80 hover:text-brand-burgundy"
+                        }`}
                       >
-                        <ShieldCheck className="w-3.5 h-3.5 text-brand-burgundy" />
-                        <span>Area Tata Kelola Organisasi</span>
+                        <span className="flex items-center gap-2">
+                          <ShieldCheck className="w-3.5 h-3.5 text-brand-burgundy" />
+                          <span>Area Tata Kelola Organisasi</span>
+                        </span>
+                        {pathname.startsWith("/organization") && (
+                          <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded-full bg-brand-burgundy text-white">
+                            Aktif
+                          </span>
+                        )}
                       </Link>
                     )}
 
                     {permissions.canAccessAdmin && (
                       <Link
                         href="/admin/cabinets"
-                        className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs text-neutral-black hover:bg-gold-50/80 hover:text-brand-burgundy transition-colors"
+                        aria-current={pathname.startsWith("/admin") ? "page" : undefined}
+                        className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-colors ${
+                          pathname.startsWith("/admin")
+                            ? "bg-brand-burgundy/10 text-brand-burgundy font-semibold border border-brand-burgundy/25"
+                            : "text-neutral-black hover:bg-gold-50/80 hover:text-brand-burgundy"
+                        }`}
                       >
-                        <ShieldCheck className="w-3.5 h-3.5 text-gold-700" />
-                        <span>Panel Pengelola Sistem</span>
+                        <span className="flex items-center gap-2">
+                          <ShieldCheck className="w-3.5 h-3.5 text-gold-700" />
+                          <span>Panel Pengelola Sistem</span>
+                        </span>
+                        {pathname.startsWith("/admin") && (
+                          <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded-full bg-brand-burgundy text-white">
+                            Aktif
+                          </span>
+                        )}
                       </Link>
                     )}
 
                     <div className="border-t border-wine-950/10 my-1 pt-1">
                       <button
+                        type="button"
                         onClick={() => void handleLogout()}
                         className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs text-red-700 hover:bg-red-50 transition-colors"
                       >
@@ -573,9 +621,12 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
             {currentUser && (
               <div className="p-2.5 rounded-2xl bg-surface-ivory border border-gold-500/20 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-full bg-brand-burgundy text-gold-300 font-bold text-xs flex items-center justify-center shrink-0">
-                    {currentUser.name.charAt(0)}
-                  </div>
+                  <UserAvatar
+                    src={currentUser.avatar_url}
+                    name={currentUser.name}
+                    className="w-8 h-8 rounded-full"
+                    textClassName="text-xs"
+                  />
                   <div className="min-w-0">
                     <p className="text-xs font-bold text-wine-950 truncate">{currentUser.name}</p>
                     <p className="text-[10px] text-neutral-dark font-mono truncate capitalize">{currentUser.base_role.replace("_", " ")}</p>

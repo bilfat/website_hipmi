@@ -49,8 +49,8 @@ export const FLOATING_LOGOS: FloatingLogoConfig[] = [
     duration: 3.8,
     delay: -1.2,
     opacity: 0.9,
-    className: "top-[6%] left-[4%] w-[30px] h-[30px] md:top-[10%] md:left-[8%] md:w-[44px] md:h-[44px]",
-    hideOnMobile: false,
+    className: "hidden lg:block md:top-[10%] md:left-[8%] md:w-[44px] md:h-[44px]",
+    hideOnMobile: true,
   },
   // 2. Top Right - Medium Sharp (above message area) -> Logo ARTHAKARSA
   {
@@ -63,8 +63,8 @@ export const FLOATING_LOGOS: FloatingLogoConfig[] = [
     duration: 4.2,
     delay: -0.7,
     opacity: 0.85,
-    className: "top-[7%] right-[4%] w-[28px] h-[28px] md:top-[12%] md:left-[88%] md:right-auto md:w-[42px] md:h-[42px]",
-    hideOnMobile: false,
+    className: "hidden lg:block md:top-[12%] md:left-[88%] md:right-auto md:w-[42px] md:h-[42px]",
+    hideOnMobile: true,
   },
   // 3. Center Left Mid - Small Sharp -> Logo Resmi HIPMI
   {

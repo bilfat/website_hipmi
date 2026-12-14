@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { motion } from "framer-motion";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
 import { EditorialModal } from "@/components/ui/editorial-modal";
@@ -236,7 +235,7 @@ export default function OrganizationCalendarPage() {
         </div>
 
         {/* View Toggle */}
-        <div className="inline-flex p-1 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] self-start md:self-auto">
+        <div className="inline-flex p-1 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] self-start md:self-auto shrink-0">
           {[
             { id: "month", label: "Bulanan", icon: Grid },
             { id: "list", label: "Daftar", icon: List },
@@ -248,21 +247,14 @@ export default function OrganizationCalendarPage() {
                 key={m.id}
                 type="button"
                 onClick={() => setViewMode(m.id as "month" | "list")}
-                className={`relative px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
-                  active ? "text-white" : "text-neutral-dark hover:text-wine-950"
+                className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-all whitespace-nowrap cursor-pointer ${
+                  active
+                    ? "bg-brand-burgundy text-white shadow-xs"
+                    : "text-neutral-dark hover:text-wine-950"
                 }`}
               >
-                {active && (
-                  <motion.div
-                    layoutId="calendar-view-toggle"
-                    transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                    className="absolute inset-0 rounded-lg bg-brand-burgundy"
-                  />
-                )}
-                <span className="relative z-10 flex items-center gap-1.5">
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{m.label}</span>
-                </span>
+                <Icon className="w-3.5 h-3.5" />
+                <span>{m.label}</span>
               </button>
             );
           })}
@@ -271,7 +263,7 @@ export default function OrganizationCalendarPage() {
 
       {/* MONTH VIEW */}
       {viewMode === "month" && (
-        <section className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-4">
+        <section className="p-4 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="font-serif text-lg sm:text-xl font-bold text-wine-950 capitalize">
               {currentMonth.toLocaleDateString("id-ID", { month: "long", year: "numeric" })}
@@ -280,7 +272,7 @@ export default function OrganizationCalendarPage() {
               <button
                 type="button"
                 onClick={() => setCurrentMonth(new Date(year, month - 1, 1))}
-                className="w-8 h-8 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 flex items-center justify-center text-wine-950"
+                className="min-w-[38px] min-h-[38px] rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 flex items-center justify-center text-wine-950"
                 aria-label="Bulan sebelumnya"
               >
                 <ChevronLeft className="w-4 h-4" />
@@ -288,7 +280,7 @@ export default function OrganizationCalendarPage() {
               <button
                 type="button"
                 onClick={() => setCurrentMonth(new Date(year, month + 1, 1))}
-                className="w-8 h-8 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 flex items-center justify-center text-wine-950"
+                className="min-w-[38px] min-h-[38px] rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 flex items-center justify-center text-wine-950"
                 aria-label="Bulan berikutnya"
               >
                 <ChevronRight className="w-4 h-4" />
@@ -296,7 +288,7 @@ export default function OrganizationCalendarPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-7 gap-1.5 text-center text-[10px] font-mono font-bold uppercase text-neutral-dark">
+          <div className="grid grid-cols-7 gap-1 sm:gap-1.5 text-center text-[10px] font-mono font-bold uppercase text-neutral-dark">
             {["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"].map((day) => (
               <div key={day} className="py-1.5">
                 {day}
@@ -304,30 +296,69 @@ export default function OrganizationCalendarPage() {
             ))}
           </div>
 
-          <div className="grid grid-cols-7 gap-1.5">
+          <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
             {calendarCells.map((dayNum, idx) => {
               if (!dayNum) {
-                return <div key={`empty-${idx}`} className="min-h-[78px] rounded-xl bg-[#FCF8F6]/40" />;
+                return <div key={`empty-${idx}`} className="aspect-square sm:aspect-auto sm:min-h-[88px] rounded-xl bg-[#FCF8F6]/45" />;
               }
               const cellIso = `${year}-${String(month + 1).padStart(2, "0")}-${String(dayNum).padStart(2, "0")}`;
               const dayItems = filteredEvents.filter((ev) => ev.start_time.startsWith(cellIso));
+              const todayIso = new Date().toISOString().slice(0, 10);
+              const isToday = cellIso === todayIso;
 
               return (
                 <div
                   key={cellIso}
-                  className="min-h-[84px] p-1.5 sm:p-2 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] flex flex-col gap-1"
+                  onClick={() => {
+                    if (dayItems.length === 1) {
+                      setSelectedEvent(dayItems[0]);
+                    } else if (dayItems.length > 1) {
+                      setViewMode("list");
+                    }
+                  }}
+                  className={`aspect-square sm:aspect-auto sm:min-h-[88px] p-1 sm:p-2 rounded-xl border flex flex-col items-center justify-center sm:justify-start gap-1 transition-colors ${
+                    dayItems.length > 0 ? "cursor-pointer hover:border-brand-burgundy/45" : ""
+                  } ${
+                    isToday
+                      ? "bg-brand-burgundy/6 border-brand-burgundy/45"
+                      : "bg-[#FCF8F6] border-[#E9E1DC]"
+                  }`}
                 >
-                  <span className="text-[11px] font-mono font-semibold text-wine-950">
+                  <span
+                    className={`text-xs font-mono font-semibold text-center leading-none ${
+                      isToday
+                        ? "w-6 h-6 rounded-full bg-brand-burgundy text-white flex items-center justify-center"
+                        : "text-wine-950"
+                    }`}
+                  >
                     {dayNum}
                   </span>
-                  <div className="space-y-1 overflow-hidden">
+
+                  {/* Mobile Compact Event Dots Centered Under Number */}
+                  {dayItems.length > 0 && (
+                    <div className="flex sm:hidden items-center justify-center gap-0.5 mt-0.5">
+                      {dayItems.slice(0, 3).map((ev) => (
+                        <span
+                          key={ev.id}
+                          className="w-1.5 h-1.5 rounded-full bg-brand-burgundy"
+                          aria-hidden="true"
+                        />
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Desktop/Tablet Event Pills */}
+                  <div className="hidden sm:block w-full space-y-1 overflow-hidden">
                     {dayItems.slice(0, 2).map((ev) => {
                       const st = CATEGORY_STYLES[ev.category] || CATEGORY_STYLES.Lainnya;
                       return (
                         <button
                           key={ev.id}
                           type="button"
-                          onClick={() => setSelectedEvent(ev)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedEvent(ev);
+                          }}
                           className={`w-full text-left px-1.5 py-1 rounded-md text-[10px] font-semibold truncate border ${st.tone} hover:opacity-90 transition-opacity`}
                         >
                           {ev.title}
@@ -335,7 +366,7 @@ export default function OrganizationCalendarPage() {
                       );
                     })}
                     {dayItems.length > 2 && (
-                      <span className="text-[9px] font-mono text-neutral-light block px-1">
+                      <span className="text-[9px] font-mono text-neutral-light block text-center">
                         +{dayItems.length - 2} lainnya
                       </span>
                     )}

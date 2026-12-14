@@ -177,53 +177,80 @@ export default function CompaniesAndSponsorsPage() {
         </select>
       </div>
 
-      {/* Company Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {companies.map((comp) => (
-          <div
-            key={comp.id}
-            onClick={() => setSelectedCompany(comp)}
-            className="p-5 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm hover:border-brand-burgundy/40 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-4"
-          >
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-brand-burgundy/10 text-brand-burgundy">
-                  {comp.category}
-                </span>
-                <span
-                  className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${
-                    comp.relation_status === "Aktif"
-                      ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                      : "bg-amber-50 text-amber-800 border-amber-200"
-                  }`}
-                >
-                  {comp.relation_status}
-                </span>
-              </div>
-
-              <div>
-                <h3 className="font-serif text-lg font-bold text-wine-950">{comp.name}</h3>
-                <span className="text-xs text-neutral-dark">{comp.industry}</span>
-              </div>
-
-              <div className="space-y-1 text-[11px] text-neutral-dark pt-1">
-                <span className="flex items-center gap-1.5 truncate">
-                  <Phone className="w-3.5 h-3.5 text-brand-burgundy shrink-0" />
-                  <span className="truncate">{comp.official_contact}</span>
-                </span>
-                <span className="flex items-center gap-1.5 text-neutral-light">
-                  <History className="w-3.5 h-3.5 shrink-0" />
-                  <span>{comp.history_notes.length} catatan riwayat kerja sama</span>
-                </span>
-              </div>
-            </div>
-
-            <div className="pt-3 border-t border-[#E9E1DC] flex items-center justify-between text-xs font-semibold text-brand-burgundy">
-              <span>Lihat Profil &amp; Riwayat</span>
-              <Handshake className="w-3.5 h-3.5" />
-            </div>
+      {/* Companies Table */}
+      <div className="rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm overflow-hidden">
+        {companies.length === 0 ? (
+          <div className="p-10 text-center text-xs text-neutral-dark">
+            Belum ada perusahaan sponsor atau mitra yang sesuai dengan filter.
           </div>
-        ))}
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse min-w-[760px]">
+              <thead className="bg-[#FCF8F6] border-b border-[#E9E1DC]">
+                <tr className="text-[11px] font-mono uppercase tracking-wider text-neutral-dark">
+                  <th className="py-3.5 px-4 sm:px-5 font-semibold">Perusahaan / Mitra</th>
+                  <th className="py-3.5 px-4 font-semibold">Kategori</th>
+                  <th className="py-3.5 px-4 font-semibold">Kontak Resmi</th>
+                  <th className="py-3.5 px-4 font-semibold">Riwayat</th>
+                  <th className="py-3.5 px-4 font-semibold">Relasi</th>
+                  <th className="py-3.5 px-4 sm:px-5 text-right font-semibold">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E9E1DC]/70 text-xs">
+                {companies.map((comp) => (
+                  <tr
+                    key={comp.id}
+                    onClick={() => setSelectedCompany(comp)}
+                    className="hover:bg-[#FCF8F6]/70 transition-colors cursor-pointer"
+                  >
+                    <td className="py-3.5 px-4 sm:px-5 max-w-[220px]">
+                      <p className="font-serif font-bold text-sm text-wine-950 truncate">{comp.name}</p>
+                      <p className="text-[11px] text-neutral-dark truncate">{comp.industry}</p>
+                    </td>
+                    <td className="py-3.5 px-4 whitespace-nowrap">
+                      <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-brand-burgundy/10 text-brand-burgundy">
+                        {comp.category}
+                      </span>
+                    </td>
+                    <td className="py-3.5 px-4 max-w-[200px]">
+                      <span className="inline-flex items-center gap-1.5 text-neutral-dark truncate max-w-full">
+                        <Phone className="w-3.5 h-3.5 text-brand-burgundy shrink-0" />
+                        <span className="truncate">{comp.official_contact}</span>
+                      </span>
+                    </td>
+                    <td className="py-3.5 px-4 whitespace-nowrap text-neutral-dark">
+                      {comp.history_notes.length} catatan
+                    </td>
+                    <td className="py-3.5 px-4 whitespace-nowrap">
+                      <span
+                        className={`text-[10px] font-semibold px-2.5 py-1 rounded-full border ${
+                          comp.relation_status === "Aktif"
+                            ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                            : "bg-amber-50 text-amber-800 border-amber-200"
+                        }`}
+                      >
+                        {comp.relation_status}
+                      </span>
+                    </td>
+                    <td className="py-3.5 px-4 sm:px-5 text-right whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedCompany(comp);
+                        }}
+                        className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-xs font-semibold text-brand-burgundy inline-flex items-center gap-1.5 transition-colors"
+                      >
+                        <span>Profil &amp; Riwayat</span>
+                        <Handshake className="w-3.5 h-3.5" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {/* MODAL 1: Tambah Perusahaan (Partnership / Admin Only) */}

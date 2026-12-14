@@ -1,25 +1,81 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useAppData } from "@/lib/client/app-data";
 import { formatRoleLabel } from "@/lib/personal/labels";
+import { EditorialModal } from "@/components/ui/editorial-modal";
+import {
+  LeadershipProfileEditor,
+  type LeadershipRoleKey,
+} from "@/components/organization/leadership-profile-form";
 import {
   Building,
   Users,
   ChevronRight,
   FolderKanban,
   ShieldCheck,
+  Edit3,
+  CheckCircle2,
 } from "lucide-react";
 
 const BPH_ORDER = ["ketum", "waketum", "sekjen", "bendum", "sekum"] as const;
 
 export default function OrganizationStructureOverviewPage() {
-  const { store } = useAppData();
+  const { store, currentUser, uiPermissions: permissions, refresh } = useAppData();
 
   const activeCab = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
   const fields = activeCab ? store.fields.filter((f) => f.cabinet_id === activeCab.id) : [];
   const compartments = activeCab ? store.compartments.filter((c) => c.cabinet_id === activeCab.id) : [];
   const projects = activeCab ? store.projects.filter((p) => p.cabinet_id === activeCab.id) : [];
+
+  const isKetumUser =
+    currentUser?.base_role === "ketum" ||
+    Boolean(
+      activeCab &&
+        store.cabinet_assignments?.some(
+          (a) =>
+            a.cabinet_id === activeCab.id &&
+            a.user_id === currentUser?.id &&
+            a.status === "active" &&
+            a.base_role === "ketum",
+        ),
+    );
+  const isWaketumUser =
+    currentUser?.base_role === "waketum" ||
+    Boolean(
+      activeCab &&
+        store.cabinet_assignments?.some(
+          (a) =>
+            a.cabinet_id === activeCab.id &&
+            a.user_id === currentUser?.id &&
+            a.status === "active" &&
+            a.base_role === "waketum",
+        ),
+    );
+
+  const editableLeadershipRoles: LeadershipRoleKey[] = permissions.isSystemAdmin
+    ? ["ketum", "waketum"]
+    : [
+        ...(isKetumUser ? (["ketum"] as const) : []),
+        ...(isWaketumUser ? (["waketum"] as const) : []),
+      ];
+  const canEditLeadership = editableLeadershipRoles.length > 0 && activeCab?.status !== "archived";
+
+  const [leaderModalOpen, setLeaderModalOpen] = useState(false);
+  const [leaderModalRole, setLeaderModalRole] = useState<LeadershipRoleKey>(
+    editableLeadershipRoles[0] || "ketum",
+  );
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !canEditLeadership) return;
+    const sp = new URLSearchParams(window.location.search);
+    if (sp.get("editLeadership") === "true") {
+      setLeaderModalRole(editableLeadershipRoles[0] || "ketum");
+      setLeaderModalOpen(true);
+    }
+  }, [canEditLeadership]);
 
   if (!activeCab) {
     return (
@@ -55,13 +111,49 @@ export default function OrganizationStructureOverviewPage() {
           </p>
         </div>
 
-        <span className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-[#E9E1DC] text-xs font-semibold text-wine-950 self-start sm:self-auto shadow-sm">
-          <ShieldCheck className="w-3.5 h-3.5 text-brand-burgundy" />
-          <span>
-            {fields.length} Bidang • {compartments.length} Kompartemen • {projects.length} Proker
+        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+          {canEditLeadership && (
+            <button
+              type="button"
+              onClick={() => {
+                setLeaderModalRole(editableLeadershipRoles[0] || "ketum");
+                setLeaderModalOpen(true);
+              }}
+              className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer"
+            >
+              <Edit3 className="w-3.5 h-3.5" />
+              <span>
+                {permissions.isSystemAdmin
+                  ? "Edit Profil Ketum & Waketum"
+                  : `Edit Profil Publik ${isKetumUser ? "Ketum" : "Waketum"}`}
+              </span>
+            </button>
+          )}
+
+          <span className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-[#E9E1DC] text-xs font-semibold text-wine-950 shadow-sm">
+            <ShieldCheck className="w-3.5 h-3.5 text-brand-burgundy" />
+            <span>
+              {fields.length} Bidang • {compartments.length} Kompartemen • {projects.length} Proker
+            </span>
           </span>
-        </span>
+        </div>
       </div>
+
+      {feedback && (
+        <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{feedback}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            className="text-[11px] font-semibold text-emerald-700 hover:underline shrink-0"
+          >
+            Tutup
+          </button>
+        </div>
+      )}
 
       {/* BPH Grid (Dynamic from store.users: Ketum, Waketum, Sekjen, Sekum, Bendum) */}
       <section className="p-5 sm:p-7 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-4">
@@ -115,6 +207,25 @@ export default function OrganizationStructureOverviewPage() {
                 >
                   {user?.nim || "-"} {user?.study_program ? `• ${user.study_program}` : ""}
                 </span>
+                {(roleKey === "ketum" || roleKey === "waketum") &&
+                  editableLeadershipRoles.includes(roleKey) &&
+                  activeCab?.status !== "archived" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLeaderModalRole(roleKey);
+                        setLeaderModalOpen(true);
+                      }}
+                      className={`mt-1 inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full border transition-colors cursor-pointer ${
+                        roleKey === "ketum"
+                          ? "bg-white/15 hover:bg-white/25 border-white/25 text-white"
+                          : "bg-white hover:bg-brand-burgundy hover:text-white border-brand-burgundy/25 text-brand-burgundy"
+                      }`}
+                    >
+                      <Edit3 className="w-3 h-3" />
+                      <span>Edit Profil Publik</span>
+                    </button>
+                  )}
               </div>
             );
           })}
@@ -203,6 +314,31 @@ export default function OrganizationStructureOverviewPage() {
           })}
         </div>
       </section>
+
+      {/* Modal Edit Profil Publik Ketum / Waketum */}
+      {canEditLeadership && activeCab && (
+        <EditorialModal
+          isOpen={leaderModalOpen}
+          onClose={() => setLeaderModalOpen(false)}
+          badge="Profil Mandataris Kabinet"
+          title="Edit Profil Publik Ketum & Waketum"
+          subtitle="Perubahan nama, kutipan, foto resmi, email, dan tautan Instagram akan tampil langsung pada halaman publik kabinet."
+          maxWidth="xl"
+        >
+          <LeadershipProfileEditor
+            cabinetId={activeCab.id}
+            isArchived={activeCab.status === "archived"}
+            allowedRoles={editableLeadershipRoles}
+            initialRole={leaderModalRole}
+            onCancel={() => setLeaderModalOpen(false)}
+            onSaved={async (_role, message) => {
+              await refresh();
+              setLeaderModalOpen(false);
+              setFeedback(message);
+            }}
+          />
+        </EditorialModal>
+      )}
     </div>
   );
 }

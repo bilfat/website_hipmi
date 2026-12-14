@@ -68,7 +68,12 @@ export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   if (pathname === "/api/v1" || pathname.startsWith("/api/v1/")) {
-    return NextResponse.next();
+    const requestId = crypto.randomUUID();
+    const headers = new Headers(request.headers);
+    headers.set("x-request-id", requestId);
+    const response = NextResponse.next({ request: { headers } });
+    response.headers.set("x-request-id", requestId);
+    return response;
   }
 
   let url: string;

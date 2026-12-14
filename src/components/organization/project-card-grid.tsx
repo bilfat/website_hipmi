@@ -212,7 +212,7 @@ export function ProjectCardGrid({
           <select
             value={sortMode}
             onChange={(e) => setSortMode(e.target.value as SortMode)}
-            className="px-3 py-2 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950 font-medium focus:outline-none focus:ring-2 focus:ring-brand-burgundy/20"
+            className="min-h-[42px] px-3 py-2 rounded-xl bg-white border border-[#E2D7D0] text-xs text-wine-950 font-medium focus:outline-none focus:ring-2 focus:ring-brand-burgundy/20"
             aria-label="Urutkan program kerja"
           >
             <option value="name">Urutkan: Nama Proker</option>
@@ -221,13 +221,13 @@ export function ProjectCardGrid({
           </select>
 
           <div className="relative flex-1 min-w-[200px] max-w-xs">
-            <Search className="w-3.5 h-3.5 text-neutral-light absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-3.5 h-3.5 text-[#6B6260] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Cari proker atau pengelola..."
-              className="w-full pl-8 pr-3 py-2 rounded-xl bg-white border border-[#E9E1DC] focus:outline-none focus:ring-2 focus:ring-brand-burgundy/20 text-xs text-wine-950"
+              className="w-full min-h-[42px] pl-8 pr-3 py-2 rounded-xl bg-white border border-[#E2D7D0] focus:outline-none focus:ring-2 focus:ring-brand-burgundy/20 text-xs text-wine-950"
             />
           </div>
 
@@ -238,7 +238,7 @@ export function ProjectCardGrid({
                 setSelectedField(e.target.value);
                 setSelectedCompartment("");
               }}
-              className="px-3 py-2 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950"
+              className="min-h-[42px] px-3 py-2 rounded-xl bg-white border border-[#E2D7D0] text-xs text-wine-950"
             >
               <option value="">Semua Bidang</option>
               {fieldOptions.map((f) => (
@@ -253,7 +253,7 @@ export function ProjectCardGrid({
             <select
               value={selectedCompartment}
               onChange={(e) => setSelectedCompartment(e.target.value)}
-              className="px-3 py-2 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950"
+              className="min-h-[42px] px-3 py-2 rounded-xl bg-white border border-[#E2D7D0] text-xs text-wine-950"
             >
               <option value="">Semua Kompartemen</option>
               {compOptions.map((c) => (
@@ -266,11 +266,11 @@ export function ProjectCardGrid({
         </div>
 
         {/* Grid / List View Switcher */}
-        <div className="flex items-center p-1 rounded-xl bg-white border border-[#E9E1DC] shrink-0">
+        <div className="flex items-center p-1 rounded-xl bg-white border border-[#E2D7D0] shrink-0">
           <button
             type="button"
             onClick={() => setViewMode("grid")}
-            className={`p-1.5 rounded-lg transition-colors ${
+            className={`min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg transition-colors ${
               viewMode === "grid"
                 ? "bg-brand-burgundy text-white shadow-xs"
                 : "text-neutral-dark hover:text-wine-950"
@@ -278,12 +278,12 @@ export function ProjectCardGrid({
             title="Tampilan Kartu (Grid)"
             aria-label="Tampilan Kartu"
           >
-            <LayoutGrid className="w-3.5 h-3.5" />
+            <LayoutGrid className="w-4 h-4" />
           </button>
           <button
             type="button"
             onClick={() => setViewMode("list")}
-            className={`p-1.5 rounded-lg transition-colors ${
+            className={`min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg transition-colors ${
               viewMode === "list"
                 ? "bg-brand-burgundy text-white shadow-xs"
                 : "text-neutral-dark hover:text-wine-950"
@@ -291,7 +291,7 @@ export function ProjectCardGrid({
             title="Tampilan Daftar (List)"
             aria-label="Tampilan Daftar"
           >
-            <List className="w-3.5 h-3.5" />
+            <List className="w-4 h-4" />
           </button>
         </div>
       </div>
@@ -365,11 +365,11 @@ export function ProjectCardGrid({
                       </h3>
 
                       <div className="flex items-center gap-1.5 text-[11px] text-neutral-dark">
-                        <UserIcon className="w-3.5 h-3.5 text-[#AF7D66] shrink-0" />
+                        <UserIcon className="w-3.5 h-3.5 text-[#8C563E] shrink-0" />
                         <span className="truncate font-medium">{managerName}</span>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-mono text-neutral-light pt-1">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-mono text-[#5C5350] pt-1">
                         <span className="inline-flex items-center gap-1">
                           <Users className="w-3 h-3" /> {rosterCount} Tim
                         </span>
@@ -383,9 +383,9 @@ export function ProjectCardGrid({
                     </div>
                   </div>
 
-                  {/* Card Footer (CeLOE "View Course" crisp outlined button) */}
-                  <div className="px-4 pb-4 pt-2 border-t border-[#E9E1DC]/70 flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-mono text-neutral-light inline-flex items-center gap-1 truncate">
+                  {/* Card Footer */}
+                  <div className="px-4 pb-4 pt-2 border-t border-[#E7DDD5] flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-mono text-[#5C5350] inline-flex items-center gap-1 truncate">
                       <Calendar className="w-3 h-3 text-brand-burgundy/70 shrink-0" />
                       {project.main_event_date
                         ? new Date(project.main_event_date).toLocaleDateString("id-ID", {
@@ -427,7 +427,7 @@ export function ProjectCardGrid({
                       <span className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${statusInfo.tone}`}>
                         {statusInfo.label}
                       </span>
-                      <span className="text-[10px] font-mono text-neutral-light">
+                      <span className="text-[10px] font-mono text-[#5C5350]">
                         {rosterCount} Tim • {projLetters.length} Surat • {projFunds.length} RAB
                       </span>
                     </div>

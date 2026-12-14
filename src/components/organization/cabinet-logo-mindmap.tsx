@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
+import { InteractiveDiagramCanvas } from "@/components/ui/interactive-diagram-canvas";
 
 interface LogoShardItem {
   id: string;
@@ -113,8 +114,15 @@ export const CabinetLogoMindmap: React.FC = () => {
         </p>
       </div>
 
-      {/* DESKTOP MINDMAP VIEW (lg and above >= 1024px) */}
-      <div className="hidden lg:block relative w-full max-w-6xl mx-auto h-[480px]">
+      {/* INTERACTIVE RADIAL MINDMAP CANVAS (Mobile, Tablet & Desktop) */}
+      <div className="relative z-20 max-w-6xl mx-auto">
+        <InteractiveDiagramCanvas
+          contentWidth={1020}
+          contentHeight={496}
+          viewportClassName="h-[260px] xs:h-[290px] sm:h-[400px] lg:h-[520px]"
+          hintText="Cubit / klik + − untuk zoom filosofi • Geser kanvas • Ketuk elemen untuk detail"
+        >
+          <div className="relative w-[1000px] h-[480px] mx-2.5 my-2">
         {/* SVG Curved Connecting Lines & Nodes */}
         <svg
           viewBox="0 0 1000 480"
@@ -319,65 +327,8 @@ export const CabinetLogoMindmap: React.FC = () => {
             );
           })}
         </div>
-      </div>
-
-      {/* MOBILE / TABLET VIEW (< 1024px) */}
-      <div className="block lg:hidden space-y-6 relative z-20">
-        {/* Center Emblem in Mobile */}
-        <div className="flex justify-center mb-6">
-          <div className="w-56 h-56 rounded-full bg-gradient-to-b from-white via-[#FCF8F6] to-[#F8EFF1] border-2 border-gold-300/70 shadow-lg p-4 flex flex-col items-center justify-center text-center">
-            <div className="relative w-20 h-20 mb-2">
-              <Image
-                src="/assets/assets_logo/logo_ARTHAKARSA.PNG"
-                alt="Logo Master ARTHAKARSA"
-                fill
-                className="object-contain"
-              />
-            </div>
-            <span className="font-serif font-extrabold text-sm tracking-wide text-brand-burgundy uppercase">
-              ARTHAKARSA
-            </span>
-            <span className="font-ui text-[9px] tracking-[0.2em] font-semibold text-wine-950/70 uppercase">
-              — KABINET HIPMI —
-            </span>
           </div>
-        </div>
-
-        {/* 6 Shards in Mobile Responsive Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          {SHARD_ITEMS.map((shard) => {
-            const isSelected = selectedId === shard.id;
-            return (
-              <div
-                key={shard.id}
-                onClick={() => setSelectedId(isSelected ? null : shard.id)}
-                className={`p-3.5 rounded-2xl bg-white/90 border transition-all flex items-center gap-3.5 shadow-sm cursor-pointer ${
-                  isSelected
-                    ? "border-brand-burgundy ring-2 ring-brand-burgundy/15 bg-white"
-                    : "border-gold-300/40"
-                }`}
-              >
-                <div className="w-12 h-12 relative flex-shrink-0 p-1.5 rounded-full bg-surface-ivory border border-gold-300/40 flex items-center justify-center">
-                  <Image
-                    src={shard.asset}
-                    alt={shard.name}
-                    width={32}
-                    height={32}
-                    className="object-contain"
-                  />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <h4 className="font-display font-bold text-sm text-neutral-black">
-                    {shard.name}
-                  </h4>
-                  <p className="font-ui text-xs text-neutral-muted line-clamp-2 mt-0.5 leading-snug">
-                    {shard.description}
-                  </p>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        </InteractiveDiagramCanvas>
       </div>
 
       {/* INTERACTIVE EXPANDED PHILOSOPHY DRAWER */}

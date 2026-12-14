@@ -120,19 +120,19 @@ export default function ProjectClosurePage({
         <span>Kembali ke Overview {project.name}</span>
       </Link>
 
-      <div className="space-y-1">
+      <section className="p-6 sm:p-7 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_8px_28px_rgba(61,15,22,0.04)] space-y-2">
         <div className="flex items-center gap-2">
-          <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-wine-950/5 text-neutral-light">
+          <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-[#F8EFF1] border border-[#E8CFD4] text-brand-burgundy">
             Checklist Penutupan Kanonik
           </span>
         </div>
-        <h1 className="font-serif text-3xl font-bold text-wine-950">
+        <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950">
           Penutupan &amp; Arsip Proker: {project.name}
         </h1>
-        <p className="text-xs text-neutral-dark">
+        <p className="text-xs text-neutral-dark leading-relaxed">
           Validasi 3 syarat wajib (LPJ Approved, Surat Tuntas, Dana Settled) oleh Kepala Kompartemen sebelum Proker dikunci ke status Arsip (archived).
         </p>
-      </div>
+      </section>
 
       {errorMsg && (
         <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex items-center gap-2">
@@ -159,10 +159,10 @@ export default function ProjectClosurePage({
       )}
 
       <div
-        className={`p-6 rounded-3xl border shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+        className={`p-6 rounded-3xl border shadow-[0_8px_28px_rgba(61,15,22,0.04)] flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
           isArchived
-            ? "bg-emerald-50 border-emerald-300 text-emerald-950"
-            : "bg-surface-card border-wine-950/10 text-wine-950"
+            ? "bg-[#F4FAF6] border-[#C8E0D4] border-t-[3px] border-t-[#2F7A59] text-emerald-950"
+            : "bg-white border-[#E2D7D0] border-t-[3px] border-t-[#5A1722] text-wine-950"
         }`}
       >
         <div className="flex items-center gap-4">
@@ -176,7 +176,7 @@ export default function ProjectClosurePage({
             {isArchived ? <Lock className="w-6 h-6" /> : <Clock className="w-6 h-6" />}
           </div>
           <div>
-            <span className="text-[10px] font-mono font-bold uppercase block">
+            <span className="text-[10px] font-mono font-bold uppercase block text-[#5C5350]">
               Status Operasional Proker
             </span>
             <strong className="font-serif text-xl block">
@@ -190,7 +190,7 @@ export default function ProjectClosurePage({
             type="button"
             disabled={!canCloseProject || isClosing}
             onClick={() => void handleCloseProject()}
-            className="px-6 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-md transition-all flex items-center gap-2"
+            className="min-h-[42px] px-6 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-md transition-all flex items-center gap-2 cursor-pointer"
           >
             <Archive className="w-4 h-4" />
             <span>{isClosing ? "Mengarsipkan..." : "Tutup & Arsipkan Proker"}</span>
@@ -198,13 +198,13 @@ export default function ProjectClosurePage({
         )}
       </div>
 
-      <div className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-lg space-y-6">
+      <div className="p-6 sm:p-8 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_8px_28px_rgba(61,15,22,0.04)] space-y-6">
         <h2 className="font-serif text-lg font-bold text-wine-950">
           3 Syarat Wajib Penutupan Program Kerja (Hard Blocker)
         </h2>
 
         <div className="space-y-3.5 text-xs">
-          <div className="p-4 rounded-2xl bg-surface-ivory border border-wine-950/10 flex items-start gap-3.5">
+          <div className="p-4 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] flex items-start gap-3.5">
             {isLpjApproved ? (
               <CheckSquare className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
             ) : (
@@ -222,7 +222,7 @@ export default function ProjectClosurePage({
             </div>
           </div>
 
-          <div className="p-4 rounded-2xl bg-surface-ivory border border-wine-950/10 flex items-start gap-3.5">
+          <div className="p-4 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] flex items-start gap-3.5">
             {allLettersDone ? (
               <CheckSquare className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
             ) : (
@@ -240,7 +240,7 @@ export default function ProjectClosurePage({
             </div>
           </div>
 
-          <div className="p-4 rounded-2xl bg-surface-ivory border border-wine-950/10 flex items-start gap-3.5">
+          <div className="p-4 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] flex items-start gap-3.5">
             {allFundsSettled ? (
               <CheckSquare className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
             ) : (

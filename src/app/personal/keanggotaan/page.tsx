@@ -3,7 +3,6 @@
 import { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
-import { motion } from "framer-motion";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch, ClientApiError } from "@/lib/client/api";
 import {
@@ -18,6 +17,7 @@ import { CadreBusiness } from "@/types/domain";
 import { KtaModal } from "@/components/personal/kta-modal";
 import { BusinessFormModal } from "@/components/personal/business-form-modal";
 import { BrandLoader } from "@/components/ui/brand-loader";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import {
   Award,
   ShieldCheck,
@@ -33,7 +33,6 @@ import {
   Store,
   History,
   FileText,
-  QrCode,
   Info,
 } from "lucide-react";
 
@@ -157,9 +156,9 @@ function KeanggotaanContent() {
   return (
     <div className="space-y-6 sm:space-y-7 pb-10">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_24px_rgba(61,15,22,0.05)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1">
-          <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#AF7D66] font-bold">
+          <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#8C563E] font-bold">
             Khusus Kader Terverifikasi
           </span>
           <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
@@ -170,12 +169,12 @@ function KeanggotaanContent() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           {activeTab === "kta" && (
             <button
               type="button"
               onClick={() => setKtaModalOpen(true)}
-              className="px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm transition-all flex items-center gap-2"
+              className="min-h-[42px] px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm transition-all flex items-center gap-2"
             >
               <Printer className="w-3.5 h-3.5" />
               <span>Perbesar &amp; Cetak e-KTA</span>
@@ -188,7 +187,7 @@ function KeanggotaanContent() {
                 setEditingBusiness(null);
                 setBizModalOpen(true);
               }}
-              className="px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm transition-all flex items-center gap-2"
+              className="min-h-[42px] px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm transition-all flex items-center gap-2"
             >
               <Plus className="w-4 h-4" />
               <span>Daftarkan Usaha Baru</span>
@@ -214,8 +213,12 @@ function KeanggotaanContent() {
         </div>
       )}
 
-      {/* Sliding Segmented Tab Switcher */}
-      <div className="p-1.5 rounded-2xl bg-white/90 border border-[#E9E1DC] shadow-sm inline-flex flex-wrap gap-1 w-full sm:w-auto">
+      {/* Single-Row Scrollable Tab Switcher (No multi-line wrap or flying indicator) */}
+      <div
+        role="tablist"
+        aria-label="Menu Keanggotaan Kader"
+        className="p-1.5 rounded-2xl bg-white/95 border border-[#E9E1DC] shadow-sm flex items-center gap-1.5 overflow-x-auto no-scrollbar w-full sm:w-fit max-w-full"
+      >
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -223,214 +226,234 @@ function KeanggotaanContent() {
             <button
               key={tab.id}
               type="button"
+              role="tab"
+              aria-selected={isActive}
               onClick={() => handleTabChange(tab.id)}
-              className={`relative flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-2 ${
-                isActive ? "text-white" : "text-neutral-dark hover:text-wine-950"
+              className={`min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                isActive
+                  ? "bg-brand-burgundy text-white shadow-sm"
+                  : "text-neutral-dark hover:text-wine-950 hover:bg-[#FCF8F6]"
               }`}
             >
-              {isActive && (
-                <motion.div
-                  layoutId="keanggotaan-active-tab"
-                  transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                  className="absolute inset-0 rounded-xl bg-brand-burgundy shadow-sm"
-                  aria-hidden="true"
-                />
+              <Icon className="w-3.5 h-3.5 shrink-0" />
+              <span>{tab.label}</span>
+              {typeof tab.count === "number" && (
+                <span
+                  className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full ${
+                    isActive ? "bg-white/20 text-white" : "bg-[#FCF8F6] text-neutral-dark border border-[#E9E1DC]"
+                  }`}
+                >
+                  {tab.count}
+                </span>
               )}
-              <span className="relative z-10 flex items-center gap-1.5">
-                <Icon className="w-3.5 h-3.5" />
-                <span>{tab.label}</span>
-                {typeof tab.count === "number" && (
-                  <span
-                    className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full ${
-                      isActive ? "bg-white/20 text-white" : "bg-[#FCF8F6] text-neutral-dark"
-                    }`}
-                  >
-                    {tab.count}
-                  </span>
-                )}
-              </span>
             </button>
           );
         })}
       </div>
 
       {/* TAB 1: INFORMASI & e-KTA KADER */}
-      {activeTab === "kta" && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Left: Digital e-KTA Card */}
-          <div className="lg:col-span-6 space-y-5">
-            <div className="p-6 sm:p-7 rounded-3xl bg-gradient-to-br from-[#2B090F] via-[#5A1722] to-[#3D0F16] text-white shadow-xl border border-[#E8B577]/45 relative overflow-hidden">
-              <div
-                className="absolute -right-10 -bottom-12 w-56 h-56 rounded-full bg-[#E8B577]/12 blur-2xl pointer-events-none"
-                aria-hidden="true"
-              />
-              <div className="relative z-10 space-y-5">
-                <div className="flex items-start justify-between gap-3 pb-4 border-b border-[#E8B577]/25">
-                  <div>
-                    <span className="text-[10px] font-mono tracking-[0.16em] uppercase font-bold text-[#E8B577] block">
-                      e-KTA RESMI KADER
-                    </span>
-                    <strong className="font-serif text-base font-bold block mt-0.5">
-                      HIPMI PT UNIVERSITAS TELKOM
-                    </strong>
-                    <span className="text-[11px] text-white/75">
-                      {activeCabinet?.name || "Kabinet Arthakarsa"} ({activeCabinet?.period || "2026/2027"})
+      {activeTab === "kta" && (() => {
+        const cabPeriod = activeCabinet?.period || "2026/2027";
+        const rawCabName = activeCabinet?.name || "Kabinet Arthakarsa";
+        const cabLabel = rawCabName.includes(cabPeriod)
+          ? rawCabName
+          : `${rawCabName} • ${cabPeriod}`;
+
+        return (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6">
+            {/* Left (Featured Wider Card): Larger Digital e-KTA Card (No QR) */}
+            <div className="lg:col-span-7">
+              <div className="h-full p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-[#2B090F] via-[#5A1722] to-[#3D0F16] text-white shadow-xl border border-[#E8B577]/45 relative overflow-hidden flex flex-col justify-between">
+                <div
+                  className="absolute -right-12 -top-12 w-56 h-56 rounded-full border border-[#E8B577]/15 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <div
+                  className="absolute -right-10 -bottom-14 w-64 h-64 rounded-full bg-[#E8B577]/12 blur-2xl pointer-events-none"
+                  aria-hidden="true"
+                />
+
+                <div className="relative z-10 space-y-6">
+                  <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[#E8B577]/25">
+                    <div className="min-w-0">
+                      <span className="text-[10px] font-mono tracking-[0.18em] uppercase font-bold text-[#E8B577] block">
+                        e-KTA Resmi Kader
+                      </span>
+                      <strong className="font-serif text-base sm:text-lg font-bold block mt-0.5 tracking-tight">
+                        HIPMI PT UNIVERSITAS TELKOM
+                      </strong>
+                      <span className="text-xs text-white/75 block mt-0.5">
+                        {cabLabel}
+                      </span>
+                    </div>
+                    <span className="px-3 py-1 rounded-full bg-[#E8B577]/20 border border-[#E8B577]/45 text-[#F5D6A8] text-[11px] font-mono font-bold shrink-0">
+                      Kader Tk. {cadreLevel.level}
                     </span>
                   </div>
-                  <span className="px-2.5 py-1 rounded-full bg-[#E8B577]/20 border border-[#E8B577]/40 text-[#F5D6A8] text-[10px] font-mono font-bold">
-                    Kader Tk. {cadreLevel.level}
+
+                  <div className="flex flex-col xs:flex-row xs:items-center gap-4 sm:gap-5">
+                    <UserAvatar
+                      src={currentUser.avatar_url}
+                      name={currentUser.name}
+                      className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl"
+                      textClassName="text-2xl sm:text-3xl font-serif"
+                    />
+                    <div className="min-w-0 space-y-1">
+                      <h2 className="font-serif text-xl sm:text-2xl font-bold leading-tight break-words">
+                        {currentUser.name}
+                      </h2>
+                      <p className="text-xs sm:text-sm font-mono text-[#E8B577] font-semibold">
+                        NIM: {currentUser.nim || "-"}
+                      </p>
+                      <p className="text-xs text-white/80 leading-snug">
+                        {userFaculty?.name || "Telkom University"}
+                        {currentUser.study_program || userStudyProgram?.name
+                          ? ` • ${currentUser.study_program || userStudyProgram?.name}`
+                          : ""}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="pt-4 border-t border-[#E8B577]/25 flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div>
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-[#E8B577]/85 block">
+                        Nomor Induk Anggota
+                      </span>
+                      <strong className="font-mono text-sm sm:text-base tracking-wider text-white">
+                        {ktaNumber}
+                      </strong>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setKtaModalOpen(true)}
+                      className="min-h-[40px] px-4 py-2 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      <span>Perbesar &amp; Cetak</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Right: Tingkatan Kader Stepper */}
+            <div className="lg:col-span-5 p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] flex flex-col justify-between gap-4">
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-serif text-base sm:text-lg font-bold text-wine-950">
+                    Jenjang &amp; Tingkatan Kader
+                  </h2>
+                  <span className="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-[#F8EFF1] border border-[#EBD8DD] text-brand-burgundy shrink-0">
+                    Tingkat {cadreLevel.level} / 3
                   </span>
                 </div>
 
-                <div className="flex items-center gap-4">
-                  <div className="w-16 h-16 rounded-2xl bg-white/10 border-2 border-[#E8B577]/45 flex items-center justify-center font-serif text-2xl font-bold text-[#F5D6A8] shrink-0">
-                    {currentUser.name.charAt(0)}
-                  </div>
-                  <div className="min-w-0 space-y-0.5">
-                    <h2 className="font-serif text-xl font-bold truncate">{currentUser.name}</h2>
-                    <p className="text-xs font-mono text-[#E8B577]">NIM: {currentUser.nim || "-"}</p>
-                    <p className="text-[11px] text-white/80 truncate">
-                      {userFaculty?.name || "Telkom University"}
-                      {currentUser.study_program || userStudyProgram?.name
-                        ? ` • ${currentUser.study_program || userStudyProgram?.name}`
-                        : ""}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="pt-4 border-t border-[#E8B577]/25 flex items-center justify-between gap-3 text-xs">
-                  <div>
-                    <span className="text-[9px] font-mono uppercase text-[#E8B577]/85 block">
-                      Nomor Induk Anggota
-                    </span>
-                    <strong className="font-mono text-xs tracking-wider">{ktaNumber}</strong>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setKtaModalOpen(true)}
-                    className="px-3.5 py-1.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
-                  >
-                    <QrCode className="w-3.5 h-3.5" />
-                    <span>Buka QR &amp; Cetak</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Tingkatan Kader Stepper (Kader 1, 2, 3 per front_end.md) */}
-            <div className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="font-serif text-base font-bold text-wine-950">
-                  Jenjang &amp; Tingkatan Kader
-                </h2>
-                <span className="text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy">
-                  Tingkat {cadreLevel.level} / 3
-                </span>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2.5">
-                {[
-                  { lv: 1, label: "Kader 1", sub: "DPO / Muda" },
-                  { lv: 2, label: "Kader 2", sub: "LKK / Pengurus" },
-                  { lv: 3, label: "Kader 3", sub: "Strategis / BPH" },
-                ].map((step) => {
-                  const achieved = cadreLevel.level >= step.lv;
-                  return (
-                    <div
-                      key={step.lv}
-                      className={`p-3 rounded-2xl border text-center space-y-1 ${
-                        achieved
-                          ? "bg-[#FCF8F6] border-brand-burgundy/35"
-                          : "bg-neutral-50/80 border-[#E9E1DC] opacity-65"
-                      }`}
-                    >
+                <div className="grid grid-cols-1 xs:grid-cols-3 gap-2.5">
+                  {[
+                    { lv: 1, label: "Kader 1", sub: "DPO / Muda" },
+                    { lv: 2, label: "Kader 2", sub: "LKK / Pengurus" },
+                    { lv: 3, label: "Kader 3", sub: "Strategis / BPH" },
+                  ].map((step) => {
+                    const achieved = cadreLevel.level >= step.lv;
+                    return (
                       <div
-                        className={`w-6 h-6 rounded-full mx-auto flex items-center justify-center text-[11px] font-mono font-bold ${
+                        key={step.lv}
+                        className={`p-3 rounded-2xl border xs:text-center flex xs:block items-center gap-3 xs:space-y-1 ${
                           achieved
-                            ? "bg-brand-burgundy text-white"
-                            : "bg-neutral-200 text-neutral-600"
+                            ? "bg-[#FBF2F4] border-brand-burgundy/40"
+                            : "bg-[#FAF6F3] border-[#E7DDD5] opacity-75"
                         }`}
                       >
-                        {step.lv}
+                        <div
+                          className={`w-7 h-7 rounded-full xs:mx-auto flex items-center justify-center text-[11px] font-mono font-bold shrink-0 ${
+                            achieved
+                              ? "bg-brand-burgundy text-white"
+                              : "bg-stone-200 text-stone-700"
+                          }`}
+                        >
+                          {step.lv}
+                        </div>
+                        <div className="min-w-0">
+                          <strong className="text-xs text-wine-950 block">{step.label}</strong>
+                          <span className="text-[11px] text-neutral-dark block leading-tight">{step.sub}</span>
+                        </div>
                       </div>
-                      <strong className="text-xs text-wine-950 block">{step.label}</strong>
-                      <span className="text-[10px] text-neutral-dark block">{step.sub}</span>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
 
-              <p className="text-xs text-neutral-dark leading-relaxed bg-[#FCF8F6] p-3.5 rounded-2xl border border-[#E9E1DC]">
+              <p className="text-xs text-neutral-dark leading-relaxed bg-[#FAF6F3] p-3.5 rounded-2xl border border-[#E7DDD5]">
                 <strong className="text-wine-950">{cadreLevel.title}:</strong> {cadreLevel.description}
               </p>
             </div>
-          </div>
 
-          {/* Right: Cadre Stages Timeline */}
-          <div className="lg:col-span-6 p-5 sm:p-7 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-5">
-            <div className="flex items-center gap-2 pb-3 border-b border-[#E9E1DC]">
-              <ShieldCheck className="w-5 h-5 text-emerald-600" />
-              <h2 className="font-serif text-lg font-bold text-wine-950">
-                Riwayat Tahapan Kaderisasi
-              </h2>
-            </div>
+            {/* Bottom Full Row: Cadre Stages Timeline */}
+            <div className="lg:col-span-12 p-5 sm:p-7 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] space-y-5">
+              <div className="flex items-center gap-2 pb-3 border-b border-[#E9E1DC]">
+                <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0" />
+                <h2 className="font-serif text-lg font-bold text-wine-950">
+                  Riwayat Tahapan Kaderisasi
+                </h2>
+              </div>
 
-            <div className="space-y-4">
-              {[
-                {
-                  title: "Pelantikan Anggota & Penerbitan e-KTA Resmi",
-                  desc: `Terdaftar sebagai kader terverifikasi pada ${activeCabinet?.name || "Kabinet Aktif"} dengan Nomor Induk Anggota ${ktaNumber}.`,
-                  meta: "Status: Sah & Terverifikasi",
-                  achieved: true,
-                },
-                {
-                  title: "Latihan Kepemimpinan Kader (LKK) & Kepengurusan",
-                  desc: "Pembinaan kepemimpinan wirausaha, tata kelola organisasi, dan amanah kepengurusan/kepanitiaan.",
-                  meta: cadreLevel.level >= 2 ? "Status: Tercapai (Tingkat 2+)" : "Tahap Selanjutnya",
-                  achieved: cadreLevel.level >= 2,
-                },
-                {
-                  title: "Diklat Pengenalan Organisasi (DPO)",
-                  desc: "Orientasi visi-misi HIPMI Perguruan Tinggi serta pengenalan jejaring BPC/BPD HIPMI Jawa Barat.",
-                  meta: "Status: Lulus & Tervalidasi PSDM",
-                  achieved: true,
-                },
-              ].map((stage) => (
-                <div
-                  key={stage.title}
-                  className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] flex items-start gap-3.5"
-                >
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {[
+                  {
+                    title: "Pelantikan Anggota & Penerbitan e-KTA Resmi",
+                    desc: `Terdaftar sebagai kader terverifikasi pada ${rawCabName} dengan Nomor Induk Anggota ${ktaNumber}.`,
+                    meta: "Status: Sah & Terverifikasi",
+                    achieved: true,
+                  },
+                  {
+                    title: "Latihan Kepemimpinan Kader (LKK) & Kepengurusan",
+                    desc: "Pembinaan kepemimpinan wirausaha, tata kelola organisasi, dan amanah kepengurusan/kepanitiaan.",
+                    meta: cadreLevel.level >= 2 ? "Status: Tercapai (Tingkat 2+)" : "Tahap Selanjutnya",
+                    achieved: cadreLevel.level >= 2,
+                  },
+                  {
+                    title: "Diklat Pengenalan Organisasi (DPO)",
+                    desc: "Orientasi visi-misi HIPMI Perguruan Tinggi serta pengenalan jejaring BPC/BPD HIPMI Jawa Barat.",
+                    meta: "Status: Lulus & Tervalidasi PSDM",
+                    achieved: true,
+                  },
+                ].map((stage) => (
                   <div
-                    className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
-                      stage.achieved
-                        ? "bg-emerald-100 text-emerald-700"
-                        : "bg-neutral-200 text-neutral-500"
-                    }`}
+                    key={stage.title}
+                    className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] flex items-start gap-3"
                   >
-                    <CheckCircle2 className="w-4 h-4" />
+                    <div
+                      className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
+                        stage.achieved
+                          ? "bg-emerald-100 text-emerald-700"
+                          : "bg-neutral-200 text-neutral-500"
+                      }`}
+                    >
+                      <CheckCircle2 className="w-4 h-4" />
+                    </div>
+                    <div className="space-y-1 min-w-0">
+                      <strong className="text-sm text-wine-950 font-serif block leading-snug">
+                        {stage.title}
+                      </strong>
+                      <p className="text-xs text-neutral-dark leading-relaxed">{stage.desc}</p>
+                      <span className="text-[11px] font-mono text-[#5C5350] block">
+                        {stage.meta}
+                      </span>
+                    </div>
                   </div>
-                  <div className="space-y-1">
-                    <strong className="text-sm text-wine-950 font-serif block leading-snug">
-                      {stage.title}
-                    </strong>
-                    <p className="text-xs text-neutral-dark leading-relaxed">{stage.desc}</p>
-                    <span className="text-[11px] font-mono text-neutral-light block">
-                      {stage.meta}
-                    </span>
-                  </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* TAB 2: RIWAYAT JABATAN ORGANISASI */}
       {activeTab === "jabatan" && (
         <div className="space-y-6">
           {/* Structural Position Card */}
-          <div className="p-5 sm:p-7 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-5">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E9E1DC]">
+          <div className="p-5 sm:p-7 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] space-y-5">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E7DDD5]">
               <div className="flex items-center gap-2">
                 <Briefcase className="w-5 h-5 text-brand-burgundy" />
                 <h2 className="font-serif text-lg font-bold text-wine-950">
@@ -452,21 +475,26 @@ function KeanggotaanContent() {
                   const fld = asg.field_id
                     ? store.fields.find((f) => f.id === asg.field_id)
                     : null;
+                  const isActiveAsg = asg.status === "active";
                   return (
                     <div
                       key={asg.id}
-                      className="p-5 rounded-2xl bg-[#FCF8F6] border border-[#E8B577]/40 space-y-2.5"
+                      className={`p-5 rounded-2xl border space-y-2.5 ${
+                        isActiveAsg
+                          ? "bg-[#FBF2F4]/80 border-[#E6CCD3] border-l-4 border-l-[#5A1722]"
+                          : "bg-[#FAF6F3] border-[#E7DDD5]"
+                      }`}
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div className="space-y-1">
                           <span
                             className={`inline-block text-[10px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full border ${
-                              asg.status === "active"
+                              isActiveAsg
                                 ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                                : "bg-neutral-100 text-neutral-600 border-neutral-200"
+                                : "bg-stone-100 text-stone-700 border-stone-200"
                             }`}
                           >
-                            {asg.status === "active" ? "Masa Bakti Aktif" : "Demisioner / Arsip"} •{" "}
+                            {isActiveAsg ? "Masa Bakti Aktif" : "Demisioner / Arsip"} •{" "}
                             {cab?.name || asg.cabinet_id}
                           </span>
                           <h3 className="font-serif text-xl font-bold text-wine-950">
@@ -478,7 +506,7 @@ function KeanggotaanContent() {
                         </div>
                         {asg.sk_number && (
                           <div className="text-left sm:text-right shrink-0">
-                            <span className="text-[10px] font-mono uppercase text-neutral-light block">
+                            <span className="text-[10px] font-mono uppercase text-[#6B6260] font-semibold block">
                               Nomor Surat Keputusan
                             </span>
                             <strong className="text-xs font-mono text-wine-950">
@@ -492,7 +520,7 @@ function KeanggotaanContent() {
                 })}
               </div>
             ) : hasStructuralRole ? (
-              <div className="p-5 rounded-2xl bg-[#FCF8F6] border border-[#E8B577]/40 space-y-3">
+              <div className="p-5 rounded-2xl bg-[#FBF2F4]/80 border border-[#E6CCD3] border-l-4 border-l-[#5A1722] space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="space-y-1">
                     <span className="inline-block text-[10px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
@@ -506,7 +534,7 @@ function KeanggotaanContent() {
                     </p>
                   </div>
                   <div className="text-left sm:text-right shrink-0">
-                    <span className="text-[10px] font-mono uppercase text-neutral-light block">
+                    <span className="text-[10px] font-mono uppercase text-[#6B6260] font-semibold block">
                       Nomor Surat Keputusan
                     </span>
                     <strong className="text-xs font-mono text-wine-950">

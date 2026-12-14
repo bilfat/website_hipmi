@@ -2034,10 +2034,12 @@ describe("Unified 1 MB Image Policy, New Categories & resolvePublicAssetUrl", ()
       serviceAssignments: [{ cabinet_id: "cab-1", service_key: "articles", compartment_id: "comp-art" }],
     });
 
-    // leadership_photo & field_icon: System Admin / canManageCabinets only
+    // leadership_photo & field_icon: System Admin / canManageCabinets or own-role scoped leadership_photo
     expect(canUploadCategory(pureAdmin, "leadership_photo", "lead-1")).toBe(true);
     expect(canUploadCategory(pureAdmin, "field_icon", "field-1")).toBe(true);
     expect(canUploadCategory(ketum, "leadership_photo", "lead-1")).toBe(false);
+    expect(canUploadCategory(ketum, "leadership_photo", "cab-1-ketum")).toBe(true);
+    expect(canUploadCategory(ketum, "leadership_photo", "cab-1-waketum")).toBe(false);
     expect(canUploadCategory(medkomStaff, "field_icon", "field-1")).toBe(false);
 
     // project_cover: same ownership rules as project_logo

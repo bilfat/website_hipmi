@@ -13,6 +13,7 @@ interface QueryCall {
 const {
   mockGetUser,
   mockFrom,
+  mockRpc,
   mockCookies,
   queryCalls,
   setTableResponder,
@@ -39,6 +40,8 @@ const {
       error: { message: string } | null;
     }>
   >();
+
+  const mockRpc = vi.fn();
 
   const mockFrom = vi.fn((table: string) => {
     const call: QueryCall = { table, filters: [], single: false };
@@ -87,6 +90,7 @@ const {
   return {
     mockGetUser,
     mockFrom,
+    mockRpc,
     mockCookies,
     queryCalls,
     setTableResponder,
@@ -110,6 +114,7 @@ vi.mock("@supabase/ssr", () => ({
 vi.mock("@supabase/supabase-js", () => ({
   createClient: vi.fn(() => ({
     from: mockFrom,
+    rpc: mockRpc,
   })),
 }));
 
@@ -701,6 +706,10 @@ describe("resolveServerPermissions — Parallel Supabase Loader", () => {
     };
     vi.clearAllMocks();
     resetTableResponders();
+    mockRpc.mockResolvedValue({
+      data: null,
+      error: { code: "PGRST202", message: "Function not found" },
+    });
   });
 
   afterEach(() => {
@@ -816,6 +825,64 @@ describe("resolveServerPermissions — Parallel Supabase Loader", () => {
         "cabinet_policies",
       ]),
     );
+  });
+
+  it("resolves permissions through one RPC call when the migration is present", async () => {
+    mockRpc.mockResolvedValueOnce({
+      data: {
+        cabinet: { id: "cab-active" },
+        profile: {
+          email: "kader42@hipmi.test",
+          account_status: "active",
+          cadre_status: "verified",
+          is_system_admin: false,
+        },
+        assignments: [{
+          id: "asg-1",
+          user_id: "user-42",
+          cabinet_id: "cab-active",
+          master_position_id: "pos-1",
+          base_role: "staff",
+          position_title: "Staff Medkom",
+          field_id: null,
+          compartment_id: "comp-medkom",
+          status: "active",
+        }],
+        project_managers: [],
+        service_assignments: [{
+          cabinet_id: "cab-active",
+          service_key: "medpart",
+          compartment_id: "comp-medkom",
+        }],
+        policy: { lpj_reviewer_scope: "sekum" },
+      },
+      error: null,
+    });
+
+    const perms = await resolveServerPermissions("user-42");
+
+    expect(mockRpc).toHaveBeenCalledTimes(1);
+    expect(mockRpc).toHaveBeenCalledWith(
+      "get_permission_context",
+      { p_user_id: "user-42" },
+    );
+    expect(mockFrom).not.toHaveBeenCalled();
+    expect(perms.activeCabinetId).toBe("cab-active");
+    expect(perms.managedCompartmentIds).toEqual(["comp-medkom"]);
+    expect(perms.assignedSpecialServices).toEqual(["medpart"]);
+    expect(perms.lpjReviewerScope).toBe("sekum");
+  });
+
+  it("does not hide an RPC failure behind legacy reads", async () => {
+    mockRpc.mockResolvedValueOnce({
+      data: null,
+      error: { code: "57014", message: "statement timeout" },
+    });
+
+    await expect(resolveServerPermissions("user-42")).rejects.toThrow(
+      "Failed to resolve permissions: statement timeout",
+    );
+    expect(mockFrom).not.toHaveBeenCalled();
   });
 
   it("fails closed with inactive permissions when profile row is missing", async () => {

@@ -266,8 +266,8 @@ export const CabinetMembersDirectory: React.FC = () => {
                         sizes="80px"
                         className={
                           member.isFullBodyPhoto
-                            ? "object-cover object-top scale-[1.15] origin-top"
-                            : "object-cover object-top"
+                            ? "object-cover object-top scale-[1.12] origin-top"
+                            : "object-cover object-center"
                         }
                       />
                     ) : (
@@ -344,7 +344,7 @@ export const CabinetMembersDirectory: React.FC = () => {
       {/* Member Detail Dialog */}
       <AnimatePresence>
         {selectedMember && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-wine-950/60 backdrop-blur-sm">
+          <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-wine-950/60 backdrop-blur-sm">
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 15 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}

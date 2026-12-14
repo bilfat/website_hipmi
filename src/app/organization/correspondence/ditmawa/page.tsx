@@ -183,7 +183,7 @@ export default function DitmawaCorrespondencePage() {
 
         {/* Update Modal */}
         {selectedLetterId && (
-          <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-[120] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
             <div className="max-w-md w-full bg-white rounded-2xl p-6 border border-wine-200 shadow-xl space-y-4">
               <h3 className="font-display font-bold text-lg text-wine-950">
                 Update Status Disposisi Ditmawa

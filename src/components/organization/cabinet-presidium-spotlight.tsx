@@ -17,7 +17,7 @@ import {
   ExternalLink
 } from "lucide-react";
 
-const LinkedinIcon = ({ className = "w-3.5 h-3.5" }: { className?: string }) => (
+const InstagramIcon = ({ className = "w-4 h-4" }: { className?: string }) => (
   <svg
     className={className}
     viewBox="0 0 24 24"
@@ -26,12 +26,26 @@ const LinkedinIcon = ({ className = "w-3.5 h-3.5" }: { className?: string }) => 
     strokeWidth="2"
     strokeLinecap="round"
     strokeLinejoin="round"
+    aria-hidden="true"
   >
-    <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z" />
-    <rect x="2" y="9" width="4" height="12" />
-    <circle cx="4" cy="4" r="2" />
+    <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+    <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+    <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
   </svg>
 );
+
+function normalizeInstagramHref(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (trimmed.startsWith("@")) {
+    return `https://instagram.com/${trimmed.slice(1).replace(/^\/+/, "")}`;
+  }
+  if (/^(www\.)?instagram\.com\//i.test(trimmed)) {
+    return `https://${trimmed.replace(/^\/+/, "")}`;
+  }
+  return `https://instagram.com/${trimmed.replace(/^\/+/, "")}`;
+}
 
 interface LeadershipSpotlightMember {
   id: string;
@@ -47,7 +61,7 @@ interface LeadershipSpotlightMember {
   duties: string[];
   achievements: string[];
   contactEmail: string;
-  linkedinUrl: string;
+  instagramUrl: string;
 }
 
 function sanitizeLeadershipText(
@@ -100,7 +114,7 @@ export const CabinetPresidiumSpotlight: React.FC = () => {
         duties: p.duties,
         achievements: p.achievements,
         contactEmail: p.official_email || "",
-        linkedinUrl: p.linkedin_url || "",
+        instagramUrl: normalizeInstagramHref(p.instagram_url || p.linkedin_url || ""),
       };
     });
   }, [data.leadershipProfiles, data.activeCabinetId]);
@@ -254,16 +268,16 @@ export const CabinetPresidiumSpotlight: React.FC = () => {
                     <Mail className="w-4 h-4" />
                   </a>
                 )}
-                {leader.linkedinUrl && (
+                {leader.instagramUrl && (
                   <a
-                    href={leader.linkedinUrl}
+                    href={leader.instagramUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    aria-label={`Profil LinkedIn ${leader.name}`}
-                    title="Profil LinkedIn"
+                    aria-label={`Instagram ${leader.name}`}
+                    title="Instagram"
                     className="min-h-[40px] min-w-[40px] rounded-full bg-white hover:bg-gold-50 border border-gold-300/60 text-brand-burgundy flex items-center justify-center transition-colors shadow-sm"
                   >
-                    <LinkedinIcon className="w-4 h-4" />
+                    <InstagramIcon className="w-4 h-4" />
                   </a>
                 )}
               </div>
@@ -284,7 +298,7 @@ export const CabinetPresidiumSpotlight: React.FC = () => {
       {/* Detail Modal Dialog */}
       <AnimatePresence>
         {selectedLeader && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-wine-950/60 backdrop-blur-sm">
+          <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-wine-950/60 backdrop-blur-sm">
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 15 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -356,14 +370,33 @@ export const CabinetPresidiumSpotlight: React.FC = () => {
 
                 {/* Contact CTA */}
                 <div className="pt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-t border-wine-950/10">
-                  <span className="text-xs text-neutral-dark font-mono break-all">{selectedLeader.contactEmail}</span>
-                  <a
-                    href={`mailto:${selectedLeader.contactEmail}`}
-                    className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow transition-colors shrink-0"
-                  >
-                    <span>Kirim Pesan Resmi</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
+                    {selectedLeader.contactEmail && (
+                      <span className="text-xs text-neutral-dark font-mono break-all">
+                        {selectedLeader.contactEmail}
+                      </span>
+                    )}
+                    {selectedLeader.instagramUrl && (
+                      <a
+                        href={selectedLeader.instagramUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-ivory hover:bg-gold-50 border border-gold-300 text-xs font-semibold text-brand-burgundy transition-colors"
+                      >
+                        <InstagramIcon className="w-3.5 h-3.5" />
+                        <span>Instagram</span>
+                      </a>
+                    )}
+                  </div>
+                  {selectedLeader.contactEmail && (
+                    <a
+                      href={`mailto:${selectedLeader.contactEmail}`}
+                      className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow transition-colors shrink-0"
+                    >
+                      <span>Kirim Pesan Resmi</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  )}
                 </div>
               </div>
             </motion.div>

@@ -171,6 +171,21 @@ describe("server env validation", () => {
       },
     });
     expect(getAppUrl(deployedReq)).toBe("https://preview-hipmi.vercel.app");
+
+    // With origin or referer header (and localhost request URL fallback), extracts non-loopback deployed origin
+    const originHeaderReq = new Request("http://localhost:3000/api/v1/auth/register", {
+      headers: {
+        origin: "https://hipmicentral.vercel.app",
+      },
+    });
+    expect(getAppUrl(originHeaderReq)).toBe("https://hipmicentral.vercel.app");
+
+    const refererHeaderReq = new Request("http://localhost:3000/api/v1/events/1/payments", {
+      headers: {
+        referer: "https://hipmicentral.vercel.app/organization/events/1/payments",
+      },
+    });
+    expect(getAppUrl(refererHeaderReq)).toBe("https://hipmicentral.vercel.app");
   });
 
   it("keeps src/lib/supabase/browser.ts strictly client-safe without next/headers or server imports", () => {

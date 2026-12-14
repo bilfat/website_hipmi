@@ -39,24 +39,25 @@ export const HeroIntro: React.FC<HeroIntroProps> = ({
         }}
       >
         {/* Badge */}
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-burgundy/10 border border-brand-burgundy/20 text-brand-burgundy text-[10px] sm:text-[11px] font-semibold tracking-wider uppercase mb-2.5">
-          <Sparkles className="w-3.5 h-3.5 text-gold-600 shrink-0" aria-hidden="true" />
+        <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-brand-burgundy/10 border border-brand-burgundy/20 text-brand-burgundy text-[10px] sm:text-[11px] font-semibold tracking-wider uppercase mb-1.5 sm:mb-2.5">
+          <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-gold-600 shrink-0" aria-hidden="true" />
           <span>{badge}</span>
         </div>
 
         {/* Title (Main H1) */}
-        <h1 className="font-display text-2xl sm:text-3xl lg:text-2xl xl:text-[26px] font-extrabold text-neutral-black leading-[1.18] tracking-tight mb-2.5">
+        <h1 className="font-display text-[26px] xs:text-[29px] sm:text-4xl lg:text-2xl xl:text-[26px] font-extrabold text-neutral-black leading-[1.12] tracking-tight mb-1.5 sm:mb-2.5">
           {title}
         </h1>
 
         {/* Description */}
-        <p className="font-ui text-xs sm:text-sm lg:text-[13px] text-neutral-dark leading-relaxed mb-5 font-normal">
+        <p className="font-ui text-[11.5px] sm:text-sm lg:text-[13px] text-neutral-dark leading-snug sm:leading-relaxed mb-1 lg:mb-5 font-normal">
           {description}
         </p>
       </motion.div>
 
-      {/* Main CTA Button (>= 44px mobile tap target) */}
+      {/* Main CTA Button (Desktop only; mobile hero focuses on intro, leaders, & live metrics) */}
       <motion.div
+        className="hidden lg:block"
         initial={isReducedMotion ? undefined : { opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{

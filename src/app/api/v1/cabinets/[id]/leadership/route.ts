@@ -7,7 +7,6 @@ import {
   mapLeadershipRecord,
   nullableTrimmed,
   optionalNullableId,
-  requireSystemAdmin,
   resolveActorName,
   safeHttpUrlSchema,
   throwMappedDbError,
@@ -51,6 +50,7 @@ const upsertLeadershipSchema = z
         z.string().trim().toLowerCase().pipe(z.email("Format email tidak valid")).nullable(),
       )
       .optional(),
+    instagram_url: safeHttpUrlSchema.optional(),
     linkedin_url: safeHttpUrlSchema.optional(),
     profile_id: optionalNullableId,
   })
@@ -99,7 +99,6 @@ export async function PUT(
 ) {
   try {
     const auth = await requireAuth(request);
-    requireSystemAdmin(auth.perms);
 
     const { id } = await context.params;
     const rawBody = await parseJsonBody(request);
@@ -107,6 +106,32 @@ export async function PUT(
 
     const admin = createSupabaseAdminClient();
     const cabinet = await assertCabinetActive(admin, id);
+
+    const { data: beforeRow, error: beforeErr } = await admin
+      .from("cabinet_leadership_profiles")
+      .select(LEADERSHIP_SELECT)
+      .eq("cabinet_id", cabinet.id)
+      .eq("leader_role", parsed.leader_role)
+      .maybeSingle();
+
+    if (beforeErr) {
+      throwMappedDbError(beforeErr, {
+        defaultMessage: "Gagal memuat profil pimpinan sebelumnya",
+      });
+    }
+
+    const existingRow = beforeRow as LeadershipDbRow | null;
+    const holdsTargetRole = (auth.perms.activeAssignments ?? []).some(
+      (a) => a.cabinet_id === cabinet.id && a.base_role === parsed.leader_role,
+    );
+
+    if (!auth.perms.isSystemAdmin && !holdsTargetRole) {
+      throw new ApiError(
+        403,
+        "Anda hanya dapat memperbarui profil publik sesuai jabatan pimpinan aktif Anda (atau melalui Admin Sistem).",
+        "FORBIDDEN",
+      );
+    }
 
     const photoKey =
       parsed.photo_key !== undefined && parsed.photo_key !== null
@@ -136,25 +161,21 @@ export async function PUT(
       }
     }
 
-    const { data: beforeRow, error: beforeErr } = await admin
-      .from("cabinet_leadership_profiles")
-      .select(LEADERSHIP_SELECT)
-      .eq("cabinet_id", cabinet.id)
-      .eq("leader_role", parsed.leader_role)
-      .maybeSingle();
+    const socialUrl =
+      parsed.instagram_url !== undefined
+        ? parsed.instagram_url
+        : parsed.linkedin_url;
 
-    if (beforeErr) {
-      throwMappedDbError(beforeErr, {
-        defaultMessage: "Gagal memuat profil pimpinan sebelumnya",
-      });
-    }
+    const resolvedProfileId = auth.perms.isSystemAdmin
+      ? (parsed.profile_id ?? existingRow?.profile_id ?? null)
+      : (existingRow?.profile_id ?? auth.userId);
 
     const { data: savedRow, error: upsertErr } = await admin
       .from("cabinet_leadership_profiles")
       .upsert(
         {
           cabinet_id: cabinet.id,
-          profile_id: parsed.profile_id ?? null,
+          profile_id: resolvedProfileId,
           leader_role: parsed.leader_role,
           display_name: parsed.display_name,
           role_title: parsed.role_title,
@@ -168,7 +189,7 @@ export async function PUT(
           duties: parsed.duties,
           achievements: parsed.achievements,
           official_email: parsed.official_email ?? null,
-          linkedin_url: parsed.linkedin_url ?? null,
+          linkedin_url: socialUrl ?? null,
           updated_by: auth.userId,
         },
         { onConflict: "cabinet_id,leader_role" },

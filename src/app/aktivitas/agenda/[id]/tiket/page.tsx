@@ -1,10 +1,11 @@
 "use client";
 
-import { use, useState } from "react";
+import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PublicShell } from "@/components/layout/public-shell";
-import { useAppData } from "@/lib/client/app-data";
+import { useTicketEventDetail } from "@/lib/client/ticket-event";
+import { BrandLoader } from "@/components/ui/brand-loader";
 import { ArrowLeft, ArrowRight, Calendar, MapPin, Ticket, Check, ShieldAlert } from "lucide-react";
 
 export default function TicketSelectionPage({
@@ -14,17 +15,27 @@ export default function TicketSelectionPage({
 }) {
   const { id } = use(params);
   const router = useRouter();
-  const { store } = useAppData();
+  const { event: evt, loading, error } = useTicketEventDetail(id);
+  const ticketTypes = evt?.event_ticket_types ?? [];
+  const firstAvailable = ticketTypes.find(
+    (tt) => Math.max(0, tt.quota_total - tt.quota_sold - tt.quota_reserved) > 0,
+  );
+  const [selectedTicketId, setSelectedTicketId] = useState("");
 
-  const evt = store.events.find((e) => e.id === id);
+  useEffect(() => {
+    if (!ticketTypes.some((ticket) => ticket.id === selectedTicketId)) {
+      setSelectedTicketId(firstAvailable?.id ?? ticketTypes[0]?.id ?? "");
+    }
+  }, [ticketTypes, firstAvailable?.id, selectedTicketId]);
 
   if (!evt) {
+    if (loading) return <BrandLoader message="Memuat jenis tiket..." />;
     return (
       <PublicShell>
         <div className="max-w-xl mx-auto px-6 py-20 text-center space-y-4">
           <ShieldAlert className="w-12 h-12 text-amber-600 mx-auto" />
           <h1 className="font-serif text-2xl font-bold text-wine-950">Acara Tidak Ditemukan</h1>
-          <p className="text-xs text-neutral-dark">Agenda acara yang Anda cari tidak tersedia atau belum dipublikasikan.</p>
+          <p className="text-xs text-neutral-dark">{error || "Agenda acara yang Anda cari tidak tersedia atau belum dipublikasikan."}</p>
           <Link
             href="/aktivitas/agenda"
             className="inline-block px-6 py-2.5 rounded-full bg-brand-burgundy text-white text-xs font-semibold"
@@ -35,15 +46,6 @@ export default function TicketSelectionPage({
       </PublicShell>
     );
   }
-
-  const ticketTypes = store.ticket_types.filter((tt) => tt.event_id === evt.id);
-  const firstAvailable = ticketTypes.find(
-    (tt) => Math.max(0, tt.quota_total - tt.quota_sold - tt.quota_reserved) > 0
-  );
-
-  const [selectedTicketId, setSelectedTicketId] = useState<string>(
-    firstAvailable?.id || ticketTypes[0]?.id || ""
-  );
 
   const selectedTicket = ticketTypes.find((t) => t.id === selectedTicketId) || firstAvailable || ticketTypes[0];
   const selectedRemaining = selectedTicket

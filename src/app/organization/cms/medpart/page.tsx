@@ -225,43 +225,77 @@ export default function MedpartManagementPage() {
         </select>
       </div>
 
-      {/* Submissions List */}
-      <div className="space-y-3">
+      {/* Submissions Table */}
+      <div className="rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm overflow-hidden">
         {submissions.length > 0 ? (
-          submissions.map((m) => {
-            const st = MEDPART_STATUS_MAP[m.status] || MEDPART_STATUS_MAP.submitted;
-            return (
-              <div
-                key={m.id}
-                onClick={() => openReviewModal(m)}
-                className="p-4 sm:p-5 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm hover:border-brand-burgundy/40 transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs"
-              >
-                <div className="space-y-1.5 min-w-0">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${st.tone}`}>
-                      {st.label}
-                    </span>
-                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-brand-burgundy/10 text-brand-burgundy">
-                      {m.tracking_code}
-                    </span>
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-[#FCF8F6] border border-[#E9E1DC] text-wine-950">
-                      {m.package_type} {m.amount > 0 ? `• Rp ${m.amount.toLocaleString("id-ID")}` : ""}
-                    </span>
-                  </div>
-                  <strong className="font-serif text-base text-wine-950 block">{m.event_name}</strong>
-                  <span className="text-[11px] text-neutral-dark block">
-                    {m.organization} • Pemohon: {m.applicant_name} • Request tayang: {m.requested_publish_date}
-                  </span>
-                </div>
-
-                <span className="px-4 py-2 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] text-xs font-semibold text-wine-950 shrink-0 self-start sm:self-center">
-                  {canReview ? "Review & Tayangkan" : "Rincian"}
-                </span>
-              </div>
-            );
-          })
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse min-w-[780px]">
+              <thead className="bg-[#FCF8F6] border-b border-[#E9E1DC]">
+                <tr className="text-[11px] font-mono uppercase tracking-wider text-neutral-dark">
+                  <th className="py-3.5 px-4 sm:px-5 font-semibold">Tracking</th>
+                  <th className="py-3.5 px-4 font-semibold">Event &amp; Organisasi</th>
+                  <th className="py-3.5 px-4 font-semibold">Paket &amp; Nominal</th>
+                  <th className="py-3.5 px-4 font-semibold">Request Tayang</th>
+                  <th className="py-3.5 px-4 font-semibold">Status</th>
+                  <th className="py-3.5 px-4 sm:px-5 text-right font-semibold">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E9E1DC]/70 text-xs">
+                {submissions.map((m) => {
+                  const st = MEDPART_STATUS_MAP[m.status] || MEDPART_STATUS_MAP.submitted;
+                  return (
+                    <tr
+                      key={m.id}
+                      onClick={() => openReviewModal(m)}
+                      className="hover:bg-[#FCF8F6]/70 transition-colors cursor-pointer"
+                    >
+                      <td className="py-3.5 px-4 sm:px-5 whitespace-nowrap">
+                        <span className="text-[10px] font-mono font-bold px-2.5 py-1 rounded bg-brand-burgundy/10 text-brand-burgundy">
+                          {m.tracking_code}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 max-w-[240px]">
+                        <p className="font-serif font-bold text-sm text-wine-950 truncate">{m.event_name}</p>
+                        <p className="text-[11px] text-neutral-dark truncate">
+                          {m.organization} • {m.applicant_name}
+                        </p>
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <span className="font-semibold text-wine-950">{m.package_type}</span>
+                        {m.amount > 0 && (
+                          <span className="block text-[11px] font-mono text-neutral-dark">
+                            Rp {m.amount.toLocaleString("id-ID")}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3.5 px-4 font-mono text-[11px] text-neutral-dark whitespace-nowrap">
+                        {m.requested_publish_date}
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <span className={`text-[10px] font-semibold px-2.5 py-1 rounded-full border ${st.tone}`}>
+                          {st.label}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 sm:px-5 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openReviewModal(m);
+                          }}
+                          className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-xs font-semibold text-wine-950 hover:text-brand-burgundy transition-colors"
+                        >
+                          {canReview ? "Review & Tayangkan" : "Rincian"}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         ) : (
-          <div className="p-10 rounded-3xl bg-white/95 border border-dashed border-[#E9E1DC] text-center text-xs text-neutral-dark">
+          <div className="p-10 text-center text-xs text-neutral-dark">
             Belum ada pengajuan media partner yang cocok dengan filter ini.
           </div>
         )}

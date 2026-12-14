@@ -118,17 +118,17 @@ export default function ProjectTaskBoardPage({
         <span>Kembali ke Overview {project.name}</span>
       </Link>
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-1">
+      <section className="p-6 sm:p-7 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_8px_28px_rgba(61,15,22,0.04)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1.5">
           <div className="flex items-center gap-2">
-            <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-wine-950/5 text-neutral-light">
+            <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-[#F8EFF1] border border-[#E8CFD4] text-brand-burgundy">
               4-Column Board
             </span>
           </div>
-          <h1 className="font-serif text-3xl font-bold text-wine-950">
+          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950">
             Task Board &amp; Progres Proker: {project.name}
           </h1>
-          <p className="text-xs text-neutral-dark">
+          <p className="text-xs text-neutral-dark leading-relaxed">
             Papan kerja kolaboratif tim tanpa individual PIC (akuntabilitas tim bersama).
           </p>
         </div>
@@ -136,12 +136,12 @@ export default function ProjectTaskBoardPage({
         <button
           type="button"
           onClick={() => setIsAdding(!isAdding)}
-          className="px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-md transition-all flex items-center gap-1.5 shrink-0 self-start sm:self-center"
+          className="min-h-[42px] px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-md transition-all flex items-center gap-1.5 shrink-0 self-start sm:self-center cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           <span>Tambah Tugas Baru</span>
         </button>
-      </div>
+      </section>
 
       {errorMsg && (
         <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex items-center gap-2">
@@ -150,19 +150,19 @@ export default function ProjectTaskBoardPage({
         </div>
       )}
 
-      <div className="p-5 rounded-2xl bg-surface-card border border-wine-950/10 shadow-sm space-y-2">
+      <div className="p-5 rounded-2xl bg-white border border-[#E2D7D0] border-t-[3px] border-t-[#5A1722] shadow-sm space-y-2">
         <div className="flex items-center justify-between text-xs">
           <span className="font-semibold text-wine-950">
             Tingkat Penyelesaian Tugas Tim:{" "}
             <strong className="text-brand-burgundy">{progressPercent}%</strong>
           </span>
-          <span className="font-mono text-neutral-light text-[11px]">
+          <span className="font-mono text-[#5C5350] text-[11px]">
             {doneCount} dari {tasks.length} Tugas Selesai
           </span>
         </div>
-        <div className="w-full bg-neutral-200 rounded-full h-2 overflow-hidden">
+        <div className="w-full bg-[#EFE7E1] rounded-full h-2.5 overflow-hidden">
           <div
-            className="bg-brand-burgundy h-2 rounded-full transition-all duration-500"
+            className="bg-brand-burgundy h-2.5 rounded-full transition-all duration-500"
             style={{ width: `${progressPercent}%` }}
           />
         </div>
@@ -171,7 +171,7 @@ export default function ProjectTaskBoardPage({
       {isAdding && (
         <form
           onSubmit={handleCreateTask}
-          className="p-6 rounded-3xl bg-surface-card border border-wine-950/20 shadow-xl space-y-4 text-xs"
+          className="p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-xl space-y-4 text-xs"
         >
           <h3 className="font-serif text-base font-bold text-wine-950">
             Buat Tugas Baru untuk Tim
@@ -185,7 +185,7 @@ export default function ProjectTaskBoardPage({
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
               placeholder="Contoh: Finalisasi rundown seminar dan konfirmasi narasumber"
-              className="w-full px-4 py-2.5 rounded-xl bg-white border border-wine-950/15 text-sm text-wine-950"
+              className="w-full min-h-[42px] px-4 py-2.5 rounded-xl bg-[#FAF6F3] border border-[#E2D7D0] text-sm text-wine-950"
             />
           </div>
 
@@ -196,7 +196,7 @@ export default function ProjectTaskBoardPage({
               value={newDesc}
               onChange={(e) => setNewDesc(e.target.value)}
               placeholder="Rincian teknis pekerjaan yang harus diselesaikan bersama..."
-              className="w-full px-4 py-2.5 rounded-xl bg-white border border-wine-950/15 text-xs text-wine-950"
+              className="w-full px-4 py-2.5 rounded-xl bg-[#FAF6F3] border border-[#E2D7D0] text-xs text-wine-950"
             />
           </div>
 
@@ -204,13 +204,13 @@ export default function ProjectTaskBoardPage({
             <button
               type="button"
               onClick={() => setIsAdding(false)}
-              className="px-4 py-2 rounded-full border border-wine-950/20 text-xs font-semibold text-wine-950"
+              className="min-h-[40px] px-4 py-2 rounded-full border border-[#E2D7D0] text-xs font-semibold text-wine-950 cursor-pointer"
             >
               Batal
             </button>
             <button
               type="submit"
-              className="px-6 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-md"
+              className="min-h-[40px] px-6 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-md cursor-pointer"
             >
               Tambahkan ke Board (To Do)
             </button>
@@ -247,7 +247,7 @@ export default function ProjectTaskBoardPage({
                       <button
                         type="button"
                         onClick={() => void handleDeleteTask(t.id)}
-                        className="text-neutral-300 hover:text-red-600 transition-colors p-0.5"
+                        className="text-[#6B6260] hover:text-rose-600 hover:bg-rose-50 transition-colors min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg shrink-0 cursor-pointer"
                         title="Hapus Tugas"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -260,12 +260,12 @@ export default function ProjectTaskBoardPage({
                       </p>
                     )}
 
-                    <div className="pt-2 border-t border-neutral-100 flex items-center justify-between text-[10px]">
-                      <span className="font-mono text-neutral-400">Pindahkan:</span>
+                    <div className="pt-2 border-t border-[#EFE7E1] flex items-center justify-between text-[10px]">
+                      <span className="font-mono text-[#5C5350]">Pindahkan:</span>
                       <select
                         value={t.status}
                         onChange={(e) => void handleMoveTask(t.id, e.target.value as TaskStatus)}
-                        className="px-2 py-0.5 rounded bg-surface-ivory border border-neutral-200 text-wine-950 font-medium cursor-pointer"
+                        className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#FAF6F3] border border-[#E2D7D0] text-wine-950 font-medium cursor-pointer"
                       >
                         <option value="To Do">To Do</option>
                         <option value="In Progress">In Progress</option>
@@ -277,7 +277,7 @@ export default function ProjectTaskBoardPage({
                 ))}
 
                 {colTasks.length === 0 && (
-                  <div className="py-8 text-center text-xs text-neutral-400">Kosong</div>
+                  <div className="py-8 text-center text-xs text-[#6B6260]">Kosong</div>
                 )}
               </div>
             </div>

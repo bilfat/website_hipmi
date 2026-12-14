@@ -344,13 +344,13 @@ export const BusinessAchievementShowcase: React.FC = () => {
          ======================================================== */}
       <AnimatePresence>
         {selectedBusiness && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-wine-950/60 backdrop-blur-sm">
+          <div className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-4 bg-wine-950/60 backdrop-blur-sm">
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 15 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 15 }}
               transition={{ duration: 0.25 }}
-              className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] flex flex-col border-2 border-gold-400 shadow-2xl overflow-hidden relative"
+              className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] flex flex-col border border-[#E8B577]/50 shadow-2xl overflow-hidden relative"
             >
               {/* Image Banner */}
               <div className="relative w-full h-36 sm:h-48 bg-wine-950 shrink-0">
@@ -488,7 +488,7 @@ export const BusinessAchievementShowcase: React.FC = () => {
             MODAL POP-UP: PIAGAM PENGHARGAAN PRESTASI KADER
            ======================================================== */}
         {selectedAchievement && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+          <div className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
             {/* Backdrop */}
             <motion.div
               initial={{ opacity: 0 }}
@@ -503,15 +503,13 @@ export const BusinessAchievementShowcase: React.FC = () => {
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-2xl overflow-hidden rounded-3xl bg-gradient-to-b from-[#FFFDF9] via-white to-[#FDF8F3] border-2 border-gold-400 shadow-2xl z-10 my-8 max-h-[90vh] flex flex-col"
+              className="relative w-full max-w-2xl overflow-hidden rounded-3xl bg-gradient-to-b from-[#FFFDF9] via-white to-[#FDF8F3] border border-[#E8B577]/50 shadow-2xl z-10 my-8 max-h-[90vh] flex flex-col"
             >
-              {/* Top Golden Sheen Trim */}
-              <div className="h-2 w-full bg-gradient-to-r from-gold-400 via-amber-300 to-gold-500 shrink-0" />
-
               {/* Close Button */}
               <button
+                type="button"
                 onClick={() => setSelectedAchievement(null)}
-                className="absolute top-4 right-4 z-30 p-2 rounded-full bg-black/60 hover:bg-black/80 text-white backdrop-blur-md transition-colors shadow-lg cursor-pointer"
+                className="absolute top-3.5 right-3.5 z-30 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full bg-black/60 hover:bg-black/80 text-white backdrop-blur-md transition-colors shadow-lg cursor-pointer"
                 aria-label="Tutup piagam"
               >
                 <X className="w-4 h-4" />

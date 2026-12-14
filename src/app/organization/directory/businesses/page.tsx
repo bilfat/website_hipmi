@@ -171,56 +171,81 @@ export default function CadreBusinessesManagementPage() {
         </select>
       </div>
 
-      {/* Businesses Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {businesses.map((biz) => {
-          const rev = BUSINESS_REVIEW_LABELS[biz.review_status] || BUSINESS_REVIEW_LABELS.draft;
-          const isPub = biz.publication_status === "published";
-          return (
-            <div
-              key={biz.id}
-              onClick={() => {
-                setSelectedBiz(biz);
-                setReviewerNote(biz.reviewer_notes || "");
-              }}
-              className="p-5 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm hover:border-brand-burgundy/40 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-4"
-            >
-              <div className="space-y-2.5">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-brand-burgundy/10 text-brand-burgundy">
-                    {biz.category}
-                  </span>
-                  <span className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${rev.tone}`}>
-                    {rev.label}
-                  </span>
-                  <span
-                    className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
-                      isPub ? "bg-emerald-600 text-white" : "bg-neutral-100 text-neutral-600"
-                    }`}
-                  >
-                    {isPub ? "Tayang Publik" : "Belum Tayang"}
-                  </span>
-                </div>
-
-                <div>
-                  <h3 className="font-serif text-lg font-bold text-wine-950 leading-snug">
-                    {biz.name}
-                  </h3>
-                  <span className="text-xs text-neutral-dark">Pemilik: {biz.owner_name}</span>
-                </div>
-
-                <p className="text-[11px] text-neutral-dark line-clamp-2 leading-relaxed">
-                  {biz.description}
-                </p>
-              </div>
-
-              <div className="pt-3 border-t border-[#E9E1DC] flex items-center justify-between text-xs font-semibold text-brand-burgundy">
-                <span>{canCurate ? "Kurasi & Publikasi" : "Lihat Detail"}</span>
-                <Store className="w-3.5 h-3.5" />
-              </div>
-            </div>
-          );
-        })}
+      {/* Businesses Table */}
+      <div className="rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm overflow-hidden">
+        {businesses.length === 0 ? (
+          <div className="p-10 text-center text-xs text-neutral-dark">
+            Belum ada data usaha kader yang cocok dengan filter ini.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse min-w-[780px]">
+              <thead className="bg-[#FCF8F6] border-b border-[#E9E1DC]">
+                <tr className="text-[11px] font-mono uppercase tracking-wider text-neutral-dark">
+                  <th className="py-3.5 px-4 sm:px-5 font-semibold">Usaha &amp; Pemilik</th>
+                  <th className="py-3.5 px-4 font-semibold">Kategori</th>
+                  <th className="py-3.5 px-4 font-semibold">Status Kurasi</th>
+                  <th className="py-3.5 px-4 font-semibold">Publikasi</th>
+                  <th className="py-3.5 px-4 sm:px-5 text-right font-semibold">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E9E1DC]/70 text-xs">
+                {businesses.map((biz) => {
+                  const rev = BUSINESS_REVIEW_LABELS[biz.review_status] || BUSINESS_REVIEW_LABELS.draft;
+                  const isPub = biz.publication_status === "published";
+                  return (
+                    <tr
+                      key={biz.id}
+                      onClick={() => {
+                        setSelectedBiz(biz);
+                        setReviewerNote(biz.reviewer_notes || "");
+                      }}
+                      className="hover:bg-[#FCF8F6]/70 transition-colors cursor-pointer"
+                    >
+                      <td className="py-3.5 px-4 sm:px-5 max-w-[260px]">
+                        <p className="font-serif font-bold text-sm text-wine-950 truncate">{biz.name}</p>
+                        <p className="text-[11px] text-neutral-dark truncate">Pemilik: {biz.owner_name}</p>
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-brand-burgundy/10 text-brand-burgundy">
+                          {biz.category}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <span className={`text-[10px] font-semibold px-2.5 py-1 rounded-full border ${rev.tone}`}>
+                          {rev.label}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <span
+                          className={`text-[10px] font-semibold px-2.5 py-1 rounded-full ${
+                            isPub ? "bg-emerald-600 text-white" : "bg-neutral-100 text-neutral-600"
+                          }`}
+                        >
+                          {isPub ? "Tayang Publik" : "Belum Tayang"}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 sm:px-5 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedBiz(biz);
+                            setReviewerNote(biz.reviewer_notes || "");
+                          }}
+                          className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-xs font-semibold text-brand-burgundy inline-flex items-center gap-1.5 transition-colors"
+                        >
+                          <span>{canCurate ? "Kurasi & Publikasi" : "Detail"}</span>
+                          <Store className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {/* MODAL: Kurasi & Publikasi Terpisah */}

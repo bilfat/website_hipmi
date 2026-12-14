@@ -188,15 +188,15 @@ export default function WorkspaceOverviewPage({
         </div>
       )}
 
-      <section className="p-5 sm:p-7 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-[0_10px_32px_rgba(61,15,22,0.05)] space-y-5">
+      <section className="p-5 sm:p-7 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_24px_rgba(61,15,22,0.05)] space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[10px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy">
+              <span className="text-[10px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full bg-[#F8EFF1] border border-[#EBD8DD] text-brand-burgundy">
                 {contextType === "field" ? "Workspace Bidang" : "Workspace Kompartemen"}
               </span>
               {parentField && (
-                <span className="text-[10px] font-medium px-2.5 py-0.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] text-neutral-dark">
+                <span className="text-[10px] font-medium px-2.5 py-0.5 rounded-full bg-[#FAF6F3] border border-[#E7DDD5] text-neutral-dark">
                   {parentField.name}
                 </span>
               )}
@@ -218,7 +218,7 @@ export default function WorkspaceOverviewPage({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             {canManageCompartment && currentUser && (
               <>
                 <button
@@ -227,7 +227,7 @@ export default function WorkspaceOverviewPage({
                     setSelectedStaffCandidate(null);
                     setStaffModalOpen(true);
                   }}
-                  className="px-4 py-2.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                  className="min-h-[42px] px-4 py-2 rounded-full bg-[#FAF6F3] border border-[#E2D7D0] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
                 >
                   <UserPlus className="w-3.5 h-3.5 text-brand-burgundy" />
                   <span>Kelola Staff ({activeCompartmentStaff.length})</span>
@@ -235,7 +235,7 @@ export default function WorkspaceOverviewPage({
                 <button
                   type="button"
                   onClick={() => setCreateProjOpen(true)}
-                  className="px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm inline-flex items-center gap-1.5 transition-colors"
+                  className="min-h-[42px] px-5 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm inline-flex items-center gap-1.5 transition-colors"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Buat Proker Baru</span>
@@ -246,7 +246,7 @@ export default function WorkspaceOverviewPage({
             {contextType === "compartment" && (
               <Link
                 href={`/workspace/${workspaceId}/pleno`}
-                className="px-4 py-2.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                className="min-h-[42px] px-4 py-2 rounded-full bg-[#FAF6F3] border border-[#E2D7D0] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
               >
                 <ClipboardList className="w-3.5 h-3.5 text-brand-burgundy" />
                 <span>Pleno &amp; Aktivitas Unit</span>
@@ -255,21 +255,21 @@ export default function WorkspaceOverviewPage({
 
             <Link
               href={`/workspace/${workspaceId}/calendar`}
-              className="px-4 py-2.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+              className="min-h-[42px] px-4 py-2 rounded-full bg-[#FAF6F3] border border-[#E2D7D0] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
             >
-              <Calendar className="w-3.5 h-3.5 text-[#AF7D66]" />
+              <Calendar className="w-3.5 h-3.5 text-[#8C563E]" />
               <span>Kalender Unit</span>
             </Link>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-4 border-t border-[#E9E1DC]">
-          <div className="p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC]">
-            <span className="text-[10px] font-semibold text-neutral-dark flex items-center gap-1.5">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-4 border-t border-[#E7DDD5]">
+          <div className="p-3.5 sm:p-4 rounded-2xl bg-[#FBF2F4] border border-[#E6CCD3] border-t-[3px] border-t-[#5A1722]">
+            <span className="text-[10px] font-mono uppercase font-bold text-brand-burgundy flex items-center gap-1.5">
               {contextType === "field" ? (
-                <Layers className="w-3.5 h-3.5 text-brand-burgundy" />
+                <Layers className="w-3.5 h-3.5" />
               ) : (
-                <Building className="w-3.5 h-3.5 text-brand-burgundy" />
+                <Building className="w-3.5 h-3.5" />
               )}
               <span>{contextType === "field" ? "Kompartemen" : "Pemimpin Unit"}</span>
             </span>
@@ -278,9 +278,9 @@ export default function WorkspaceOverviewPage({
             </strong>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC]">
-            <span className="text-[10px] font-semibold text-neutral-dark flex items-center gap-1.5">
-              <FolderKanban className="w-3.5 h-3.5 text-[#AF7D66]" />
+          <div className="p-3.5 sm:p-4 rounded-2xl bg-[#FDF7EE] border border-[#EAD5B7] border-t-[3px] border-t-[#B8734E]">
+            <span className="text-[10px] font-mono uppercase font-bold text-[#7E4725] flex items-center gap-1.5">
+              <FolderKanban className="w-3.5 h-3.5" />
               <span>Program Kerja</span>
             </span>
             <strong className="font-serif text-lg sm:text-xl font-bold text-wine-950 block mt-1">
@@ -288,8 +288,8 @@ export default function WorkspaceOverviewPage({
             </strong>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC]">
-            <span className="text-[10px] font-semibold text-neutral-dark flex items-center gap-1.5">
+          <div className="p-3.5 sm:p-4 rounded-2xl bg-[#FAF6F3] border border-[#DFD2C8] border-t-[3px] border-t-[#3D0F16]">
+            <span className="text-[10px] font-mono uppercase font-bold text-[#5C5350] flex items-center gap-1.5">
               <Mail className="w-3.5 h-3.5 text-sky-700" />
               <span>Persuratan Terkait</span>
             </span>
@@ -298,12 +298,12 @@ export default function WorkspaceOverviewPage({
             </strong>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC]">
-            <span className="text-[10px] font-semibold text-neutral-dark flex items-center gap-1.5">
-              <Wallet className="w-3.5 h-3.5 text-emerald-700" />
+          <div className="p-3.5 sm:p-4 rounded-2xl bg-[#F2F9F5] border border-[#C6E2D3] border-t-[3px] border-t-[#2F7A59]">
+            <span className="text-[10px] font-mono uppercase font-bold text-[#225E44] flex items-center gap-1.5">
+              <Wallet className="w-3.5 h-3.5" />
               <span>Pengajuan RAB</span>
             </span>
-            <strong className="font-serif text-lg sm:text-xl font-bold text-wine-950 block mt-1">
+            <strong className="font-serif text-lg sm:text-xl font-bold text-[#153B2A] block mt-1">
               {unitFundsCount}
             </strong>
           </div>
@@ -311,7 +311,7 @@ export default function WorkspaceOverviewPage({
       </section>
 
       {contextType === "compartment" && compartment && (
-        <section className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-4">
+        <section className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 className="font-serif text-lg font-bold text-wine-950 flex items-center gap-2">
@@ -329,7 +329,7 @@ export default function WorkspaceOverviewPage({
                   setSelectedStaffCandidate(null);
                   setStaffModalOpen(true);
                 }}
-                className="px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 self-start sm:self-auto shrink-0"
+                className="min-h-[42px] px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 self-start sm:self-auto shrink-0"
               >
                 <UserPlus className="w-3.5 h-3.5" />
                 <span>Tunjuk Staff via NIM</span>
@@ -345,7 +345,7 @@ export default function WorkspaceOverviewPage({
                 return (
                   <div
                     key={asg.id}
-                    className="p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] flex items-center justify-between gap-2"
+                    className="p-3.5 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] flex items-center justify-between gap-2"
                   >
                     <div className="min-w-0">
                       <strong className="font-serif text-sm text-wine-950 block truncate">
@@ -360,8 +360,9 @@ export default function WorkspaceOverviewPage({
                         type="button"
                         disabled={isBusy}
                         onClick={() => void handleRevokeStaff(asg.id, usr.name)}
-                        className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 shrink-0 disabled:opacity-40"
+                        className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 shrink-0 disabled:opacity-40 transition-colors"
                         title="Cabut Penugasan Staff"
+                        aria-label={`Cabut penugasan staff ${usr.name}`}
                       >
                         <UserMinus className="w-3.5 h-3.5" />
                       </button>
@@ -371,7 +372,7 @@ export default function WorkspaceOverviewPage({
               })}
             </div>
           ) : (
-            <p className="text-xs text-neutral-dark p-4 rounded-2xl bg-[#FCF8F6] border border-dashed border-[#E9E1DC] text-center">
+            <p className="text-xs text-neutral-dark p-4 rounded-2xl bg-[#FAF6F3] border border-dashed border-[#D8CAC1] text-center">
               Belum ada Staff Kompartemen aktif pada unit ini.
             </p>
           )}
@@ -391,10 +392,10 @@ export default function WorkspaceOverviewPage({
                 <Link
                   key={c.id}
                   href={`/workspace/${c.id}`}
-                  className="p-5 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm hover:border-brand-burgundy/40 hover:shadow-md transition-all group space-y-2.5"
+                  className="p-5 rounded-3xl bg-white border border-[#E2D7D0] border-t-[3px] border-t-[#5A1722] shadow-[0_6px_22px_rgba(61,15,22,0.05)] hover:border-brand-burgundy/45 hover:shadow-md transition-all group space-y-2.5"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-md bg-brand-burgundy/10 text-brand-burgundy">
+                    <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-md bg-[#F8EFF1] border border-[#EBD8DD] text-brand-burgundy">
                       {c.code}
                     </span>
                     <span className="text-[11px] font-mono text-neutral-dark">
@@ -405,8 +406,8 @@ export default function WorkspaceOverviewPage({
                     {c.name}
                   </strong>
                   <p className="text-[11px] text-neutral-dark line-clamp-2">{c.description}</p>
-                  <div className="pt-2 border-t border-[#E9E1DC] flex items-center justify-between text-[11px]">
-                    <span className="text-neutral-light truncate">Kakom: {c.leader_name}</span>
+                  <div className="pt-2 border-t border-[#E7DDD5] flex items-center justify-between text-[11px]">
+                    <span className="text-[#5C5350] truncate">Kakom: {c.leader_name || "Belum ditempatkan"}</span>
                     <span className="font-semibold text-brand-burgundy inline-flex items-center gap-1 shrink-0">
                       Pantau <ArrowRight className="w-3 h-3" />
                     </span>

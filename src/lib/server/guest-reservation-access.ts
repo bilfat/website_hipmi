@@ -1,6 +1,8 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { getSupabaseServiceEnv } from "./env";
 import { ApiError, requireAuth } from "./http";
+import { createSupabaseAdminClient } from "./supabase";
+import { readTicketQueueSession, ticketQueueSessionHash } from "./ticket-queue";
 
 const ACCESS_LIFETIME_SECONDS = 7 * 24 * 60 * 60;
 const ACCESS_CONTEXT = "hipmi:ticket-reservation:guest-access:v1";
@@ -63,10 +65,25 @@ function readCookie(request: Request, name: string): string | null {
  */
 export async function assertReservationAccess(
   request: Request,
-  reservation: { id: string; user_id: string | null },
+  reservation: { id: string; event_id: string; user_id: string | null },
 ): Promise<void> {
   const accessToken = readCookie(request, reservationAccessCookieName(reservation.id));
   if (verifyReservationAccess(reservation.id, accessToken)) return;
+
+  // A lost reservation response may also lose its access cookie. The used queue
+  // session still proves possession of this exact reservation for one hour.
+  const queueSession = readTicketQueueSession(request, reservation.event_id);
+  if (queueSession) {
+    const { data: queueEntry } = await createSupabaseAdminClient()
+      .from("ticket_queue_entries")
+      .select("id")
+      .eq("event_id", reservation.event_id)
+      .eq("session_hash", ticketQueueSessionHash(queueSession))
+      .eq("reservation_id", reservation.id)
+      .eq("status", "used")
+      .maybeSingle();
+    if (queueEntry) return;
+  }
 
   if (reservation.user_id) {
     try {

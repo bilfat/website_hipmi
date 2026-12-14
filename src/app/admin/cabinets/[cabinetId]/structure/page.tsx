@@ -1,12 +1,14 @@
 "use client";
 
-import { use, useState, useEffect, useCallback } from "react";
+import { use, useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
 import { formatRoleLabel } from "@/lib/personal/labels";
 import { EditorialModal } from "@/components/ui/editorial-modal";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import { CadreNimLookup } from "@/components/organization/cadre-nim-lookup";
+import { LeadershipProfileEditor } from "@/components/organization/leadership-profile-form";
 import { FileUploadField } from "@/components/shared/file-upload-field";
 import {
   BaseRole,
@@ -28,91 +30,9 @@ import {
   Info,
   AlertCircle,
   Crown,
-  Save,
 } from "lucide-react";
 
 type StructureTab = "units" | "positions" | "placement" | "leadership";
-
-interface LeadershipFormState {
-  display_name: string;
-  role_title: string;
-  sub_role: string;
-  tag: string;
-  faculty_name: string;
-  study_program_name: string;
-  photo_key: string;
-  photo_preview_url: string;
-  is_full_body_photo: boolean;
-  quote: string;
-  duties: string;
-  achievements: string;
-  official_email: string;
-  linkedin_url: string;
-}
-
-const emptyLeadershipForm = (role: "ketum" | "waketum"): LeadershipFormState => ({
-  display_name: "",
-  role_title: role === "ketum" ? "Ketua Umum" : "Wakil Ketua Umum",
-  sub_role: "",
-  tag: role === "ketum" ? "KETUA UMUM" : "WAKIL KETUA UMUM",
-  faculty_name: "",
-  study_program_name: "",
-  photo_key: "",
-  photo_preview_url: "",
-  is_full_body_photo: false,
-  quote: "",
-  duties: "",
-  achievements: "",
-  official_email: "",
-  linkedin_url: "",
-});
-
-interface LeadershipApiProfile {
-  leader_role: "ketum" | "waketum";
-  display_name?: string;
-  name?: string;
-  role_title?: string;
-  sub_role?: string;
-  tag?: string;
-  faculty_name?: string;
-  faculty?: string;
-  study_program_name?: string;
-  major?: string;
-  photo_key?: string | null;
-  photo_url?: string | null;
-  photo?: string | null;
-  is_full_body_photo?: boolean;
-  quote?: string;
-  duties?: string[];
-  achievements?: string[];
-  official_email?: string | null;
-  email?: string | null;
-  linkedin_url?: string | null;
-  linkedin?: string | null;
-}
-
-const toLeadershipForm = (
-  role: "ketum" | "waketum",
-  profile?: LeadershipApiProfile | null,
-): LeadershipFormState => {
-  if (!profile) return emptyLeadershipForm(role);
-  return {
-    display_name: profile.display_name || profile.name || "",
-    role_title: profile.role_title || (role === "ketum" ? "Ketua Umum" : "Wakil Ketua Umum"),
-    sub_role: profile.sub_role || "",
-    tag: profile.tag || "",
-    faculty_name: profile.faculty_name || profile.faculty || "",
-    study_program_name: profile.study_program_name || profile.major || "",
-    photo_key: profile.photo_key || "",
-    photo_preview_url: profile.photo_url || profile.photo || "",
-    is_full_body_photo: Boolean(profile.is_full_body_photo),
-    quote: profile.quote || "",
-    duties: (profile.duties || []).join("\n"),
-    achievements: (profile.achievements || []).join("\n"),
-    official_email: profile.official_email || profile.email || "",
-    linkedin_url: profile.linkedin_url || profile.linkedin || "",
-  };
-};
 
 export default function AdminStructurePage({
   params,
@@ -139,12 +59,6 @@ export default function AdminStructurePage({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Leadership profiles fetched directly from API so photo_key stays accurate
-  const [leadershipRole, setLeadershipRole] = useState<"ketum" | "waketum">("ketum");
-  const [ketumForm, setKetumForm] = useState<LeadershipFormState>(emptyLeadershipForm("ketum"));
-  const [waketumForm, setWaketumForm] = useState<LeadershipFormState>(emptyLeadershipForm("waketum"));
-  const [leadershipLoading, setLeadershipLoading] = useState(false);
-
   useEffect(() => {
     if (typeof window === "undefined") return;
     const param = new URLSearchParams(window.location.search).get("tab");
@@ -157,30 +71,6 @@ export default function AdminStructurePage({
       setActiveTab(param);
     }
   }, []);
-
-  const loadLeadership = useCallback(async () => {
-    if (!cabinet?.id) return;
-    setLeadershipLoading(true);
-    try {
-      const res = await apiFetch<{
-        ketum: LeadershipApiProfile | null;
-        waketum: LeadershipApiProfile | null;
-      }>(`/api/v1/cabinets/${encodeURIComponent(cabinet.id)}/leadership`);
-      setKetumForm(toLeadershipForm("ketum", res.ketum));
-      setWaketumForm(toLeadershipForm("waketum", res.waketum));
-    } catch {
-      setKetumForm(emptyLeadershipForm("ketum"));
-      setWaketumForm(emptyLeadershipForm("waketum"));
-    } finally {
-      setLeadershipLoading(false);
-    }
-  }, [cabinet?.id]);
-
-  useEffect(() => {
-    if (activeTab === "leadership") {
-      void loadLeadership();
-    }
-  }, [activeTab, loadLeadership]);
 
   // Modal: Bidang CRUD
   const [fieldModalOpen, setFieldModalOpen] = useState(false);
@@ -509,64 +399,6 @@ export default function AdminStructurePage({
     }
   };
 
-  // ==================== HANDLER: PROFIL PIMPINAN (KETUM & WAKETUM) ====================
-  const activeLeadershipForm = leadershipRole === "ketum" ? ketumForm : waketumForm;
-  const setActiveLeadershipForm = (patch: Partial<LeadershipFormState>) => {
-    if (leadershipRole === "ketum") {
-      setKetumForm((prev) => ({ ...prev, ...patch }));
-    } else {
-      setWaketumForm((prev) => ({ ...prev, ...patch }));
-    }
-  };
-
-  const handleSaveLeadership = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeLeadershipForm.display_name.trim()) {
-      setErrorMsg("Nama pimpinan wajib diisi.");
-      return;
-    }
-    setIsSubmitting(true);
-    setErrorMsg(null);
-    try {
-      await apiFetch(
-        `/api/v1/cabinets/${encodeURIComponent(cabinet.id)}/leadership`,
-        {
-          method: "PUT",
-          body: {
-            leader_role: leadershipRole,
-            display_name: activeLeadershipForm.display_name.trim(),
-            role_title: activeLeadershipForm.role_title.trim() || (leadershipRole === "ketum" ? "Ketua Umum" : "Wakil Ketua Umum"),
-            sub_role: activeLeadershipForm.sub_role.trim(),
-            tag: activeLeadershipForm.tag.trim(),
-            faculty_name: activeLeadershipForm.faculty_name.trim(),
-            study_program_name: activeLeadershipForm.study_program_name.trim(),
-            photo_key: activeLeadershipForm.photo_key || null,
-            is_full_body_photo: activeLeadershipForm.is_full_body_photo,
-            quote: activeLeadershipForm.quote.trim(),
-            duties: activeLeadershipForm.duties
-              .split("\n")
-              .map((s) => s.trim())
-              .filter(Boolean),
-            achievements: activeLeadershipForm.achievements
-              .split("\n")
-              .map((s) => s.trim())
-              .filter(Boolean),
-            official_email: activeLeadershipForm.official_email.trim() || null,
-            linkedin_url: activeLeadershipForm.linkedin_url.trim() || null,
-          },
-        },
-      );
-      await refresh();
-      setFeedback(
-        `Profil ${leadershipRole === "ketum" ? "Ketua Umum" : "Wakil Ketua Umum"} berhasil disimpan.`,
-      );
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Gagal menyimpan profil pimpinan.");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
   const activeCabinetAssignments = (store.cabinet_assignments || []).filter(
     (a) => a.cabinet_id === cabinet.id && a.status === "active",
   );
@@ -580,9 +412,9 @@ export default function AdminStructurePage({
   return (
     <div className="space-y-6 pb-14">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_24px_rgba(61,15,22,0.05)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1">
-          <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#AF7D66] font-bold">
+          <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#8C563E] font-bold">
             Administrasi {cabinet.name}
           </span>
           <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
@@ -594,13 +426,13 @@ export default function AdminStructurePage({
         </div>
 
         {!isArchived && (
-          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto w-full lg:w-auto">
             {activeTab === "units" && (
               <>
                 <button
                   type="button"
                   onClick={openCreateField}
-                  className="px-4 py-2 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5"
+                  className="min-h-[42px] px-4 py-2 rounded-full bg-[#FAF6F3] border border-[#E2D7D0] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center justify-center gap-1.5 flex-1 sm:flex-initial"
                 >
                   <Plus className="w-3.5 h-3.5 text-brand-burgundy" />
                   <span>Tambah Bidang</span>
@@ -608,7 +440,7 @@ export default function AdminStructurePage({
                 <button
                   type="button"
                   onClick={() => openCreateComp()}
-                  className="px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm"
+                  className="min-h-[42px] px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-sm flex-1 sm:flex-initial"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Tambah Kompartemen</span>
@@ -622,7 +454,7 @@ export default function AdminStructurePage({
                   setErrorMsg(null);
                   setPosModalOpen(true);
                 }}
-                className="px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm"
+                className="min-h-[42px] px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-sm w-full sm:w-auto"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Tambah Master Jabatan</span>
@@ -641,7 +473,7 @@ export default function AdminStructurePage({
                   setAssignCompId(compartments[0]?.id || "");
                   setPlacementModalOpen(true);
                 }}
-                className="px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm"
+                className="min-h-[42px] px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-sm w-full sm:w-auto"
               >
                 <UserCheck className="w-4 h-4" />
                 <span>Tempatkan Pengurus (Cari NIM)</span>
@@ -690,8 +522,8 @@ export default function AdminStructurePage({
         </div>
       )}
 
-      {/* 4 Sliding Tabs */}
-      <div className="p-1.5 rounded-2xl bg-white border border-[#E9E1DC] shadow-xs inline-flex flex-wrap gap-1">
+      {/* 4 Non-Wrapping Scrollable Tabs */}
+      <div className="p-1.5 rounded-2xl bg-white border border-[#E9E1DC] shadow-xs flex items-center gap-1.5 overflow-x-auto no-scrollbar w-full lg:w-fit max-w-full">
         {[
           { id: "units" as const, label: `1. Bidang & Kompartemen (${fields.length}/${compartments.length})`, icon: Building },
           { id: "positions" as const, label: `2. Master Jabatan (${positions.length})`, icon: Briefcase },
@@ -705,21 +537,14 @@ export default function AdminStructurePage({
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`relative px-4 py-2 rounded-xl text-xs font-semibold transition-colors inline-flex items-center gap-1.5 ${
-                active ? "text-white" : "text-neutral-dark hover:text-wine-950"
+              className={`min-h-[40px] px-4 py-2 rounded-xl text-xs font-semibold transition-all inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                active
+                  ? "bg-brand-burgundy text-white shadow-sm"
+                  : "text-neutral-dark hover:text-wine-950 hover:bg-[#FCF8F6]"
               }`}
             >
-              {active && (
-                <motion.div
-                  layoutId="admin-structure-tab"
-                  transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                  className="absolute inset-0 rounded-xl bg-brand-burgundy shadow-sm"
-                />
-              )}
-              <span className="relative z-10 inline-flex items-center gap-1.5">
-                <Icon className="w-3.5 h-3.5" />
-                <span>{tab.label}</span>
-              </span>
+              <Icon className="w-3.5 h-3.5 shrink-0" />
+              <span>{tab.label}</span>
             </button>
           );
         })}
@@ -736,10 +561,11 @@ export default function AdminStructurePage({
             fields.map((f) => {
               const subComps = compartments.filter((c) => c.field_id === f.id);
               const leader = store.users.find((u) => u.id === f.leader_user_id);
+              const kabidDisplay = leader?.name || f.leader_name;
               return (
                 <div
                   key={f.id}
-                  className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E9E1DC] shadow-sm space-y-4 text-xs"
+                  className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] border-t-[3px] border-t-[#5A1722] shadow-[0_6px_22px_rgba(61,15,22,0.05)] space-y-4 text-xs"
                 >
                   <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#E9E1DC]">
                     <div className="flex items-start gap-3 min-w-0">
@@ -747,7 +573,7 @@ export default function AdminStructurePage({
                         <img
                           src={f.icon_path}
                           alt={f.name}
-                          className="w-10 h-10 rounded-xl object-cover border border-[#E9E1DC] bg-[#FCF8F6] shrink-0"
+                          className="w-10 h-10 rounded-xl object-cover border border-[#E2D7D0] bg-[#FAF6F3] shrink-0"
                         />
                       ) : null}
                       <div className="min-w-0">
@@ -755,18 +581,28 @@ export default function AdminStructurePage({
                           {f.code} • Bidang Koordinasi
                         </span>
                         <h2 className="font-serif text-lg font-bold text-wine-950 mt-0.5">{f.name}</h2>
-                        <p className="text-[11px] text-neutral-dark mt-0.5">
-                          Kabid: <strong className="text-wine-950">{leader?.name || f.leader_name || "Belum ditempatkan"}</strong>
-                        </p>
+                        <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                          <span className="text-[11px] text-neutral-dark">Kabid:</span>
+                          {kabidDisplay ? (
+                            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+                              {kabidDisplay}
+                            </span>
+                          ) : (
+                            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                              Belum ditempatkan
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
                     {!isArchived && (
-                      <div className="flex items-center gap-1 shrink-0">
+                      <div className="flex items-center gap-1.5 shrink-0">
                         <button
                           type="button"
                           onClick={() => openEditField(f)}
-                          className="p-1.5 rounded-lg bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950"
+                          className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-xl bg-[#FAF6F3] border border-[#E2D7D0] hover:border-brand-burgundy/40 text-wine-950 transition-colors"
                           title="Edit Bidang"
+                          aria-label={`Edit ${f.name}`}
                         >
                           <Edit3 className="w-3.5 h-3.5" />
                         </button>
@@ -774,8 +610,9 @@ export default function AdminStructurePage({
                           type="button"
                           disabled={isSubmitting}
                           onClick={() => void handleDeleteField(f)}
-                          className="p-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 disabled:opacity-40"
+                          className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-xl bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 disabled:opacity-40 transition-colors"
                           title="Hapus Bidang"
+                          aria-label={`Hapus ${f.name}`}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -784,15 +621,15 @@ export default function AdminStructurePage({
                   </div>
 
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-mono uppercase font-bold text-neutral-light flex items-center gap-1">
-                        <Layers className="w-3 h-3" /> Kompartemen ({subComps.length})
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-mono uppercase font-bold text-[#5C5350] flex items-center gap-1">
+                        <Layers className="w-3.5 h-3.5 text-brand-burgundy" /> Kompartemen ({subComps.length})
                       </span>
                       {!isArchived && (
                         <button
                           type="button"
                           onClick={() => openCreateComp(f.id)}
-                          className="text-[11px] font-semibold text-brand-burgundy hover:underline"
+                          className="min-h-[36px] px-2.5 py-1 rounded-full bg-[#F8EFF1] hover:bg-[#F2E5E8] text-[11px] font-semibold text-brand-burgundy transition-colors"
                         >
                           + Tambah Kompartemen
                         </button>
@@ -802,35 +639,44 @@ export default function AdminStructurePage({
                     {subComps.length > 0 ? (
                       subComps.map((comp) => {
                         const compLeader = store.users.find((u) => u.id === comp.leader_user_id);
+                        const kakomDisplay = compLeader?.name || comp.leader_name;
                         return (
                           <div
                             key={comp.id}
-                            className="p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] flex items-center justify-between gap-2"
+                            className="p-3.5 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] flex items-center justify-between gap-2"
                           >
-                            <div className="min-w-0">
+                            <div className="min-w-0 space-y-1">
                               <strong className="text-wine-950 block truncate">{comp.name}</strong>
-                              <span className="text-[11px] text-neutral-dark">
-                                Kakom: {compLeader?.name || comp.leader_name || "Belum ditempatkan"}
+                              <span
+                                className={`inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                                  kakomDisplay
+                                    ? "bg-white border-[#E2D7D0] text-wine-950"
+                                    : "bg-amber-50 border-amber-200 text-amber-800"
+                                }`}
+                              >
+                                Kakom: {kakomDisplay || "Belum ditempatkan"}
                               </span>
                             </div>
                             {!isArchived && (
-                              <div className="flex items-center gap-1 shrink-0">
+                              <div className="flex items-center gap-1.5 shrink-0">
                                 <button
                                   type="button"
                                   onClick={() => openEditComp(comp)}
-                                  className="p-1.5 rounded-lg bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950"
+                                  className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-xl bg-white border border-[#E2D7D0] hover:border-brand-burgundy/40 text-wine-950 transition-colors"
                                   title="Edit Kompartemen"
+                                  aria-label={`Edit ${comp.name}`}
                                 >
-                                  <Edit3 className="w-3 h-3" />
+                                  <Edit3 className="w-3.5 h-3.5" />
                                 </button>
                                 <button
                                   type="button"
                                   disabled={isSubmitting}
                                   onClick={() => void handleDeleteComp(comp)}
-                                  className="p-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 disabled:opacity-40"
+                                  className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-xl bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 disabled:opacity-40 transition-colors"
                                   title="Hapus Kompartemen"
+                                  aria-label={`Hapus ${comp.name}`}
                                 >
-                                  <Trash2 className="w-3 h-3" />
+                                  <Trash2 className="w-3.5 h-3.5" />
                                 </button>
                               </div>
                             )}
@@ -838,7 +684,7 @@ export default function AdminStructurePage({
                         );
                       })
                     ) : (
-                      <p className="text-[11px] text-neutral-dark p-3 rounded-xl bg-[#FCF8F6] text-center">
+                      <p className="text-[11px] text-neutral-dark p-3 rounded-xl bg-[#FAF6F3] border border-[#E7DDD5] text-center">
                         Belum ada kompartemen di bawah bidang ini.
                       </p>
                     )}
@@ -853,114 +699,230 @@ export default function AdminStructurePage({
       {/* TAB 2: MASTER JABATAN */}
       {activeTab === "positions" && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
-          {positions.map((pos) => (
-            <div
-              key={pos.id}
-              className="p-5 rounded-3xl bg-white border border-[#E9E1DC] shadow-xs space-y-2 flex flex-col justify-between"
-            >
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy">
-                    {pos.level}
-                  </span>
-                  {!isArchived && (
-                    <button
-                      type="button"
-                      disabled={isSubmitting}
-                      onClick={() => void handleDeletePosition(pos)}
-                      className="p-1 rounded-lg text-rose-600 hover:bg-rose-50 disabled:opacity-40"
-                      title="Hapus Master Jabatan"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  )}
+          {positions.map((pos) => {
+            const levelTones: Record<string, string> = {
+              BPH: "border-t-[#5A1722] bg-[#FBF2F4]/65",
+              Bidang: "border-t-[#B8734E] bg-[#FDF7EE]/65",
+              Kompartemen: "border-t-[#2F7A59] bg-[#F2F9F5]/65",
+              Staff: "border-t-[#6B6260] bg-white",
+            };
+            const levelTone = levelTones[pos.level] || "border-t-[#6B6260] bg-white";
+
+            return (
+              <div
+                key={pos.id}
+                className={`p-5 rounded-3xl border border-[#E2D7D0] border-t-[3px] shadow-[0_4px_18px_rgba(61,15,22,0.04)] space-y-2 flex flex-col justify-between ${levelTone}`}
+              >
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full bg-white border border-[#E2D7D0] text-brand-burgundy">
+                      {pos.level}
+                    </span>
+                    {!isArchived && (
+                      <button
+                        type="button"
+                        disabled={isSubmitting}
+                        onClick={() => void handleDeletePosition(pos)}
+                        className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-xl text-rose-700 bg-rose-50/80 border border-rose-200 hover:bg-rose-100 disabled:opacity-40 transition-colors"
+                        title="Hapus Master Jabatan"
+                        aria-label={`Hapus master jabatan ${pos.title}`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  <strong className="font-serif text-base text-wine-950 block">{pos.title}</strong>
+                  <p className="text-[11px] text-neutral-dark leading-relaxed">{pos.description}</p>
                 </div>
-                <strong className="font-serif text-base text-wine-950 block">{pos.title}</strong>
-                <p className="text-[11px] text-neutral-dark leading-relaxed">{pos.description}</p>
+                <span className="text-[10px] font-mono font-semibold text-[#5C5350] pt-2 border-t border-[#E7DDD5]">
+                  role: {pos.base_role}
+                </span>
               </div>
-              <span className="text-[10px] font-mono text-neutral-light pt-2 border-t border-[#E9E1DC]">
-                role: {pos.base_role}
-              </span>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
       {/* TAB 3: PENEMPATAN PENGURUS PIMPINAN & KEPALA UNIT */}
       {activeTab === "placement" && (
         <div className="space-y-4">
-          <div className="p-4 rounded-2xl bg-amber-50/85 border border-amber-200 text-xs text-amber-950 flex items-start gap-2.5">
+          <div className="p-4 rounded-2xl bg-amber-50/90 border border-amber-200 text-xs text-amber-950 flex items-start gap-2.5">
             <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
             <span>
               <strong>Kewenangan Penunjukan Berjenjang:</strong> Admin Sistem menempatkan jabatan <strong>Top Management (Ketum, Waketum, Sekjen, Bendum, Sekum), Kepala Bidang, dan Kepala Kompartemen</strong>. Penunjukan &amp; pencabutan <strong>Staff Kompartemen</strong> ({staffAssignmentsCount} staff aktif saat ini) dilakukan oleh masing-masing <strong>Kepala Kompartemen</strong> di Workspace Kompartemen.
             </span>
           </div>
 
-          <div className="space-y-3">
+          <div className="rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] overflow-hidden">
             {leadershipAssignments.length === 0 ? (
-              <div className="p-8 rounded-3xl bg-white border border-dashed border-[#E9E1DC] text-center text-xs text-neutral-dark">
+              <div className="p-8 text-center text-xs text-neutral-dark">
                 Belum ada penempatan jabatan pimpinan &amp; kepala unit aktif pada kabinet ini.
               </div>
             ) : (
-              leadershipAssignments.map((asg) => {
-                const u = store.users.find((usr) => usr.id === asg.user_id);
-                if (!u) return null;
-                const ledField = fields.find((f) => f.id === asg.field_id);
-                const ledComp = compartments.find((c) => c.id === asg.compartment_id);
-                return (
-                  <div
-                    key={asg.id}
-                    className="p-4 sm:p-5 rounded-3xl bg-white border border-[#E9E1DC] shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-                  >
-                    <div className="flex items-center gap-3.5 min-w-0">
-                      <div className="w-10 h-10 rounded-xl bg-brand-burgundy text-[#F5D6A8] font-bold flex items-center justify-center shrink-0">
-                        {u.name.charAt(0)}
-                      </div>
-                      <div className="min-w-0 space-y-0.5">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <strong className="font-serif text-sm text-wine-950">{u.name}</strong>
-                          <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy">
+              <>
+                {/* Mobile Card View (< md) */}
+                <div className="md:hidden divide-y divide-[#E7DDD5]">
+                  {leadershipAssignments.map((asg) => {
+                    const u = store.users.find((usr) => usr.id === asg.user_id);
+                    if (!u) return null;
+                    const ledField = fields.find((f) => f.id === asg.field_id);
+                    const ledComp = compartments.find((c) => c.id === asg.compartment_id);
+                    return (
+                      <div key={asg.id} className="p-4 space-y-3 text-xs">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <UserAvatar
+                              src={u.avatar_url}
+                              name={u.name}
+                              className="w-10 h-10 rounded-xl shrink-0"
+                              textClassName="text-xs"
+                            />
+                            <div className="min-w-0">
+                              <p className="font-serif font-bold text-sm text-wine-950 truncate">{u.name}</p>
+                              <p className="text-[11px] text-neutral-dark truncate">{u.email}</p>
+                            </div>
+                          </div>
+                          <span className="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-[#F8EFF1] border border-[#EBD8DD] text-brand-burgundy shrink-0">
                             {asg.position_title || formatRoleLabel(asg.base_role)}
                           </span>
                         </div>
-                        <span className="text-[11px] font-mono text-neutral-dark block">
-                          NIM: {u.nim || "-"} • {ledComp ? ledComp.name : ledField ? ledField.name : "Tingkat Kabinet / Top Management"}
-                          {asg.sk_number ? ` • ${asg.sk_number}` : ""}
-                        </span>
-                      </div>
-                    </div>
 
-                    {!isArchived && (
-                      <div className="flex items-center gap-2 self-start sm:self-center shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setErrorMsg(null);
-                            setSelectedCandidate(u);
-                            setEditingAssignmentId(asg.id);
-                            setAssignRole(asg.base_role);
-                            setAssignSkNumber(asg.sk_number || "");
-                            if (asg.field_id) setAssignFieldId(asg.field_id);
-                            if (asg.compartment_id) setAssignCompId(asg.compartment_id);
-                            setPlacementModalOpen(true);
-                          }}
-                          className="px-4 py-1.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 font-semibold"
-                        >
-                          Ubah / Lepas
-                        </button>
-                        <button
-                          type="button"
-                          disabled={isSubmitting}
-                          onClick={() => void handleEndAssignment(asg.id, u.name)}
-                          className="px-3 py-1.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 font-semibold hover:bg-rose-100 disabled:opacity-40"
-                        >
-                          Akhiri
-                        </button>
+                        <div className="grid grid-cols-2 gap-2 p-3 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] text-[11px]">
+                          <div>
+                            <span className="text-[10px] font-mono uppercase text-[#6B6260] block">NIM</span>
+                            <strong className="font-mono text-wine-950">{u.nim || "-"}</strong>
+                          </div>
+                          <div>
+                            <span className="text-[10px] font-mono uppercase text-[#6B6260] block">No. SK</span>
+                            <strong className="font-mono text-wine-950">{asg.sk_number || "-"}</strong>
+                          </div>
+                          <div className="col-span-2">
+                            <span className="text-[10px] font-mono uppercase text-[#6B6260] block">Unit / Lingkup</span>
+                            <strong className="text-wine-950">
+                              {ledComp ? ledComp.name : ledField ? ledField.name : "Tingkat Kabinet / Top Management"}
+                            </strong>
+                          </div>
+                        </div>
+
+                        {!isArchived && (
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setErrorMsg(null);
+                                setSelectedCandidate(u);
+                                setEditingAssignmentId(asg.id);
+                                setAssignRole(asg.base_role);
+                                setAssignSkNumber(asg.sk_number || "");
+                                if (asg.field_id) setAssignFieldId(asg.field_id);
+                                if (asg.compartment_id) setAssignCompId(asg.compartment_id);
+                                setPlacementModalOpen(true);
+                              }}
+                              className="flex-1 min-h-[42px] px-3.5 py-2 rounded-full bg-[#FAF6F3] border border-[#E2D7D0] hover:border-brand-burgundy/40 text-wine-950 font-semibold transition-colors"
+                            >
+                              Ubah / Lepas
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isSubmitting}
+                              onClick={() => void handleEndAssignment(asg.id, u.name)}
+                              className="min-h-[42px] px-4 py-2 rounded-full bg-rose-50 border border-rose-200 text-rose-700 font-semibold hover:bg-rose-100 disabled:opacity-40 transition-colors"
+                            >
+                              Akhiri
+                            </button>
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
-                );
-              })
+                    );
+                  })}
+                </div>
+
+                {/* Desktop Table View (md+) */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead className="bg-[#FAF6F3] border-b border-[#E2D7D0]">
+                      <tr className="text-[11px] font-mono uppercase tracking-wider text-neutral-dark">
+                        <th className="py-3.5 px-4 sm:px-5 font-semibold">Pengurus</th>
+                        <th className="py-3.5 px-4 font-semibold">NIM</th>
+                        <th className="py-3.5 px-4 font-semibold">Jabatan</th>
+                        <th className="py-3.5 px-4 font-semibold">Unit / Lingkup</th>
+                        <th className="py-3.5 px-4 font-semibold">No. SK</th>
+                        {!isArchived && <th className="py-3.5 px-4 sm:px-5 text-right font-semibold">Aksi</th>}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E7DDD5] text-xs">
+                      {leadershipAssignments.map((asg) => {
+                        const u = store.users.find((usr) => usr.id === asg.user_id);
+                        if (!u) return null;
+                        const ledField = fields.find((f) => f.id === asg.field_id);
+                        const ledComp = compartments.find((c) => c.id === asg.compartment_id);
+                        return (
+                          <tr key={asg.id} className="hover:bg-[#FAF6F3]/80 transition-colors">
+                            <td className="py-3.5 px-4 sm:px-5">
+                              <div className="flex items-center gap-3 min-w-[180px]">
+                                <UserAvatar
+                                  src={u.avatar_url}
+                                  name={u.name}
+                                  className="w-9 h-9 rounded-xl"
+                                  textClassName="text-xs"
+                                />
+                                <div className="min-w-0">
+                                  <p className="font-serif font-bold text-sm text-wine-950 truncate">{u.name}</p>
+                                  <p className="text-[11px] text-neutral-dark truncate">{u.email}</p>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="py-3.5 px-4 font-mono text-wine-950 whitespace-nowrap">
+                              {u.nim || "-"}
+                            </td>
+                            <td className="py-3.5 px-4 whitespace-nowrap">
+                              <span className="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-[#F8EFF1] border border-[#EBD8DD] text-brand-burgundy">
+                                {asg.position_title || formatRoleLabel(asg.base_role)}
+                              </span>
+                            </td>
+                            <td className="py-3.5 px-4 text-neutral-dark">
+                              {ledComp ? ledComp.name : ledField ? ledField.name : "Tingkat Kabinet / Top Management"}
+                            </td>
+                            <td className="py-3.5 px-4 font-mono text-[11px] text-neutral-dark whitespace-nowrap">
+                              {asg.sk_number || "-"}
+                            </td>
+                            {!isArchived && (
+                              <td className="py-3.5 px-4 sm:px-5 text-right whitespace-nowrap">
+                                <div className="inline-flex items-center justify-end gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setErrorMsg(null);
+                                      setSelectedCandidate(u);
+                                      setEditingAssignmentId(asg.id);
+                                      setAssignRole(asg.base_role);
+                                      setAssignSkNumber(asg.sk_number || "");
+                                      if (asg.field_id) setAssignFieldId(asg.field_id);
+                                      if (asg.compartment_id) setAssignCompId(asg.compartment_id);
+                                      setPlacementModalOpen(true);
+                                    }}
+                                    className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-[#FAF6F3] border border-[#E2D7D0] hover:border-brand-burgundy/40 text-wine-950 font-semibold transition-colors"
+                                  >
+                                    Ubah / Lepas
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isSubmitting}
+                                    onClick={() => void handleEndAssignment(asg.id, u.name)}
+                                    className="min-h-[38px] px-3 py-1.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 font-semibold hover:bg-rose-100 disabled:opacity-40 transition-colors"
+                                  >
+                                    Akhiri
+                                  </button>
+                                </div>
+                              </td>
+                            )}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </div>
         </div>
@@ -968,199 +930,26 @@ export default function AdminStructurePage({
 
       {/* TAB 4: PROFIL KETUM & WAKETUM (TERSIMPAN DI DATABASE) */}
       {activeTab === "leadership" && (
-        <div className="p-5 sm:p-7 rounded-3xl bg-white border border-[#E9E1DC] shadow-sm space-y-6 text-xs">
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E9E1DC]">
-            <div>
-              <h2 className="font-serif text-xl font-bold text-wine-950">
-                Profil Publik Pimpinan Kabinet
-              </h2>
-              <p className="text-[11px] text-neutral-dark">
-                Data ini langsung ditampilkan pada bagian spotlight Ketum &amp; Waketum di halaman publik.
-              </p>
-            </div>
-            <div className="inline-flex p-1 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC]">
-              <button
-                type="button"
-                onClick={() => setLeadershipRole("ketum")}
-                className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                  leadershipRole === "ketum"
-                    ? "bg-brand-burgundy text-white shadow-xs"
-                    : "text-neutral-dark hover:text-wine-950"
-                }`}
-              >
-                Ketua Umum
-              </button>
-              <button
-                type="button"
-                onClick={() => setLeadershipRole("waketum")}
-                className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                  leadershipRole === "waketum"
-                    ? "bg-brand-burgundy text-white shadow-xs"
-                    : "text-neutral-dark hover:text-wine-950"
-                }`}
-              >
-                Wakil Ketua Umum
-              </button>
-            </div>
+        <div className="p-5 sm:p-7 rounded-3xl bg-white border border-[#E9E1DC] shadow-sm space-y-5 text-xs">
+          <div className="border-b border-[#E9E1DC] pb-4">
+            <h2 className="font-serif text-xl font-bold text-wine-950">
+              Profil Publik Pimpinan Kabinet
+            </h2>
+            <p className="text-[11px] text-neutral-dark mt-0.5">
+              Dapat diperbarui oleh Admin Sistem maupun langsung oleh akun Ketua Umum &amp; Wakil Ketua Umum yang bersangkutan.
+            </p>
           </div>
-
-          {leadershipLoading ? (
-            <p className="text-neutral-dark py-6 text-center">Memuat profil pimpinan...</p>
-          ) : (
-            <form onSubmit={handleSaveLeadership} className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-1">
-                  <label className="font-semibold text-wine-950">Nama Lengkap *</label>
-                  <input
-                    type="text"
-                    required
-                    value={activeLeadershipForm.display_name}
-                    onChange={(e) => setActiveLeadershipForm({ display_name: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="font-semibold text-wine-950">Judul Jabatan *</label>
-                  <input
-                    type="text"
-                    required
-                    value={activeLeadershipForm.role_title}
-                    onChange={(e) => setActiveLeadershipForm({ role_title: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="font-semibold text-wine-950">Sub-peran</label>
-                  <input
-                    type="text"
-                    value={activeLeadershipForm.sub_role}
-                    onChange={(e) => setActiveLeadershipForm({ sub_role: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="font-semibold text-wine-950">Tag</label>
-                  <input
-                    type="text"
-                    value={activeLeadershipForm.tag}
-                    onChange={(e) => setActiveLeadershipForm({ tag: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="font-semibold text-wine-950">Fakultas</label>
-                  <input
-                    type="text"
-                    value={activeLeadershipForm.faculty_name}
-                    onChange={(e) => setActiveLeadershipForm({ faculty_name: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="font-semibold text-wine-950">Program Studi</label>
-                  <input
-                    type="text"
-                    value={activeLeadershipForm.study_program_name}
-                    onChange={(e) => setActiveLeadershipForm({ study_program_name: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="font-semibold text-wine-950">Email Resmi</label>
-                  <input
-                    type="email"
-                    value={activeLeadershipForm.official_email}
-                    onChange={(e) => setActiveLeadershipForm({ official_email: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="font-semibold text-wine-950">LinkedIn URL</label>
-                  <input
-                    type="url"
-                    value={activeLeadershipForm.linkedin_url}
-                    onChange={(e) => setActiveLeadershipForm({ linkedin_url: e.target.value })}
-                    placeholder="https://linkedin.com/in/..."
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <FileUploadField
-                  category="leadership_photo"
-                  entityId={`${cabinet.id}-${leadershipRole}`}
-                  label="Foto Pimpinan (maks. 5 MB, dikompres otomatis ke ≤ 1 MB)"
-                  previewUrl={activeLeadershipForm.photo_preview_url || undefined}
-                  value={activeLeadershipForm.photo_key || undefined}
-                  disabled={isArchived || isSubmitting}
-                  onUploaded={(res) => {
-                    setActiveLeadershipForm({
-                      photo_key: res.objectKey,
-                      photo_preview_url: res.publicUrl || "",
-                    });
-                  }}
-                />
-              </div>
-
-              <label className="inline-flex items-center gap-2 text-xs text-wine-950">
-                <input
-                  type="checkbox"
-                  checked={activeLeadershipForm.is_full_body_photo}
-                  onChange={(e) => setActiveLeadershipForm({ is_full_body_photo: e.target.checked })}
-                />
-                <span>Foto menggunakan format full-body</span>
-              </label>
-
-              <div className="space-y-1">
-                <label className="font-semibold text-wine-950">Kutipan / Visi Singkat</label>
-                <textarea
-                  rows={2}
-                  value={activeLeadershipForm.quote}
-                  onChange={(e) => setActiveLeadershipForm({ quote: e.target.value })}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs resize-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-1">
-                  <label className="font-semibold text-wine-950">Tugas Utama (satu per baris)</label>
-                  <textarea
-                    rows={3}
-                    value={activeLeadershipForm.duties}
-                    onChange={(e) => setActiveLeadershipForm({ duties: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="font-semibold text-wine-950">Pencapaian (satu per baris)</label>
-                  <textarea
-                    rows={3}
-                    value={activeLeadershipForm.achievements}
-                    onChange={(e) => setActiveLeadershipForm({ achievements: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs"
-                  />
-                </div>
-              </div>
-
-              {!isArchived && (
-                <div className="flex justify-end pt-2">
-                  <button
-                    type="submit"
-                    disabled={isSubmitting}
-                    className="px-6 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm disabled:opacity-50"
-                  >
-                    <Save className="w-3.5 h-3.5" />
-                    <span>
-                      {isSubmitting
-                        ? "Menyimpan..."
-                        : `Simpan Profil ${leadershipRole === "ketum" ? "Ketum" : "Waketum"}`}
-                    </span>
-                  </button>
-                </div>
-              )}
-            </form>
-          )}
+          <LeadershipProfileEditor
+            cabinetId={cabinet.id}
+            isArchived={isArchived}
+            allowedRoles={["ketum", "waketum"]}
+            onSaved={async (_role, message) => {
+              setErrorMsg(null);
+              await refresh();
+              setFeedback(message);
+            }}
+            onError={(msg) => setErrorMsg(msg)}
+          />
         </div>
       )}
 
@@ -1359,7 +1148,7 @@ export default function AdminStructurePage({
                 <option value="kakom">Kepala Kompartemen</option>
                 {editingAssignmentId && <option value="kader">Kader Biasa (Lepas Jabatan)</option>}
               </select>
-              <p className="text-[10px] text-neutral-light">
+              <p className="text-[11px] text-[#5C5350]">
                 Penunjukan Staff Kompartemen dilakukan oleh Kakom unit terkait di Workspace Kompartemen.
               </p>
             </div>

@@ -82,13 +82,11 @@ export default function WorkspaceInformationPage({
         <span>Kembali ke Overview Workspace</span>
       </Link>
 
-      <div className="space-y-1">
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-wine-950/5 text-neutral-light">
-            Informasi Workspace
-          </span>
-        </div>
-        <h1 className="font-serif text-3xl font-bold text-wine-950">
+      <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_24px_rgba(61,15,22,0.05)] space-y-1.5">
+        <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-[#F8EFF1] border border-[#EBD8DD] text-brand-burgundy inline-block">
+          Informasi Workspace
+        </span>
+        <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950">
           Profil Ruang Kerja: {unit.name}
         </h1>
         <p className="text-xs text-neutral-dark">
@@ -110,7 +108,7 @@ export default function WorkspaceInformationPage({
         </div>
       )}
 
-      <div className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-lg space-y-6">
+      <div className="p-6 sm:p-8 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] space-y-6">
         <form onSubmit={handleSave} className="space-y-4">
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-wine-950 flex items-center gap-1.5">
@@ -121,7 +119,7 @@ export default function WorkspaceInformationPage({
               rows={4}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-4 py-2.5 rounded-xl bg-white border border-wine-950/15 focus:outline-none focus:ring-2 focus:ring-brand-burgundy/30 text-sm text-wine-950"
+              className="w-full px-4 py-2.5 rounded-xl bg-[#FAF6F3] border border-[#E2D7D0] focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-burgundy/30 text-sm text-wine-950"
             />
           </div>
 
@@ -129,7 +127,7 @@ export default function WorkspaceInformationPage({
             <button
               type="submit"
               disabled={isSaving}
-              className="px-6 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-md transition-all flex items-center gap-1.5 disabled:opacity-50"
+              className="min-h-[42px] px-6 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm transition-all flex items-center gap-1.5 disabled:opacity-50"
             >
               <Save className="w-3.5 h-3.5" />
               <span>{isSaving ? "Menyimpan..." : "Simpan Perubahan"}</span>

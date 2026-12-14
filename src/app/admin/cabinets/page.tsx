@@ -131,9 +131,9 @@ export default function CabinetCenterPage() {
   return (
     <div className="space-y-7 pb-14">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_24px_rgba(61,15,22,0.05)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1">
-          <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#AF7D66] font-bold">
+          <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#8C563E] font-bold">
             Administrasi Sistem • Pusat Kabinet
           </span>
           <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
@@ -144,17 +144,17 @@ export default function CabinetCenterPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+        <div className="grid grid-cols-1 xs:grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto shrink-0">
           <Link
             href={`/admin/cabinets/${activeCabId}/users`}
-            className="px-4 py-2.5 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs"
+            className="min-h-[42px] px-4 py-2 rounded-full bg-[#FAF6F3] border border-[#E2D7D0] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-xs transition-colors"
           >
             <Users className="w-3.5 h-3.5 text-brand-burgundy" />
             <span>Pengguna ({store.users.length})</span>
           </Link>
           <Link
             href={`/admin/cabinets/${activeCabId}/cadres`}
-            className="px-4 py-2.5 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs"
+            className="min-h-[42px] px-4 py-2 rounded-full bg-[#FAF6F3] border border-[#E2D7D0] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-xs transition-colors"
           >
             <Award className="w-3.5 h-3.5 text-brand-burgundy" />
             <span>Database Kader (NIM)</span>
@@ -162,7 +162,7 @@ export default function CabinetCenterPage() {
           <button
             type="button"
             onClick={openCreateModal}
-            className="px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm inline-flex items-center gap-1.5"
+            className="xs:col-span-2 sm:col-span-1 min-h-[42px] px-5 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm inline-flex items-center justify-center gap-1.5 transition-colors"
           >
             <Plus className="w-4 h-4" />
             <span>Buat Kabinet Baru</span>
@@ -187,8 +187,8 @@ export default function CabinetCenterPage() {
       )}
 
       {/* CeLOE-Style Filter Tabs + Search */}
-      <div className="space-y-3">
-        <div className="border-b border-[#E9E1DC] flex items-center gap-5">
+      <div className="p-4 rounded-2xl bg-white border border-[#E2D7D0] shadow-[0_4px_16px_rgba(61,15,22,0.04)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
           {[
             { id: "all", label: `Semua Kabinet (${store.cabinets.length})` },
             { id: "active", label: `Aktif (${store.cabinets.filter((c) => c.status === "active").length})` },
@@ -198,26 +198,25 @@ export default function CabinetCenterPage() {
               key={tab.id}
               type="button"
               onClick={() => setStatusTab(tab.id as "all" | "active" | "archived")}
-              className={`relative pb-2.5 text-xs font-semibold transition-colors ${
-                statusTab === tab.id ? "text-brand-burgundy" : "text-neutral-dark hover:text-wine-950"
+              className={`min-h-[40px] px-3.5 py-2 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                statusTab === tab.id
+                  ? "bg-brand-burgundy text-white shadow-xs"
+                  : "bg-[#FAF6F3] border border-[#E7DDD5] text-neutral-dark hover:text-wine-950"
               }`}
             >
               {tab.label}
-              {statusTab === tab.id && (
-                <span className="absolute left-0 right-0 bottom-0 h-[2px] rounded-full bg-brand-burgundy" />
-              )}
             </button>
           ))}
         </div>
 
-        <div className="relative max-w-sm">
-          <Search className="w-3.5 h-3.5 text-neutral-light absolute left-3.5 top-1/2 -translate-y-1/2" />
+        <div className="relative w-full sm:max-w-xs">
+          <Search className="w-3.5 h-3.5 text-[#6B6260] absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Cari nama kabinet atau periode..."
-            className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950"
+            className="w-full min-h-[40px] pl-9 pr-3.5 py-2 rounded-xl bg-[#FAF6F3] border border-[#E2D7D0] text-xs text-wine-950 focus:outline-none focus:ring-2 focus:ring-brand-burgundy/20"
           />
         </div>
       </div>
@@ -258,8 +257,9 @@ export default function CabinetCenterPage() {
                     <button
                       type="button"
                       onClick={() => openEditModal(cab)}
-                      className="p-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white transition-colors"
+                      className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-white/15 hover:bg-white/25 text-white transition-colors"
                       title="Edit Identitas Kabinet"
+                      aria-label={`Edit identitas ${cab.name}`}
                     >
                       <Edit3 className="w-3.5 h-3.5" />
                     </button>
@@ -281,21 +281,21 @@ export default function CabinetCenterPage() {
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#E9E1DC] text-center">
-                    <div className="p-2 rounded-xl bg-[#FCF8F6]">
+                  <div className="grid grid-cols-3 gap-2 pt-3 border-t border-[#E9E1DC] text-center">
+                    <div className="p-2.5 rounded-xl bg-[#FAF6F3] border border-[#E7DDD5]">
                       <Building className="w-3.5 h-3.5 text-brand-burgundy mx-auto mb-0.5" />
                       <strong className="font-mono text-sm text-wine-950 block">{fieldsCount}</strong>
-                      <span className="text-[10px] text-neutral-light">Bidang</span>
+                      <span className="text-[10px] font-medium text-[#5C5350]">Bidang</span>
                     </div>
-                    <div className="p-2 rounded-xl bg-[#FCF8F6]">
-                      <Layers className="w-3.5 h-3.5 text-[#AF7D66] mx-auto mb-0.5" />
+                    <div className="p-2.5 rounded-xl bg-[#FAF6F3] border border-[#E7DDD5]">
+                      <Layers className="w-3.5 h-3.5 text-[#8C563E] mx-auto mb-0.5" />
                       <strong className="font-mono text-sm text-wine-950 block">{compCount}</strong>
-                      <span className="text-[10px] text-neutral-light">Komp.</span>
+                      <span className="text-[10px] font-medium text-[#5C5350]">Komp.</span>
                     </div>
-                    <div className="p-2 rounded-xl bg-[#FCF8F6]">
+                    <div className="p-2.5 rounded-xl bg-[#FAF6F3] border border-[#E7DDD5]">
                       <FolderKanban className="w-3.5 h-3.5 text-emerald-700 mx-auto mb-0.5" />
                       <strong className="font-mono text-sm text-wine-950 block">{prokerCount}</strong>
-                      <span className="text-[10px] text-neutral-light">Proker</span>
+                      <span className="text-[10px] font-medium text-[#5C5350]">Proker</span>
                     </div>
                   </div>
                 </div>

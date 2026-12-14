@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 const checkInSchema = z
   .object({
     ticket_token: z.string().trim().min(3).max(120),
-    method: z.enum(["qr_scan", "manual_token"]).optional().default("qr_scan"),
+    method: z.enum(["qr_scan", "manual", "manual_token"]).optional().default("qr_scan"),
     notes: z.string().trim().max(500).optional(),
   })
   .strict();
@@ -79,6 +79,7 @@ export async function POST(
       );
     }
 
+    const normalizedMethod = parsed.method === "qr_scan" ? "qr_scan" : "manual";
     const now = new Date().toISOString();
     const { data: updated, error: updateErr } = await admin
       .from("issued_tickets")
@@ -86,7 +87,7 @@ export async function POST(
         is_checked_in: true,
         checked_in_at: now,
         check_in_operator_id: auth.userId,
-        check_in_method: parsed.method,
+        check_in_method: normalizedMethod,
         check_in_notes: parsed.notes ?? null,
       })
       .eq("id", ticket.id)
@@ -109,7 +110,7 @@ export async function POST(
       resourceType: "IssuedTicket",
       resourceId: ticket.id,
       beforeState: { is_checked_in: false },
-      afterState: { is_checked_in: true, method: parsed.method },
+      afterState: { is_checked_in: true, method: normalizedMethod },
     });
 
     return apiOk({ ticket: updated });

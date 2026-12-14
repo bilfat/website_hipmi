@@ -128,7 +128,7 @@ function ProjectFormContent({
 
       <div className="space-y-1">
         <div className="flex items-center gap-2">
-          <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-wine-950/5 text-neutral-light">
+          <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-[#F8EFF1] border border-[#EBD8DD] text-brand-burgundy">
             {mode === "edit" ? "Edit Proker" : "Proker Baru"}
           </span>
         </div>

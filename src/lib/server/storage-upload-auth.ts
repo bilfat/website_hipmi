@@ -37,7 +37,7 @@ export async function authorizeStorageUploadRequest(
     const { data: reservation, error } = await admin
       .from("ticket_reservations")
       .select(
-        "id, user_id, participant_nim, payment_status, registration_status, reservation_expires_at",
+        "id, event_id, user_id, participant_nim, payment_status, registration_status, reservation_expires_at",
       )
       .eq("id", input.entityId)
       .maybeSingle();

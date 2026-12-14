@@ -152,9 +152,9 @@ export default function AdminAccessPermissionsPage({
   return (
     <div className="space-y-6 pb-16">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_24px_rgba(61,15,22,0.05)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1">
-          <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#AF7D66] font-bold">
+          <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#8C563E] font-bold">
             Keamanan &amp; Tata Kelola • {cab?.name}
           </span>
           <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
@@ -171,7 +171,7 @@ export default function AdminAccessPermissionsPage({
             setSelectedUser(null);
             setGrantModalOpen(true);
           }}
-          className="px-4 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm inline-flex items-center gap-1.5 self-start sm:self-auto"
+          className="min-h-[42px] px-4 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm inline-flex items-center justify-center gap-1.5 w-full sm:w-auto shrink-0 transition-colors"
         >
           <UserPlus className="w-3.5 h-3.5" />
           <span>Tambah Admin Sistem</span>
@@ -208,10 +208,10 @@ export default function AdminAccessPermissionsPage({
       )}
 
       {/* Active System Admins List */}
-      <section className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-4">
-        <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#E9E1DC]/80">
+      <section className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] space-y-4">
+        <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#E7DDD5]">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-brand-burgundy/10 text-brand-burgundy flex items-center justify-center">
+            <div className="w-9 h-9 rounded-xl bg-[#F8EFF1] border border-[#EBD8DD] text-brand-burgundy flex items-center justify-center shrink-0">
               <ShieldCheck className="w-4 h-4" />
             </div>
             <div>
@@ -233,7 +233,7 @@ export default function AdminAccessPermissionsPage({
             return (
               <div
                 key={admin.id}
-                className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs"
+                className="p-4 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-10 h-10 rounded-2xl bg-brand-darkWine text-[#F5D6A8] font-serif text-base font-bold flex items-center justify-center shrink-0">
@@ -245,7 +245,7 @@ export default function AdminAccessPermissionsPage({
                         {admin.name}
                       </strong>
                       {isSelf && (
-                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy border border-brand-burgundy/20">
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#F8EFF1] text-brand-burgundy border border-[#EBD8DD]">
                           Akun Anda Saat Ini
                         </span>
                       )}
@@ -263,7 +263,7 @@ export default function AdminAccessPermissionsPage({
 
                 <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
                   {isSelf ? (
-                    <span className="px-3.5 py-1.5 rounded-full bg-white border border-[#E9E1DC] text-neutral-light text-[11px] font-medium inline-flex items-center gap-1.5">
+                    <span className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-white border border-[#E2D7D0] text-[#5C5350] text-[11px] font-medium inline-flex items-center gap-1.5">
                       <Lock className="w-3 h-3" />
                       <span>Dilindungi (Tidak dapat cabut diri sendiri)</span>
                     </span>
@@ -271,7 +271,7 @@ export default function AdminAccessPermissionsPage({
                     <button
                       type="button"
                       onClick={() => setRevokeTarget(admin)}
-                      className="px-3.5 py-1.5 rounded-full bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors"
+                      className="min-h-[42px] px-4 py-1.5 rounded-full bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors"
                     >
                       <UserMinus className="w-3.5 h-3.5" />
                       <span>Cabut Akses Admin</span>
@@ -285,9 +285,9 @@ export default function AdminAccessPermissionsPage({
       </section>
 
       {/* Governance Separation Matrix */}
-      <section className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-4">
+      <section className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] space-y-4">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] text-wine-950 flex items-center justify-center">
+          <div className="w-9 h-9 rounded-xl bg-[#FAF6F3] border border-[#E7DDD5] text-wine-950 flex items-center justify-center shrink-0">
             <Shield className="w-4 h-4 text-brand-burgundy" />
           </div>
           <div>
@@ -300,10 +300,41 @@ export default function AdminAccessPermissionsPage({
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile Capability Cards (< md) */}
+        <div className="md:hidden space-y-2.5 text-xs">
+          {GOVERNANCE_MATRIX.map((row) => {
+            const roles = [
+              { label: "Admin Sistem", ok: row.admin },
+              { label: "Top Mgmt", ok: row.topMgmt },
+              { label: "Sekum", ok: row.sekum },
+              { label: "Bendum", ok: row.bendum },
+              { label: "Kakom", ok: row.kakom },
+            ].filter((r) => r.ok);
+
+            return (
+              <div key={row.capability} className="p-3.5 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] space-y-2">
+                <p className="font-semibold text-wine-950 leading-snug">{row.capability}</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {roles.map((r) => (
+                    <span
+                      key={r.label}
+                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-semibold"
+                    >
+                      <Check className="w-3 h-3" />
+                      <span>{r.label}</span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Desktop Matrix Table (md+) */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-xs text-left">
             <thead>
-              <tr className="border-b border-[#E9E1DC] text-[10px] font-mono uppercase text-neutral-light">
+              <tr className="bg-[#FAF6F3] border-b border-[#E2D7D0] text-[10px] font-mono uppercase text-[#5C5350] font-bold">
                 <th className="py-3 px-3 min-w-[260px]">Kewenangan / Aksi</th>
                 <th className="py-3 px-2 text-center">Admin Sistem</th>
                 <th className="py-3 px-2 text-center">Top Mgmt</th>
@@ -312,9 +343,9 @@ export default function AdminAccessPermissionsPage({
                 <th className="py-3 px-2 text-center">Kakom</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E9E1DC]/60">
+            <tbody className="divide-y divide-[#E7DDD5]">
               {GOVERNANCE_MATRIX.map((row) => (
-                <tr key={row.capability} className="hover:bg-[#FCF8F6]/70">
+                <tr key={row.capability} className="hover:bg-[#FAF6F3]/80">
                   <td className="py-3 px-3 font-medium text-wine-950">
                     {row.capability}
                   </td>
@@ -326,7 +357,7 @@ export default function AdminAccessPermissionsPage({
                             <Check className="w-3.5 h-3.5 stroke-[2.8]" />
                           </div>
                         ) : (
-                          <div className="w-5 h-5 rounded-full bg-neutral-100 text-neutral-300 flex items-center justify-center mx-auto">
+                          <div className="w-5 h-5 rounded-full bg-stone-100 text-stone-400 flex items-center justify-center mx-auto">
                             <X className="w-3 h-3" />
                           </div>
                         )}

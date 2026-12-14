@@ -83,6 +83,8 @@ export async function apiFetch<T>(
   path: string,
   init?: ApiFetchInit,
 ): Promise<T> {
+  const startedAt = typeof performance !== "undefined" ? performance.now() : 0;
+  const method = (init?.method ?? "GET").toUpperCase();
   const headers = new Headers(init?.headers);
   const rawBody = init?.body;
   let preparedBody: BodyInit | null | undefined;
@@ -103,37 +105,52 @@ export async function apiFetch<T>(
     }
   }
 
-  const response = await fetch(path, {
-    ...init,
-    headers,
-    body: preparedBody,
-    credentials: init?.credentials ?? "same-origin",
-  });
-
-  let payload: ApiEnvelope<T> | null = null;
   try {
-    payload = (await response.json()) as ApiEnvelope<T>;
-  } catch {
-    payload = null;
-  }
+    const response = await fetch(path, {
+      ...init,
+      headers,
+      body: preparedBody,
+      credentials: init?.credentials ?? "same-origin",
+    });
 
-  if (!response.ok || !payload || payload.ok !== true) {
-    const errObj =
-      payload && typeof payload === "object" && payload.error
-        ? payload.error
-        : undefined;
-    const code =
-      typeof errObj?.code === "string" && errObj.code.length > 0
-        ? errObj.code
-        : response.status === 401
-          ? "UNAUTHORIZED"
-          : "API_ERROR";
-    const message =
-      typeof errObj?.message === "string" && errObj.message.length > 0
-        ? errObj.message
-        : `Permintaan gagal (HTTP ${response.status})`;
-    throw new ClientApiError(response.status, code, message, errObj?.details);
-  }
+    let payload: ApiEnvelope<T> | null = null;
+    try {
+      payload = (await response.json()) as ApiEnvelope<T>;
+    } catch {
+      payload = null;
+    }
 
-  return payload.data as T;
+    if (!response.ok || !payload || payload.ok !== true) {
+      const errObj =
+        payload && typeof payload === "object" && payload.error
+          ? payload.error
+          : undefined;
+      const code =
+        typeof errObj?.code === "string" && errObj.code.length > 0
+          ? errObj.code
+          : response.status === 401
+            ? "UNAUTHORIZED"
+            : "API_ERROR";
+      const message =
+        typeof errObj?.message === "string" && errObj.message.length > 0
+          ? errObj.message
+          : `Permintaan gagal (HTTP ${response.status})`;
+      throw new ClientApiError(response.status, code, message, errObj?.details);
+    }
+
+    if (typeof window !== "undefined" && !["GET", "HEAD", "OPTIONS"].includes(method)) {
+      const routeGroup = path.match(/^\/api\/v1\/([a-z-]+)/)?.[1] ?? "other";
+      window.dispatchEvent(new CustomEvent("hipmi:api-mutation", { detail: routeGroup }));
+    }
+    return payload.data as T;
+  } finally {
+    if (typeof window !== "undefined" && typeof performance !== "undefined") {
+      // Keep query strings, IDs, reservation IDs and ticket tokens out of timing names.
+      const routeGroup = path.match(/^\/api\/v1\/([a-z-]+)/)?.[1] ?? "other";
+      performance.measure(`hipmi-api:${method}:${routeGroup}`, {
+        start: startedAt,
+        end: performance.now(),
+      });
+    }
+  }
 }

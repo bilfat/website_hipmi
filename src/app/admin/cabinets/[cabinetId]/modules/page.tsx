@@ -83,8 +83,8 @@ export default function AdminSpecialServicesDistributionPage({
   return (
     <div className="space-y-6 pb-14">
       {/* Header */}
-      <div className="space-y-1">
-        <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#AF7D66] font-bold">
+      <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_24px_rgba(61,15,22,0.05)] space-y-1">
+        <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#8C563E] font-bold">
           Bundling Paket All-in-One • {cabinet.name}
         </span>
         <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
@@ -128,25 +128,29 @@ export default function AdminSpecialServicesDistributionPage({
           return (
             <div
               key={svc.key}
-              className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E9E1DC] shadow-sm flex flex-col justify-between space-y-4 text-xs"
+              className={`p-5 sm:p-6 rounded-3xl border border-t-[3px] shadow-[0_6px_22px_rgba(61,15,22,0.05)] flex flex-col justify-between space-y-4 text-xs ${
+                assignedComp
+                  ? "bg-white border-[#E2D7D0] border-t-[#2F7A59]"
+                  : "bg-[#FFFBF2] border-amber-300 border-t-amber-600"
+              }`}
             >
               <div className="space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="space-y-1">
-                    <span className="text-[10px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy">
+                    <span className="text-[10px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full bg-[#F8EFF1] border border-[#EBD8DD] text-brand-burgundy">
                       Paket #{idx + 1} • All-in-One
                     </span>
                     <h2 className="font-serif text-lg font-bold text-wine-950 pt-0.5">
                       {svc.title}
                     </h2>
                   </div>
-                  <Sliders className="w-4 h-4 text-[#AF7D66] shrink-0 mt-1" />
+                  <Sliders className="w-4 h-4 text-[#8C563E] shrink-0 mt-1" />
                 </div>
 
                 <p className="text-neutral-dark leading-relaxed">{svc.description}</p>
 
-                <div className="p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-1.5">
-                  <span className="text-[10px] font-mono uppercase font-bold text-neutral-light block">
+                <div className="p-3.5 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] space-y-1.5">
+                  <span className="text-[10px] font-mono uppercase font-bold text-[#5C5350] block">
                     Hak Kelola Penuh dalam 1 Paket (Tidak Dipecah):
                   </span>
                   <ul className="space-y-1">
@@ -161,18 +165,24 @@ export default function AdminSpecialServicesDistributionPage({
               </div>
 
               {/* Compartment Assignment Control */}
-              <div className="pt-3 border-t border-[#E9E1DC] space-y-2.5">
-                <div className="space-y-1">
-                  <label className="font-semibold text-wine-950 flex items-center justify-between">
+              <div className="pt-3 border-t border-[#E7DDD5] space-y-2.5">
+                <div className="space-y-1.5">
+                  <label className="font-semibold text-wine-950 flex flex-wrap items-center justify-between gap-2">
                     <span>Kompartemen Pengelola</span>
-                    <span className="text-[10px] font-mono text-emerald-700 font-bold">
-                      Aktif di Topbar Unit
-                    </span>
+                    {assignedComp ? (
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold">
+                        Aktif di Topbar Unit
+                      </span>
+                    ) : (
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-amber-900 font-bold">
+                        Belum Ditetapkan
+                      </span>
+                    )}
                   </label>
                   <select
                     value={assignedCompId}
                     onChange={(e) => handleAssignServiceOwner(svc.key, e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 focus:bg-white text-xs font-semibold text-wine-950"
+                    className="w-full min-h-[42px] px-3.5 py-2 rounded-xl bg-[#FAF6F3] border border-[#E2D7D0] hover:border-brand-burgundy/40 focus:bg-white text-xs font-semibold text-wine-950"
                   >
                     {compartments.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -183,7 +193,7 @@ export default function AdminSpecialServicesDistributionPage({
                 </div>
 
                 <p className="text-[11px] text-neutral-dark flex items-center gap-1.5">
-                  <Eye className="w-3.5 h-3.5 text-neutral-light shrink-0" />
+                  <Eye className="w-3.5 h-3.5 text-[#6B6260] shrink-0" />
                   <span>
                     {svc.monitoringNote} ({assignedComp?.name || "Unit"}).
                   </span>
@@ -194,11 +204,11 @@ export default function AdminSpecialServicesDistributionPage({
         })}
 
         {/* Card #8: Penunjukan Reviewer LPJ Organisasi */}
-        <div className="p-5 sm:p-6 rounded-3xl bg-gradient-to-br from-white to-[#FCF8F6] border border-[#E8B577]/60 shadow-sm flex flex-col justify-between space-y-4 text-xs">
+        <div className="p-5 sm:p-6 rounded-3xl bg-gradient-to-br from-[#FDF8F0] to-[#FBF3E8] border border-[#E2C296] border-t-[3px] border-t-[#B8734E] shadow-[0_6px_22px_rgba(184,115,78,0.08)] flex flex-col justify-between space-y-4 text-xs">
           <div className="space-y-3">
             <div className="flex items-start justify-between gap-2">
               <div className="space-y-1">
-                <span className="text-[10px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900">
+                <span className="text-[10px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full bg-amber-100 border border-amber-200 text-amber-900">
                   Kebijakan Pengesahan LPJ
                 </span>
                 <h2 className="font-serif text-lg font-bold text-wine-950 pt-0.5">
@@ -213,7 +223,7 @@ export default function AdminSpecialServicesDistributionPage({
             </p>
           </div>
 
-          <div className="pt-3 border-t border-[#E9E1DC] space-y-2">
+          <div className="pt-3 border-t border-[#E6D5BD] space-y-2">
             <label className="font-semibold text-wine-950 block">
               Pihak Berwenang Mengesahkan LPJ
             </label>
@@ -222,7 +232,7 @@ export default function AdminSpecialServicesDistributionPage({
               onChange={(e) =>
                 handleChangeLpjReviewer(e.target.value as "top_management" | "sekum" | "both")
               }
-              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs font-semibold text-wine-950"
+              className="w-full min-h-[42px] px-3.5 py-2 rounded-xl bg-white border border-[#DFCEB8] text-xs font-semibold text-wine-950"
             >
               <option value="both">Pimpinan Kabinet &amp; Sekretaris Umum (Disarankan)</option>
               <option value="top_management">Khusus Pimpinan Kabinet (Ketum / Waketum / Sekjen)</option>

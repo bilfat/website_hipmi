@@ -7,6 +7,8 @@ import { PublicShell } from "@/components/layout/public-shell";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
 import { BrandLoader } from "@/components/ui/brand-loader";
+import { TicketWaitingGate } from "@/components/ticketing/ticket-waiting-gate";
+import { useTicketEventDetail } from "@/lib/client/ticket-event";
 import {
   ArrowLeft,
   ArrowRight,
@@ -24,8 +26,17 @@ export default function TicketRegistrationPage({
 }) {
   return (
     <Suspense fallback={<BrandLoader message="Memuat formulir pendaftaran..." />}>
-      <TicketRegistrationContent params={params} />
+      <TicketRegistrationGate params={params} />
     </Suspense>
+  );
+}
+
+function TicketRegistrationGate({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  return (
+    <TicketWaitingGate key={id} eventId={id}>
+      <TicketRegistrationContent params={params} />
+    </TicketWaitingGate>
   );
 }
 
@@ -38,29 +49,10 @@ function TicketRegistrationContent({
   const searchParams = useSearchParams();
   const ticketTypeId = searchParams.get("ticket_type_id");
   const router = useRouter();
-  const { store, currentUser, permissions, refresh } = useAppData();
+  const { store, currentUser, permissions } = useAppData();
 
-  const evt = store.events.find((e) => e.id === id);
-
-  if (!evt) {
-    return (
-      <PublicShell>
-        <div className="max-w-xl mx-auto px-6 py-20 text-center space-y-4">
-          <Ticket className="w-12 h-12 text-amber-600 mx-auto" />
-          <h1 className="font-serif text-2xl font-bold text-wine-950">Acara Tidak Ditemukan</h1>
-          <p className="text-xs text-neutral-dark">Agenda acara yang Anda cari tidak tersedia atau belum dipublikasikan.</p>
-          <Link
-            href="/aktivitas/agenda"
-            className="inline-block px-6 py-2.5 rounded-full bg-brand-burgundy text-white text-xs font-semibold"
-          >
-            Kembali ke Daftar Agenda
-          </Link>
-        </div>
-      </PublicShell>
-    );
-  }
-
-  const ticketTypes = store.ticket_types.filter((tt) => tt.event_id === evt.id);
+  const { event: evt, loading: eventLoading, error: eventError } = useTicketEventDetail(id);
+  const ticketTypes = evt?.event_ticket_types ?? [];
   const selectedTicket =
     ticketTypes.find((tt) => tt.id === ticketTypeId) || ticketTypes[0];
 
@@ -92,6 +84,22 @@ function TicketRegistrationContent({
       setStudyProgram(currentUser?.study_program || userStudyProgramObj?.name || "");
     }
   }, [faculty, studyProgram, userFacultyObj?.name, userStudyProgramObj?.name, currentUser?.study_program]);
+
+  if (!evt) {
+    if (eventLoading) return <BrandLoader message="Memuat acara..." />;
+    return (
+      <PublicShell>
+        <div className="max-w-xl mx-auto px-6 py-20 text-center space-y-4">
+          <Ticket className="w-12 h-12 text-amber-600 mx-auto" />
+          <h1 className="font-serif text-2xl font-bold text-wine-950">Acara Tidak Ditemukan</h1>
+          <p className="text-xs text-neutral-dark">{eventError || "Agenda acara yang Anda cari tidak tersedia atau belum dipublikasikan."}</p>
+          <Link href="/aktivitas/agenda" className="inline-block px-6 py-2.5 rounded-full bg-brand-burgundy text-white text-xs font-semibold">
+            Kembali ke Daftar Agenda
+          </Link>
+        </div>
+      </PublicShell>
+    );
+  }
 
   const handleFacultyChange = (newFaculty: string) => {
     setFaculty(newFaculty);
@@ -158,7 +166,6 @@ function TicketRegistrationContent({
           participant_study_program: studyProgram,
         },
       });
-      await refresh();
       const reservationId = res.reservation.reservation_id || res.reservation.id || "";
       const isPaid = selectedTicket.price > 0;
       if (isPaid) {

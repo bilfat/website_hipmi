@@ -9,6 +9,7 @@ import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
 import { buildUnifiedTopNav, buildAdminCabinetTopNav, TopNavItem } from "@/lib/navigation/unified-nav";
 import { CommandPalette } from "@/components/layout/command-palette";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import {
   User,
   Award,
@@ -254,12 +255,6 @@ export function DashboardTopbar({
   }));
   const displayRecent = recentPages.length > 0 ? recentPages : fallbackRecent;
 
-  const userInitials = (currentUser?.name || "U")
-    .split(" ")
-    .slice(0, 2)
-    .map((w) => w.charAt(0).toUpperCase())
-    .join("");
-
   const homeDashboardHref = permissions.isPureProjectManager
     ? permissions.primaryWorkspaceHref || "/personal/dashboard"
     : permissions.canAccessOrganization
@@ -322,29 +317,29 @@ export function DashboardTopbar({
 
     return (
       <header className="bg-[#FFFDFB]/95 border-b border-[#E9E1DC] sticky top-0 z-30 backdrop-blur-xl shadow-[0_2px_20px_rgba(61,15,22,0.05)]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-3">
           {/* Left: Hamburger (Mobile) + Brand/Cabinet Switcher + 6 Admin Links */}
-          <div className="flex items-center gap-2.5 xl:gap-3.5 min-w-0 flex-1">
+          <div className="flex items-center gap-2 sm:gap-2.5 xl:gap-3.5 min-w-0 flex-1">
             {!isCabinetCenter && (
               <button
                 type="button"
                 onClick={onToggleMobileSidebar}
-                className="min-h-[40px] min-w-[40px] -ml-1.5 rounded-xl text-wine-950 hover:text-brand-burgundy hover:bg-[#FCF8F6] lg:hidden transition-colors flex items-center justify-center shrink-0"
+                className="min-h-[44px] min-w-[44px] -ml-1.5 rounded-xl text-wine-950 hover:text-brand-burgundy hover:bg-[#FCF8F6] lg:hidden transition-colors flex items-center justify-center shrink-0"
                 aria-label="Buka Menu Admin"
               >
                 <Menu className="w-5 h-5" />
               </button>
             )}
 
-            <Link href="/admin/cabinets" className="flex items-center gap-2 shrink-0 group">
-              <div className="w-9 h-9 relative rounded-xl overflow-hidden border border-[#E8B577]/50 bg-brand-darkWine p-1 flex items-center justify-center shadow-sm">
+            <Link href="/admin/cabinets" className="flex items-center gap-2 shrink-0 group min-w-0">
+              <div className="w-8 h-8 sm:w-9 sm:h-9 relative rounded-xl overflow-hidden border border-[#E8B577]/50 bg-brand-darkWine p-1 flex items-center justify-center shadow-sm shrink-0">
                 <Shield className="w-4 h-4 text-[#F5D6A8]" />
               </div>
-              <div className="flex flex-col">
-                <span className="font-serif font-bold text-sm text-brand-darkWine tracking-tight leading-none whitespace-nowrap">
+              <div className={`flex-col min-w-0 ${!isCabinetCenter ? "hidden xs:flex sm:flex" : "flex"}`}>
+                <span className="font-serif font-bold text-xs sm:text-sm text-brand-darkWine tracking-tight leading-none whitespace-nowrap">
                   HIPMI ADMIN
                 </span>
-                <span className="text-[10px] font-mono font-bold text-[#AF7D66] uppercase tracking-wider mt-0.5 whitespace-nowrap">
+                <span className="hidden sm:block text-[10px] font-mono font-bold text-[#8C563E] uppercase tracking-wider mt-0.5 whitespace-nowrap">
                   {isCabinetCenter ? "Pusat Kabinet" : "Panel Admin"}
                 </span>
               </div>
@@ -352,7 +347,7 @@ export function DashboardTopbar({
 
             {/* Cabinet Switcher Pill (Active when inside a cabinet) */}
             {!isCabinetCenter && (
-              <div ref={cabRef} className="relative shrink-0">
+              <div ref={cabRef} className="relative min-w-0 flex-1 sm:flex-initial">
                 <button
                   type="button"
                   onClick={() => {
@@ -360,7 +355,7 @@ export function DashboardTopbar({
                     setOpenDropdownId(null);
                   }}
                   title={activeCab?.name || "Pilih Kabinet"}
-                  className="px-2.5 py-1.5 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-xs font-semibold text-wine-950 inline-flex items-center gap-1.5 max-w-[140px] xl:max-w-[165px]"
+                  className="min-h-[44px] sm:min-h-[40px] px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#FBF7F4] border border-[#E2D7D0] hover:border-brand-burgundy/45 text-xs font-semibold text-wine-950 inline-flex items-center gap-1.5 w-full max-w-[185px] sm:w-auto sm:max-w-[205px] transition-colors"
                 >
                   <span
                     className={`w-2 h-2 rounded-full shrink-0 ${
@@ -368,7 +363,7 @@ export function DashboardTopbar({
                     }`}
                   />
                   <span className="truncate">{activeCab?.name || "Kabinet"}</span>
-                  <ChevronDown className="w-3.5 h-3.5 text-neutral-light shrink-0" />
+                  <ChevronDown className="w-3.5 h-3.5 text-[#6B6260] shrink-0" />
                 </button>
 
                 <AnimatePresence>
@@ -454,7 +449,7 @@ export function DashboardTopbar({
                             {getCompactAdminLabel(item)}
                             <ChevronDown
                               className={`w-3.5 h-3.5 shrink-0 transition-transform ${
-                                isOpen ? "rotate-180 text-brand-burgundy" : "text-neutral-light"
+                                isOpen ? "rotate-180 text-brand-burgundy" : "text-[#6B6260]"
                               }`}
                             />
                             {active && (
@@ -543,17 +538,19 @@ export function DashboardTopbar({
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
-              className="hidden lg:inline-flex items-center justify-center gap-1.5 h-9 w-9 2xl:w-auto 2xl:px-3 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] text-xs text-neutral-dark hover:text-brand-burgundy hover:border-brand-burgundy/40 transition-colors shrink-0"
+              className="hidden lg:inline-flex items-center justify-center gap-1.5 h-10 w-10 2xl:w-auto 2xl:px-3.5 rounded-full bg-[#FBF7F4] border border-[#E2D7D0] text-xs text-neutral-dark hover:text-brand-burgundy hover:border-brand-burgundy/40 transition-colors shrink-0"
               title="Pencarian Cepat (⌘K)"
               aria-label="Pencarian Cepat"
             >
               <Search className="w-3.5 h-3.5" />
-              <kbd className="hidden 2xl:inline text-[10px] font-mono text-neutral-light">⌘K</kbd>
+              <kbd className="hidden 2xl:inline text-[10px] font-mono text-[#6B6260]">⌘K</kbd>
             </button>
 
             <Link
               href={homeDashboardHref}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] sm:min-h-[40px] sm:min-w-0 px-2.5 sm:px-4 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap shrink-0"
+              aria-label="Kembali ke Dashboard"
+              title="Kembali ke Dashboard"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Dashboard</span>
@@ -569,21 +566,21 @@ export function DashboardTopbar({
   // ==================== UNIFIED CeLOE LMS x HIPMI EDITORIAL TOPBAR (OPSI A) ====================
   return (
     <header className="bg-[#FFFDFB]/95 border-b border-[#E9E1DC] sticky top-0 z-30 backdrop-blur-xl shadow-[0_2px_20px_rgba(61,15,22,0.04)]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-3">
         {/* Left: Hamburger (Mobile) + Brand Logo + Direct Explicit Topbar Nav */}
-        <div className="flex items-center gap-3 lg:gap-6 min-w-0">
+        <div className="flex items-center gap-2 sm:gap-3 lg:gap-6 min-w-0 flex-1">
           <button
             type="button"
             onClick={onToggleMobileSidebar}
-            className="min-h-[40px] min-w-[40px] -ml-1.5 rounded-xl text-wine-950 hover:text-brand-burgundy hover:bg-[#FCF8F6] lg:hidden transition-colors flex items-center justify-center active:scale-95"
+            className="min-h-[44px] min-w-[44px] -ml-1.5 rounded-xl text-wine-950 hover:text-brand-burgundy hover:bg-[#FCF8F6] lg:hidden transition-colors flex items-center justify-center shrink-0 active:scale-95"
             aria-label="Buka Menu Navigasi"
           >
             <Menu className="w-5 h-5" />
           </button>
 
           {/* Brand Logo */}
-          <Link href={homeDashboardHref} className="flex items-center gap-2.5 shrink-0 group">
-            <div className="w-9 h-9 relative rounded-xl overflow-hidden border border-[#E8B577]/50 bg-white p-1 flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
+          <Link href={homeDashboardHref} className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink group">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 relative rounded-xl overflow-hidden border border-[#E8B577]/50 bg-white p-1 flex items-center justify-center shadow-sm shrink-0 group-hover:scale-105 transition-transform">
               <Image
                 src="/assets/assets_logo/logo_hipmi.png"
                 alt="HIPMI Telkom"
@@ -592,11 +589,11 @@ export function DashboardTopbar({
                 className="object-contain"
               />
             </div>
-            <div className="flex flex-col">
-              <span className="font-serif font-bold text-sm text-brand-darkWine tracking-tight leading-none">
+            <div className="flex flex-col min-w-0">
+              <span className="font-serif font-bold text-xs sm:text-sm text-brand-darkWine tracking-tight leading-none truncate">
                 HIPMI CENTRAL
               </span>
-              <span className="text-[10px] font-medium text-[#AF7D66] leading-tight mt-0.5 truncate max-w-[140px]">
+              <span className="text-[10px] font-medium text-[#8C563E] leading-tight mt-0.5 truncate max-w-[110px] sm:max-w-[155px]">
                 {permissions.roleBadgeTitle}
               </span>
             </div>
@@ -635,7 +632,7 @@ export function DashboardTopbar({
                       <span>{item.label}</span>
                       <ChevronDown
                         className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                          isOpen ? "rotate-180 text-brand-burgundy" : "text-neutral-light"
+                          isOpen ? "rotate-180 text-brand-burgundy" : "text-[#6B6260]"
                         }`}
                       />
                       {active && (
@@ -717,8 +714,9 @@ export function DashboardTopbar({
           {permissions.canAccessAdmin && (
             <Link
               href="/admin/cabinets"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-brand-darkWine hover:bg-brand-burgundy text-[#F5D6A8] text-xs font-semibold shadow-xs transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[42px] min-w-[42px] sm:min-h-[38px] sm:min-w-0 sm:px-3 py-1.5 rounded-full bg-brand-darkWine hover:bg-brand-burgundy text-[#F5D6A8] text-xs font-semibold shadow-xs transition-colors shrink-0"
               title="Buka Admin Panel Sistem"
+              aria-label="Buka Admin Panel Sistem"
             >
               <Shield className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Admin</span>
@@ -729,12 +727,12 @@ export function DashboardTopbar({
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
-              className="min-h-[38px] min-w-[38px] sm:px-3 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-neutral-dark hover:text-brand-burgundy transition-colors flex items-center justify-center gap-1.5"
+              className="min-h-[42px] min-w-[42px] sm:min-h-[38px] sm:min-w-[38px] sm:px-3 rounded-full bg-[#FAF6F3] border border-[#E2D7D0] hover:border-brand-burgundy/40 text-neutral-dark hover:text-brand-burgundy transition-colors flex items-center justify-center gap-1.5"
               title="Pencarian Cepat (⌘K)"
               aria-label="Pencarian Cepat"
             >
               <Search className="w-3.5 h-3.5" />
-              <kbd className="hidden xl:inline text-[10px] font-mono text-neutral-light">⌘K</kbd>
+              <kbd className="hidden xl:inline text-[10px] font-mono text-[#6B6260]">⌘K</kbd>
             </button>
           )}
 
@@ -752,12 +750,12 @@ export function DashboardTopbar({
                 className={`px-3 py-2 rounded-xl text-xs font-medium inline-flex items-center gap-1 transition-colors ${
                   recentMenuOpen
                     ? "bg-brand-burgundy/10 text-brand-burgundy"
-                    : "text-neutral-dark hover:text-wine-950 hover:bg-[#FCF8F6]"
+                    : "text-neutral-dark hover:text-wine-950 hover:bg-[#FAF6F3]"
                 }`}
               >
                 <Clock className="w-3.5 h-3.5" />
                 <span className="hidden md:inline">Recent</span>
-                <ChevronDown className="w-3 h-3 text-neutral-light" />
+                <ChevronDown className="w-3 h-3 text-[#6B6260]" />
               </button>
 
               <AnimatePresence>
@@ -770,7 +768,7 @@ export function DashboardTopbar({
                     className="absolute right-0 top-full mt-2 w-72 p-2 rounded-2xl bg-[#FFFDFB] border border-[#E9E1DC] shadow-[0_20px_50px_rgba(61,15,22,0.14)] z-50"
                   >
                     <div className="px-3 py-2 border-b border-[#E9E1DC] mb-1">
-                      <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#AF7D66]">
+                      <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#8C563E]">
                         Terakhir Dibuka
                       </span>
                     </div>
@@ -805,10 +803,10 @@ export function DashboardTopbar({
                 setRecentMenuOpen(false);
                 setProfileMenuOpen(false);
               }}
-              className={`relative min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full transition-colors ${
+              className={`relative min-h-[42px] min-w-[42px] sm:min-h-[38px] sm:min-w-[38px] flex items-center justify-center rounded-full transition-colors ${
                 notifMenuOpen
                   ? "bg-brand-burgundy/10 text-brand-burgundy"
-                  : "hover:bg-[#FCF8F6] text-neutral-dark hover:text-brand-burgundy"
+                  : "hover:bg-[#FAF6F3] text-neutral-dark hover:text-brand-burgundy"
               }`}
               title="Notifikasi"
               aria-label="Notifikasi"
@@ -865,10 +863,10 @@ export function DashboardTopbar({
                           }`}
                         >
                           <div
-                            className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
+                              className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
                               !item.read
                                 ? "bg-brand-burgundy text-white shadow-sm"
-                                : "bg-[#FCF8F6] text-neutral-light border border-[#E9E1DC]"
+                                : "bg-[#FAF6F3] text-[#6B6260] border border-[#E2D7D0]"
                             }`}
                           >
                             <Bell className="w-3.5 h-3.5" />
@@ -921,10 +919,12 @@ export function DashboardTopbar({
               className="flex items-center gap-1.5 p-1 pr-2 rounded-full hover:bg-[#FCF8F6] border border-transparent hover:border-[#E9E1DC] transition-colors"
               aria-label="Menu Akun & Personal"
             >
-              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#5A1722] to-[#3D0F16] text-[#F5D6A8] font-bold text-xs flex items-center justify-center shadow-sm border border-[#E8B577]/40">
-                {userInitials}
-              </div>
-              <ChevronDown className="w-3.5 h-3.5 text-neutral-light" />
+              <UserAvatar
+                src={currentUser?.avatar_url}
+                name={currentUser?.name}
+                className="w-8 h-8 rounded-full"
+              />
+              <ChevronDown className="w-3.5 h-3.5 text-[#6B6260]" />
             </button>
 
             <AnimatePresence>
@@ -937,87 +937,179 @@ export function DashboardTopbar({
                   className="absolute right-0 top-full mt-2 w-72 p-2 rounded-2xl bg-[#FFFDFB] border border-[#E9E1DC] shadow-[0_20px_54px_rgba(61,15,22,0.16)] z-50"
                 >
                   {/* Identity & Active Role Scope */}
-                  <div className="p-3 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] mb-1.5 space-y-1">
-                    <p className="text-xs font-bold text-wine-950 truncate">{currentUser?.name || "Pengguna"}</p>
-                    <p className="text-[11px] text-neutral-dark truncate">{currentUser?.email || ""}</p>
+                  <div className="p-3 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] mb-1.5 space-y-1.5">
+                    <div className="flex items-center gap-2.5">
+                      <UserAvatar
+                        src={currentUser?.avatar_url}
+                        name={currentUser?.name}
+                        className="w-10 h-10 rounded-full"
+                        textClassName="text-sm"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-bold text-wine-950 truncate">{currentUser?.name || "Pengguna"}</p>
+                        <p className="text-[11px] text-neutral-dark truncate">{currentUser?.email || ""}</p>
+                      </div>
+                    </div>
                     <div className="pt-1 flex flex-wrap items-center gap-1.5">
                       <span className="text-[10px] px-2 py-0.5 rounded-full bg-brand-burgundy text-[#F5D6A8] font-semibold">
                         {permissions.roleBadgeTitle}
                       </span>
-                      <span className="text-[10px] font-mono text-neutral-light">
+                      <span className="text-[10px] font-mono text-[#6B6260]">
                         {permissions.roleScopeSubtitle}
                       </span>
                     </div>
                   </div>
 
-                  {/* Personal Items (Exact CeLOE Screenshot 5 Flow) */}
+                  {/* Personal Items (Exact CeLOE Screenshot 5 Flow with Active Menu Indicator) */}
                   <div className="space-y-0.5 text-xs">
-                    <Link
-                      href="/personal/profil"
-                      onClick={() => setProfileMenuOpen(false)}
-                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-wine-950 hover:bg-[#FCF8F6] hover:text-brand-burgundy transition-colors"
-                    >
-                      <User className="w-4 h-4 text-neutral-light" />
-                      <span>Profil Saya</span>
-                    </Link>
-
-                    {permissions.canAccessKeanggotaan && (
-                      <Link
-                        href="/personal/keanggotaan"
-                        onClick={() => setProfileMenuOpen(false)}
-                        className="flex items-center justify-between px-3 py-2 rounded-xl text-wine-950 hover:bg-[#FCF8F6] hover:text-brand-burgundy transition-colors"
-                      >
-                        <span className="flex items-center gap-2.5">
-                          <Award className="w-4 h-4 text-neutral-light" />
-                          <span>Keanggotaan &amp; e-KTA</span>
-                        </span>
-                        <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          Kader
-                        </span>
-                      </Link>
-                    )}
-
-                    <Link
-                      href="/personal/aktivitas"
-                      onClick={() => setProfileMenuOpen(false)}
-                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-wine-950 hover:bg-[#FCF8F6] hover:text-brand-burgundy transition-colors"
-                    >
-                      <Compass className="w-4 h-4 text-neutral-light" />
-                      <span>Aktivitas &amp; Tiket Saya</span>
-                    </Link>
-
-                    {(permissions.canAccessOrganization || permissions.isPureProjectManager) && (
-                      <Link
-                        href="/organization/calendar"
-                        onClick={() => setProfileMenuOpen(false)}
-                        className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-wine-950 hover:bg-[#FCF8F6] hover:text-brand-burgundy transition-colors"
-                      >
-                        <Calendar className="w-4 h-4 text-neutral-light" />
-                        <span>Kalender Organisasi</span>
-                      </Link>
-                    )}
+                    {[
+                      {
+                        href: "/personal/profil",
+                        label: "Profil Saya",
+                        icon: User,
+                        active: pathname.startsWith("/personal/profil"),
+                        visible: true,
+                      },
+                      {
+                        href: "/personal/keanggotaan",
+                        label: "Keanggotaan & e-KTA",
+                        icon: Award,
+                        active: pathname.startsWith("/personal/keanggotaan"),
+                        visible: permissions.canAccessKeanggotaan,
+                        badge: "Kader",
+                      },
+                      {
+                        href: "/personal/aktivitas",
+                        label: "Aktivitas & Tiket Saya",
+                        icon: Compass,
+                        active: pathname.startsWith("/personal/aktivitas"),
+                        visible: true,
+                      },
+                      {
+                        href: "/organization/calendar",
+                        label: "Kalender Organisasi",
+                        icon: Calendar,
+                        active:
+                          pathname === "/organization/calendar" ||
+                          pathname.startsWith("/organisasi/kalender") ||
+                          pathname.startsWith("/calendar"),
+                        visible: permissions.canAccessOrganization || permissions.isPureProjectManager,
+                      },
+                    ]
+                      .filter((item) => item.visible)
+                      .map((item) => {
+                        const Icon = item.icon;
+                        return (
+                          <Link
+                            key={item.href}
+                            href={item.href}
+                            onClick={() => setProfileMenuOpen(false)}
+                            aria-current={item.active ? "page" : undefined}
+                            className={`flex items-center justify-between px-3 py-2 rounded-xl transition-colors ${
+                              item.active
+                                ? "bg-brand-burgundy/10 text-brand-burgundy font-semibold border border-brand-burgundy/25"
+                                : "text-wine-950 hover:bg-[#FCF8F6] hover:text-brand-burgundy border border-transparent"
+                            }`}
+                          >
+                            <span className="flex items-center gap-2.5 min-w-0">
+                              <span
+                                className={`w-1.5 h-4 rounded-full shrink-0 transition-opacity ${
+                                  item.active ? "bg-brand-burgundy opacity-100" : "opacity-0"
+                                }`}
+                                aria-hidden="true"
+                              />
+                              <Icon
+                                className={`w-4 h-4 shrink-0 ${
+                                  item.active ? "text-brand-burgundy" : "text-[#6B6260]"
+                                }`}
+                              />
+                              <span className="truncate">{item.label}</span>
+                            </span>
+                            <span className="flex items-center gap-1.5 shrink-0">
+                              {item.badge && (
+                                <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                  {item.badge}
+                                </span>
+                              )}
+                              {item.active && (
+                                <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded-full bg-brand-burgundy text-white">
+                                  Aktif
+                                </span>
+                              )}
+                            </span>
+                          </Link>
+                        );
+                      })}
                   </div>
 
                   <div className="border-t border-[#E9E1DC] my-1.5 pt-1.5 space-y-0.5 text-xs">
-                    <Link
-                      href="/personal/keamanan"
-                      onClick={() => setProfileMenuOpen(false)}
-                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-wine-950 hover:bg-[#FCF8F6] hover:text-brand-burgundy transition-colors"
-                    >
-                      <SlidersHorizontal className="w-4 h-4 text-neutral-light" />
-                      <span>Pengaturan Akun</span>
-                    </Link>
+                    {(() => {
+                      const isSecurityActive = pathname.startsWith("/personal/keamanan");
+                      return (
+                        <Link
+                          href="/personal/keamanan"
+                          onClick={() => setProfileMenuOpen(false)}
+                          aria-current={isSecurityActive ? "page" : undefined}
+                          className={`flex items-center justify-between px-3 py-2 rounded-xl transition-colors ${
+                            isSecurityActive
+                              ? "bg-brand-burgundy/10 text-brand-burgundy font-semibold border border-brand-burgundy/25"
+                              : "text-wine-950 hover:bg-[#FCF8F6] hover:text-brand-burgundy border border-transparent"
+                          }`}
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <span
+                              className={`w-1.5 h-4 rounded-full shrink-0 ${
+                                isSecurityActive ? "bg-brand-burgundy opacity-100" : "opacity-0"
+                              }`}
+                              aria-hidden="true"
+                            />
+                            <SlidersHorizontal
+                              className={`w-4 h-4 ${
+                                isSecurityActive ? "text-brand-burgundy" : "text-[#6B6260]"
+                              }`}
+                            />
+                            <span>Pengaturan Akun</span>
+                          </span>
+                          {isSecurityActive && (
+                            <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded-full bg-brand-burgundy text-white">
+                              Aktif
+                            </span>
+                          )}
+                        </Link>
+                      );
+                    })()}
 
-                    {permissions.canAccessAdmin && (
-                      <Link
-                        href="/admin/cabinets"
-                        onClick={() => setProfileMenuOpen(false)}
-                        className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-brand-burgundy font-semibold hover:bg-brand-burgundy/8 transition-colors"
-                      >
-                        <Shield className="w-4 h-4" />
-                        <span>Admin Panel Sistem</span>
-                      </Link>
-                    )}
+                    {permissions.canAccessAdmin && (() => {
+                      const isAdmActive = pathname.startsWith("/admin");
+                      return (
+                        <Link
+                          href="/admin/cabinets"
+                          onClick={() => setProfileMenuOpen(false)}
+                          aria-current={isAdmActive ? "page" : undefined}
+                          className={`flex items-center justify-between px-3 py-2 rounded-xl font-semibold transition-colors ${
+                            isAdmActive
+                              ? "bg-brand-burgundy/12 text-brand-burgundy border border-brand-burgundy/25"
+                              : "text-brand-burgundy hover:bg-brand-burgundy/8 border border-transparent"
+                          }`}
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <span
+                              className={`w-1.5 h-4 rounded-full shrink-0 ${
+                                isAdmActive ? "bg-brand-burgundy opacity-100" : "opacity-0"
+                              }`}
+                              aria-hidden="true"
+                            />
+                            <Shield className="w-4 h-4" />
+                            <span>Admin Panel Sistem</span>
+                          </span>
+                          {isAdmActive && (
+                            <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded-full bg-brand-burgundy text-white">
+                              Aktif
+                            </span>
+                          )}
+                        </Link>
+                      );
+                    })()}
 
                     <Link
                       href="/"
@@ -1026,7 +1118,8 @@ export function DashboardTopbar({
                       className="flex items-center justify-between px-3 py-2 rounded-xl text-neutral-dark hover:bg-[#FCF8F6] hover:text-wine-950 transition-colors"
                     >
                       <span className="flex items-center gap-2.5">
-                        <ExternalLink className="w-4 h-4 text-neutral-light" />
+                        <span className="w-1.5 h-4 shrink-0 opacity-0" aria-hidden="true" />
+                        <ExternalLink className="w-4 h-4 text-[#6B6260]" />
                         <span>Portal Web Publik</span>
                       </span>
                     </Link>

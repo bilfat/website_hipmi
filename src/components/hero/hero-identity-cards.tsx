@@ -20,7 +20,7 @@ export const HeroIdentityCards: React.FC<HeroIdentityCardsProps> = ({
 
   return (
     <motion.div
-      className="relative z-40 w-full max-w-[500px] mx-auto px-1 sm:px-2 -mt-6 sm:-mt-10 lg:-mt-12 mb-3 lg:mb-0 pointer-events-auto"
+      className="relative z-40 w-full max-w-[500px] mx-auto px-1 sm:px-2 -mt-7 sm:-mt-10 lg:-mt-12 mb-2 lg:mb-0 pointer-events-auto"
       initial={isReducedMotion ? undefined : { opacity: 0, y: 15 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{
@@ -32,11 +32,8 @@ export const HeroIdentityCards: React.FC<HeroIdentityCardsProps> = ({
       <div className="grid grid-cols-2 gap-2 sm:gap-3 justify-items-center">
         {/* Card 1 - Ketua Umum */}
         <div
-          className="w-full max-w-[180px] sm:max-w-[225px] lg:max-w-[240px] rounded-xl sm:rounded-2xl py-2 px-2.5 sm:py-2 sm:px-3 bg-white/95 sm:bg-[#FCF8F6]/95 backdrop-blur-md border border-[#E8B4B8]/45 shadow-[0_4px_14px_rgba(61,15,22,0.08)] hover:shadow-[0_8px_20px_rgba(61,15,22,0.12)] transition-all duration-300 relative group overflow-hidden"
+          className="w-full max-w-[180px] sm:max-w-[225px] lg:max-w-[240px] rounded-xl sm:rounded-2xl py-2 px-2.5 sm:py-2.5 sm:px-3 bg-white/95 sm:bg-[#FCF8F6]/95 backdrop-blur-md border border-[#E8B4B8]/45 shadow-[0_4px_14px_rgba(61,15,22,0.08)] hover:shadow-[0_8px_20px_rgba(61,15,22,0.12)] transition-all duration-300 relative group overflow-hidden"
         >
-          {/* Subtle Champagne Gold Top Line */}
-          <div className="absolute top-0 left-2 right-2 sm:left-3 sm:right-3 h-[1.5px] bg-gradient-to-r from-transparent via-[#E8B577] to-transparent opacity-90" />
-
           <div className="flex flex-col items-center text-center">
             <span className="font-mono text-[9px] sm:text-[9px] font-bold tracking-wider text-brand-burgundy uppercase mb-0.5 flex items-center gap-1 max-w-full">
               <span className="w-1 h-1 rounded-full bg-[#E8B577] inline-block shrink-0" />
@@ -46,7 +43,7 @@ export const HeroIdentityCards: React.FC<HeroIdentityCardsProps> = ({
               {ketum.name}
             </h2>
             {ketum.bio && (
-              <p className="font-ui text-[9px] sm:text-[10px] text-neutral-dark mt-0.5 truncate w-full font-medium">
+              <p className="font-ui text-[9px] sm:text-[10px] text-neutral-dark mt-0.5 line-clamp-2 leading-tight w-full font-medium">
                 {ketum.bio}
               </p>
             )}
@@ -55,11 +52,8 @@ export const HeroIdentityCards: React.FC<HeroIdentityCardsProps> = ({
 
         {/* Card 2 - Wakil Ketua Umum */}
         <div
-          className="w-full max-w-[180px] sm:max-w-[225px] lg:max-w-[240px] rounded-xl sm:rounded-2xl py-2 px-2.5 sm:py-2 sm:px-3 bg-white/95 sm:bg-[#FCF8F6]/95 backdrop-blur-md border border-[#E8B4B8]/45 shadow-[0_4px_14px_rgba(61,15,22,0.08)] hover:shadow-[0_8px_20px_rgba(61,15,22,0.12)] transition-all duration-300 relative group overflow-hidden"
+          className="w-full max-w-[180px] sm:max-w-[225px] lg:max-w-[240px] rounded-xl sm:rounded-2xl py-2 px-2.5 sm:py-2.5 sm:px-3 bg-white/95 sm:bg-[#FCF8F6]/95 backdrop-blur-md border border-[#E8B4B8]/45 shadow-[0_4px_14px_rgba(61,15,22,0.08)] hover:shadow-[0_8px_20px_rgba(61,15,22,0.12)] transition-all duration-300 relative group overflow-hidden"
         >
-          {/* Subtle Champagne Gold Top Line */}
-          <div className="absolute top-0 left-2 right-2 sm:left-3 sm:right-3 h-[1.5px] bg-gradient-to-r from-transparent via-[#E8B577] to-transparent opacity-90" />
-
           <div className="flex flex-col items-center text-center">
             <span className="font-mono text-[9px] sm:text-[9px] font-bold tracking-wider text-brand-burgundy uppercase mb-0.5 flex items-center gap-1 max-w-full">
               <span className="w-1 h-1 rounded-full bg-[#E8B577] inline-block shrink-0" />
@@ -69,7 +63,7 @@ export const HeroIdentityCards: React.FC<HeroIdentityCardsProps> = ({
               {waketum.name}
             </h2>
             {waketum.bio && (
-              <p className="font-ui text-[9px] sm:text-[10px] text-neutral-dark mt-0.5 truncate w-full font-medium">
+              <p className="font-ui text-[9px] sm:text-[10px] text-neutral-dark mt-0.5 line-clamp-2 leading-tight w-full font-medium">
                 {waketum.bio}
               </p>
             )}

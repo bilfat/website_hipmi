@@ -154,6 +154,7 @@ export interface CabinetLeadershipProfile {
   duties: string[];
   achievements: string[];
   official_email: string | null;
+  instagram_url: string | null;
   linkedin_url: string | null;
 }
 

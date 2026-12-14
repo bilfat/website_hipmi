@@ -6,6 +6,7 @@ import { useAppData } from "@/lib/client/app-data";
 import { apiFetch, ClientApiError } from "@/lib/client/api";
 import { formatRoleLabel } from "@/lib/personal/labels";
 import { EditorialModal } from "@/components/ui/editorial-modal";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import { User, AccountStatus, CadreStatus } from "@/types/domain";
 import {
   Search,
@@ -167,9 +168,9 @@ export default function AdminUsersAndCadresPage({
   return (
     <div className="space-y-6 pb-14">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_24px_rgba(61,15,22,0.05)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1">
-          <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#AF7D66] font-bold">
+          <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#8C563E] font-bold">
             Sumber Data Tunggal (Global Lintas Kabinet)
           </span>
           <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
@@ -182,7 +183,7 @@ export default function AdminUsersAndCadresPage({
 
         <Link
           href={`/admin/cabinets/${cabinetId}/cadres`}
-          className="px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm inline-flex items-center gap-1.5 self-start sm:self-auto"
+          className="min-h-[42px] px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm inline-flex items-center justify-center gap-1.5 w-full sm:w-auto shrink-0 transition-colors"
         >
           <Database className="w-4 h-4" />
           <span>Database Kader (Input NIM / Excel)</span>
@@ -206,21 +207,21 @@ export default function AdminUsersAndCadresPage({
       )}
 
       {/* Filter Bar */}
-      <div className="p-4 rounded-2xl bg-white border border-[#E9E1DC] shadow-xs flex flex-col sm:flex-row gap-3">
+      <div className="p-4 rounded-2xl bg-white border border-[#E2D7D0] shadow-[0_4px_16px_rgba(61,15,22,0.04)] flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
-          <Search className="w-3.5 h-3.5 text-neutral-light absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-3.5 h-3.5 text-[#6B6260] absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             placeholder="Cari nama, NIM Telkom, email, atau nomor e-KTA..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] text-xs text-wine-950"
+            className="w-full min-h-[42px] pl-9 pr-3.5 py-2 rounded-xl bg-[#FAF6F3] border border-[#E2D7D0] text-xs text-wine-950 focus:outline-none focus:ring-2 focus:ring-brand-burgundy/20"
           />
         </div>
         <select
           value={cadreFilter}
           onChange={(e) => setCadreFilter(e.target.value)}
-          className="px-3.5 py-2 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] text-xs text-wine-950"
+          className="min-h-[42px] px-3.5 py-2 rounded-xl bg-[#FAF6F3] border border-[#E2D7D0] text-xs text-wine-950 font-medium"
         >
           <option value="all">Semua Akun ({store.users.length})</option>
           <option value="verified">Kader Terverifikasi</option>
@@ -230,101 +231,146 @@ export default function AdminUsersAndCadresPage({
         </select>
       </div>
 
-      {/* Users & Cadres List with Inline Track-Record Summary */}
-      <div className="space-y-3">
-        {filteredUsers.map((u) => {
-          const st = CADRE_STATUS_MAP[u.cadre_status] || CADRE_STATUS_MAP.not_verified;
-          const tr = getTrackRecord(u);
-
-          return (
-            <div
-              key={u.id}
-              className="p-4 sm:p-5 rounded-3xl bg-white border border-[#E9E1DC] shadow-xs hover:border-brand-burgundy/40 transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-4 text-xs"
-            >
-              <div className="space-y-1.5 min-w-0">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${st.tone}`}>
-                    {st.label}
-                  </span>
-                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-[#FCF8F6] border border-[#E9E1DC] text-wine-950">
-                    {formatRoleLabel(u.base_role)}
-                  </span>
-                  <span className="text-[10px] font-mono text-neutral-light">
-                    NIM: {u.nim || "-"}
-                  </span>
-                  {u.member_id && (
-                    <span className="text-[10px] font-mono font-bold text-brand-burgundy bg-brand-burgundy/10 px-2 py-0.5 rounded-md">
-                      {u.member_id}
-                    </span>
-                  )}
-                </div>
-
-                <strong className="font-serif text-base text-wine-950 block">{u.name}</strong>
-
-                {/* Inline Track Record Strip (Proker, Kegiatan, Bisnis, Prestasi!) */}
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-neutral-dark pt-0.5">
-                  <span className="inline-flex items-center gap-1 font-medium">
-                    <FolderKanban className="w-3.5 h-3.5 text-brand-burgundy" />
-                    <span>{tr.prokerCount} Proker</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1 font-medium">
-                    <CalendarCheck className="w-3.5 h-3.5 text-[#AF7D66]" />
-                    <span>{tr.eventCount} Kegiatan</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1 font-medium">
-                    <Store className="w-3.5 h-3.5 text-emerald-700" />
-                    <span>{tr.businessCount} Bisnis</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1 font-medium">
-                    <Award className="w-3.5 h-3.5 text-amber-600" />
-                    <span>{tr.achievementCount} Prestasi</span>
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                {u.cadre_status !== "verified" && (
-                  <button
-                    type="button"
-                    onClick={() => handleQuickPromoteToCadre(u)}
-                    className="px-3.5 py-1.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white font-semibold inline-flex items-center gap-1 shadow-xs"
-                  >
-                    <UserCheck className="w-3.5 h-3.5" />
-                    <span>Jadikan Kader + e-KTA</span>
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => openEditModal(u)}
-                  className="px-3 py-1.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 font-semibold inline-flex items-center gap-1"
-                >
-                  <Edit3 className="w-3 h-3" />
-                  <span>Edit / NIM</span>
-                </button>
-
-                {u.id !== currentUser?.id && (
-                  <button
-                    type="button"
-                    onClick={() => setDeleteTarget(u)}
-                    className="p-1.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100"
-                    title="Hapus akun"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                )}
-
-                <Link
-                  href={`/admin/cabinets/${cabinetId}/users/${u.id}`}
-                  className="px-3.5 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white font-semibold inline-flex items-center gap-1 shadow-xs"
-                >
-                  <span>Rekam Jejak</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </Link>
-              </div>
+      {/* Users & Cadres Table */}
+      <div className="rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] overflow-hidden">
+        {filteredUsers.length === 0 ? (
+          <div className="p-8 text-center text-xs text-neutral-dark">
+            Tidak ada akun pengguna yang cocok dengan filter pencarian.
+          </div>
+        ) : (
+          <>
+            <div className="md:hidden px-4 py-2 bg-[#FAF6F3] border-b border-[#E7DDD5] text-[10px] font-mono text-[#6B6260] flex items-center justify-between">
+              <span>{filteredUsers.length} akun pengguna</span>
+              <span>Geser tabel ke samping →</span>
             </div>
-          );
-        })}
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse min-w-[820px]">
+                <thead className="bg-[#FAF6F3] border-b border-[#E2D7D0]">
+                  <tr className="text-[11px] font-mono uppercase tracking-wider text-[#5C5350] font-bold">
+                    <th className="py-3.5 px-4 sm:px-5 font-semibold">Akun &amp; Identitas</th>
+                    <th className="py-3.5 px-4 font-semibold">NIM &amp; e-KTA</th>
+                    <th className="py-3.5 px-4 font-semibold">Status &amp; Jabatan</th>
+                    <th className="py-3.5 px-4 font-semibold">Rekam Jejak</th>
+                    <th className="py-3.5 px-4 sm:px-5 text-right font-semibold">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E7DDD5] text-xs">
+                  {filteredUsers.map((u) => {
+                    const st = CADRE_STATUS_MAP[u.cadre_status] || CADRE_STATUS_MAP.not_verified;
+                    const tr = getTrackRecord(u);
+
+                    return (
+                      <tr key={u.id} className="hover:bg-[#FAF6F3]/80 transition-colors">
+                        <td className="py-3.5 px-4 sm:px-5">
+                          <div className="flex items-center gap-3 min-w-[190px]">
+                            <UserAvatar
+                              src={u.avatar_url}
+                              name={u.name}
+                              className="w-9 h-9 rounded-xl"
+                              textClassName="text-xs"
+                            />
+                            <div className="min-w-0">
+                              <p className="font-serif font-bold text-sm text-wine-950 truncate">{u.name}</p>
+                              <p className="text-[11px] text-neutral-dark truncate">{u.email}</p>
+                            </div>
+                          </div>
+                        </td>
+
+                        <td className="py-3.5 px-4 whitespace-nowrap space-y-1">
+                          <div className="font-mono text-wine-950 font-medium">{u.nim || "-"}</div>
+                          {u.member_id ? (
+                            <span className="inline-block text-[10px] font-mono font-bold text-brand-burgundy bg-[#F8EFF1] border border-[#EBD8DD] px-2 py-0.5 rounded-md">
+                              {u.member_id}
+                            </span>
+                          ) : (
+                            <span className="text-[10px] text-[#6B6260] font-mono">Belum ada e-KTA</span>
+                          )}
+                        </td>
+
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          <div className="flex flex-col items-start gap-1">
+                            <span className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${st.tone}`}>
+                              {st.label}
+                            </span>
+                            <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-[#FAF6F3] border border-[#E7DDD5] text-wine-950">
+                              {formatRoleLabel(u.base_role)}
+                            </span>
+                          </div>
+                        </td>
+
+                        <td className="py-3.5 px-4">
+                          <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-neutral-dark whitespace-nowrap">
+                            <span className="inline-flex items-center gap-1 font-medium">
+                              <FolderKanban className="w-3.5 h-3.5 text-brand-burgundy" />
+                              <span>{tr.prokerCount} Proker</span>
+                            </span>
+                            <span className="inline-flex items-center gap-1 font-medium">
+                              <CalendarCheck className="w-3.5 h-3.5 text-[#8C563E]" />
+                              <span>{tr.eventCount} Event</span>
+                            </span>
+                            <span className="inline-flex items-center gap-1 font-medium">
+                              <Store className="w-3.5 h-3.5 text-emerald-700" />
+                              <span>{tr.businessCount} Bisnis</span>
+                            </span>
+                            <span className="inline-flex items-center gap-1 font-medium">
+                              <Award className="w-3.5 h-3.5 text-amber-600" />
+                              <span>{tr.achievementCount} Prestasi</span>
+                            </span>
+                          </div>
+                        </td>
+
+                        <td className="py-3.5 px-4 sm:px-5 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            {u.cadre_status !== "verified" && (
+                              <button
+                                type="button"
+                                onClick={() => handleQuickPromoteToCadre(u)}
+                                className="min-h-[40px] px-3 py-1.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white font-semibold inline-flex items-center gap-1 shadow-xs transition-colors"
+                              >
+                                <UserCheck className="w-3.5 h-3.5" />
+                                <span>Jadikan Kader</span>
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(u)}
+                              className="min-h-[40px] px-3 py-1.5 rounded-full bg-[#FAF6F3] border border-[#E2D7D0] hover:border-brand-burgundy/40 text-wine-950 font-semibold inline-flex items-center gap-1 transition-colors"
+                            >
+                              <Edit3 className="w-3 h-3" />
+                              <span>Edit / NIM</span>
+                            </button>
+
+                            {u.id !== currentUser?.id && (
+                              <button
+                                type="button"
+                                onClick={() => setDeleteTarget(u)}
+                                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 transition-colors"
+                                title="Hapus akun"
+                                aria-label={`Hapus akun ${u.name}`}
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+
+                            <Link
+                              href={`/admin/cabinets/${cabinetId}/users/${u.id}`}
+                              className="min-h-[40px] px-3 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white font-semibold inline-flex items-center gap-1 shadow-xs transition-colors"
+                            >
+                              <span>Rekam Jejak</span>
+                              <ChevronRight className="w-3.5 h-3.5" />
+                            </Link>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
       </div>
 
       {/* Modal Edit Akun & Koreksi NIM */}
@@ -348,8 +394,8 @@ export default function AdminUsersAndCadresPage({
       >
         <form id="admin-user-crud-form" onSubmit={handleSaveUser} className="space-y-3.5 text-xs">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="sm:col-span-2 p-3 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC]">
-              <span className="text-[10px] font-mono uppercase text-neutral-light block">Nama &amp; Email Akun</span>
+            <div className="sm:col-span-2 p-3 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5]">
+              <span className="text-[10px] font-mono uppercase text-[#6B6260] font-semibold block">Nama &amp; Email Akun</span>
               <strong className="text-sm text-wine-950 block">{name || "-"}</strong>
               <span className="text-[11px] text-neutral-dark">{email || "-"}</span>
             </div>

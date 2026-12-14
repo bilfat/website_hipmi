@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useAppData } from "@/lib/client/app-data";
 import { BrandLoader } from "@/components/ui/brand-loader";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import {
   formatRoleLabel,
   formatCadreStatus,
@@ -115,9 +116,12 @@ export default function PersonalDashboardPage() {
 
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="flex items-start sm:items-center gap-4">
-            <div className="w-14 h-14 sm:w-18 sm:h-18 rounded-2xl bg-white/10 border-2 border-[#E8B577]/45 flex items-center justify-center text-[#F5D6A8] font-serif text-2xl sm:text-3xl font-bold shrink-0 shadow-lg backdrop-blur-sm">
-              {currentUser.name.charAt(0)}
-            </div>
+            <UserAvatar
+              src={currentUser.avatar_url}
+              name={currentUser.name}
+              className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl"
+              textClassName="text-2xl sm:text-3xl font-serif"
+            />
 
             <div className="space-y-1.5 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
@@ -146,7 +150,7 @@ export default function PersonalDashboardPage() {
           <div className="flex flex-wrap items-center gap-2.5">
             <Link
               href="/personal/profil"
-              className="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-semibold text-white transition-colors"
+              className="min-h-[42px] px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/25 text-xs font-semibold text-white inline-flex items-center transition-colors"
             >
               Profil Saya
             </Link>
@@ -155,7 +159,7 @@ export default function PersonalDashboardPage() {
               <button
                 type="button"
                 onClick={() => setKtaOpen(true)}
-                className="px-4 py-2 rounded-full bg-[#E8B577] hover:bg-[#D4A76A] text-[#3D0F16] text-xs font-bold transition-colors flex items-center gap-1.5 shadow-md"
+                className="min-h-[42px] px-4 py-2 rounded-full bg-[#E8B577] hover:bg-[#D4A76A] text-[#3D0F16] text-xs font-bold transition-colors flex items-center gap-1.5 shadow-md"
               >
                 <Award className="w-3.5 h-3.5" />
                 <span>Tampilkan e-KTA</span>
@@ -163,7 +167,7 @@ export default function PersonalDashboardPage() {
             ) : (
               <Link
                 href="/aktivitas/agenda"
-                className="px-4 py-2 rounded-full bg-[#E8B577] hover:bg-[#D4A76A] text-[#3D0F16] text-xs font-bold transition-colors flex items-center gap-1.5 shadow-md"
+                className="min-h-[42px] px-4 py-2 rounded-full bg-[#E8B577] hover:bg-[#D4A76A] text-[#3D0F16] text-xs font-bold transition-colors flex items-center gap-1.5 shadow-md"
               >
                 <Compass className="w-3.5 h-3.5" />
                 <span>Jelajahi Agenda</span>
@@ -173,18 +177,18 @@ export default function PersonalDashboardPage() {
         </div>
       </section>
 
-      {/* Auto-Layout Quick Stats Grid: Always 2 cols on mobile, 4 cols on desktop */}
+      {/* Auto-Layout Hierarchical Stats Grid: 2 cols on mobile, 4 cols on desktop */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {/* Stat 1: Tiket Aktif (All users) */}
         <Link
           href="/personal/aktivitas?tab=tiket"
-          className="p-4 sm:p-5 rounded-2xl bg-white/90 backdrop-blur-sm border border-[#E9E1DC] shadow-[0_4px_16px_rgba(61,15,22,0.04)] hover:border-brand-burgundy/40 hover:shadow-md transition-all group flex flex-col justify-between"
+          className="p-4 sm:p-5 rounded-2xl bg-[#FBF2F4] border border-[#E6CCD3] border-t-[3px] border-t-[#5A1722] shadow-[0_4px_16px_rgba(90,23,34,0.06)] hover:border-brand-burgundy hover:-translate-y-0.5 transition-all group flex flex-col justify-between"
         >
           <div className="flex items-start justify-between gap-2 pb-2.5">
-            <span className="text-neutral-dark text-[11px] font-semibold leading-tight">
+            <span className="text-brand-burgundy text-[10px] font-mono uppercase font-bold tracking-wider leading-tight">
               Tiket Aktif
             </span>
-            <div className="w-8 h-8 rounded-xl bg-brand-burgundy/10 text-brand-burgundy flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+            <div className="w-8 h-8 rounded-xl bg-[#F2DCE1] text-brand-burgundy flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
               <Ticket className="w-4 h-4" />
             </div>
           </div>
@@ -192,7 +196,7 @@ export default function PersonalDashboardPage() {
             <div className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 leading-none">
               {activeTickets.length}
             </div>
-            <span className="text-[11px] text-neutral-light mt-1.5 block truncate">
+            <span className="text-[11px] text-[#5C5350] mt-1.5 block truncate">
               {activeTickets.length > 0 ? "Siap untuk check-in" : "Belum ada tiket aktif"}
             </span>
           </div>
@@ -202,13 +206,13 @@ export default function PersonalDashboardPage() {
         {isCadre ? (
           <Link
             href="/personal/aktivitas?tab=proker"
-            className="p-4 sm:p-5 rounded-2xl bg-white/90 backdrop-blur-sm border border-[#E9E1DC] shadow-[0_4px_16px_rgba(61,15,22,0.04)] hover:border-brand-burgundy/40 hover:shadow-md transition-all group flex flex-col justify-between"
+            className="p-4 sm:p-5 rounded-2xl bg-[#FDF7EE] border border-[#EAD5B7] border-t-[3px] border-t-[#B8734E] shadow-[0_4px_16px_rgba(184,115,78,0.06)] hover:border-[#B8734E] hover:-translate-y-0.5 transition-all group flex flex-col justify-between"
           >
             <div className="flex items-start justify-between gap-2 pb-2.5">
-              <span className="text-neutral-dark text-[11px] font-semibold leading-tight">
+              <span className="text-[#7E4725] text-[10px] font-mono uppercase font-bold tracking-wider leading-tight">
                 Proker Diikuti
               </span>
-              <div className="w-8 h-8 rounded-xl bg-[#E8B577]/25 text-[#8A5A2B] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <div className="w-8 h-8 rounded-xl bg-[#F6E4CC] text-[#8C4D27] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                 <FolderKanban className="w-4 h-4" />
               </div>
             </div>
@@ -216,7 +220,7 @@ export default function PersonalDashboardPage() {
               <div className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 leading-none">
                 {userRosters.length}
               </div>
-              <span className="text-[11px] text-neutral-light mt-1.5 block truncate">
+              <span className="text-[11px] text-[#6E4932] mt-1.5 block truncate">
                 Rekor keikutsertaan
               </span>
             </div>
@@ -224,13 +228,13 @@ export default function PersonalDashboardPage() {
         ) : (
           <Link
             href="/aktivitas/agenda"
-            className="p-4 sm:p-5 rounded-2xl bg-white/90 backdrop-blur-sm border border-[#E9E1DC] shadow-[0_4px_16px_rgba(61,15,22,0.04)] hover:border-brand-burgundy/40 hover:shadow-md transition-all group flex flex-col justify-between"
+            className="p-4 sm:p-5 rounded-2xl bg-[#FDF7EE] border border-[#EAD5B7] border-t-[3px] border-t-[#B8734E] shadow-[0_4px_16px_rgba(184,115,78,0.06)] hover:border-[#B8734E] hover:-translate-y-0.5 transition-all group flex flex-col justify-between"
           >
             <div className="flex items-start justify-between gap-2 pb-2.5">
-              <span className="text-neutral-dark text-[11px] font-semibold leading-tight">
+              <span className="text-[#7E4725] text-[10px] font-mono uppercase font-bold tracking-wider leading-tight">
                 Agenda Terbuka
               </span>
-              <div className="w-8 h-8 rounded-xl bg-[#E8B577]/25 text-[#8A5A2B] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <div className="w-8 h-8 rounded-xl bg-[#F6E4CC] text-[#8C4D27] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                 <Calendar className="w-4 h-4" />
               </div>
             </div>
@@ -238,7 +242,7 @@ export default function PersonalDashboardPage() {
               <div className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 leading-none">
                 {publicEvents.length}
               </div>
-              <span className="text-[11px] text-neutral-light mt-1.5 block truncate">
+              <span className="text-[11px] text-[#6E4932] mt-1.5 block truncate">
                 Terbuka untuk mahasiswa
               </span>
             </div>
@@ -248,21 +252,21 @@ export default function PersonalDashboardPage() {
         {/* Stat 3: Riwayat Hadir & Sertifikat (All users) */}
         <Link
           href="/personal/aktivitas?tab=kehadiran"
-          className="p-4 sm:p-5 rounded-2xl bg-white/90 backdrop-blur-sm border border-[#E9E1DC] shadow-[0_4px_16px_rgba(61,15,22,0.04)] hover:border-brand-burgundy/40 hover:shadow-md transition-all group flex flex-col justify-between"
+          className="p-4 sm:p-5 rounded-2xl bg-[#F2F9F5] border border-[#C6E2D3] border-t-[3px] border-t-[#2F7A59] shadow-[0_4px_16px_rgba(47,122,89,0.06)] hover:border-[#2F7A59] hover:-translate-y-0.5 transition-all group flex flex-col justify-between"
         >
           <div className="flex items-start justify-between gap-2 pb-2.5">
-            <span className="text-neutral-dark text-[11px] font-semibold leading-tight">
+            <span className="text-[#225E44] text-[10px] font-mono uppercase font-bold tracking-wider leading-tight">
               Hadir &amp; Sertifikat
             </span>
-            <div className="w-8 h-8 rounded-xl bg-emerald-500/12 text-emerald-700 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+            <div className="w-8 h-8 rounded-xl bg-[#DCF0E4] text-[#225E44] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
               <CalendarCheck className="w-4 h-4" />
             </div>
           </div>
           <div>
-            <div className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 leading-none">
+            <div className="font-serif text-2xl sm:text-3xl font-bold text-[#153B2A] leading-none">
               {attendedTickets.length}
             </div>
-            <span className="text-[11px] text-neutral-light mt-1.5 block truncate">
+            <span className="text-[11px] text-[#35634E] mt-1.5 block truncate">
               Presensi terverifikasi
             </span>
           </div>
@@ -272,13 +276,13 @@ export default function PersonalDashboardPage() {
         {isCadre ? (
           <Link
             href="/personal/keanggotaan?tab=bisnis"
-            className="p-4 sm:p-5 rounded-2xl bg-white/90 backdrop-blur-sm border border-[#E9E1DC] shadow-[0_4px_16px_rgba(61,15,22,0.04)] hover:border-brand-burgundy/40 hover:shadow-md transition-all group flex flex-col justify-between"
+            className="p-4 sm:p-5 rounded-2xl bg-[#FAF6F3] border border-[#DFD2C8] border-t-[3px] border-t-[#3D0F16] shadow-[0_4px_16px_rgba(61,15,22,0.05)] hover:border-wine-950 hover:-translate-y-0.5 transition-all group flex flex-col justify-between"
           >
             <div className="flex items-start justify-between gap-2 pb-2.5">
-              <span className="text-neutral-dark text-[11px] font-semibold leading-tight">
+              <span className="text-wine-950 text-[10px] font-mono uppercase font-bold tracking-wider leading-tight">
                 Usaha / Bisnis Saya
               </span>
-              <div className="w-8 h-8 rounded-xl bg-brand-burgundy/10 text-brand-burgundy flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <div className="w-8 h-8 rounded-xl bg-[#EFE5DE] text-wine-950 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                 <Briefcase className="w-4 h-4" />
               </div>
             </div>
@@ -286,7 +290,7 @@ export default function PersonalDashboardPage() {
               <div className="font-serif text-2xl sm:text-3xl font-bold text-brand-burgundy leading-none">
                 {userBusinesses.length}
               </div>
-              <span className="text-[11px] text-neutral-light mt-1.5 block truncate">
+              <span className="text-[11px] text-[#5C5350] mt-1.5 block truncate">
                 {userBusinesses.length > 0 ? "Tercatat di katalog" : "Belum mendaftar usaha"}
               </span>
             </div>
@@ -294,13 +298,13 @@ export default function PersonalDashboardPage() {
         ) : (
           <Link
             href="/personal/notifikasi"
-            className="p-4 sm:p-5 rounded-2xl bg-white/90 backdrop-blur-sm border border-[#E9E1DC] shadow-[0_4px_16px_rgba(61,15,22,0.04)] hover:border-brand-burgundy/40 hover:shadow-md transition-all group flex flex-col justify-between"
+            className="p-4 sm:p-5 rounded-2xl bg-[#FAF6F3] border border-[#DFD2C8] border-t-[3px] border-t-[#3D0F16] shadow-[0_4px_16px_rgba(61,15,22,0.05)] hover:border-wine-950 hover:-translate-y-0.5 transition-all group flex flex-col justify-between"
           >
             <div className="flex items-start justify-between gap-2 pb-2.5">
-              <span className="text-neutral-dark text-[11px] font-semibold leading-tight">
+              <span className="text-wine-950 text-[10px] font-mono uppercase font-bold tracking-wider leading-tight">
                 Pemberitahuan
               </span>
-              <div className="w-8 h-8 rounded-xl bg-brand-burgundy/10 text-brand-burgundy flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <div className="w-8 h-8 rounded-xl bg-[#EFE5DE] text-wine-950 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                 <Bell className="w-4 h-4" />
               </div>
             </div>
@@ -308,7 +312,7 @@ export default function PersonalDashboardPage() {
               <div className="font-serif text-2xl sm:text-3xl font-bold text-brand-burgundy leading-none">
                 {unreadNotifications.length}
               </div>
-              <span className="text-[11px] text-neutral-light mt-1.5 block truncate">
+              <span className="text-[11px] text-[#5C5350] mt-1.5 block truncate">
                 {unreadNotifications.length > 0 ? "Belum dibaca" : "Semua sudah terbaca"}
               </span>
             </div>
@@ -322,27 +326,27 @@ export default function PersonalDashboardPage() {
         <div className="lg:col-span-7 space-y-6">
           {/* Role-Accurate Feed: Cadre Internal Info vs Public Upcoming Events */}
           {isCadre ? (
-            <div className="p-5 sm:p-6 rounded-3xl bg-white/90 backdrop-blur-sm border border-[#E9E1DC] shadow-[0_8px_28px_rgba(61,15,22,0.05)] space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-[#E9E1DC]">
+            <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-[#E7DDD5]">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-[#AF7D66]" />
+                  <Sparkles className="w-4 h-4 text-[#8C563E]" />
                   <h2 className="font-serif text-base sm:text-lg font-bold text-wine-950">
                     Informasi Internal Kader
                   </h2>
                 </div>
-                <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy font-bold">
+                <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-[#F8EFF1] border border-[#EBD8DD] text-brand-burgundy font-bold">
                   Kabinet Arthakarsa
                 </span>
               </div>
 
-              <div className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-2">
+              <div className="p-4 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] space-y-2">
                 <strong className="text-sm text-wine-950 block font-serif leading-snug">
                   Pemutakhiran Data Kader &amp; Kurasi Katalog Bisnis Semester Ganjil 2026/2027
                 </strong>
                 <p className="text-xs text-neutral-dark leading-relaxed">
                   Seluruh kader resmi HIPMI PT Universitas Telkom dipersilakan melengkapi data profil akademik dan mendaftarkan profil usaha melalui menu Keanggotaan agar masuk dalam katalog resmi direktori bisnis kampus.
                 </p>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-neutral-light pt-1 font-mono">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#5C5350] pt-1 font-mono">
                   <span>Tingkatan Anda: Kader Tk. {cadreLevel.level}</span>
                   <span>•</span>
                   <Link
@@ -355,8 +359,8 @@ export default function PersonalDashboardPage() {
               </div>
             </div>
           ) : (
-            <div className="p-5 sm:p-6 rounded-3xl bg-white/90 backdrop-blur-sm border border-[#E9E1DC] shadow-[0_8px_28px_rgba(61,15,22,0.05)] space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-[#E9E1DC]">
+            <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-[#E7DDD5]">
                 <div className="flex items-center gap-2">
                   <Calendar className="w-4 h-4 text-brand-burgundy" />
                   <h2 className="font-serif text-base sm:text-lg font-bold text-wine-950">
@@ -378,7 +382,7 @@ export default function PersonalDashboardPage() {
                     <Link
                       key={evt.id}
                       href={`/aktivitas/agenda/${evt.id}`}
-                      className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 transition-all space-y-2 group"
+                      className="p-4 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] hover:border-brand-burgundy/40 transition-all space-y-2 group"
                     >
                       <span className="inline-block text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy">
                         {evt.category === "gratis" ? "Gratis" : "Berbayar"}
@@ -412,8 +416,8 @@ export default function PersonalDashboardPage() {
           )}
 
           {/* Active Tickets Quick Access (Opens QR Modal directly!) */}
-          <div className="p-5 sm:p-6 rounded-3xl bg-white/90 backdrop-blur-sm border border-[#E9E1DC] shadow-[0_8px_28px_rgba(61,15,22,0.05)] space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E9E1DC]">
+          <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E7DDD5]">
               <h2 className="font-serif text-base sm:text-lg font-bold text-wine-950 flex items-center gap-2">
                 <Ticket className="w-4 h-4 text-brand-burgundy" />
                 <span>Tiket Kegiatan Aktif</span>
@@ -434,11 +438,11 @@ export default function PersonalDashboardPage() {
                   return (
                     <div
                       key={t.id}
-                      className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-brand-burgundy/30 transition-colors"
+                      className="p-4 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-brand-burgundy/35 transition-colors"
                     >
                       <div className="space-y-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-[10px] font-mono font-bold text-brand-burgundy bg-brand-burgundy/10 px-2 py-0.5 rounded-md">
+                          <span className="text-[10px] font-mono font-bold text-brand-burgundy bg-[#F8EFF1] border border-[#EBD8DD] px-2 py-0.5 rounded-md">
                             {t.ticket_token}
                           </span>
                           <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -449,7 +453,7 @@ export default function PersonalDashboardPage() {
                           {evt?.title || "Agenda HIPMI"}
                         </strong>
                         <span className="text-[11px] text-neutral-dark flex items-center gap-1.5">
-                          <MapPin className="w-3 h-3 text-[#AF7D66] shrink-0" />
+                          <MapPin className="w-3 h-3 text-[#8C563E] shrink-0" />
                           <span className="truncate">{evt?.location || "Telkom University"}</span>
                         </span>
                       </div>
@@ -457,7 +461,7 @@ export default function PersonalDashboardPage() {
                       <button
                         type="button"
                         onClick={() => setSelectedTicket(t)}
-                        className="px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shrink-0 inline-flex items-center justify-center gap-1.5 shadow-sm transition-colors"
+                        className="min-h-[42px] px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shrink-0 inline-flex items-center justify-center gap-1.5 shadow-sm transition-colors"
                       >
                         <QrCode className="w-3.5 h-3.5" />
                         <span>Buka E-Tiket</span>
@@ -467,11 +471,11 @@ export default function PersonalDashboardPage() {
                 })}
               </div>
             ) : (
-              <div className="p-6 rounded-2xl bg-[#FCF8F6] border border-dashed border-[#E9E1DC] text-center space-y-2.5 text-xs text-neutral-dark">
+              <div className="p-6 rounded-2xl bg-[#FAF6F3] border border-dashed border-[#D8CAC1] text-center space-y-2.5 text-xs text-neutral-dark">
                 <p>Anda belum memiliki tiket aktif untuk agenda mendatang.</p>
                 <Link
                   href="/aktivitas/agenda"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-brand-burgundy text-white font-semibold hover:bg-brand-darkWine transition-colors"
+                  className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-brand-burgundy text-white font-semibold hover:bg-brand-darkWine transition-colors"
                 >
                   <span>Jelajahi Agenda Kegiatan</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -486,10 +490,10 @@ export default function PersonalDashboardPage() {
           {isCadre ? (
             <>
               {/* Digital e-KTA Mini Preview (Opens KtaModal) */}
-              <div className="p-5 sm:p-6 rounded-3xl bg-white/90 backdrop-blur-sm border border-[#E9E1DC] shadow-[0_8px_28px_rgba(61,15,22,0.05)] space-y-4">
+              <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] space-y-4">
                 <div className="flex items-center justify-between">
                   <h2 className="font-serif text-base font-bold text-wine-950 flex items-center gap-2">
-                    <Award className="w-4 h-4 text-[#AF7D66]" />
+                    <Award className="w-4 h-4 text-[#8C563E]" />
                     <span>e-KTA Anggota Resmi</span>
                   </h2>
                   <Link
@@ -533,7 +537,7 @@ export default function PersonalDashboardPage() {
               </div>
 
               {/* Cadre Business Summary (Opens BusinessFormModal directly!) */}
-              <div className="p-5 sm:p-6 rounded-3xl bg-white/90 backdrop-blur-sm border border-[#E9E1DC] shadow-[0_8px_28px_rgba(61,15,22,0.05)] space-y-4">
+              <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] space-y-4">
                 <div className="flex items-center justify-between">
                   <h2 className="font-serif text-base font-bold text-wine-950 flex items-center gap-2">
                     <Briefcase className="w-4 h-4 text-brand-burgundy" />
@@ -555,7 +559,7 @@ export default function PersonalDashboardPage() {
                       return (
                         <div
                           key={biz.id}
-                          className="p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-1.5"
+                          className="p-3.5 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] space-y-1.5"
                         >
                           <div className="flex items-center justify-between gap-2">
                             <strong className="text-xs text-wine-950 font-serif truncate">

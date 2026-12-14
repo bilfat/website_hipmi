@@ -35,129 +35,168 @@ export default function AdminCabinetDashboardPage({
   const projects = store.projects.filter((p) => p.cabinet_id === cabinet.id);
   const verifiedCadres = store.users.filter((u) => u.cadre_status === "verified");
   const serviceAssignment = getCabinetServiceAssignment(store, cabinet.id);
+  const assignedServicesCount = SPECIAL_SERVICES_CATALOG.filter((svc) =>
+    Boolean(serviceAssignment.service_owners[svc.key])
+  ).length;
 
   const recentAudits = (store.audit_events || []).slice(0, 5);
 
   return (
-    <div className="space-y-7 pb-14">
+    <div className="space-y-6 sm:space-y-7 pb-14">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
+      <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_24px_rgba(61,15,22,0.05)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             <span
               className={`text-[10px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full border ${
                 cabinet.status === "active"
                   ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                  : "bg-neutral-100 text-neutral-700 border-neutral-200"
+                  : "bg-stone-100 text-stone-700 border-stone-200"
               }`}
             >
               {cabinet.status === "active" ? "Kabinet Aktif" : "Kabinet Arsip"}
             </span>
-            <span className="text-[10px] font-mono text-neutral-light">
+            <span className="text-[11px] font-mono font-semibold text-[#6B6260]">
               Periode {cabinet.period || `${cabinet.period_start.slice(0, 4)}/${cabinet.period_end.slice(0, 4)}`}
             </span>
           </div>
           <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
             Administrasi {cabinet.name}
           </h1>
-          <p className="text-xs text-neutral-dark max-w-2xl">
+          <p className="text-xs text-neutral-dark max-w-2xl leading-relaxed">
             Ringkasan struktur kabinet, status distribusi 7 paket layanan khusus ke kompartemen, serta rekam jejak audit sistem.
           </p>
         </div>
 
         <Link
           href={`/admin/cabinets/${cabinet.id}/modules`}
-          className="px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm inline-flex items-center gap-1.5 self-start sm:self-auto"
+          className="min-h-[44px] sm:min-h-[40px] px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm inline-flex items-center justify-center gap-1.5 self-stretch sm:self-auto transition-colors whitespace-nowrap"
         >
           <Sliders className="w-3.5 h-3.5" />
           <span>Atur 7 Layanan Khusus</span>
         </Link>
       </div>
 
-      {/* 4 KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        {[
-          {
-            label: "Bidang & Kompartemen",
-            value: `${fields.length} / ${compartments.length}`,
-            sub: "Bidang / Kompartemen aktif",
-            href: `/admin/cabinets/${cabinet.id}/structure`,
-            icon: Building,
-          },
-          {
-            label: "Kader Terverifikasi",
-            value: verifiedCadres.length,
-            sub: `Dari ${store.users.length} total akun global`,
-            href: `/admin/cabinets/${cabinet.id}/cadres`,
-            icon: Users,
-          },
-          {
-            label: "Program Kerja",
-            value: projects.length,
-            sub: `${projects.filter((p) => p.operational_status === "ongoing").length} sedang berjalan`,
-            href: `/admin/cabinets/${cabinet.id}/archive`,
-            icon: FolderKanban,
-          },
-          {
-            label: "Layanan Terdistribusi",
-            value: "7 / 7",
-            sub: "Semua paket memiliki pengelola",
-            href: `/admin/cabinets/${cabinet.id}/modules`,
-            icon: Layers,
-          },
-        ].map((kpi) => {
-          const Icon = kpi.icon;
-          return (
-            <Link
-              key={kpi.label}
-              href={kpi.href}
-              className="p-4 sm:p-5 rounded-2xl bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 shadow-xs transition-all space-y-1.5"
-            >
-              <div className="flex items-center justify-between text-neutral-light">
-                <span className="text-[10px] font-mono uppercase font-bold">{kpi.label}</span>
-                <Icon className="w-4 h-4 text-brand-burgundy" />
-              </div>
-              <strong className="font-serif text-2xl font-bold text-wine-950 block">
-                {kpi.value}
-              </strong>
-              <span className="text-[11px] text-neutral-dark block">{kpi.sub}</span>
-            </Link>
-          );
-        })}
+      {/* 4 Hierarchical KPI Cards (Distinct Elevated Surfaces) */}
+      <div className="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <Link
+          href={`/admin/cabinets/${cabinet.id}/structure`}
+          className="group p-4 sm:p-5 rounded-2xl border border-[#3D0F16] bg-gradient-to-br from-[#5A1722] via-[#47111A] to-[#2E0A10] text-white shadow-[0_10px_28px_rgba(61,15,22,0.18)] hover:-translate-y-0.5 transition-all space-y-2"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-mono uppercase tracking-wider font-bold text-[#F5D6A8]">
+              Bidang &amp; Kompartemen
+            </span>
+            <div className="w-8 h-8 rounded-xl bg-white/15 border border-[#E8B577]/30 text-[#E8B577] flex items-center justify-center shrink-0">
+              <Building className="w-4 h-4" />
+            </div>
+          </div>
+          <strong className="font-serif text-2xl sm:text-3xl font-bold text-white block">
+            {fields.length} / {compartments.length}
+          </strong>
+          <span className="text-[11px] text-white/80 block">Bidang / Kompartemen aktif</span>
+        </Link>
+
+        <Link
+          href={`/admin/cabinets/${cabinet.id}/cadres`}
+          className="group p-4 sm:p-5 rounded-2xl bg-[#F2F9F5] border border-[#C6E2D3] border-t-[3px] border-t-[#2F7A59] hover:border-[#2F7A59] shadow-[0_4px_16px_rgba(47,122,89,0.06)] hover:-translate-y-0.5 transition-all space-y-2"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-mono uppercase tracking-wider font-bold text-[#225E44]">
+              Kader Terverifikasi
+            </span>
+            <div className="w-8 h-8 rounded-xl bg-[#DCF0E4] text-[#225E44] flex items-center justify-center shrink-0">
+              <Users className="w-4 h-4" />
+            </div>
+          </div>
+          <strong className="font-serif text-2xl sm:text-3xl font-bold text-[#153B2A] block">
+            {verifiedCadres.length}
+          </strong>
+          <span className="text-[11px] text-[#35634E] block">
+            Dari {store.users.length} total akun global
+          </span>
+        </Link>
+
+        <Link
+          href={`/admin/cabinets/${cabinet.id}/archive`}
+          className="group p-4 sm:p-5 rounded-2xl bg-[#FDF7EE] border border-[#EAD5B7] border-t-[3px] border-t-[#B8734E] hover:border-[#B8734E] shadow-[0_4px_16px_rgba(184,115,78,0.07)] hover:-translate-y-0.5 transition-all space-y-2"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-mono uppercase tracking-wider font-bold text-[#7E4725]">
+              Program Kerja
+            </span>
+            <div className="w-8 h-8 rounded-xl bg-[#F6E4CC] text-[#8C4D27] flex items-center justify-center shrink-0">
+              <FolderKanban className="w-4 h-4" />
+            </div>
+          </div>
+          <strong className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 block">
+            {projects.length}
+          </strong>
+          <span className="text-[11px] text-[#6E4932] block">
+            {projects.filter((p) => p.operational_status === "ongoing").length} sedang berjalan
+          </span>
+        </Link>
+
+        <Link
+          href={`/admin/cabinets/${cabinet.id}/modules`}
+          className="group p-4 sm:p-5 rounded-2xl bg-[#FBF2F4] border border-[#E6CCD3] border-t-[3px] border-t-[#5A1722] hover:border-brand-burgundy shadow-[0_4px_16px_rgba(90,23,34,0.06)] hover:-translate-y-0.5 transition-all space-y-2"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-mono uppercase tracking-wider font-bold text-brand-burgundy">
+              Layanan Terdistribusi
+            </span>
+            <div className="w-8 h-8 rounded-xl bg-[#F2DCE1] text-brand-burgundy flex items-center justify-center shrink-0">
+              <Layers className="w-4 h-4" />
+            </div>
+          </div>
+          <strong className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 block">
+            {assignedServicesCount} / 7
+          </strong>
+          <span className="text-[11px] text-[#693D45] block">
+            {assignedServicesCount === 7
+              ? "Semua paket memiliki pengelola"
+              : `${7 - assignedServicesCount} layanan perlu ditetapkan`}
+          </span>
+        </Link>
       </div>
 
-      {/* Quick Administration Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+      {/* Balanced 3+2 Quick Administration Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 text-xs">
         {[
           {
             title: "Struktur & Penempatan",
             desc: "Tambah/hapus Bidang & Kompartemen, atur Master Jabatan, dan tempatkan pengurus via NIM.",
             href: `/admin/cabinets/${cabinet.id}/structure`,
             icon: Building,
+            span: "lg:col-span-2",
           },
           {
             title: "Manajemen Pengguna",
             desc: "Kelola akun terdaftar, koreksi NIM, verifikasi kader manual, dan cek rekam jejak 7-tab.",
             href: `/admin/cabinets/${cabinet.id}/users`,
             icon: Users,
+            span: "lg:col-span-2",
           },
           {
             title: "Database Kader (NIM)",
             desc: "Input NIM manual atau impor Excel, unduh template, dan auto-verifikasi e-KTA kader.",
             href: `/admin/cabinets/${cabinet.id}/cadres`,
             icon: Award,
+            span: "lg:col-span-2",
           },
           {
             title: "Hak Akses Admin",
             desc: "Kelola akun yang diizinkan membuka Admin Panel (terpisah dari jabatan struktural).",
             href: `/admin/cabinets/${cabinet.id}/permissions`,
             icon: ShieldCheck,
+            span: "lg:col-span-3",
           },
           {
             title: "Validasi & Arsip Kabinet",
             desc: "Periksa kelengkapan proker/LPJ/surat/RAB sebelum mengarsipkan periode kabinet.",
             href: `/admin/cabinets/${cabinet.id}/archive`,
             icon: Archive,
+            span: "sm:col-span-2 lg:col-span-3",
           },
         ].map((card) => {
           const Icon = card.icon;
@@ -165,10 +204,10 @@ export default function AdminCabinetDashboardPage({
             <Link
               key={card.title}
               href={card.href}
-              className="group p-5 rounded-3xl bg-white border border-[#E9E1DC] hover:border-brand-burgundy/45 shadow-xs transition-all flex flex-col justify-between gap-4"
+              className={`${card.span} group p-5 rounded-3xl bg-white border border-[#E2D7D0] hover:border-brand-burgundy/50 shadow-[0_4px_18px_rgba(61,15,22,0.04)] hover:shadow-[0_8px_24px_rgba(61,15,22,0.08)] transition-all flex flex-col justify-between gap-4`}
             >
               <div className="space-y-2">
-                <div className="w-9 h-9 rounded-xl bg-brand-burgundy/10 text-brand-burgundy flex items-center justify-center">
+                <div className="w-10 h-10 rounded-xl bg-[#F8EFF1] border border-[#EBD8DD] text-brand-burgundy flex items-center justify-center">
                   <Icon className="w-4 h-4" />
                 </div>
                 <strong className="font-serif text-base text-wine-950 group-hover:text-brand-burgundy block">
@@ -187,7 +226,7 @@ export default function AdminCabinetDashboardPage({
 
       {/* Live 7 Special Services Assignment Overview + Recent Audit */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <section className="lg:col-span-7 p-5 sm:p-6 rounded-3xl bg-white border border-[#E9E1DC] shadow-sm space-y-4">
+        <section className="lg:col-span-7 p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-[#E9E1DC]">
             <div>
               <h2 className="font-serif text-lg font-bold text-wine-950">
@@ -212,13 +251,27 @@ export default function AdminCabinetDashboardPage({
               return (
                 <div
                   key={svc.key}
-                  className="p-3 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] flex items-center justify-between gap-3"
+                  className={`p-3 rounded-2xl border flex items-center justify-between gap-3 ${
+                    comp
+                      ? "bg-[#FAF6F3] border-[#E7DDD5]"
+                      : "bg-amber-50/60 border-amber-200"
+                  }`}
                 >
                   <div className="flex items-center gap-2 min-w-0">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <CheckCircle2
+                      className={`w-4 h-4 shrink-0 ${
+                        comp ? "text-emerald-600" : "text-amber-600"
+                      }`}
+                    />
                     <strong className="text-wine-950 truncate">{svc.shortLabel}</strong>
                   </div>
-                  <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-white border border-[#E9E1DC] text-brand-burgundy shrink-0">
+                  <span
+                    className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border shrink-0 ${
+                      comp
+                        ? "bg-white border-[#E2D7D0] text-brand-burgundy"
+                        : "bg-amber-100 border-amber-300 text-amber-900"
+                    }`}
+                  >
                     {comp?.name || "Belum ditetapkan"}
                   </span>
                 </div>
@@ -227,7 +280,7 @@ export default function AdminCabinetDashboardPage({
           </div>
         </section>
 
-        <section className="lg:col-span-5 p-5 sm:p-6 rounded-3xl bg-white border border-[#E9E1DC] shadow-sm space-y-4">
+        <section className="lg:col-span-5 p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-[#E9E1DC]">
             <h2 className="font-serif text-lg font-bold text-wine-950 flex items-center gap-2">
               <History className="w-4 h-4 text-brand-burgundy" />
@@ -246,13 +299,13 @@ export default function AdminCabinetDashboardPage({
               recentAudits.map((aud) => (
                 <div
                   key={aud.id}
-                  className="p-3 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-1"
+                  className="p-3 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] space-y-1"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[10px] font-mono font-bold uppercase text-brand-burgundy">
                       {aud.action.replace(/_/g, " ")}
                     </span>
-                    <span className="text-[10px] font-mono text-neutral-light">
+                    <span className="text-[10px] font-mono text-[#6B6260]">
                       {new Date(aud.timestamp).toLocaleDateString("id-ID")}
                     </span>
                   </div>

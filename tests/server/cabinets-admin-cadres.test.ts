@@ -338,6 +338,9 @@ const {
   });
 
   const mockAdminRpc = vi.fn(async (fn: string, args: Record<string, unknown>) => {
+    if (fn === "get_permission_context") {
+      return { data: null, error: { message: "Function not installed", code: "PGRST202" } };
+    }
     recordedRpcs.push({ fn, args });
     if (fn === "archive_cabinet_cascade") {
       const cabId = String(args.p_cabinet_id);
@@ -1164,7 +1167,23 @@ describe("Task 2 — Cabinets, Structure, Tiered Assignments, Admin & Cadres API
       expect(getRes.status).toBe(200);
     });
 
-    it("PUT /api/v1/cabinets/[id]/leadership upserts ketum/waketum for Admin and denies non-Admin (403)", async () => {
+    it("PUT /api/v1/cabinets/[id]/leadership allows Admin (both), allows active Ketum for own role with instagram_url, and denies cross-role / non-leadership (403)", async () => {
+      // Non-leadership (bendum) cannot update leadership -> 403
+      setAuthUser("user-bendum");
+      const bendumDeniedRes = await putLeadershipHandler(
+        new NextRequest("http://localhost:3000/api/v1/cabinets/cab-1/leadership", {
+          method: "PUT",
+          body: JSON.stringify({
+            leader_role: "ketum",
+            display_name: "Budi",
+            role_title: "Ketua Umum",
+          }),
+        }),
+        { params: Promise.resolve({ id: "cab-1" }) },
+      );
+      expect(bendumDeniedRes.status).toBe(403);
+
+      // Active Ketum CANNOT edit waketum -> 403
       setAuthUser("user-ketum");
       const deniedRes = await putLeadershipHandler(
         new NextRequest("http://localhost:3000/api/v1/cabinets/cab-1/leadership", {
@@ -1178,6 +1197,24 @@ describe("Task 2 — Cabinets, Structure, Tiered Assignments, Admin & Cadres API
         { params: Promise.resolve({ id: "cab-1" }) },
       );
       expect(deniedRes.status).toBe(403);
+
+      // Active Ketum CAN edit own ketum profile including Instagram link -> 200
+      const selfKetumRes = await putLeadershipHandler(
+        new NextRequest("http://localhost:3000/api/v1/cabinets/cab-1/leadership", {
+          method: "PUT",
+          body: JSON.stringify({
+            leader_role: "ketum",
+            display_name: "Reysa Self Updated",
+            role_title: "Ketua Umum",
+            instagram_url: "https://instagram.com/reysa.hipmi",
+          }),
+        }),
+        { params: Promise.resolve({ id: "cab-1" }) },
+      );
+      expect(selfKetumRes.status).toBe(200);
+      const selfKetumBody = await selfKetumRes.json();
+      expect(selfKetumBody.data.profile.display_name).toBe("Reysa Self Updated");
+      expect(selfKetumBody.data.profile.instagram_url).toBe("https://instagram.com/reysa.hipmi");
 
       setAuthUser("user-admin");
       const putRes = await putLeadershipHandler(

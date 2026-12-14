@@ -3,7 +3,6 @@
 import { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { motion } from "framer-motion";
 import { useAppData } from "@/lib/client/app-data";
 import {
   REGISTRATION_STATUS_LABELS,
@@ -75,6 +74,7 @@ function MyActivitiesContent() {
 
   const [activeTab, setActiveTab] = useState<AktivitasTab>(resolveInitialTab);
   const [ticketFilter, setTicketFilter] = useState<"all" | "active" | "checked_in">("all");
+  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
   // Cascading organizational filter for Proker History (front_end.md lines 2834-2856)
   const [filterCabinet, setFilterCabinet] = useState("");
@@ -197,9 +197,9 @@ function MyActivitiesContent() {
   return (
     <div className="space-y-6 sm:space-y-7 pb-10">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_24px_rgba(61,15,22,0.05)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1">
-          <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#AF7D66] font-bold">
+          <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#8C563E] font-bold">
             Rekam Aktivitas Pribadi
           </span>
           <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
@@ -214,15 +214,19 @@ function MyActivitiesContent() {
 
         <Link
           href="/aktivitas/agenda"
-          className="px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm transition-all inline-flex items-center gap-1.5 self-start sm:self-auto"
+          className="min-h-[42px] px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm transition-all inline-flex items-center justify-center gap-1.5 w-full sm:w-auto shrink-0"
         >
           <span>Cari Agenda Baru</span>
           <ArrowRight className="w-3.5 h-3.5" />
         </Link>
       </div>
 
-      {/* Sliding Segmented Tab Bar */}
-      <div className="p-1.5 rounded-2xl bg-white/90 border border-[#E9E1DC] shadow-sm inline-flex flex-wrap gap-1 w-full sm:w-auto">
+      {/* Single-Row Scrollable Segmented Tab Bar */}
+      <div
+        role="tablist"
+        aria-label="Kategori Aktivitas Saya"
+        className="p-1.5 rounded-2xl bg-white/95 border border-[#E9E1DC] shadow-sm flex items-center gap-1.5 overflow-x-auto no-scrollbar w-full sm:w-fit max-w-full"
+      >
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -230,29 +234,23 @@ function MyActivitiesContent() {
             <button
               key={tab.id}
               type="button"
+              role="tab"
+              aria-selected={isActive}
               onClick={() => handleTabChange(tab.id)}
-              className={`relative flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-2 ${
-                isActive ? "text-white" : "text-neutral-dark hover:text-wine-950"
+              className={`min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                isActive
+                  ? "bg-brand-burgundy text-white shadow-sm"
+                  : "text-neutral-dark hover:text-wine-950 hover:bg-[#FCF8F6]"
               }`}
             >
-              {isActive && (
-                <motion.div
-                  layoutId="aktivitas-active-tab"
-                  transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                  className="absolute inset-0 rounded-xl bg-brand-burgundy shadow-sm"
-                  aria-hidden="true"
-                />
-              )}
-              <span className="relative z-10 flex items-center gap-1.5">
-                <Icon className="w-3.5 h-3.5" />
-                <span>{tab.label}</span>
-                <span
-                  className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full ${
-                    isActive ? "bg-white/20 text-white" : "bg-[#FCF8F6] text-neutral-dark"
-                  }`}
-                >
-                  {tab.count}
-                </span>
+              <Icon className="w-3.5 h-3.5 shrink-0" />
+              <span>{tab.label}</span>
+              <span
+                className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full ${
+                  isActive ? "bg-white/20 text-white" : "bg-[#FCF8F6] text-neutral-dark border border-[#E9E1DC]"
+                }`}
+              >
+                {tab.count}
               </span>
             </button>
           );
@@ -263,7 +261,7 @@ function MyActivitiesContent() {
       {activeTab === "tiket" && (
         <div className="space-y-6">
           {/* Sub-filter Pills */}
-          <div className="flex flex-wrap items-center gap-2 text-xs">
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 text-xs">
             {[
               { key: "all", label: `Semua (${userTickets.length})` },
               { key: "active", label: `Siap Digunakan (${userTickets.filter((t) => !t.is_checked_in).length})` },
@@ -273,7 +271,7 @@ function MyActivitiesContent() {
                 key={pill.key}
                 type="button"
                 onClick={() => setTicketFilter(pill.key as "all" | "active" | "checked_in")}
-                className={`px-3.5 py-1.5 rounded-full font-semibold transition-all border ${
+                className={`min-h-[38px] px-3.5 py-1.5 rounded-full font-semibold transition-all border whitespace-nowrap shrink-0 cursor-pointer ${
                   ticketFilter === pill.key
                     ? "bg-wine-950 text-white border-wine-950 shadow-sm"
                     : "bg-white text-neutral-dark border-[#E9E1DC] hover:border-brand-burgundy/40"
@@ -337,14 +335,14 @@ function MyActivitiesContent() {
                       </div>
                     </div>
 
-                    <div className="pt-3 border-t border-[#E9E1DC] flex items-center justify-between gap-2">
-                      <span className="text-[10px] text-neutral-light font-mono">
+                    <div className="pt-3 border-t border-[#E7DDD5] flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-[#5C5350] font-mono truncate">
                         Pemegang: {t.participant_name}
                       </span>
                       <button
                         type="button"
                         onClick={() => setSelectedTicket(t)}
-                        className="px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm transition-colors"
+                        className="min-h-[40px] px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm transition-colors shrink-0"
                       >
                         <QrCode className="w-3.5 h-3.5" />
                         <span>Buka E-Tiket</span>
@@ -384,11 +382,11 @@ function MyActivitiesContent() {
                   return (
                     <div
                       key={res.id}
-                      className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                      className="p-4 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
                     >
                       <div className="space-y-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-[10px] text-neutral-light">{res.id}</span>
+                          <span className="font-mono text-[10px] text-[#6B6260] font-semibold">#{res.id.slice(0, 8)}</span>
                           <span
                             className={`text-[10px] px-2.5 py-0.5 rounded-full font-semibold border ${regInfo.tone}`}
                           >
@@ -409,7 +407,7 @@ function MyActivitiesContent() {
                       <button
                         type="button"
                         onClick={() => setSelectedReservation(res)}
-                        className="px-4 py-2 rounded-full border border-[#E9E1DC] bg-white hover:bg-[#FCF8F6] text-wine-950 text-xs font-semibold shrink-0 self-start sm:self-center transition-colors"
+                        className="min-h-[40px] px-4 py-2 rounded-full border border-[#E2D7D0] bg-white hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold shrink-0 self-start sm:self-center transition-colors"
                       >
                         Rincian Status
                       </button>
@@ -425,36 +423,36 @@ function MyActivitiesContent() {
       {/* TAB 2: AGENDA & KEHADIRAN */}
       {activeTab === "kehadiran" && (
         <div className="space-y-6">
-          {/* 2-col Mobile / 3-col Desktop Summary */}
+          {/* Hierarchical Summary Cards */}
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
-            <div className="p-4 sm:p-5 rounded-2xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-1">
-              <span className="text-[11px] font-semibold text-neutral-dark block">
+            <div className="p-4 sm:p-5 rounded-2xl bg-[#FAF6F3] border border-[#DFD2C8] border-t-[3px] border-t-[#3D0F16] shadow-[0_4px_14px_rgba(61,15,22,0.05)] space-y-1">
+              <span className="text-[10px] font-mono uppercase font-bold text-[#5C5350] block">
                 Total Agenda Terdaftar
               </span>
               <strong className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 block">
                 {userTickets.length}
               </strong>
-              <span className="text-[10px] text-neutral-light">Seluruh tiket terdaftar</span>
+              <span className="text-[11px] text-[#5C5350]">Seluruh tiket terdaftar</span>
             </div>
 
-            <div className="p-4 sm:p-5 rounded-2xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-1">
-              <span className="text-[11px] font-semibold text-neutral-dark block">
+            <div className="p-4 sm:p-5 rounded-2xl bg-[#F2F9F5] border border-[#C6E2D3] border-t-[3px] border-t-[#2F7A59] shadow-[0_4px_14px_rgba(47,122,89,0.06)] space-y-1">
+              <span className="text-[10px] font-mono uppercase font-bold text-[#225E44] block">
                 Kehadiran Sah
               </span>
-              <strong className="font-serif text-2xl sm:text-3xl font-bold text-emerald-700 block">
+              <strong className="font-serif text-2xl sm:text-3xl font-bold text-[#153B2A] block">
                 {attendedTickets.length}
               </strong>
-              <span className="text-[10px] text-neutral-light">Tervalidasi check-in</span>
+              <span className="text-[11px] text-[#35634E]">Tervalidasi check-in</span>
             </div>
 
-            <div className="col-span-2 sm:col-span-1 p-4 sm:p-5 rounded-2xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-1">
-              <span className="text-[11px] font-semibold text-neutral-dark block">
+            <div className="col-span-2 sm:col-span-1 p-4 sm:p-5 rounded-2xl bg-[#FBF2F4] border border-[#E6CCD3] border-t-[3px] border-t-[#5A1722] shadow-[0_4px_14px_rgba(90,23,34,0.06)] space-y-1">
+              <span className="text-[10px] font-mono uppercase font-bold text-brand-burgundy block">
                 E-Sertifikat Tersedia
               </span>
-              <strong className="font-serif text-2xl sm:text-3xl font-bold text-brand-burgundy block">
+              <strong className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 block">
                 {attendedTickets.length}
               </strong>
-              <span className="text-[10px] text-neutral-light">Siap pratinjau &amp; cetak</span>
+              <span className="text-[11px] text-[#693D45]">Siap pratinjau &amp; cetak</span>
             </div>
           </div>
 
@@ -468,7 +466,7 @@ function MyActivitiesContent() {
                 return (
                   <div
                     key={ticket.id}
-                    className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-emerald-200/80 shadow-sm space-y-4"
+                    className="p-5 sm:p-6 rounded-3xl bg-white border border-emerald-200 border-l-4 border-l-[#2F7A59] shadow-[0_6px_22px_rgba(47,122,89,0.06)] space-y-4"
                   >
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                       <div className="space-y-1.5">
@@ -476,7 +474,7 @@ function MyActivitiesContent() {
                           <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
                             Hadir Sah
                           </span>
-                          <span className="text-[10px] font-mono text-neutral-light">
+                          <span className="text-[10px] font-mono font-semibold text-[#5C5350]">
                             No. Sertifikat: {certNumber}
                           </span>
                         </div>
@@ -496,7 +494,7 @@ function MyActivitiesContent() {
                       <button
                         type="button"
                         onClick={() => setSelectedCertTicket(ticket)}
-                        className="px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm transition-all inline-flex items-center gap-2 self-start sm:self-center shrink-0"
+                        className="min-h-[42px] px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm transition-all inline-flex items-center justify-center gap-2 w-full sm:w-auto shrink-0"
                       >
                         <Award className="w-3.5 h-3.5" />
                         <span>Lihat E-Sertifikat</span>
@@ -520,8 +518,8 @@ function MyActivitiesContent() {
       {/* TAB 3: KEIKUTSERTAAN PROKER (PER-07 — KHUSUS KADER/TIM) */}
       {activeTab === "proker" && showProkerTab && (
         <div className="space-y-6">
-          {/* Cascading Organizational Filter (front_end.md spec) */}
-          <div className="p-5 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-4">
+          {/* Cascading Organizational Filter (Collapsible on mobile so cards stay visible) */}
+          <div className="p-4 sm:p-5 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Filter className="w-4 h-4 text-brand-burgundy" />
@@ -529,24 +527,34 @@ function MyActivitiesContent() {
                   Filter Riwayat Organisasi
                 </h2>
               </div>
-              {hasProkerFilter && (
+              <div className="flex items-center gap-2">
+                {hasProkerFilter && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFilterCabinet("");
+                      setFilterField("");
+                      setFilterCompartment("");
+                      setFilterProject("");
+                    }}
+                    className="min-h-[36px] px-3 py-1 rounded-full bg-[#F8EFF1] text-xs font-semibold text-brand-burgundy hover:bg-[#F2E5E8] inline-flex items-center gap-1"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>Reset</span>
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={() => {
-                    setFilterCabinet("");
-                    setFilterField("");
-                    setFilterCompartment("");
-                    setFilterProject("");
-                  }}
-                  className="text-xs font-semibold text-brand-burgundy hover:underline inline-flex items-center gap-1"
+                  onClick={() => setMobileFilterOpen((p) => !p)}
+                  className="sm:hidden min-h-[38px] px-3.5 py-1.5 rounded-full bg-[#FAF6F3] border border-[#E2D7D0] text-xs font-semibold text-wine-950 inline-flex items-center gap-1.5"
                 >
-                  <RotateCcw className="w-3 h-3" />
-                  <span>Reset Filter</span>
+                  <Filter className="w-3.5 h-3.5 text-brand-burgundy" />
+                  <span>{mobileFilterOpen ? "Tutup Filter" : "Atur Filter"}</span>
                 </button>
-              )}
+              </div>
             </div>
 
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <div className={`${mobileFilterOpen ? "grid" : "hidden sm:grid"} grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs`}>
               <div className="space-y-1">
                 <label className="text-[11px] font-semibold text-neutral-dark block">Kabinet</label>
                 <select
@@ -663,24 +671,24 @@ function MyActivitiesContent() {
 
                       <div className="space-y-1 text-xs text-neutral-dark">
                         <span className="flex items-center gap-1.5">
-                          <Layers className="w-3.5 h-3.5 text-[#AF7D66] shrink-0" />
+                          <Layers className="w-3.5 h-3.5 text-[#8C563E] shrink-0" />
                           <span className="truncate">{comp?.name || "Kompartemen"}</span>
                         </span>
-                        <span className="flex items-center gap-1.5 text-[11px] text-neutral-light">
+                        <span className="flex items-center gap-1.5 text-[11px] text-[#5C5350]">
                           <Building className="w-3.5 h-3.5 shrink-0" />
                           <span>{cabinet?.name || "Kabinet Arthakarsa"}</span>
                         </span>
                       </div>
                     </div>
 
-                    <div className="pt-3 border-t border-[#E9E1DC] flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-mono text-neutral-light">
+                    <div className="pt-3 border-t border-[#E7DDD5] flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-mono text-[#5C5350]">
                         Akses: {roster.access_level === "Manager" ? "Pengelola" : "Anggota Tim"}
                       </span>
                       <button
                         type="button"
                         onClick={() => setSelectedRoster(roster)}
-                        className="px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm transition-colors"
+                        className="min-h-[40px] px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm transition-colors"
                       >
                         <span>Rincian Amanah</span>
                         <ArrowRight className="w-3.5 h-3.5" />
@@ -704,13 +712,13 @@ function MyActivitiesContent() {
       )}
 
       {/* Recent Personal Activity Log */}
-      <section className="p-5 sm:p-6 rounded-3xl bg-white/90 border border-[#E9E1DC] shadow-sm space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-[#E9E1DC]">
+      <section className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] space-y-4">
+        <div className="flex items-center justify-between pb-3 border-b border-[#E7DDD5]">
           <h2 className="font-serif text-base font-bold text-wine-950 flex items-center gap-2">
-            <Clock className="w-4 h-4 text-[#AF7D66]" />
+            <Clock className="w-4 h-4 text-[#8C563E]" />
             <span>Catatan Aktivitas Akun Terbaru</span>
           </h2>
-          <span className="text-[11px] text-neutral-light">
+          <span className="text-[11px] font-medium text-[#5C5350]">
             {Math.min(userActivities.length, 5)} terakhir
           </span>
         </div>
@@ -720,15 +728,20 @@ function MyActivitiesContent() {
             {userActivities.slice(0, 5).map((act) => (
               <div
                 key={act.id}
-                className="p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] flex items-center justify-between gap-3 text-xs"
+                className="p-3.5 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] flex flex-col xs:flex-row xs:items-center justify-between gap-2 xs:gap-3 text-xs"
               >
-                <div className="min-w-0">
-                  <span className="text-wine-950 block truncate">
+                <div className="min-w-0 space-y-0.5">
+                  <span className="text-wine-950 block line-clamp-2 leading-snug">
                     Anda <strong className="text-brand-burgundy">{act.action}</strong>: {act.target}
                   </span>
-                  <span className="text-[10px] text-neutral-light">{act.module}</span>
+                  <span className="text-[10px] font-mono text-[#6B6260] block">{act.module}</span>
                 </div>
-                <span className="text-[10px] font-mono text-neutral-light shrink-0">
+                <span className="text-[10px] font-mono text-[#6B6260] shrink-0 self-end xs:self-center">
+                  {new Date(act.timestamp).toLocaleDateString("id-ID", {
+                    day: "numeric",
+                    month: "short",
+                  })}{" "}
+                  •{" "}
                   {new Date(act.timestamp).toLocaleTimeString("id-ID", {
                     hour: "2-digit",
                     minute: "2-digit",
@@ -738,7 +751,7 @@ function MyActivitiesContent() {
             ))}
           </div>
         ) : (
-          <p className="text-xs text-neutral-light">Belum ada catatan aktivitas akun terbaru.</p>
+          <p className="text-xs text-[#6B6260]">Belum ada catatan aktivitas akun terbaru.</p>
         )}
       </section>
 
@@ -771,15 +784,15 @@ function MyActivitiesContent() {
       >
         {selectedReservation && (
           <div className="space-y-4 text-xs">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC]">
-                <span className="text-[10px] font-mono uppercase text-neutral-light block">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="p-3.5 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5]">
+                <span className="text-[10px] font-mono uppercase text-[#6B6260] font-semibold block">
                   Kode Pendaftaran
                 </span>
                 <strong className="font-mono text-wine-950">{selectedReservation.id}</strong>
               </div>
-              <div className="p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC]">
-                <span className="text-[10px] font-mono uppercase text-neutral-light block">
+              <div className="p-3.5 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5]">
+                <span className="text-[10px] font-mono uppercase text-[#6B6260] font-semibold block">
                   Nominal
                 </span>
                 <strong className="font-mono text-wine-950">
@@ -788,8 +801,8 @@ function MyActivitiesContent() {
                     : "Gratis"}
                 </strong>
               </div>
-              <div className="p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC]">
-                <span className="text-[10px] font-mono uppercase text-neutral-light block">
+              <div className="p-3.5 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5]">
+                <span className="text-[10px] font-mono uppercase text-[#6B6260] font-semibold block">
                   Status Pendaftaran
                 </span>
                 <strong className="text-wine-950">
@@ -797,8 +810,8 @@ function MyActivitiesContent() {
                     selectedReservation.registration_status}
                 </strong>
               </div>
-              <div className="p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC]">
-                <span className="text-[10px] font-mono uppercase text-neutral-light block">
+              <div className="p-3.5 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5]">
+                <span className="text-[10px] font-mono uppercase text-[#6B6260] font-semibold block">
                   Tanggal Daftar
                 </span>
                 <strong className="font-mono text-wine-950">
@@ -890,12 +903,12 @@ function MyActivitiesContent() {
 
             <div className="pt-4 grid grid-cols-2 gap-6 text-xs">
               <div className="space-y-0.5">
-                <span className="text-[10px] text-neutral-light block">Ketua Umum</span>
+                <span className="text-[10px] text-[#5C5350] block">Ketua Umum</span>
                 <strong className="font-serif text-wine-950 block">HIPMI PT Universitas Telkom</strong>
-                <span className="text-[10px] font-mono text-neutral-light">{activeCabinet?.name || "Kabinet ARTHAKARSA"}</span>
+                <span className="text-[10px] font-mono text-[#5C5350]">{activeCabinet?.name || "Kabinet ARTHAKARSA"}</span>
               </div>
               <div className="space-y-0.5">
-                <span className="text-[10px] text-neutral-light block">Verifikasi Digital</span>
+                <span className="text-[10px] text-[#5C5350] block">Verifikasi Digital</span>
                 <strong className="font-serif text-wine-950 block">HIPMI Central</strong>
                 <span className="text-[10px] font-mono text-emerald-700">Sah &amp; Terverifikasi</span>
               </div>
@@ -925,16 +938,16 @@ function MyActivitiesContent() {
         {selectedRoster && (
           <div className="space-y-5 text-xs">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC]">
-                <span className="text-[10px] font-mono uppercase text-neutral-light block">
+              <div className="p-3.5 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5]">
+                <span className="text-[10px] font-mono uppercase text-[#6B6260] font-semibold block">
                   Peran / Amanah Anda
                 </span>
                 <strong className="text-sm font-serif text-brand-burgundy">
                   {selectedRoster.role_title}
                 </strong>
               </div>
-              <div className="p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC]">
-                <span className="text-[10px] font-mono uppercase text-neutral-light block">
+              <div className="p-3.5 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5]">
+                <span className="text-[10px] font-mono uppercase text-[#6B6260] font-semibold block">
                   Status Program Kerja
                 </span>
                 <strong className="text-sm text-wine-950">
@@ -942,8 +955,8 @@ function MyActivitiesContent() {
                     ?.label || "Sedang Berjalan"}
                 </strong>
               </div>
-              <div className="p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC]">
-                <span className="text-[10px] font-mono uppercase text-neutral-light block">
+              <div className="p-3.5 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5]">
+                <span className="text-[10px] font-mono uppercase text-[#6B6260] font-semibold block">
                   Kabinet &amp; Bidang
                 </span>
                 <strong className="text-wine-950 block">
@@ -953,8 +966,8 @@ function MyActivitiesContent() {
                   {selectedRosterField?.name || "-"}
                 </span>
               </div>
-              <div className="p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC]">
-                <span className="text-[10px] font-mono uppercase text-neutral-light block">
+              <div className="p-3.5 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5]">
+                <span className="text-[10px] font-mono uppercase text-[#6B6260] font-semibold block">
                   Kompartemen Pengampu
                 </span>
                 <strong className="text-wine-950 block">
@@ -967,8 +980,8 @@ function MyActivitiesContent() {
             </div>
 
             {selectedRosterProject?.description && (
-              <div className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-1.5">
-                <span className="text-[10px] font-mono uppercase text-neutral-light block">
+              <div className="p-4 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] space-y-1.5">
+                <span className="text-[10px] font-mono uppercase text-[#6B6260] font-semibold block">
                   Deskripsi Program Kerja
                 </span>
                 <p className="text-xs text-neutral-dark leading-relaxed">

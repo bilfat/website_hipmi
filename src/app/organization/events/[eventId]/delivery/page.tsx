@@ -190,7 +190,7 @@ export default function TicketDeliveryHistoryPage({
                                 : "bg-amber-100 text-amber-800"
                             }`}
                           >
-                            {isFailed ? "Gagal Kirim" : isSent ? "Terkirim (Brevo)" : "Belum Ada Log"}
+                            {isFailed ? "Gagal Kirim" : isSent ? "Terkirim (Brevo)" : delivery?.status === "pending" ? "Sedang Dikirim" : "Belum Ada Log"}
                           </span>
                           {delivery?.lastError && (
                             <p className="text-[10px] text-rose-700 mt-0.5 line-clamp-1">

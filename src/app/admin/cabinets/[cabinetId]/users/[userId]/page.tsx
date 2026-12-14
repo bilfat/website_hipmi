@@ -121,7 +121,7 @@ export default function AdminUserTrackRecordPage({
 
   return (
     <div className="space-y-6 pb-14">
-      <div className="space-y-1">
+      <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_24px_rgba(61,15,22,0.05)] space-y-1.5">
         <Link
           href={`/admin/cabinets/${cabinetId}/users`}
           className="text-xs font-semibold text-brand-burgundy hover:underline inline-flex items-center gap-1"
@@ -141,21 +141,21 @@ export default function AdminUserTrackRecordPage({
 
       {/* 4 Summary Counters */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-        <div className="p-4 rounded-2xl bg-white border border-[#E9E1DC]">
-          <span className="text-[10px] font-mono uppercase text-neutral-light block">Proker Diikuti</span>
-          <strong className="font-serif text-2xl text-brand-burgundy">{userRoster.length}</strong>
+        <div className="p-4 rounded-2xl bg-[#FBF2F4] border border-[#E6CCD3] border-t-[3px] border-t-[#5A1722] shadow-[0_4px_14px_rgba(90,23,34,0.05)]">
+          <span className="text-[10px] font-mono uppercase font-bold text-brand-burgundy block">Proker Diikuti</span>
+          <strong className="font-serif text-2xl text-wine-950 mt-0.5 block">{userRoster.length}</strong>
         </div>
-        <div className="p-4 rounded-2xl bg-white border border-[#E9E1DC]">
-          <span className="text-[10px] font-mono uppercase text-neutral-light block">Kegiatan / Event</span>
-          <strong className="font-serif text-2xl text-wine-950">{userTickets.length}</strong>
+        <div className="p-4 rounded-2xl bg-[#FAF6F3] border border-[#E2D7D0] border-t-[3px] border-t-[#3D0F16] shadow-[0_4px_14px_rgba(61,15,22,0.04)]">
+          <span className="text-[10px] font-mono uppercase font-bold text-[#5C5350] block">Kegiatan / Event</span>
+          <strong className="font-serif text-2xl text-wine-950 mt-0.5 block">{userTickets.length}</strong>
         </div>
-        <div className="p-4 rounded-2xl bg-white border border-[#E9E1DC]">
-          <span className="text-[10px] font-mono uppercase text-neutral-light block">Bisnis Kader</span>
-          <strong className="font-serif text-2xl text-emerald-700">{userBusinesses.length}</strong>
+        <div className="p-4 rounded-2xl bg-[#F2F9F5] border border-[#C6E2D3] border-t-[3px] border-t-[#2F7A59] shadow-[0_4px_14px_rgba(47,122,89,0.05)]">
+          <span className="text-[10px] font-mono uppercase font-bold text-[#225E44] block">Bisnis Kader</span>
+          <strong className="font-serif text-2xl text-[#153B2A] mt-0.5 block">{userBusinesses.length}</strong>
         </div>
-        <div className="p-4 rounded-2xl bg-white border border-[#E9E1DC]">
-          <span className="text-[10px] font-mono uppercase text-neutral-light block">Prestasi</span>
-          <strong className="font-serif text-2xl text-amber-700">{userAchievements.length}</strong>
+        <div className="p-4 rounded-2xl bg-[#FDF7EE] border border-[#EAD5B7] border-t-[3px] border-t-[#B8734E] shadow-[0_4px_14px_rgba(184,115,78,0.05)]">
+          <span className="text-[10px] font-mono uppercase font-bold text-[#7E4725] block">Prestasi</span>
+          <strong className="font-serif text-2xl text-wine-950 mt-0.5 block">{userAchievements.length}</strong>
         </div>
       </div>
 
@@ -171,8 +171,8 @@ export default function AdminUserTrackRecordPage({
         </div>
       )}
 
-      {/* 7 Sliding Tabs */}
-      <div className="p-1.5 rounded-2xl bg-white border border-[#E9E1DC] shadow-xs flex flex-wrap gap-1">
+      {/* 7 Non-Wrapping Scrollable Tabs */}
+      <div className="p-1.5 rounded-2xl bg-white border border-[#E9E1DC] shadow-xs flex items-center gap-1.5 overflow-x-auto no-scrollbar w-full max-w-full">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
@@ -181,21 +181,14 @@ export default function AdminUserTrackRecordPage({
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`relative px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors inline-flex items-center gap-1.5 ${
-                active ? "text-white" : "text-neutral-dark hover:text-wine-950"
+              className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold transition-all inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                active
+                  ? "bg-brand-burgundy text-white shadow-sm"
+                  : "text-neutral-dark hover:text-wine-950 hover:bg-[#FCF8F6]"
               }`}
             >
-              {active && (
-                <motion.div
-                  layoutId="admin-user-track-tab"
-                  transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                  className="absolute inset-0 rounded-xl bg-brand-burgundy shadow-sm"
-                />
-              )}
-              <span className="relative z-10 inline-flex items-center gap-1.5">
-                <Icon className="w-3.5 h-3.5" />
-                <span>{tab.label}</span>
-              </span>
+              <Icon className="w-3.5 h-3.5 shrink-0" />
+              <span>{tab.label}</span>
             </button>
           );
         })}
@@ -213,8 +206,8 @@ export default function AdminUserTrackRecordPage({
               { label: "Status Akun", value: user.account_status },
               { label: "Jabatan Saat Ini", value: formatRoleLabel(user.base_role) },
             ].map((item) => (
-              <div key={item.label} className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC]">
-                <span className="text-[10px] font-mono uppercase text-neutral-light block">{item.label}</span>
+              <div key={item.label} className="p-4 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5]">
+                <span className="text-[10px] font-mono uppercase font-semibold text-[#6B6260] block">{item.label}</span>
                 <strong className="text-sm text-wine-950 mt-0.5 block">{item.value}</strong>
               </div>
             ))}
@@ -384,12 +377,12 @@ export default function AdminUserTrackRecordPage({
           <div className="space-y-2.5">
             {userActivities.length > 0 ? (
               userActivities.map((a) => (
-                <div key={a.id} className="p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] flex items-center justify-between gap-2">
+                <div key={a.id} className="p-3.5 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] flex items-center justify-between gap-2">
                   <span>
                     <strong>{a.actor_name}</strong> {a.action}{" "}
                     <span className="text-brand-burgundy font-semibold">{a.target}</span>
                   </span>
-                  <span className="text-[10px] font-mono text-neutral-light shrink-0">
+                  <span className="text-[10px] font-mono text-[#6B6260] shrink-0">
                     {new Date(a.timestamp).toLocaleDateString("id-ID")}
                   </span>
                 </div>

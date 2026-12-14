@@ -20,8 +20,10 @@ import {
   MAX_COMPRESSED_IMAGE_BYTES,
   resolveClientPublicAssetUrl,
   uploadAssetToR2,
+  validateRawUploadFile,
   type UploadedAssetResult,
 } from "@/lib/client/image-upload";
+import { AvatarCropModal } from "@/components/shared/avatar-crop-modal";
 
 export interface FileUploadFieldProps {
   category: ClientUploadCategory;
@@ -99,6 +101,7 @@ export function FileUploadField({
   const [imageLoadFailed, setImageLoadFailed] = useState(false);
   const [proxyFallbackUrl, setProxyFallbackUrl] = useState<string | null>(null);
   const [openingPrivateFile, setOpeningPrivateFile] = useState(false);
+  const [pendingCropFile, setPendingCropFile] = useState<File | null>(null);
 
   const effectivePrivate = isPrivate ?? isClientPrivateCategory(category);
   const effectivePreserveSharpness =
@@ -155,28 +158,10 @@ export function FileUploadField({
 
   const isBusy = stage !== "idle";
 
-  const handleFileChange = async (
-    event: React.ChangeEvent<HTMLInputElement>,
+  const processUploadFile = async (
+    file: File,
+    allowedMimes: readonly string[],
   ) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-
-    setErrorMessage(null);
-    setImageLoadFailed(false);
-
-    const categoryMimes = CLIENT_CATEGORY_ALLOWED_MIMES[category];
-    const customMimes = accept
-      ? accept
-          .split(",")
-          .map((item) => item.trim().toLowerCase())
-          .filter((item) => item.includes("/") && !item.endsWith("/*"))
-      : [];
-    const allowedMimes =
-      customMimes.length > 0
-        ? customMimes.filter((m) => categoryMimes.includes(m))
-        : categoryMimes;
-
     const detectedMime = inferClientMimeType(file);
     const isImageFile = detectedMime.startsWith("image/");
     setStage(
@@ -191,7 +176,7 @@ export function FileUploadField({
         category,
         entityId,
         preserveSharpness: effectivePreserveSharpness,
-        allowedMimes: allowedMimes.length > 0 ? allowedMimes : categoryMimes,
+        allowedMimes,
         onStageChange: (nextStage) => setStage(nextStage),
       });
 
@@ -224,6 +209,50 @@ export function FileUploadField({
     } finally {
       setStage("idle");
     }
+  };
+
+  const getEffectiveAllowedMimes = () => {
+    const categoryMimes = CLIENT_CATEGORY_ALLOWED_MIMES[category];
+    const customMimes = accept
+      ? accept
+          .split(",")
+          .map((item) => item.trim().toLowerCase())
+          .filter((item) => item.includes("/") && !item.endsWith("/*"))
+      : [];
+    const filtered =
+      customMimes.length > 0
+        ? customMimes.filter((m) => categoryMimes.includes(m))
+        : categoryMimes;
+    return filtered.length > 0 ? filtered : categoryMimes;
+  };
+
+  const handleFileChange = async (
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    setErrorMessage(null);
+    setImageLoadFailed(false);
+
+    const allowedMimes = getEffectiveAllowedMimes();
+    if (category === "avatar") {
+      try {
+        validateRawUploadFile(file, allowedMimes);
+      } catch (err) {
+        setErrorMessage(
+          err instanceof Error
+            ? err.message
+            : "File foto profil tidak memenuhi syarat.",
+        );
+        return;
+      }
+      setPendingCropFile(file);
+      return;
+    }
+
+    await processUploadFile(file, allowedMimes);
   };
 
   const handleOpenPrivateFile = async () => {
@@ -339,7 +368,7 @@ export function FileUploadField({
                     }
                     setImageLoadFailed(true);
                   }}
-                  className="h-16 w-16 shrink-0 rounded-xl border border-[#D8CBC4] bg-white object-cover"
+                  className="h-16 w-16 shrink-0 rounded-xl border border-[#D8CBC4] bg-white object-cover object-center"
                 />
               ) : (
                 <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#D8CBC4] bg-white text-brand-burgundy">
@@ -461,6 +490,15 @@ export function FileUploadField({
           <span>{errorMessage}</span>
         </div>
       )}
+
+      <AvatarCropModal
+        file={pendingCropFile}
+        onCancel={() => setPendingCropFile(null)}
+        onConfirm={(croppedFile) => {
+          setPendingCropFile(null);
+          void processUploadFile(croppedFile, getEffectiveAllowedMimes());
+        }}
+      />
     </div>
   );
 }

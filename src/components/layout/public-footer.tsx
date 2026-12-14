@@ -71,8 +71,8 @@ function LineIcon({ className = "w-4 h-4" }: { className?: string }) {
 const SOCIAL_MEDIA = [
   {
     name: "Instagram",
-    handle: "@hipmitelkom",
-    href: "https://instagram.com/hipmitelkom",
+    handle: "@hipmipt.univtelkom",
+    href: "https://www.instagram.com/hipmipt.univtelkom?knvt=MTdzc3gxd2ppcW13cw==",
     label: "Akun Resmi Instagram",
     icon: InstagramIcon,
     badgeBg: "bg-gradient-to-tr from-[#f09433] via-[#dc2743] to-[#bc1888]",
@@ -80,8 +80,8 @@ const SOCIAL_MEDIA = [
   },
   {
     name: "WhatsApp",
-    handle: "0812-0000-0026",
-    href: "https://wa.me/6281200000026",
+    handle: "+62 813-8513-9679",
+    href: "https://wa.me/6281385139679",
     label: "Hotline Sekretariat",
     icon: WhatsAppIcon,
     badgeBg: "bg-[#25D366]",
@@ -89,8 +89,8 @@ const SOCIAL_MEDIA = [
   },
   {
     name: "TikTok",
-    handle: "@hipmitelkom",
-    href: "https://tiktok.com/@hipmitelkom",
+    handle: "@hipmiptunivtelkom",
+    href: "https://www.tiktok.com/@hipmiptunivtelkom?_r=1&_t=ZS-9CCdAXAciCP",
     label: "Video & Kreatif",
     icon: TikTokIcon,
     badgeBg: "bg-neutral-900 border border-neutral-700",
@@ -98,8 +98,8 @@ const SOCIAL_MEDIA = [
   },
   {
     name: "LinkedIn",
-    handle: "HIPMI PT Telkom",
-    href: "https://linkedin.com/company/hipmitelkom",
+    handle: "HIPMI PT Universitas Telkom",
+    href: "https://www.linkedin.com/company/hipmi-pt-universitas-telkom/",
     label: "Jejaring Profesional",
     icon: LinkedInIcon,
     badgeBg: "bg-[#0A66C2]",
@@ -254,7 +254,14 @@ export function PublicFooter() {
                 </div>
                 <div className="flex items-center gap-2">
                   <Phone className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gold-300 shrink-0" />
-                  <span className="font-mono text-[11px] sm:text-xs text-gold-100">0812-0000-0026</span>
+                  <a
+                    href="https://wa.me/6281385139679"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-mono text-[11px] sm:text-xs text-gold-100 hover:text-gold-200 underline-offset-2 hover:underline"
+                  >
+                    +62 813-8513-9679
+                  </a>
                 </div>
               </div>
               <div className="hidden sm:flex items-center gap-2.5 text-[11px] text-white/70">
@@ -439,6 +446,7 @@ export function PublicFooter() {
             <span>•</span>
 
             <button
+              type="button"
               onClick={scrollToTop}
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-wine-950/80 hover:bg-gold-400/20 text-gold-300 hover:text-gold-100 border border-gold-400/30 transition-colors text-[11px] font-medium"
             >

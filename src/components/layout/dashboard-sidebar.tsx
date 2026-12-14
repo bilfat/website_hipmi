@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { useAppData } from "@/lib/client/app-data";
 import { formatRoleLabel } from "@/lib/personal/labels";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import {
   LayoutDashboard,
   User,
@@ -935,17 +936,12 @@ export function DashboardSidebar({
             isCollapsed ? "justify-center" : ""
           }`}
         >
-          {currentUser.avatar_url ? (
-            <img
-              src={currentUser.avatar_url}
-              alt={currentUser.name}
-              className="w-9 h-9 rounded-xl object-cover shrink-0 border border-[#E8B577]/40 shadow-sm"
-            />
-          ) : (
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-burgundy to-[#6E1F2D] text-[#F5D6A8] font-serif font-bold text-sm flex items-center justify-center shrink-0 border border-[#E8B577]/40 shadow-sm">
-              {currentUser.name.charAt(0)}
-            </div>
-          )}
+          <UserAvatar
+            src={currentUser.avatar_url}
+            name={currentUser.name}
+            className="w-9 h-9 rounded-xl"
+            textClassName="text-sm font-serif"
+          />
           {!isCollapsed && (
             <div className="flex flex-col truncate min-w-0">
               <span className="text-xs font-semibold text-white truncate">

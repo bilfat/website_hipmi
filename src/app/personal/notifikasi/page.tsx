@@ -46,7 +46,7 @@ export default function MyNotificationsPage() {
         <button
           type="button"
           onClick={handleGoBack}
-          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-[#E9E1DC] text-xs font-semibold text-wine-950 hover:border-brand-burgundy/40 hover:text-brand-burgundy transition-colors shadow-sm"
+          className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-white border border-[#E2D7D0] text-xs font-semibold text-wine-950 hover:border-brand-burgundy/40 hover:text-brand-burgundy transition-colors shadow-xs"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Kembali</span>
@@ -54,9 +54,9 @@ export default function MyNotificationsPage() {
       </div>
 
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_24px_rgba(61,15,22,0.05)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
-          <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#AF7D66] font-bold">
+          <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#8C563E] font-bold">
             Pusat Pemberitahuan
           </span>
           <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
@@ -71,7 +71,7 @@ export default function MyNotificationsPage() {
           <button
             type="button"
             onClick={handleMarkAllAsRead}
-            className="px-4 py-2 rounded-full bg-white border border-[#E9E1DC] text-xs font-semibold text-wine-950 hover:border-brand-burgundy/40 hover:bg-[#FCF8F6] transition-colors inline-flex items-center gap-1.5 shadow-sm self-start sm:self-auto"
+            className="min-h-[42px] px-4 py-2 rounded-full bg-[#FAF6F3] border border-[#E2D7D0] text-xs font-semibold text-wine-950 hover:border-brand-burgundy/40 transition-colors inline-flex items-center gap-1.5 shadow-xs self-start sm:self-auto"
           >
             <MailCheck className="w-3.5 h-3.5 text-brand-burgundy" />
             <span>Tandai Semua Dibaca</span>
@@ -84,10 +84,10 @@ export default function MyNotificationsPage() {
         <button
           type="button"
           onClick={() => setActiveFilter("all")}
-          className={`px-4 py-1.5 rounded-full font-semibold border transition-colors ${
+          className={`min-h-[40px] px-4 py-1.5 rounded-full font-semibold border transition-colors ${
             activeFilter === "all"
               ? "bg-brand-burgundy text-white border-brand-burgundy shadow-sm"
-              : "bg-white text-neutral-dark border-[#E9E1DC] hover:border-brand-burgundy/40"
+              : "bg-white text-neutral-dark border-[#E2D7D0] hover:border-brand-burgundy/40"
           }`}
         >
           Semua ({userNotifications.length})
@@ -96,10 +96,10 @@ export default function MyNotificationsPage() {
         <button
           type="button"
           onClick={() => setActiveFilter("unread")}
-          className={`px-4 py-1.5 rounded-full font-semibold border transition-colors ${
+          className={`min-h-[40px] px-4 py-1.5 rounded-full font-semibold border transition-colors ${
             activeFilter === "unread"
               ? "bg-brand-burgundy text-white border-brand-burgundy shadow-sm"
-              : "bg-white text-neutral-dark border-[#E9E1DC] hover:border-brand-burgundy/40"
+              : "bg-white text-neutral-dark border-[#E2D7D0] hover:border-brand-burgundy/40"
           }`}
         >
           Belum Dibaca ({unreadCount})
@@ -124,7 +124,7 @@ export default function MyNotificationsPage() {
                   className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 mt-0.5 ${
                     !item.read
                       ? "bg-brand-burgundy text-white shadow-sm"
-                      : "bg-[#FCF8F6] text-neutral-light border border-[#E9E1DC]"
+                      : "bg-[#FAF6F3] text-[#6B6260] border border-[#E7DDD5]"
                   }`}
                 >
                   <Bell className="w-4 h-4" />
@@ -149,7 +149,7 @@ export default function MyNotificationsPage() {
 
                   <p className="text-xs text-neutral-dark leading-relaxed">{item.message}</p>
 
-                  <span className="text-[10px] font-mono text-neutral-light block pt-1">
+                  <span className="text-[10px] font-mono text-[#6B6260] block pt-1">
                     {new Date(item.created_at).toLocaleString("id-ID", {
                       day: "numeric",
                       month: "short",
@@ -163,11 +163,11 @@ export default function MyNotificationsPage() {
 
               {item.source_route && (
                 <div className="shrink-0 self-start sm:self-center">
-                  <Link
-                    href={item.source_route}
-                    onClick={(e) => e.stopPropagation()}
-                    className="px-4 py-2 rounded-full border border-[#E9E1DC] bg-[#FCF8F6] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
-                  >
+                    <Link
+                      href={item.source_route}
+                      onClick={(e) => e.stopPropagation()}
+                      className="min-h-[40px] px-4 py-2 rounded-full border border-[#E2D7D0] bg-[#FAF6F3] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                    >
                     <span>Buka</span>
                     <ExternalLink className="w-3 h-3" />
                   </Link>

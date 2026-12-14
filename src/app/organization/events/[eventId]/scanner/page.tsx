@@ -39,12 +39,21 @@ export default function EventCameraScannerPage({
   const [cameraError, setCameraError] = useState<string | null>(null);
   const scannerRef = useRef<{ stop: () => Promise<void>; clear: () => void } | null>(null);
   const checkingRef = useRef(false);
+  const lastScannedRef = useRef<{ token: string; until: number }>({ token: "", until: 0 });
   const readerId = "hipmi-qr-camera-reader";
 
-  const performCheckIn = async (token: string, method: "qr_scan" | "manual_token") => {
+  const performCheckIn = async (token: string, method: "qr_scan" | "manual") => {
     const clean = token.trim().toUpperCase();
     if (!clean || checkingRef.current) return;
+    if (
+      method === "qr_scan" &&
+      clean === lastScannedRef.current.token &&
+      Date.now() < lastScannedRef.current.until
+    ) {
+      return;
+    }
     checkingRef.current = true;
+    lastScannedRef.current = { token: clean, until: Date.now() + 3000 };
     setIsChecking(true);
     try {
       const res = await apiFetch<{
@@ -97,7 +106,13 @@ export default function EventCameraScannerPage({
       setCameraActive(true);
       await scanner.start(
         { facingMode: "environment" },
-        { fps: 10, qrbox: { width: 250, height: 250 } },
+        {
+          fps: 10,
+          qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
+            const side = Math.max(180, Math.min(260, Math.floor(Math.min(viewfinderWidth, viewfinderHeight) * 0.72)));
+            return { width: side, height: side };
+          },
+        },
         (decodedText) => {
           void performCheckIn(decodedText, "qr_scan");
         },
@@ -197,7 +212,7 @@ export default function EventCameraScannerPage({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            void performCheckIn(manualToken, "manual_token");
+            void performCheckIn(manualToken, "manual");
             setManualToken("");
           }}
           className="flex flex-col sm:flex-row gap-2.5"

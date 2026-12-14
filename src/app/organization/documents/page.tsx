@@ -218,85 +218,128 @@ export default function OrganizationDocumentsAndLpjPage() {
             </select>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {documents.map((doc) => {
-              const proj = doc.related_project_id
-                ? store.projects.find((p) => p.id === doc.related_project_id)
-                : null;
-              return (
-                <div
-                  key={doc.id}
-                  onClick={() => setSelectedDoc(doc)}
-                  className="p-5 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm hover:border-brand-burgundy/40 transition-all cursor-pointer flex flex-col justify-between gap-3"
-                >
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-brand-burgundy/10 text-brand-burgundy">
-                        {doc.category}
-                      </span>
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] text-neutral-dark">
-                        Versi {doc.version}.0
-                      </span>
-                    </div>
-                    <strong className="font-serif text-base text-wine-950 block">{doc.title}</strong>
-                    {proj && (
-                      <span className="text-[11px] text-neutral-dark block">
-                        Proker: {proj.name}
-                      </span>
-                    )}
-                  </div>
-                  <div className="pt-2 border-t border-[#E9E1DC] flex items-center justify-between text-xs">
-                    <span className="text-[10px] font-mono text-neutral-light">
-                      Diperbarui {new Date(doc.updated_at).toLocaleDateString("id-ID")}
-                    </span>
-                    <span className="font-semibold text-brand-burgundy inline-flex items-center gap-1">
-                      <History className="w-3.5 h-3.5" />
-                      Riwayat Versi
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
+          <div className="rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm overflow-hidden">
+            {documents.length === 0 ? (
+              <div className="p-10 text-center text-xs text-neutral-dark">
+                Belum ada dokumen yang terdaftar.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse min-w-[700px]">
+                  <thead className="bg-[#FCF8F6] border-b border-[#E9E1DC]">
+                    <tr className="text-[11px] font-mono uppercase tracking-wider text-neutral-dark">
+                      <th className="py-3.5 px-4 sm:px-5 font-semibold">Judul Dokumen</th>
+                      <th className="py-3.5 px-4 font-semibold">Kategori</th>
+                      <th className="py-3.5 px-4 font-semibold">Proker Terkait</th>
+                      <th className="py-3.5 px-4 font-semibold">Versi &amp; Update</th>
+                      <th className="py-3.5 px-4 sm:px-5 text-right font-semibold">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E9E1DC]/70 text-xs">
+                    {documents.map((doc) => {
+                      const proj = doc.related_project_id
+                        ? store.projects.find((p) => p.id === doc.related_project_id)
+                        : null;
+                      return (
+                        <tr
+                          key={doc.id}
+                          onClick={() => setSelectedDoc(doc)}
+                          className="hover:bg-[#FCF8F6]/70 transition-colors cursor-pointer"
+                        >
+                          <td className="py-3.5 px-4 sm:px-5 max-w-[260px]">
+                            <p className="font-serif font-bold text-sm text-wine-950 truncate">{doc.title}</p>
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-brand-burgundy/10 text-brand-burgundy">
+                              {doc.category}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4 text-neutral-dark max-w-[200px] truncate">
+                            {proj ? proj.name : "-"}
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] text-wine-950 mr-2">
+                              v{doc.version}.0
+                            </span>
+                            <span className="text-[11px] font-mono text-neutral-light">
+                              {new Date(doc.updated_at).toLocaleDateString("id-ID")}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4 sm:px-5 text-right whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedDoc(doc);
+                              }}
+                              className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 font-semibold text-brand-burgundy inline-flex items-center gap-1.5 transition-colors"
+                            >
+                              <History className="w-3.5 h-3.5" />
+                              <span>Riwayat Versi</span>
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </div>
       )}
 
       {/* TAB 2: LPJ 7-BAGIAN */}
       {activeTab === "lpj" && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {lpjs.map((lpj) => {
-            const proj = store.projects.find((p) => p.id === lpj.project_id);
-            return (
-              <div
-                key={lpj.id}
-                className="p-5 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm hover:border-brand-burgundy/40 transition-all flex flex-col justify-between gap-4"
-              >
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy">
-                      Status: {lpj.status}
-                    </span>
-                    <span className="text-[10px] font-mono text-neutral-light">LPJ 7-Bagian</span>
-                  </div>
-                  <h3 className="font-serif text-lg font-bold text-wine-950">{lpj.title}</h3>
-                  <p className="text-xs text-neutral-dark line-clamp-2">{lpj.section_2_summary}</p>
-                  {proj && (
-                    <span className="text-[11px] text-neutral-dark block">
-                      Proker: <strong>{proj.name}</strong>
-                    </span>
-                  )}
-                </div>
-
-                <Link
-                  href={`/organization/lpj/${lpj.id}`}
-                  className="px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 self-start shadow-sm"
-                >
-                  <span>Buka &amp; Periksa 7 Bagian</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
-              </div>
-            );
-          })}
+        <div className="rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm overflow-hidden">
+          {lpjs.length === 0 ? (
+            <div className="p-10 text-center text-xs text-neutral-dark">
+              Belum ada data LPJ yang tersedia.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse min-w-[700px]">
+                <thead className="bg-[#FCF8F6] border-b border-[#E9E1DC]">
+                  <tr className="text-[11px] font-mono uppercase tracking-wider text-neutral-dark">
+                    <th className="py-3.5 px-4 sm:px-5 font-semibold">Judul LPJ 7-Bagian</th>
+                    <th className="py-3.5 px-4 font-semibold">Proker</th>
+                    <th className="py-3.5 px-4 font-semibold">Status</th>
+                    <th className="py-3.5 px-4 sm:px-5 text-right font-semibold">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E9E1DC]/70 text-xs">
+                  {lpjs.map((lpj) => {
+                    const proj = store.projects.find((p) => p.id === lpj.project_id);
+                    return (
+                      <tr key={lpj.id} className="hover:bg-[#FCF8F6]/70 transition-colors">
+                        <td className="py-3.5 px-4 sm:px-5 max-w-[280px]">
+                          <p className="font-serif font-bold text-sm text-wine-950 truncate">{lpj.title}</p>
+                          <p className="text-[11px] text-neutral-dark truncate">{lpj.section_2_summary}</p>
+                        </td>
+                        <td className="py-3.5 px-4 font-semibold text-wine-950 max-w-[200px] truncate">
+                          {proj ? proj.name : "-"}
+                        </td>
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          <span className="text-[10px] font-mono font-bold uppercase px-2.5 py-1 rounded-full bg-brand-burgundy/10 text-brand-burgundy">
+                            {lpj.status}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 sm:px-5 text-right whitespace-nowrap">
+                          <Link
+                            href={`/organization/lpj/${lpj.id}`}
+                            className="min-h-[38px] px-4 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm transition-colors"
+                          >
+                            <span>Periksa 7 Bagian</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </Link>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
 

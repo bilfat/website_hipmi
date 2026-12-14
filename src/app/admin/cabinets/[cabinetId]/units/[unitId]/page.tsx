@@ -172,7 +172,7 @@ export default function UnitDetailPage({
                   </span>
                 </div>
                 <p className="text-neutral-dark line-clamp-2">{p.description}</p>
-                <span className="text-[10px] font-mono text-neutral-light block">
+                <span className="text-[10px] font-mono text-[#6B6260] block">
                   Lokasi: {p.location}
                 </span>
               </div>

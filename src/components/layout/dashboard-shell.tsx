@@ -72,14 +72,14 @@ export function DashboardShell({
 
   return (
     <DashboardShellContext.Provider value={true}>
-      <div className="min-h-dvh bg-[#FCF8F6] text-wine-950 flex flex-col antialiased selection:bg-brand-burgundy/20 selection:text-brand-darkWine relative">
+      <div className="min-h-dvh bg-[#F4EDE8] text-wine-950 flex flex-col antialiased selection:bg-brand-burgundy/20 selection:text-brand-darkWine relative">
         {/* Subtle Aurora Editorial Ambient Background */}
         <div
-          className="pointer-events-none fixed inset-0 z-0 opacity-75"
+          className="pointer-events-none fixed inset-0 z-0 opacity-85"
           aria-hidden="true"
           style={{
             background:
-              "radial-gradient(circle at 88% 10%, rgba(232, 181, 119, 0.16), transparent 34%), radial-gradient(circle at 14% 88%, rgba(175, 125, 102, 0.10), transparent 38%), #FCF8F6",
+              "radial-gradient(circle at 88% 8%, rgba(232, 181, 119, 0.16), transparent 36%), radial-gradient(circle at 12% 86%, rgba(90, 23, 34, 0.06), transparent 40%), #F4EDE8",
           }}
         />
 
@@ -92,7 +92,7 @@ export function DashboardShell({
         {/* Mobile Slide-Over Navigation Drawer */}
         <AnimatePresence>
           {mobileDrawerOpen && (
-            <div className="fixed inset-0 z-50 lg:hidden flex">
+            <div className="fixed inset-0 z-[90] lg:hidden flex">
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
@@ -138,7 +138,7 @@ export function DashboardShell({
                   <button
                     type="button"
                     onClick={() => setMobileDrawerOpen(false)}
-                    className="w-9 h-9 rounded-xl flex items-center justify-center text-white/70 hover:text-[#E8B577] hover:bg-white/10"
+                    className="min-h-[44px] min-w-[44px] w-11 h-11 rounded-xl flex items-center justify-center text-white/80 hover:text-[#E8B577] hover:bg-white/10 transition-colors"
                     aria-label="Tutup Menu"
                   >
                     <X className="w-5 h-5" />

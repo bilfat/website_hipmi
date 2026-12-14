@@ -526,6 +526,11 @@ export interface AppDataContextValue {
 }
 
 const AppDataContext = createContext<AppDataContextValue | null>(null);
+const PUBLIC_DATA_MUTATION_GROUPS = new Set([
+  "admin", "assignments", "auth", "businesses", "cabinets", "cadres",
+  "calendar", "cms", "events", "me", "medpart", "projects", "ticketing",
+]);
+const PUBLIC_BOOTSTRAP_REUSE_MS = 20_000;
 
 export function AppDataProvider({
   children,
@@ -536,19 +541,54 @@ export function AppDataProvider({
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const requestSeqRef = useRef(0);
+  const publicCacheRef = useRef<{ payload: BootstrapPayload; fetchedAt: number } | null>(null);
+  const publicVersionRef = useRef(0);
+  const publicLoadedVersionRef = useRef(-1);
+  const sessionKnownRef = useRef(false);
+  const anonymousRef = useRef(false);
+  const authMutationRef = useRef(false);
+  const mutationVersionRef = useRef(0);
+  const refreshInFlightRef = useRef<{ version: number; promise: Promise<void> } | null>(null);
 
-  const refresh = useCallback(async () => {
+  useEffect(() => {
+    const handleMutation = (event: Event) => {
+      const group = (event as CustomEvent<string>).detail;
+      mutationVersionRef.current += 1;
+      if (PUBLIC_DATA_MUTATION_GROUPS.has(group)) publicVersionRef.current += 1;
+      if (group === "auth") authMutationRef.current = true;
+    };
+    window.addEventListener("hipmi:api-mutation", handleMutation);
+    return () => window.removeEventListener("hipmi:api-mutation", handleMutation);
+  }, []);
+
+  const refresh = useCallback((): Promise<void> => {
+    const version = mutationVersionRef.current;
+    const inFlight = refreshInFlightRef.current;
+    if (inFlight?.version === version) return inFlight.promise;
+
+    const promise = (async () => {
     const reqId = ++requestSeqRef.current;
+    const cachedPublic = publicCacheRef.current;
+    const publicVersion = publicVersionRef.current;
+    const reusePublic = cachedPublic &&
+      publicLoadedVersionRef.current === publicVersion &&
+      Date.now() - cachedPublic.fetchedAt < PUBLIC_BOOTSTRAP_REUSE_MS;
+    const publicPromise = reusePublic
+      ? Promise.resolve(cachedPublic.payload)
+      : apiFetch<BootstrapPayload>("/api/v1/public/bootstrap", {
+          method: "GET", cache: "no-store",
+        }).then((payload) => {
+          publicCacheRef.current = { payload, fetchedAt: Date.now() };
+          publicLoadedVersionRef.current = publicVersion;
+          return payload;
+        });
 
-    const publicPromise = apiFetch<BootstrapPayload>("/api/v1/public/bootstrap", {
-      method: "GET",
-      cache: "no-store",
-    });
-
-    const mePromise = apiFetch<BootstrapPayload>("/api/v1/me/bootstrap", {
-      method: "GET",
-      cache: "no-store",
-    }).catch((err: unknown) => {
+    const fetchMe = !sessionKnownRef.current || !anonymousRef.current || authMutationRef.current;
+    const mePromise = (fetchMe
+      ? apiFetch<BootstrapPayload>("/api/v1/me/bootstrap", {
+          method: "GET", cache: "no-store",
+        })
+      : Promise.resolve(null)).catch((err: unknown) => {
       if (
         err instanceof ClientApiError &&
         (err.status === 401 || err.status === 403)
@@ -565,6 +605,12 @@ export function AppDataProvider({
 
     if (reqId !== requestSeqRef.current) {
       return;
+    }
+
+    if (meResult.status === "fulfilled") {
+      sessionKnownRef.current = true;
+      anonymousRef.current = !meResult.value?.authenticated;
+      authMutationRef.current = false;
     }
 
     if (publicResult.status === "fulfilled") {
@@ -593,6 +639,15 @@ export function AppDataProvider({
     }
 
     setIsLoading(false);
+    })();
+    refreshInFlightRef.current = { version, promise };
+    const clear = () => {
+      if (refreshInFlightRef.current?.promise === promise) {
+        refreshInFlightRef.current = null;
+      }
+    };
+    promise.then(clear, clear);
+    return promise;
   }, []);
 
   useEffect(() => {

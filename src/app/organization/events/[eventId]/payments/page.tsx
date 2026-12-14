@@ -43,14 +43,14 @@ export default function EventPaymentsVerificationPage({
 
   const handleApprovePayment = async (reservationId: string) => {
     try {
-      const res = await apiFetch<{ ticket: { ticket_token: string }; email_delivery: { status: string } }>(
+      const res = await apiFetch<{ ticket: { ticket_token: string }; email_delivery: { status: string } | null }>(
         `/api/v1/events/${encodeURIComponent(eventId)}/payments/${encodeURIComponent(reservationId)}/verify`,
         { method: "POST", body: { decision: "approve" } }
       );
-      await refresh();
       setActionNotice(
-        `Pembayaran disetujui! E-Tiket ${res.ticket.ticket_token} diterbitkan (Email: ${res.email_delivery.status}).`
+        `Pembayaran disetujui! E-Tiket ${res.ticket.ticket_token} diterbitkan (Email: ${res.email_delivery?.status === "pending" ? "sedang dikirim" : res.email_delivery?.status ?? "sudah diproses"}).`
       );
+      void refresh();
     } catch (err) {
       setActionNotice(err instanceof Error ? err.message : "Gagal memverifikasi pembayaran.");
     }
@@ -130,86 +130,91 @@ export default function EventPaymentsVerificationPage({
               Tidak ada pembayaran pending. Seluruh transaksi telah diperiksa.
             </div>
           ) : (
-            <div className="space-y-3">
-              {pendingPayments.map((res) => (
-                <div
-                  key={res.id}
-                  className="p-4 rounded-xl border border-wine-100 bg-surface-base flex flex-col md:flex-row md:items-center justify-between gap-4"
-                >
-                  <div>
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-amber-100 text-amber-800">
-                        {res.payment_status}
-                      </span>
-                      <span className="text-xs font-mono font-semibold text-brand-burgundy">
-                        NIM: {res.participant_nim}
-                      </span>
-                    </div>
+            <div className="overflow-x-auto rounded-2xl border border-wine-100">
+              <table className="w-full text-left border-collapse min-w-[780px]">
+                <thead className="bg-[#FCF8F6] border-b border-wine-100">
+                  <tr className="text-[11px] font-mono uppercase tracking-wider text-wine-700">
+                    <th className="py-3 px-4 font-semibold">Peserta</th>
+                    <th className="py-3 px-4 font-semibold">NIM &amp; Kontak</th>
+                    <th className="py-3 px-4 font-semibold">Nominal</th>
+                    <th className="py-3 px-4 font-semibold">Status</th>
+                    <th className="py-3 px-4 text-right font-semibold">Aksi Verifikasi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-wine-100 text-xs bg-white">
+                  {pendingPayments.map((res) => (
+                    <tr key={res.id} className="hover:bg-[#FCF8F6]/60 transition-colors">
+                      <td className="py-3.5 px-4 max-w-[200px]">
+                        <p className="font-bold text-wine-900 font-display text-sm truncate">{res.participant_name}</p>
+                        <p className="text-[11px] text-wine-500 truncate">{res.participant_email}</p>
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <span className="font-mono font-semibold text-brand-burgundy block">{res.participant_nim}</span>
+                        <span className="text-[11px] text-wine-600">{res.participant_phone}</span>
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap font-mono font-bold text-brand-burgundy">
+                        Rp {res.amount.toLocaleString("id-ID")}
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-100 text-amber-800">
+                          {res.payment_status}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (!res.proof_file_name) {
+                                setSelectedProof("UNAVAILABLE");
+                                return;
+                              }
+                              if (res.proof_file_name.startsWith("http")) {
+                                setSelectedProof(res.proof_file_name);
+                                return;
+                              }
+                              try {
+                                const signed = await apiFetch<{ downloadUrl: string }>(
+                                  `/api/v1/events/${encodeURIComponent(eventId)}/payments/${encodeURIComponent(res.id)}/proof`
+                                );
+                                setSelectedProof(signed.downloadUrl);
+                              } catch {
+                                setSelectedProof("UNAVAILABLE");
+                              }
+                            }}
+                            className="min-h-[38px] px-3 py-1.5 rounded-lg border border-wine-200 hover:bg-wine-50 text-wine-800 font-semibold inline-flex items-center gap-1"
+                          >
+                            <Eye className="w-3.5 h-3.5" /> Bukti
+                          </button>
 
-                    <h4 className="font-bold text-wine-900 font-display text-sm">
-                      {res.participant_name}
-                    </h4>
-                    <p className="text-xs text-wine-600">
-                      {res.participant_email} • {res.participant_phone}
-                    </p>
+                          <button
+                            type="button"
+                            onClick={() => setRejectId(res.id)}
+                            className="min-h-[38px] px-3 py-1.5 rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-700 font-semibold inline-flex items-center gap-1"
+                          >
+                            <XCircle className="w-3.5 h-3.5" /> Tolak
+                          </button>
 
-                    <div className="text-xs text-wine-500 mt-1 flex items-center gap-3">
-                      <span>Nominal: <strong className="text-brand-burgundy font-mono">Rp {res.amount.toLocaleString("id-ID")}</strong></span>
-                      <span>Bukti: {res.proof_file_name || "Belum diunggah"}</span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 self-end md:self-center">
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        if (!res.proof_file_name) {
-                          setSelectedProof("UNAVAILABLE");
-                          return;
-                        }
-                        if (res.proof_file_name.startsWith("http")) {
-                          setSelectedProof(res.proof_file_name);
-                          return;
-                        }
-                        try {
-                          const signed = await apiFetch<{ downloadUrl: string }>(
-                            `/api/v1/events/${encodeURIComponent(eventId)}/payments/${encodeURIComponent(res.id)}/proof`
-                          );
-                          setSelectedProof(signed.downloadUrl);
-                        } catch {
-                          setSelectedProof("UNAVAILABLE");
-                        }
-                      }}
-                      className="px-3 py-1.5 rounded-lg border border-wine-200 hover:bg-wine-50 text-wine-800 text-xs font-semibold inline-flex items-center gap-1"
-                    >
-                      <Eye className="w-3.5 h-3.5" /> Lihat Bukti
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setRejectId(res.id)}
-                      className="px-3 py-1.5 rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-700 text-xs font-semibold inline-flex items-center gap-1"
-                    >
-                      <XCircle className="w-3.5 h-3.5" /> Tolak
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleApprovePayment(res.id)}
-                      className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" /> Setujui & Terbitkan Tiket
-                    </button>
-                  </div>
-                </div>
-              ))}
+                          <button
+                            type="button"
+                            onClick={() => handleApprovePayment(res.id)}
+                            className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold inline-flex items-center gap-1.5 shadow-2xs"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" /> Setujui
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
         </div>
 
         {/* Rejection Modal */}
         {rejectId && (
-          <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-[120] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
             <div className="max-w-md w-full bg-white rounded-2xl p-6 border border-wine-200 shadow-xl space-y-4">
               <h3 className="font-display font-bold text-lg text-wine-950">
                 Alasan Penolakan Bukti Pembayaran
@@ -246,7 +251,7 @@ export default function EventPaymentsVerificationPage({
 
         {/* Image Proof Modal Preview */}
         {selectedProof && (
-          <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-[120] bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
             <div className="max-w-lg w-full bg-white rounded-2xl p-6 border border-wine-200 shadow-2xl space-y-4">
               <div className="flex items-center justify-between">
                 <h4 className="font-display font-bold text-wine-950 text-sm">

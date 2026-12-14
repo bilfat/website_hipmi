@@ -13,6 +13,7 @@ import {
 } from "@/lib/personal/labels";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { BrandLoader } from "@/components/ui/brand-loader";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import {
   Mail,
   Phone,
@@ -121,9 +122,9 @@ function PersonalProfileContent() {
   return (
     <div className="space-y-6 sm:space-y-8 pb-10">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_24px_rgba(61,15,22,0.05)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1">
-          <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#AF7D66] font-bold">
+          <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#8C563E] font-bold">
             Identitas Pengguna
           </span>
           <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
@@ -134,11 +135,11 @@ function PersonalProfileContent() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <button
             type="button"
             onClick={openEditModal}
-            className="px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm transition-all flex items-center gap-2"
+            className="min-h-[42px] px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm transition-all flex items-center gap-2"
           >
             <Edit3 className="w-3.5 h-3.5" />
             <span>Ubah Profil</span>
@@ -146,7 +147,7 @@ function PersonalProfileContent() {
 
           <Link
             href="/personal/keamanan"
-            className="px-4 py-2.5 rounded-full bg-white border border-[#E9E1DC] text-xs font-semibold text-wine-950 hover:border-brand-burgundy/35 hover:bg-[#FCF8F6] transition-colors flex items-center gap-2"
+            className="min-h-[42px] px-4 py-2.5 rounded-full bg-[#FAF6F3] border border-[#E2D7D0] text-xs font-semibold text-wine-950 hover:border-brand-burgundy/40 transition-colors flex items-center gap-2"
           >
             <Shield className="w-3.5 h-3.5 text-brand-burgundy" />
             <span>Pengaturan Akun</span>
@@ -172,27 +173,22 @@ function PersonalProfileContent() {
       )}
 
       {/* Main Editorial Profile Card */}
-      <div className="p-5 sm:p-8 rounded-3xl bg-white/95 backdrop-blur-sm border border-[#E9E1DC] shadow-[0_10px_34px_rgba(61,15,22,0.06)] space-y-6">
+      <div className="p-5 sm:p-8 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_24px_rgba(61,15,22,0.05)] space-y-6">
         {/* Identity Header */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 pb-6 border-b border-[#E9E1DC]">
-          <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-gradient-to-br from-[#3D0F16] to-[#5A1722] text-[#F5D6A8] font-serif text-3xl sm:text-4xl font-bold flex items-center justify-center border-2 border-[#E8B577]/45 shadow-lg shrink-0 overflow-hidden">
-            {currentUser.avatar_url ? (
-              <img
-                src={currentUser.avatar_url}
-                alt={`Foto profil ${currentUser.name}`}
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              currentUser.name.charAt(0)
-            )}
-          </div>
+        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 pb-6 border-b border-[#E7DDD5]">
+          <UserAvatar
+            src={currentUser.avatar_url}
+            name={currentUser.name}
+            className="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl"
+            textClassName="text-3xl sm:text-4xl font-serif"
+          />
 
           <div className="space-y-2 flex-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[10px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy">
+              <span className="text-[10px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full bg-[#F8EFF1] border border-[#EBD8DD] text-brand-burgundy">
                 {formatRoleLabel(currentUser.base_role)}
               </span>
-              <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-[#E8B577]/20 text-[#6F4518]">
+              <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-[#F6E4CC] text-[#6F4518]">
                 {formatCadreStatus(currentUser.cadre_status)}
               </span>
               <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
@@ -209,8 +205,8 @@ function PersonalProfileContent() {
                 <IdCard className="w-3.5 h-3.5 text-brand-burgundy" />
                 NIM: <strong className="text-wine-950">{currentUser.nim || "-"}</strong>
               </span>
-              <span className="text-neutral-light">•</span>
-              <span className="inline-flex items-center gap-1 text-[11px] text-neutral-light">
+              <span className="text-[#6B6260]">•</span>
+              <span className="inline-flex items-center gap-1 text-[11px] text-[#5C5350]">
                 <Lock className="w-3 h-3" />
                 NIM terkunci sistem
               </span>
@@ -221,7 +217,7 @@ function PersonalProfileContent() {
         {/* Auto-Layout Info Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
           {/* Email */}
-          <div className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-1.5">
+          <div className="p-4 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] space-y-1.5">
             <span className="text-neutral-dark flex items-center gap-1.5 text-[11px] font-medium">
               <Mail className="w-3.5 h-3.5 text-brand-burgundy" />
               <span>Alamat Email</span>
@@ -234,7 +230,7 @@ function PersonalProfileContent() {
           </div>
 
           {/* Telepon */}
-          <div className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-1.5">
+          <div className="p-4 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] space-y-1.5">
             <span className="text-neutral-dark flex items-center gap-1.5 text-[11px] font-medium">
               <Phone className="w-3.5 h-3.5 text-brand-burgundy" />
               <span>Nomor WhatsApp / Telepon</span>
@@ -242,33 +238,33 @@ function PersonalProfileContent() {
             <strong className="text-wine-950 block text-sm font-mono">
               {currentUser.phone || "-"}
             </strong>
-            <span className="text-[10px] text-neutral-light">Kontak aktif untuk koordinasi</span>
+            <span className="text-[10px] text-[#5C5350]">Kontak aktif untuk koordinasi</span>
           </div>
 
           {/* Fakultas */}
-          <div className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-1.5">
+          <div className="p-4 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] space-y-1.5">
             <span className="text-neutral-dark flex items-center gap-1.5 text-[11px] font-medium">
-              <Building className="w-3.5 h-3.5 text-[#AF7D66]" />
+              <Building className="w-3.5 h-3.5 text-[#8C563E]" />
               <span>Fakultas</span>
             </span>
             <strong className="text-wine-950 block text-sm">
               {userFaculty?.name || "Belum dipilih"}
             </strong>
-            <span className="text-[10px] text-neutral-light font-mono">
+            <span className="text-[10px] text-[#5C5350] font-mono">
               Kode Fakultas: {userFaculty?.code || "-"}
             </span>
           </div>
 
           {/* Program Studi */}
-          <div className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-1.5">
+          <div className="p-4 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] space-y-1.5">
             <span className="text-neutral-dark flex items-center gap-1.5 text-[11px] font-medium">
-              <GraduationCap className="w-3.5 h-3.5 text-[#AF7D66]" />
+              <GraduationCap className="w-3.5 h-3.5 text-[#8C563E]" />
               <span>Program Studi</span>
             </span>
             <strong className="text-wine-950 block text-sm">
               {currentUser.study_program || userStudyProgram?.name || "Belum diisi"}
             </strong>
-            <span className="text-[10px] text-neutral-light">Universitas Telkom</span>
+            <span className="text-[10px] text-[#5C5350]">Universitas Telkom</span>
           </div>
         </div>
 
@@ -297,15 +293,26 @@ function PersonalProfileContent() {
           </div>
 
           {permissions.canAccessKeanggotaan ? (
-            <Link
-              href="/personal/keanggotaan"
-              className="text-xs font-semibold text-brand-burgundy hover:underline inline-flex items-center gap-1.5"
-            >
-              <Award className="w-3.5 h-3.5" />
-              <span>Lihat Status Keanggotaan Kader →</span>
-            </Link>
+            <div className="flex flex-wrap items-center gap-4">
+              {(currentUser.base_role === "ketum" || currentUser.base_role === "waketum") && (
+                <Link
+                  href="/organization/structure?editLeadership=true"
+                  className="text-xs font-semibold text-brand-burgundy hover:underline inline-flex items-center gap-1.5"
+                >
+                  <Shield className="w-3.5 h-3.5" />
+                  <span>Edit Profil Publik {currentUser.base_role === "ketum" ? "Ketum" : "Waketum"} →</span>
+                </Link>
+              )}
+              <Link
+                href="/personal/keanggotaan"
+                className="text-xs font-semibold text-brand-burgundy hover:underline inline-flex items-center gap-1.5"
+              >
+                <Award className="w-3.5 h-3.5" />
+                <span>Lihat Status Keanggotaan Kader →</span>
+              </Link>
+            </div>
           ) : (
-            <span className="text-[11px] text-neutral-light">
+            <span className="text-[11px] text-[#5C5350]">
               Status keanggotaan: Mahasiswa Umum
             </span>
           )}
@@ -375,16 +382,16 @@ function PersonalProfileContent() {
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-wine-950 flex items-center gap-1.5">
                 <span>Nomor Induk Mahasiswa (NIM)</span>
-                <Lock className="w-3 h-3 text-neutral-light" />
+                <Lock className="w-3 h-3 text-[#6B6260]" />
               </label>
               <input
                 type="text"
                 readOnly
                 disabled
                 value={currentUser.nim || "-"}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-neutral-100 border border-neutral-200 text-xs sm:text-sm text-neutral-500 font-mono cursor-not-allowed"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-neutral-100 border border-neutral-200 text-xs sm:text-sm text-[#5C5350] font-mono cursor-not-allowed"
               />
-              <span className="text-[10px] text-neutral-light block">
+              <span className="text-[10px] text-[#6B6260] block">
                 Hubungi Admin Sistem untuk koreksi NIM.
               </span>
             </div>

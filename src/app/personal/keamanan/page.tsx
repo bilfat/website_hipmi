@@ -133,8 +133,8 @@ export default function AccountSettingsPage() {
   return (
     <div className="space-y-6 sm:space-y-8 pb-10">
       {/* Header */}
-      <div className="space-y-1">
-        <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#AF7D66] font-bold">
+      <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_24px_rgba(61,15,22,0.05)] space-y-1">
+        <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#8C563E] font-bold">
           Keamanan &amp; Preferensi
         </span>
         <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
@@ -173,9 +173,9 @@ export default function AccountSettingsPage() {
         {/* Left Column (7 cols): Password + Notification Preferences */}
         <div className="lg:col-span-7 space-y-6">
           {/* Change Password Card */}
-          <div className="p-5 sm:p-7 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-5">
-            <div className="flex items-center gap-2.5 pb-4 border-b border-[#E9E1DC]">
-              <div className="w-9 h-9 rounded-xl bg-brand-burgundy/10 text-brand-burgundy flex items-center justify-center shrink-0">
+          <div className="p-5 sm:p-7 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] space-y-5">
+            <div className="flex items-center gap-2.5 pb-4 border-b border-[#E7DDD5]">
+              <div className="w-9 h-9 rounded-xl bg-[#F8EFF1] border border-[#EBD8DD] text-brand-burgundy flex items-center justify-center shrink-0">
                 <KeyRound className="w-4 h-4" />
               </div>
               <div>
@@ -198,12 +198,12 @@ export default function AccountSettingsPage() {
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder="Minimal 8 karakter"
-                    className="w-full px-3.5 py-2.5 pr-10 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-burgundy/25 text-xs sm:text-sm text-wine-950"
+                    className="w-full min-h-[42px] px-3.5 py-2.5 pr-11 rounded-xl bg-[#FAF6F3] border border-[#E2D7D0] focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-burgundy/25 text-xs sm:text-sm text-wine-950"
                   />
                   <button
                     type="button"
                     onClick={() => setShowNew(!showNew)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-light hover:text-brand-burgundy"
+                    className="min-h-[38px] min-w-[38px] flex items-center justify-center absolute right-1 top-1/2 -translate-y-1/2 text-[#6B6260] hover:text-brand-burgundy"
                     aria-label="Tampilkan atau sembunyikan kata sandi baru"
                   >
                     {showNew ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -259,9 +259,9 @@ export default function AccountSettingsPage() {
           </div>
 
           {/* Notification Preferences Card (per front_end.md line 2866) */}
-          <div className="p-5 sm:p-7 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-4">
-            <div className="flex items-center gap-2.5 pb-3 border-b border-[#E9E1DC]">
-              <div className="w-9 h-9 rounded-xl bg-[#E8B577]/20 text-[#8A5A2B] flex items-center justify-center shrink-0">
+          <div className="p-5 sm:p-7 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] space-y-4">
+            <div className="flex items-center gap-2.5 pb-3 border-b border-[#E7DDD5]">
+              <div className="w-9 h-9 rounded-xl bg-[#F6E4CC] text-[#8C4D27] flex items-center justify-center shrink-0">
                 <Bell className="w-4 h-4" />
               </div>
               <div>
@@ -309,7 +309,7 @@ export default function AccountSettingsPage() {
               ].map((pref) => (
                 <div
                   key={pref.title}
-                  className="p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] flex items-center justify-between gap-4"
+                  className="p-3.5 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] flex items-center justify-between gap-4"
                 >
                   <div className="space-y-0.5">
                     <strong className="text-xs text-wine-950 block">{pref.title}</strong>
@@ -341,13 +341,13 @@ export default function AccountSettingsPage() {
         <div className="lg:col-span-5 space-y-6">
 
           {/* Active Sessions & Logout */}
-          <div className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-4">
-            <div className="flex items-center gap-2 pb-3 border-b border-[#E9E1DC]">
-              <Laptop className="w-4 h-4 text-[#AF7D66]" />
+          <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] space-y-4">
+            <div className="flex items-center gap-2 pb-3 border-b border-[#E7DDD5]">
+              <Laptop className="w-4 h-4 text-[#8C563E]" />
               <h3 className="font-serif text-base font-bold text-wine-950">Sesi Perangkat Aktif</h3>
             </div>
 
-            <div className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-1.5 text-xs">
+            <div className="p-4 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] space-y-1.5 text-xs">
               <div className="flex items-center justify-between gap-2">
                 <strong className="text-wine-950">Perangkat Saat Ini</strong>
                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">

@@ -207,85 +207,101 @@ export default function OrganizationEventsPage() {
         </select>
       </div>
 
-      {/* Events Auto-Layout Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {filteredEvents.map((evt) => {
-          const evtTickets = store.tickets.filter((t) => t.event_id === evt.id);
-          const checkedIn = evtTickets.filter((t) => t.is_checked_in).length;
+      {/* Events Table */}
+      <div className="rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm overflow-hidden">
+        {filteredEvents.length === 0 ? (
+          <div className="p-10 text-center text-xs text-neutral-dark">
+            Belum ada event yang sesuai dengan pencarian atau filter.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse min-w-[820px]">
+              <thead className="bg-[#FCF8F6] border-b border-[#E9E1DC]">
+                <tr className="text-[11px] font-mono uppercase tracking-wider text-neutral-dark">
+                  <th className="py-3.5 px-4 sm:px-5 font-semibold">Event &amp; Lokasi</th>
+                  <th className="py-3.5 px-4 font-semibold">Tanggal</th>
+                  <th className="py-3.5 px-4 font-semibold">Kategori &amp; Unit</th>
+                  <th className="py-3.5 px-4 font-semibold">Kehadiran</th>
+                  <th className="py-3.5 px-4 sm:px-5 text-right font-semibold">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E9E1DC]/70 text-xs">
+                {filteredEvents.map((evt) => {
+                  const evtTickets = store.tickets.filter((t) => t.event_id === evt.id);
+                  const checkedIn = evtTickets.filter((t) => t.is_checked_in).length;
 
-          return (
-            <div
-              key={evt.id}
-              className="p-5 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm hover:border-brand-burgundy/40 transition-all flex flex-col justify-between gap-4"
-            >
-              <div className="space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
-                    <span
-                      className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${
-                        evt.category === "gratis"
-                          ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                          : "bg-brand-burgundy/10 text-brand-burgundy border-brand-burgundy/25"
-                      }`}
-                    >
-                      {evt.category === "gratis" ? "Gratis" : "Berbayar"}
-                    </span>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-[#FCF8F6] border border-[#E9E1DC] text-neutral-dark">
-                      {evt.organizer_unit}
-                    </span>
-                  </div>
-                  <span className="text-[10px] font-mono text-neutral-dark">
-                    Hadir: {checkedIn}/{evtTickets.length}
-                  </span>
-                </div>
-
-                <h3 className="font-serif text-lg font-bold text-wine-950 leading-snug">
-                  {evt.title}
-                </h3>
-
-                <div className="space-y-1 text-xs text-neutral-dark">
-                  <span className="flex items-center gap-1.5 font-mono text-[11px]">
-                    <Calendar className="w-3.5 h-3.5 text-brand-burgundy shrink-0" />
-                    {new Date(evt.schedule_start).toLocaleDateString("id-ID", {
-                      day: "numeric",
-                      month: "long",
-                      year: "numeric",
-                    })}
-                  </span>
-                  <span className="flex items-center gap-1.5 text-[11px]">
-                    <MapPin className="w-3.5 h-3.5 text-[#AF7D66] shrink-0" />
-                    <span className="truncate">{evt.location}</span>
-                  </span>
-                </div>
-              </div>
-
-              <div className="pt-3 border-t border-[#E9E1DC] flex flex-wrap items-center gap-2">
-                <Link
-                  href={`/organization/events/${evt.id}`}
-                  className="px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm transition-colors"
-                >
-                  <Settings className="w-3.5 h-3.5" />
-                  <span>Kelola 6-Tab Event</span>
-                </Link>
-                <Link
-                  href={`/organization/events/${evt.id}/check-in`}
-                  className="px-3.5 py-2 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
-                >
-                  <QrCode className="w-3.5 h-3.5 text-emerald-700" />
-                  <span>Presensi QR</span>
-                </Link>
-                <Link
-                  href={`/aktivitas/agenda/${evt.id}`}
-                  target="_blank"
-                  className="px-3 py-2 rounded-full text-xs font-semibold text-neutral-dark hover:text-brand-burgundy inline-flex items-center gap-1 ml-auto"
-                >
-                  <span>Publik</span>
-                  <ExternalLink className="w-3 h-3" />
-                </Link>
-              </div>
-            </div>
-          );
-        })}
+                  return (
+                    <tr key={evt.id} className="hover:bg-[#FCF8F6]/70 transition-colors">
+                      <td className="py-3.5 px-4 sm:px-5 max-w-[260px]">
+                        <p className="font-serif font-bold text-sm text-wine-950 truncate">{evt.title}</p>
+                        <span className="mt-0.5 flex items-center gap-1.5 text-[11px] text-neutral-dark truncate">
+                          <MapPin className="w-3.5 h-3.5 text-[#AF7D66] shrink-0" />
+                          <span className="truncate">{evt.location}</span>
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap font-mono text-[11px] text-neutral-dark">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Calendar className="w-3.5 h-3.5 text-brand-burgundy shrink-0" />
+                          {new Date(evt.schedule_start).toLocaleDateString("id-ID", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                          })}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <div className="flex flex-col items-start gap-1">
+                          <span
+                            className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${
+                              evt.category === "gratis"
+                                ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                                : "bg-brand-burgundy/10 text-brand-burgundy border-brand-burgundy/25"
+                            }`}
+                          >
+                            {evt.category === "gratis" ? "Gratis" : "Berbayar"}
+                          </span>
+                          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#FCF8F6] border border-[#E9E1DC] text-neutral-dark">
+                            {evt.organizer_unit}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4 font-mono text-wine-950 font-semibold whitespace-nowrap">
+                        {checkedIn}/{evtTickets.length} hadir
+                      </td>
+                      <td className="py-3.5 px-4 sm:px-5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <Link
+                            href={`/organization/events/${evt.id}`}
+                            className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white font-semibold inline-flex items-center gap-1.5 shadow-sm transition-colors"
+                          >
+                            <Settings className="w-3.5 h-3.5" />
+                            <span>Kelola</span>
+                          </Link>
+                          <Link
+                            href={`/organization/events/${evt.id}/check-in`}
+                            className="min-h-[38px] px-3 py-1.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 font-semibold inline-flex items-center gap-1.5 transition-colors"
+                          >
+                            <QrCode className="w-3.5 h-3.5 text-emerald-700" />
+                            <span>QR</span>
+                          </Link>
+                          <Link
+                            href={`/aktivitas/agenda/${evt.id}`}
+                            target="_blank"
+                            className="min-h-[38px] px-2.5 py-1.5 rounded-full text-neutral-dark hover:text-brand-burgundy hover:bg-[#FCF8F6] font-semibold inline-flex items-center gap-1 transition-colors"
+                            title="Lihat halaman publik"
+                          >
+                            <span>Publik</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </Link>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {/* MODAL: Buat Event Baru (Auto-syncs to Kalender Organisasi!) */}

@@ -13,6 +13,7 @@ import {
   Users,
 } from "lucide-react";
 import { useAppData } from "@/lib/client/app-data";
+import { InteractiveDiagramCanvas } from "@/components/ui/interactive-diagram-canvas";
 
 interface NodeDetail {
   title: string;
@@ -242,253 +243,16 @@ export const CabinetOrgChart: React.FC = () => {
         </div>
 
         {/* ========================================================
-            1. MOBILE / TABLET VERTICAL HIERARCHY (< lg)
+            INTERACTIVE PAN & ZOOM HIERARCHICAL CANVAS (All Viewports)
            ======================================================== */}
-        <div className="block lg:hidden space-y-5">
-          {/* Central Spine */}
-          <div className="flex flex-col items-center space-y-0">
-            <button
-              type="button"
-              onClick={() =>
-                setSelectedNode({
-                  title: "Ketua Umum",
-                  role: "Mandataris Utama",
-                  leader: ketumName,
-                  description:
-                    "Pemegang otoritas tertinggi kebijakan strategis dan representasi kelembagaan HIPMI-PT Universitas Telkom.",
-                  type: "top management",
-                })
-              }
-              className="w-full max-w-sm p-4 rounded-2xl bg-brand-darkWine text-white border border-gold-400 shadow-md text-center"
-            >
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#E8B577] block">
-                Pucuk Pimpinan
-              </span>
-              <h3 className="font-serif font-bold text-base">Ketua Umum</h3>
-              <p className="text-xs text-white/80">{ketumName}</p>
-            </button>
-
-            <div className="w-0.5 h-5 bg-brand-burgundy/40" />
-
-            <button
-              type="button"
-              onClick={() =>
-                setSelectedNode({
-                  title: "Wakil Ketua Umum",
-                  role: "Pengarah Operasional",
-                  leader: waketumName,
-                  description:
-                    "Pengendali operasional harian bidang-bidang dan penyelarasan eksekusi program kerja kabinet.",
-                  type: "top management",
-                })
-              }
-              className="w-full max-w-sm p-3.5 rounded-2xl bg-brand-burgundy text-white border border-gold-400/70 shadow-sm text-center"
-            >
-              <h3 className="font-serif font-bold text-sm">
-                Wakil Ketua Umum
-              </h3>
-              <p className="text-xs text-white/80">{waketumName}</p>
-            </button>
-
-            <div className="w-0.5 h-5 bg-brand-burgundy/40" />
-
-            <button
-              type="button"
-              onClick={() =>
-                setSelectedNode({
-                  title: "Sekretariat Jenderal",
-                  role: "Sekretaris Jenderal",
-                  leader: sekjenName,
-                  description:
-                    "Pengendali tata kelola birokrasi, regulasi internal, kepatuhan AD/ART, dan koordinasi administratif lintas bidang.",
-                  type: "top management",
-                })
-              }
-              className="w-full max-w-sm p-3.5 rounded-2xl bg-white border-2 border-brand-burgundy/40 shadow-sm text-center"
-            >
-              <h3 className="font-serif font-bold text-sm text-wine-950">
-                Sekretariat Jenderal
-              </h3>
-              <p className="text-xs text-brand-burgundy font-medium">
-                {sekjenName}
-              </p>
-            </button>
-          </div>
-
-          {/* BPH Branch: Bendahara & Sekretaris */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-            <div className="p-4 rounded-2xl bg-white border border-gold-300/80 space-y-2">
-              <button
-                type="button"
-                onClick={() =>
-                  setSelectedNode({
-                    title: "Bendahara Umum",
-                    role: "Kebendaharaan",
-                    leader: bendumName,
-                    description:
-                      "Pengendali arus kas organisasi, perumus anggaran kabinet, dan penanggung jawab transparansi keuangan.",
-                    type: "top management",
-                  })
-                }
-                className="w-full text-left"
-              >
-                <span className="text-[10px] font-bold uppercase text-gold-700">
-                  Kebendaharaan
-                </span>
-                <h4 className="font-serif font-bold text-sm text-wine-950">
-                  Bendahara Umum
-                </h4>
-                <p className="text-xs text-neutral-dark">{bendumName}</p>
-              </button>
-              <div className="pt-2 border-t border-wine-950/10">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSelectedNode({
-                      title: "Wakil Bendahara Umum",
-                      role: "Pendamping Kebendaharaan",
-                      leader: "Wakil Bendahara Umum",
-                      description:
-                        "Membantu pengelolaan administrasi keuangan, verifikasi bukti transaksi, dan pencairan dana program kerja.",
-                      type: "top management",
-                    })
-                  }
-                  className="w-full text-left text-xs font-semibold text-brand-burgundy"
-                >
-                  ↳ Wakil Bendahara Umum
-                </button>
-              </div>
-            </div>
-
-            <div className="p-4 rounded-2xl bg-white border border-gold-300/80 space-y-2">
-              <button
-                type="button"
-                onClick={() =>
-                  setSelectedNode({
-                    title: "Sekretaris Umum",
-                    role: "Kesekretariatan",
-                    leader: sekumName,
-                    description:
-                      "Otoritas manajemen arsip legalitas, penomoran surat resmi, notulensi pleno, dan koordinasi Ditmawa.",
-                    type: "top management",
-                  })
-                }
-                className="w-full text-left"
-              >
-                <span className="text-[10px] font-bold uppercase text-gold-700">
-                  Kesekretariatan
-                </span>
-                <h4 className="font-serif font-bold text-sm text-wine-950">
-                  Sekretaris Umum
-                </h4>
-                <p className="text-xs text-neutral-dark">{sekumName}</p>
-              </button>
-              <div className="pt-2 border-t border-wine-950/10">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSelectedNode({
-                      title: "Wakil Sekretaris Umum",
-                      role: "Pendamping Kesekretariatan",
-                      leader: "Wakil Sekretaris Umum",
-                      description:
-                        "Membantu pencatatan agenda rapat, pengelolaan database surat menyurat, dan pengarsipan dokumen kabinet.",
-                      type: "top management",
-                    })
-                  }
-                  className="w-full text-left text-xs font-semibold text-brand-burgundy"
-                >
-                  ↳ Wakil Sekretaris Umum
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* 4 Bidang & 10 Kompartemen */}
-          <div className="space-y-3">
-            {visibleBidang.map((bidang) => (
-              <div
-                key={bidang.code}
-                className="rounded-2xl bg-white border border-gold-300/80 overflow-hidden shadow-sm"
-              >
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSelectedNode({
-                      title: bidang.title,
-                      role: "Kepala Bidang",
-                      leader: bidang.leader,
-                      code: bidang.code,
-                      description: bidang.description,
-                      href: bidang.storeId
-                        ? `/organisasi/bidang/${bidang.storeId}`
-                        : undefined,
-                      type: "bidang",
-                    })
-                  }
-                  className="w-full text-left p-4 bg-[#FDF7F2] border-b border-wine-950/10"
-                >
-                  <span className="text-[10px] font-mono font-bold text-brand-burgundy">
-                    {bidang.code}
-                  </span>
-                  <h4 className="font-serif font-bold text-sm text-wine-950">
-                    {bidang.title}
-                  </h4>
-                  <p className="text-xs text-neutral-dark mt-0.5">
-                    {bidang.leader}
-                  </p>
-                </button>
-
-                <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {bidang.compartments.map((comp) => (
-                    <div
-                      key={comp.id}
-                      className="p-3 rounded-xl bg-surface-ivory border border-gold-300/50 space-y-1.5"
-                    >
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setSelectedNode({
-                            title: `Ketua Kompartemen ${comp.name}`,
-                            role: "Kepala Kompartemen",
-                            leader: `Ketua Kompartemen ${comp.name}`,
-                            description: comp.description,
-                            type: "kompartemen",
-                          })
-                        }
-                        className="w-full text-left font-serif font-bold text-xs text-wine-950 hover:text-brand-burgundy"
-                      >
-                        Ketua Kompartemen {comp.name}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setSelectedNode({
-                            title: `Anggota Kompartemen ${comp.name}`,
-                            role: "Fungsionaris / Staff Kompartemen",
-                            leader: `Anggota Kompartemen ${comp.name}`,
-                            description: `Tim pelaksana operasional pada Kompartemen ${comp.name}.`,
-                            type: "anggota",
-                          })
-                        }
-                        className="w-full text-left text-[11px] text-neutral-dark hover:text-brand-burgundy pt-1 border-t border-wine-950/10"
-                      >
-                        ↓ Anggota Kompartemen {comp.name}
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* ========================================================
-            2. DESKTOP HIERARCHICAL TREE (lg+, Exact Topology)
-               (Tanpa Pembina & Badan Kehormatan)
-           ======================================================== */}
-        <div className="hidden lg:block overflow-x-auto pb-4 pt-2">
-          <div className="min-w-[1040px] flex flex-col items-center">
+        <InteractiveDiagramCanvas
+          contentWidth={1120}
+          contentHeight={740}
+          viewportClassName="h-[340px] sm:h-[480px] lg:h-[780px]"
+          resetKey={activeFilter}
+          hintText="Cubit / klik + − untuk zoom bagan • Geser kanvas • Ketuk node untuk detail"
+        >
+          <div className="w-[1120px] p-5 flex flex-col items-center">
             {/* TIER 1: Ketua Umum -> Wakil Ketua Umum -> Sekretariat Jenderal */}
             <div className="flex flex-col items-center">
               {/* Ketua Umum */}
@@ -828,13 +592,13 @@ export const CabinetOrgChart: React.FC = () => {
               </div>
             </div>
           </div>
-        </div>
+        </InteractiveDiagramCanvas>
       </div>
 
       {/* Detail Modal when any node is clicked */}
       <AnimatePresence>
         {selectedNode && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-wine-950/60 backdrop-blur-sm">
+          <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-wine-950/60 backdrop-blur-sm">
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 15 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}

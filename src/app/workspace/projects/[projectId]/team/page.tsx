@@ -113,19 +113,19 @@ export default function ProjectTeamRosterPage({
         <span>Kembali ke Overview {project.name}</span>
       </Link>
 
-      <div className="space-y-1">
+      <section className="p-6 sm:p-7 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_8px_28px_rgba(61,15,22,0.04)] space-y-2">
         <div className="flex items-center gap-2">
-          <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-wine-950/5 text-neutral-light">
+          <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-[#F8EFF1] border border-[#E8CFD4] text-brand-burgundy">
             Tim Pelaksana
           </span>
         </div>
-        <h1 className="font-serif text-3xl font-bold text-wine-950">
+        <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950">
           Roster Tim Pelaksana: {project.name}
         </h1>
-        <p className="text-xs text-neutral-dark">
+        <p className="text-xs text-neutral-dark leading-relaxed">
           Pengelolaan susunan kepanitiaan, hierarki wewenang, dan delegasi tugas anggota.
         </p>
-      </div>
+      </section>
 
       {errorMsg && (
         <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex items-center gap-2">
@@ -142,7 +142,7 @@ export default function ProjectTeamRosterPage({
       )}
 
       {canManageRoster && currentUser && (
-        <div className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-lg space-y-4">
+        <div className="p-6 sm:p-8 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_8px_28px_rgba(61,15,22,0.04)] space-y-4">
           <h2 className="font-serif text-lg font-bold text-wine-950 flex items-center gap-2">
             <UserPlus className="w-5 h-5 text-brand-burgundy" />
             <span>Tambah Anggota ke Tim</span>
@@ -154,7 +154,7 @@ export default function ProjectTeamRosterPage({
               <select
                 value={selectedUserId}
                 onChange={(e) => setSelectedUserId(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-white border border-wine-950/15 text-wine-950"
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[#FAF6F3] border border-[#E2D7D0] text-wine-950"
               >
                 {store.users.map((u) => (
                   <option key={u.id} value={u.id}>
@@ -172,7 +172,7 @@ export default function ProjectTeamRosterPage({
                 value={roleTitle}
                 onChange={(e) => setRoleTitle(e.target.value)}
                 placeholder="Contoh: Koordinator Logistik"
-                className="w-full px-3 py-2 rounded-xl bg-white border border-wine-950/15 text-wine-950"
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[#FAF6F3] border border-[#E2D7D0] text-wine-950"
               />
             </div>
 
@@ -181,7 +181,7 @@ export default function ProjectTeamRosterPage({
               <select
                 value={accessLevel}
                 onChange={(e) => setAccessLevel(e.target.value as "Manager" | "Member")}
-                className="w-full px-3 py-2 rounded-xl bg-white border border-wine-950/15 text-wine-950"
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[#FAF6F3] border border-[#E2D7D0] text-wine-950"
               >
                 <option value="Member">Member (Pelaksana)</option>
                 <option value="Manager">Manager (Pimpinan Tim)</option>
@@ -191,7 +191,7 @@ export default function ProjectTeamRosterPage({
             <div className="sm:col-span-3 flex justify-end pt-2">
               <button
                 type="submit"
-                className="px-6 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white font-semibold text-xs shadow-md transition-all flex items-center gap-1.5"
+                className="min-h-[42px] px-6 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white font-semibold text-xs shadow-md transition-all flex items-center gap-1.5 cursor-pointer"
               >
                 <UserPlus className="w-3.5 h-3.5" />
                 <span>Tambahkan ke Roster</span>
@@ -201,7 +201,7 @@ export default function ProjectTeamRosterPage({
         </div>
       )}
 
-      <div className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-lg space-y-4">
+      <div className="p-6 sm:p-8 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_8px_28px_rgba(61,15,22,0.04)] space-y-4">
         <h2 className="font-serif text-lg font-bold text-wine-950">
           Daftar Anggota Tim ({roster.length})
         </h2>
@@ -209,7 +209,7 @@ export default function ProjectTeamRosterPage({
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left">
             <thead>
-              <tr className="border-b border-wine-950/10 text-neutral-light font-mono uppercase text-[10px]">
+              <tr className="border-b border-[#E7DDD5] text-[#5C5350] font-mono uppercase text-[10px]">
                 <th className="py-2.5 px-3">Nama Anggota</th>
                 <th className="py-2.5 px-3">NIM</th>
                 <th className="py-2.5 px-3">Titel Jabatan</th>
@@ -218,16 +218,16 @@ export default function ProjectTeamRosterPage({
                 {canManageRoster && <th className="py-2.5 px-3 text-right">Aksi</th>}
               </tr>
             </thead>
-            <tbody className="divide-y divide-wine-950/5">
+            <tbody className="divide-y divide-[#EFE7E1]">
               {roster.map((r) => (
-                <tr key={r.id} className="hover:bg-wine-950/5">
+                <tr key={r.id} className="hover:bg-[#FAF6F3] transition-colors">
                   <td className="py-2.5 px-3 font-semibold text-wine-950">{r.name}</td>
                   <td className="py-2.5 px-3 font-mono text-neutral-dark">{r.nim || "-"}</td>
                   <td className="py-2.5 px-3 font-serif font-medium text-brand-burgundy">
                     {r.role_title}
                   </td>
                   <td className="py-2.5 px-3">
-                    <span className="font-mono text-[10px] bg-surface-ivory px-2 py-0.5 rounded border border-wine-950/10">
+                    <span className="font-mono text-[10px] bg-[#FAF6F3] px-2 py-0.5 rounded border border-[#E7DDD5]">
                       {r.access_level}
                     </span>
                   </td>
@@ -236,7 +236,7 @@ export default function ProjectTeamRosterPage({
                       className={`text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded ${
                         r.is_cadre
                           ? "bg-emerald-100 text-emerald-800"
-                          : "bg-neutral-100 text-neutral-600"
+                          : "bg-neutral-100 text-neutral-700"
                       }`}
                     >
                       {r.is_cadre ? "Kader" : "Anggota"}
@@ -247,10 +247,10 @@ export default function ProjectTeamRosterPage({
                       <button
                         type="button"
                         onClick={() => void handleRemoveMember(r.id)}
-                        className="p-1 rounded text-red-600 hover:bg-red-50 transition-colors"
+                        className="inline-flex items-center justify-center min-h-[38px] min-w-[38px] rounded-xl text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                         title="Hapus Anggota"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 className="w-4 h-4" />
                       </button>
                     </td>
                   )}

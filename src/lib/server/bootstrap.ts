@@ -92,6 +92,7 @@ export interface CabinetLeadershipProfile {
   duties: string[];
   achievements: string[];
   official_email: string | null;
+  instagram_url: string | null;
   linkedin_url: string | null;
 }
 
@@ -292,6 +293,7 @@ interface RawLeadershipRow {
   duties: unknown;
   achievements: unknown;
   official_email: string | null;
+  instagram_url: string | null;
   linkedin_url: string | null;
 }
 
@@ -572,6 +574,7 @@ function mapLeadershipProfiles(
     duties: asStringArray(row.duties),
     achievements: asStringArray(row.achievements),
     official_email: row.official_email ?? null,
+    instagram_url: row.linkedin_url ?? null,
     linkedin_url: row.linkedin_url ?? null,
   }));
 }

@@ -66,13 +66,11 @@ export default function ActivityDetailPage({
       </Link>
 
       {/* Header Section */}
-      <div className="space-y-2">
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-wine-950/5 text-neutral-light">
-            Detail Keterlibatan
-          </span>
-        </div>
-        <h1 className="font-serif text-3xl font-bold text-wine-950">
+      <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_24px_rgba(61,15,22,0.05)] space-y-1.5">
+        <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-[#F8EFF1] border border-[#EBD8DD] text-brand-burgundy inline-block">
+          Detail Keterlibatan
+        </span>
+        <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950">
           {project.name}
         </h1>
         <p className="text-xs text-neutral-dark">
@@ -81,10 +79,10 @@ export default function ActivityDetailPage({
       </div>
 
       {/* Role & Status Card */}
-      <div className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-lg space-y-6">
+      <div className="p-5 sm:p-8 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] space-y-6">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-          <div className="p-4 rounded-2xl bg-surface-ivory border border-wine-950/10 space-y-1">
-            <span className="text-neutral-light block uppercase font-mono text-[10px]">
+          <div className="p-4 rounded-2xl bg-[#FBF2F4] border border-[#E6CCD3] border-t-[3px] border-t-[#5A1722] space-y-1">
+            <span className="text-[#693D45] block uppercase font-mono font-bold text-[10px]">
               Peran Anda di Tim
             </span>
             <strong className="text-brand-burgundy font-serif text-base block">
@@ -95,8 +93,8 @@ export default function ActivityDetailPage({
             </span>
           </div>
 
-          <div className="p-4 rounded-2xl bg-surface-ivory border border-wine-950/10 space-y-1">
-            <span className="text-neutral-light block uppercase font-mono text-[10px]">
+          <div className="p-4 rounded-2xl bg-[#FDF7EE] border border-[#EAD5B7] border-t-[3px] border-t-[#B8734E] space-y-1">
+            <span className="text-[#7E4725] block uppercase font-mono font-bold text-[10px]">
               Status Proker
             </span>
             <strong className="text-wine-950 font-serif text-base block capitalize">
@@ -107,8 +105,8 @@ export default function ActivityDetailPage({
             </span>
           </div>
 
-          <div className="p-4 rounded-2xl bg-surface-ivory border border-wine-950/10 space-y-1">
-            <span className="text-neutral-light block uppercase font-mono text-[10px]">
+          <div className="p-4 rounded-2xl bg-[#FAF6F3] border border-[#E2D7D0] border-t-[3px] border-t-[#3D0F16] space-y-1">
+            <span className="text-[#5C5350] block uppercase font-mono font-bold text-[10px]">
               Tanggal Bergabung
             </span>
             <strong className="text-wine-950 font-mono text-sm block">
@@ -120,7 +118,7 @@ export default function ActivityDetailPage({
           </div>
         </div>
 
-        <div className="pt-2 border-t border-wine-950/10 space-y-2">
+        <div className="pt-2 border-t border-[#E7DDD5] space-y-2">
           <strong className="text-xs text-wine-950 block font-semibold">
             Deskripsi Program Kerja:
           </strong>
@@ -131,10 +129,10 @@ export default function ActivityDetailPage({
       </div>
 
       {/* Task Assignment Overview */}
-      <div className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-lg space-y-4">
+      <div className="p-5 sm:p-8 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] space-y-4">
         <h2 className="font-serif text-lg font-bold text-wine-950 flex items-center gap-2">
-          <FileText className="w-4 h-4 text-gold-600" />
-          <span>Agenda & Tugas Pada Program Kerja Ini</span>
+          <FileText className="w-4 h-4 text-[#8C563E]" />
+          <span>Agenda &amp; Tugas Pada Program Kerja Ini</span>
         </h2>
 
         {projectTasks.length > 0 ? (
@@ -142,7 +140,7 @@ export default function ActivityDetailPage({
             {projectTasks.map((t) => (
               <div
                 key={t.id}
-                className="p-4 rounded-2xl bg-surface-ivory border border-wine-950/10 flex items-center justify-between gap-4 text-xs"
+                className="p-4 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] flex items-center justify-between gap-4 text-xs"
               >
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2">
@@ -165,7 +163,7 @@ export default function ActivityDetailPage({
             ))}
           </div>
         ) : (
-          <p className="text-xs text-neutral-light">
+          <p className="text-xs text-[#6B6260]">
             Belum ada tugas spesifik yang tercatat pada task board program kerja ini.
           </p>
         )}

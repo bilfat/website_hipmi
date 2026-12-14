@@ -342,6 +342,7 @@ export function mapLeadershipRecord(row: LeadershipDbRow) {
         )
       : [],
     official_email: row.official_email ?? null,
+    instagram_url: row.linkedin_url ?? null,
     linkedin_url: row.linkedin_url ?? null,
     updated_by: row.updated_by ?? null,
     created_at: row.created_at,

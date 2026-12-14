@@ -3,8 +3,9 @@
 import Image from "next/image";
 import { User, Faculty } from "@/types/domain";
 import { EditorialModal } from "@/components/ui/editorial-modal";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import { getCadreLevel } from "@/lib/personal/labels";
-import { Award, Printer, QrCode, ShieldCheck } from "lucide-react";
+import { Award, Printer, ShieldCheck } from "lucide-react";
 
 interface KtaModalProps {
   isOpen: boolean;
@@ -37,7 +38,7 @@ export function KtaModal({
       badge="Kartu Tanda Anggota Digital"
       title="e-KTA Resmi Kader HIPMI"
       subtitle={`Identitas resmi kader HIPMI Perguruan Tinggi Universitas Telkom — ${resolvedCabinet}.`}
-      maxWidth="lg"
+      maxWidth="xl"
       footer={
         <>
           <button
@@ -100,34 +101,25 @@ export function KtaModal({
             </div>
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-              <div className="flex items-center gap-4">
-                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white/10 border-2 border-[#E8B577]/45 flex items-center justify-center font-serif text-3xl font-bold text-[#E8B577] shrink-0 shadow-inner overflow-hidden">
-                  {currentUser.avatar_url ? (
-                    <img
-                      src={currentUser.avatar_url}
-                      alt={currentUser.name}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    currentUser.name.charAt(0)
-                  )}
-                </div>
+              <div className="flex items-center gap-4 sm:gap-5">
+                <UserAvatar
+                  src={currentUser.avatar_url}
+                  name={currentUser.name}
+                  className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl"
+                  textClassName="text-3xl font-serif"
+                />
                 <div className="space-y-1 min-w-0">
                   <h3 className="font-serif text-xl sm:text-2xl font-bold tracking-tight leading-tight">
                     {currentUser.name}
                   </h3>
-                  <p className="text-xs font-mono text-[#E8B577]">
+                  <p className="text-xs sm:text-sm font-mono text-[#E8B577] font-semibold">
                     NIM: {currentUser.nim || "-"}
                   </p>
-                  <p className="text-[11px] text-white/80">
+                  <p className="text-xs text-white/80">
                     {faculty?.name || "Telkom University"}
                     {studyProgramName ? ` • ${studyProgramName}` : ""}
                   </p>
                 </div>
-              </div>
-
-              <div className="w-20 h-20 rounded-xl bg-white p-2 flex items-center justify-center shrink-0 self-start sm:self-center shadow-md">
-                <QrCode className="w-full h-full text-brand-darkWine" strokeWidth={1.7} />
               </div>
             </div>
 

@@ -8,7 +8,8 @@ import {
 } from "@/lib/server/guest-reservation-access";
 import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/server/supabase";
 import { enforcePublicRateLimit } from "@/lib/server/rate-limit";
-import { dispatchIssuedTicketEmail } from "@/lib/server/ticket-email-dispatch";
+import { scheduleIssuedTicketEmail } from "@/lib/server/ticket-email-schedule";
+import { claimTicketQueueAdmission, finishTicketQueueAdmission } from "@/lib/server/ticket-queue";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +28,8 @@ const reserveSchema = z
 
 export async function POST(request: Request) {
   try {
-    await enforcePublicRateLimit(request, "ticket-reserve", 10, 600);
+    // The queue session is the admission control; keep the IP cap generous for campus NATs.
+    await enforcePublicRateLimit(request, "ticket-reserve", 1200, 60);
     const parsed = reserveSchema.parse(await parseJsonBody(request));
     let userId: string | null = null;
     try {
@@ -66,9 +68,11 @@ export async function POST(request: Request) {
       }
     }
 
-    const { data: rpcResult, error: rpcErr } = await admin.rpc(
-      "reserve_event_ticket",
-      {
+    const queueEntryId = await claimTicketQueueAdmission(request, parsed.event_id);
+    let rpcResult: unknown;
+    let rpcErr: { message: string } | null = null;
+    try {
+      const result = await admin.rpc("reserve_event_ticket", {
         p_event_id: parsed.event_id,
         p_ticket_type_id: parsed.ticket_type_id,
         p_user_id: userId,
@@ -78,10 +82,16 @@ export async function POST(request: Request) {
         p_participant_phone: parsed.participant_phone,
         p_participant_faculty: parsed.participant_faculty,
         p_participant_study_program: parsed.participant_study_program,
-      },
-    );
+      });
+      rpcResult = result.data;
+      rpcErr = result.error;
+    } catch (error) {
+      await finishTicketQueueAdmission(queueEntryId, null);
+      throw error;
+    }
 
     if (rpcErr || !rpcResult) {
+      await finishTicketQueueAdmission(queueEntryId, null);
       throw new ApiError(
         409,
         rpcErr?.message || "Kuota tiket habis atau pendaftaran tidak tersedia",
@@ -97,18 +107,26 @@ export async function POST(request: Request) {
     };
 
     if (!result.reservation_id) {
+      await finishTicketQueueAdmission(queueEntryId, null);
       throw new ApiError(502, "Reservasi tidak mengembalikan identitas yang valid", "RESERVATION_FAILED");
     }
 
+    await finishTicketQueueAdmission(queueEntryId, result.reservation_id);
+
     if (result.ticket_token && result.ticket_id) {
-      const delivery = await dispatchIssuedTicketEmail(result.ticket_token, request);
-      await admin.from("ticket_delivery_logs").insert({
-        ticket_id: result.ticket_id,
-        recipient_email: parsed.participant_email,
-        status: delivery.status,
-        attempts: 1,
-        last_error: delivery.error,
-      });
+      try {
+        await scheduleIssuedTicketEmail({
+          ticketId: result.ticket_id,
+          ticketToken: result.ticket_token,
+          recipientEmail: parsed.participant_email,
+          request,
+        });
+      } catch (error) {
+        console.error("ticket_email_schedule_failed", {
+          ticketId: result.ticket_id,
+          error: error instanceof Error ? error.message : "unknown",
+        });
+      }
     }
 
     const response = apiOk({ reservation: rpcResult }, 201);

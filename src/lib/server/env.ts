@@ -143,6 +143,22 @@ function extractRequestOrigin(request?: Request): string | null {
     if (normalized) return normalized;
   }
 
+  const originHeader = request.headers.get("origin")?.trim();
+  if (originHeader) {
+    const normalizedOrigin = normalizeOriginUrl(originHeader, "https");
+    if (normalizedOrigin && !isLoopbackHost(normalizedOrigin)) {
+      return normalizedOrigin;
+    }
+  }
+
+  const refererHeader = request.headers.get("referer")?.trim();
+  if (refererHeader) {
+    const normalizedReferer = normalizeOriginUrl(refererHeader, "https");
+    if (normalizedReferer && !isLoopbackHost(normalizedReferer)) {
+      return normalizedReferer;
+    }
+  }
+
   return normalizeOriginUrl(request.url, "https");
 }
 

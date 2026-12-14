@@ -556,7 +556,7 @@ function Project360Content({ project }: { project: Project }) {
       )}
 
       {/* Project 360 Hero Header */}
-      <section className="p-5 sm:p-7 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-[0_10px_32px_rgba(61,15,22,0.05)] space-y-5">
+      <section className="p-5 sm:p-7 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_10px_32px_rgba(61,15,22,0.05)] space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-5">
           <div className="space-y-2 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -565,7 +565,7 @@ function Project360Content({ project }: { project: Project }) {
               >
                 {statusInfo.label}
               </span>
-              <span className="text-[10px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] text-neutral-dark">
+              <span className="text-[10px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full bg-[#FAF6F3] border border-[#E7DDD5] text-neutral-dark">
                 Publikasi: {project.publication_status === "published" ? "Tayang Publik" : "Internal"}
               </span>
               <span className="text-[10px] font-medium px-2.5 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy">
@@ -596,7 +596,7 @@ function Project360Content({ project }: { project: Project }) {
                 </strong>
               </span>
               <span className="inline-flex items-center gap-1.5 text-[11px]">
-                <MapPin className="w-3.5 h-3.5 text-[#AF7D66]" />
+                <MapPin className="w-3.5 h-3.5 text-[#8C563E]" />
                 {project.location || "Universitas Telkom"}
               </span>
             </div>
@@ -608,7 +608,7 @@ function Project360Content({ project }: { project: Project }) {
               <button
                 type="button"
                 onClick={openEditInfo}
-                className="px-4 py-2 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                className="min-h-[42px] px-4 py-2 rounded-full bg-[#FAF6F3] border border-[#E2D7D0] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Edit3 className="w-3.5 h-3.5 text-brand-burgundy" />
                 <span>Edit Info &amp; Logo</span>
@@ -620,15 +620,15 @@ function Project360Content({ project }: { project: Project }) {
                 <button
                   type="button"
                   onClick={() => setManagerModalOpen(true)}
-                  className="px-4 py-2 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                  className="min-h-[42px] px-4 py-2 rounded-full bg-[#FAF6F3] border border-[#E2D7D0] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
-                  <Briefcase className="w-3.5 h-3.5 text-[#AF7D66]" />
+                  <Briefcase className="w-3.5 h-3.5 text-[#8C563E]" />
                   <span>Atur Manager</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setClosureModalOpen(true)}
-                  className="px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm transition-colors"
+                  className="min-h-[42px] px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
                 >
                   <Archive className="w-3.5 h-3.5" />
                   <span>Tutup Proker</span>
@@ -637,10 +637,89 @@ function Project360Content({ project }: { project: Project }) {
             )}
           </div>
         </div>
+
+        {/* Project 360 KPI Summary Strip */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-4 border-t border-[#E7DDD5]">
+          <button
+            type="button"
+            onClick={() => handleSelectTab("roster")}
+            className="text-left p-3.5 rounded-2xl bg-[#FFF8F9] border border-[#E8CFD4] border-t-[3px] border-t-[#5A1722] shadow-sm hover:shadow-md transition-all cursor-pointer group"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-mono uppercase tracking-wider font-semibold text-[#5A1722]">
+                Tim &amp; Roster
+              </span>
+              <Users className="w-4 h-4 text-[#5A1722]" />
+            </div>
+            <div className="mt-1.5 flex items-baseline gap-1.5">
+              <span className="font-serif text-xl sm:text-2xl font-bold text-wine-950 tabular-nums">
+                {projectRoster.length}
+              </span>
+              <span className="text-[11px] text-[#5C5350]">Personel</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleSelectTab("events")}
+            className="text-left p-3.5 rounded-2xl bg-[#FFF9F2] border border-[#E9D7C0] border-t-[3px] border-t-[#B8734E] shadow-sm hover:shadow-md transition-all cursor-pointer group"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-mono uppercase tracking-wider font-semibold text-[#8C563E]">
+                Agenda &amp; Event
+              </span>
+              <CalendarCheck className="w-4 h-4 text-[#B8734E]" />
+            </div>
+            <div className="mt-1.5 flex items-baseline gap-1.5">
+              <span className="font-serif text-xl sm:text-2xl font-bold text-wine-950 tabular-nums">
+                {projectEvents.length}
+              </span>
+              <span className="text-[11px] text-[#5C5350]">Terdaftar</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleSelectTab("letters")}
+            className="text-left p-3.5 rounded-2xl bg-[#FAF7F5] border border-[#DDD3CE] border-t-[3px] border-t-[#3D0F16] shadow-sm hover:shadow-md transition-all cursor-pointer group"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-mono uppercase tracking-wider font-semibold text-[#3D0F16]">
+                Persuratan
+              </span>
+              <Mail className="w-4 h-4 text-[#3D0F16]" />
+            </div>
+            <div className="mt-1.5 flex items-baseline gap-1.5">
+              <span className="font-serif text-xl sm:text-2xl font-bold text-wine-950 tabular-nums">
+                {projectLetters.length}
+              </span>
+              <span className="text-[11px] text-[#5C5350]">Surat Proker</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleSelectTab("finance")}
+            className="text-left p-3.5 rounded-2xl bg-[#F4FAF6] border border-[#C8E0D4] border-t-[3px] border-t-[#2F7A59] shadow-sm hover:shadow-md transition-all cursor-pointer group"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-mono uppercase tracking-wider font-semibold text-[#236B4B]">
+                Pengajuan RAB
+              </span>
+              <Wallet className="w-4 h-4 text-[#2F7A59]" />
+            </div>
+            <div className="mt-1.5 flex items-baseline gap-1.5">
+              <span className="font-serif text-xl sm:text-2xl font-bold text-wine-950 tabular-nums">
+                {projectFunds.length}
+              </span>
+              <span className="text-[11px] text-[#5C5350]">Dokumen Dana</span>
+            </div>
+          </button>
+        </div>
       </section>
 
-      {/* 6 Sliding Tabs Bar (Instant 0ms switching) */}
-      <div className="p-1.5 rounded-2xl bg-white/95 border border-[#E9E1DC] shadow-sm flex flex-wrap gap-1">
+      {/* 6 Non-Wrapping Scrollable Tabs Bar */}
+      <div className="p-1.5 rounded-2xl bg-white border border-[#E2D7D0] shadow-sm flex items-center gap-1.5 overflow-x-auto no-scrollbar w-full max-w-full">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -649,31 +728,23 @@ function Project360Content({ project }: { project: Project }) {
               key={tab.id}
               type="button"
               onClick={() => handleSelectTab(tab.id)}
-              className={`relative px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 ${
-                isActive ? "text-white" : "text-neutral-dark hover:text-wine-950"
+              className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold transition-all inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                isActive
+                  ? "bg-brand-burgundy text-white shadow-sm"
+                  : "text-neutral-dark hover:text-wine-950 hover:bg-[#FAF6F3]"
               }`}
             >
-              {isActive && (
-                <motion.div
-                  layoutId="project360-active-tab"
-                  transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                  className="absolute inset-0 rounded-xl bg-brand-burgundy shadow-sm"
-                  aria-hidden="true"
-                />
+              <Icon className="w-3.5 h-3.5 shrink-0" />
+              <span>{tab.label}</span>
+              {typeof tab.count === "number" && (
+                <span
+                  className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full ${
+                    isActive ? "bg-white/20 text-white" : "bg-[#FAF6F3] text-neutral-dark border border-[#E7DDD5]"
+                  }`}
+                >
+                  {tab.count}
+                </span>
               )}
-              <span className="relative z-10 flex items-center gap-1.5">
-                <Icon className="w-3.5 h-3.5" />
-                <span>{tab.label}</span>
-                {typeof tab.count === "number" && (
-                  <span
-                    className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full ${
-                      isActive ? "bg-white/20 text-white" : "bg-[#FCF8F6] text-neutral-dark"
-                    }`}
-                  >
-                    {tab.count}
-                  </span>
-                )}
-              </span>
             </button>
           );
         })}
@@ -715,7 +786,7 @@ function Project360Content({ project }: { project: Project }) {
                       <span className="font-mono text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy">
                         {note.stage}
                       </span>
-                      <span className="text-[10px] font-mono text-neutral-light">
+                      <span className="text-[10px] font-mono text-[#6B6260]">
                         {new Date(note.created_at).toLocaleDateString("id-ID", {
                           day: "numeric",
                           month: "short",
@@ -774,7 +845,7 @@ function Project360Content({ project }: { project: Project }) {
                           <strong className="text-wine-950 block truncate">
                             {mgrUser?.name || "Pengelola"}
                           </strong>
-                          <span className="text-[10px] font-mono text-neutral-light">
+                          <span className="text-[10px] font-mono text-[#5C5350]">
                             NIM: {mgrUser?.nim || "-"}
                           </span>
                         </div>
@@ -860,7 +931,7 @@ function Project360Content({ project }: { project: Project }) {
                       >
                         {member.access_level === "Manager" ? "Pengelola" : "Anggota Tim"}
                       </span>
-                      <span className="text-[10px] font-mono text-neutral-light">
+                      <span className="text-[10px] font-mono text-[#5C5350]">
                         {member.nim || "Non-Akun"}
                       </span>
                     </div>
@@ -871,13 +942,13 @@ function Project360Content({ project }: { project: Project }) {
                   </div>
 
                   {canOperate && (
-                    <div className="flex flex-wrap items-center gap-1.5 pt-2.5 border-t border-[#E9E1DC]">
+                    <div className="flex flex-wrap items-center gap-1.5 pt-2.5 border-t border-[#E7DDD5]">
                       <button
                         type="button"
                         onClick={() => openEditRoster(member.id)}
-                        className="px-2.5 py-1 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 font-semibold text-[10px] inline-flex items-center gap-1"
+                        className="min-h-[38px] px-3 py-1.5 rounded-full bg-white border border-[#E2D7D0] hover:border-brand-burgundy/40 text-wine-950 font-semibold text-[11px] inline-flex items-center gap-1 cursor-pointer"
                       >
-                        <Edit3 className="w-3 h-3" />
+                        <Edit3 className="w-3.5 h-3.5" />
                         <span>Edit</span>
                       </button>
 
@@ -887,9 +958,9 @@ function Project360Content({ project }: { project: Project }) {
                           onClick={() =>
                             handleDemoteManagerToMember(member.id, member.user_id ?? null, member.name)
                           }
-                          className="px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 hover:bg-amber-100 text-amber-800 font-semibold text-[10px] inline-flex items-center gap-1"
+                          className="min-h-[38px] px-3 py-1.5 rounded-full bg-amber-50 border border-amber-200 hover:bg-amber-100 text-amber-800 font-semibold text-[11px] inline-flex items-center gap-1 cursor-pointer"
                         >
-                          <ArrowDownCircle className="w-3 h-3" />
+                          <ArrowDownCircle className="w-3.5 h-3.5" />
                           <span>Turunkan ke Member</span>
                         </button>
                       )}
@@ -898,9 +969,9 @@ function Project360Content({ project }: { project: Project }) {
                         <button
                           type="button"
                           onClick={() => handleDeleteRoster(member.id, member.name)}
-                          className="px-2.5 py-1 rounded-full bg-rose-50 border border-rose-200 hover:bg-rose-100 text-rose-700 font-semibold text-[10px] inline-flex items-center gap-1 ml-auto"
+                          className="min-h-[38px] px-3 py-1.5 rounded-full bg-rose-50 border border-rose-200 hover:bg-rose-100 text-rose-700 font-semibold text-[11px] inline-flex items-center gap-1 ml-auto cursor-pointer"
                         >
-                          <Trash2 className="w-3 h-3" />
+                          <Trash2 className="w-3.5 h-3.5" />
                           <span>Hapus</span>
                         </button>
                       )}
@@ -1217,7 +1288,7 @@ function Project360Content({ project }: { project: Project }) {
                         </div>
                         <div className="min-w-0 space-y-1">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-[10px] font-mono text-neutral-light">
+                            <span className="text-[10px] font-mono text-[#5C5350]">
                               {tx.date}
                             </span>
                             <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-[#E9E1DC] text-wine-950">
@@ -1311,7 +1382,7 @@ function Project360Content({ project }: { project: Project }) {
                 >
                   <div className="min-w-0">
                     <strong className="text-wine-950 block truncate">{doc.title}</strong>
-                    <span className="text-[10px] font-mono text-neutral-light">
+                    <span className="text-[10px] font-mono text-[#5C5350]">
                       {doc.category} • Versi {doc.version}
                     </span>
                   </div>
@@ -1352,7 +1423,7 @@ function Project360Content({ project }: { project: Project }) {
                       <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-brand-burgundy/10 text-brand-burgundy">
                         {aud.action.replace(/_/g, " ")}
                       </span>
-                      <span className="text-[10px] font-mono text-neutral-light">
+                      <span className="text-[10px] font-mono text-[#5C5350]">
                         {new Date(aud.timestamp).toLocaleString("id-ID", {
                           day: "numeric",
                           month: "short",
@@ -1397,11 +1468,11 @@ function Project360Content({ project }: { project: Project }) {
                         <strong>{act.actor_name}</strong> {act.action}{" "}
                         <span className="font-semibold text-brand-burgundy">{act.target}</span>
                       </p>
-                      <span className="text-[10px] font-mono text-neutral-light">
+                      <span className="text-[10px] font-mono text-[#5C5350]">
                         {act.module}
                       </span>
                     </div>
-                    <span className="text-[10px] font-mono text-neutral-light shrink-0">
+                    <span className="text-[10px] font-mono text-[#6B6260] shrink-0">
                       {new Date(act.timestamp).toLocaleDateString("id-ID", {
                         day: "numeric",
                         month: "short",

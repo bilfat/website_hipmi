@@ -341,68 +341,93 @@ export default function CorrespondenceMultiUnitPage() {
 
       {/* MODE 2: DAFTAR SURAT (With Live Sekum Checklist Progress Badge!) */}
       {displayMode === "list" && (
-        <div className="space-y-3">
+        <div className="rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm overflow-hidden">
           {filteredLetters.length > 0 ? (
-            filteredLetters.map((letter) => {
-              const st = LETTER_STATUS_MAP[letter.status] || LETTER_STATUS_MAP.submitted;
-              const totalPoints = (letter.checklist || []).length;
-              const checkedPoints = (letter.checklist || []).filter((c) => c.checked).length;
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse min-w-[780px]">
+                <thead className="bg-[#FCF8F6] border-b border-[#E9E1DC]">
+                  <tr className="text-[11px] font-mono uppercase tracking-wider text-neutral-dark">
+                    <th className="py-3.5 px-4 sm:px-5 font-semibold">Judul &amp; No. Surat</th>
+                    <th className="py-3.5 px-4 font-semibold">Unit / Pengaju</th>
+                    <th className="py-3.5 px-4 font-semibold">Rute</th>
+                    <th className="py-3.5 px-4 font-semibold">Ceklis</th>
+                    <th className="py-3.5 px-4 font-semibold">Status</th>
+                    <th className="py-3.5 px-4 sm:px-5 text-right font-semibold">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E9E1DC]/70 text-xs">
+                  {filteredLetters.map((letter) => {
+                    const st = LETTER_STATUS_MAP[letter.status] || LETTER_STATUS_MAP.submitted;
+                    const totalPoints = (letter.checklist || []).length;
+                    const checkedPoints = (letter.checklist || []).filter((c) => c.checked).length;
 
-              return (
-                <div
-                  key={letter.id}
-                  onClick={() => setSelectedLetter(letter)}
-                  className="p-4 sm:p-5 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm hover:border-brand-burgundy/40 transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                >
-                  <div className="space-y-1.5 min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${st.tone}`}>
-                        {st.label}
-                      </span>
-                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-brand-burgundy/10 text-brand-burgundy">
-                        {letter.routing}
-                      </span>
-                      {totalPoints > 0 && (
-                        <span
-                          className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-md border inline-flex items-center gap-1 ${
-                            checkedPoints === totalPoints
-                              ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                              : "bg-[#FCF8F6] text-wine-950 border-[#E9E1DC]"
-                          }`}
-                        >
-                          <ListChecks className="w-3 h-3" />
-                          Ceklis: {checkedPoints}/{totalPoints}
-                        </span>
-                      )}
-                      {letter.generated_letter_number && (
-                        <span className="text-[10px] font-mono text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 inline-flex items-center gap-1">
-                          <Hash className="w-3 h-3" />
-                          {letter.generated_letter_number}
-                        </span>
-                      )}
-                    </div>
-
-                    <h3 className="font-serif text-base sm:text-lg font-bold text-wine-950 truncate">
-                      {letter.title}
-                    </h3>
-
-                    <p className="text-xs text-neutral-dark">
-                      {letter.unit_name} • Pengaju:{" "}
-                      <strong className="text-wine-950">{letter.submitter_name}</strong>
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    className="px-4 py-2 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-xs font-semibold text-wine-950 hover:text-brand-burgundy shrink-0 self-start sm:self-center transition-colors"
-                  >
-                    {permissions?.canReviewLetter ? "Ceklis & Review" : "Pantau Progres"}
-                  </button>
-                </div>
-              );
-            })
+                    return (
+                      <tr
+                        key={letter.id}
+                        onClick={() => setSelectedLetter(letter)}
+                        className="hover:bg-[#FCF8F6]/70 transition-colors cursor-pointer"
+                      >
+                        <td className="py-3.5 px-4 sm:px-5 max-w-[260px]">
+                          <p className="font-serif text-sm font-bold text-wine-950 truncate">{letter.title}</p>
+                          {letter.generated_letter_number ? (
+                            <span className="mt-1 text-[10px] font-mono text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 inline-flex items-center gap-1">
+                              <Hash className="w-3 h-3" />
+                              {letter.generated_letter_number}
+                            </span>
+                          ) : (
+                            <span className="mt-0.5 text-[11px] text-neutral-light block">Menunggu penomoran</span>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4 text-neutral-dark">
+                          <p className="font-semibold text-wine-950">{letter.unit_name}</p>
+                          <p className="text-[11px]">{letter.submitter_name}</p>
+                        </td>
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-brand-burgundy/10 text-brand-burgundy">
+                            {letter.routing}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          {totalPoints > 0 ? (
+                            <span
+                              className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-md border inline-flex items-center gap-1 ${
+                                checkedPoints === totalPoints
+                                  ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                                  : "bg-[#FCF8F6] text-wine-950 border-[#E9E1DC]"
+                              }`}
+                            >
+                              <ListChecks className="w-3 h-3" />
+                              {checkedPoints}/{totalPoints}
+                            </span>
+                          ) : (
+                            <span className="text-neutral-light">-</span>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          <span className={`text-[10px] font-semibold px-2.5 py-1 rounded-full border ${st.tone}`}>
+                            {st.label}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 sm:px-5 text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedLetter(letter);
+                            }}
+                            className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-xs font-semibold text-wine-950 hover:text-brand-burgundy transition-colors"
+                          >
+                            {permissions?.canReviewLetter ? "Ceklis & Review" : "Pantau Progres"}
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           ) : (
-            <div className="p-10 rounded-3xl bg-white/95 border border-dashed border-[#E9E1DC] text-center text-xs text-neutral-dark">
+            <div className="p-10 text-center text-xs text-neutral-dark">
               Tidak ada pengajuan surat yang cocok dengan filter saat ini.
             </div>
           )}

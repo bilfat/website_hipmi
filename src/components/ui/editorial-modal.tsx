@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
 
@@ -33,20 +34,33 @@ export function EditorialModal({
   children,
   footer,
 }: EditorialModalProps) {
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   useEffect(() => {
     if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener("keydown", handleKeyDown);
+    };
   }, [isOpen, onClose]);
 
-  return (
+  if (!mounted) return null;
+
+  return createPortal(
     <AnimatePresence>
       {isOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 print:hidden"
+          className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-5 print:hidden"
           role="dialog"
           aria-modal="true"
           aria-labelledby="editorial-modal-title"
@@ -70,9 +84,6 @@ export function EditorialModal({
             transition={{ type: "spring", stiffness: 420, damping: 32 }}
             className={`relative z-10 w-full ${WIDTH_CLASSES[maxWidth]} max-h-[90dvh] flex flex-col rounded-3xl bg-[#FFFDFB] border border-[#E8B577]/40 shadow-[0_24px_64px_rgba(61,15,22,0.22)] overflow-hidden`}
           >
-            {/* Accent Top Hairline */}
-            <div className="h-1 w-full bg-gradient-to-r from-brand-darkWine via-[#E8B577] to-brand-burgundy shrink-0" />
-
             {/* Header */}
             <div className="px-5 sm:px-7 py-4 sm:py-5 border-b border-[#E9E1DC] bg-[#FCF8F6]/80 flex items-start justify-between gap-4 shrink-0">
               <div className="space-y-1 min-w-0">
@@ -97,7 +108,7 @@ export function EditorialModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="w-9 h-9 rounded-full bg-white border border-[#E9E1DC] text-neutral-dark hover:text-brand-burgundy hover:border-brand-burgundy/30 flex items-center justify-center shrink-0 transition-colors active:scale-95"
+                className="min-w-[44px] min-h-[44px] rounded-full bg-white border border-[#E9E1DC] text-neutral-dark hover:text-brand-burgundy hover:border-brand-burgundy/30 flex items-center justify-center shrink-0 transition-colors active:scale-95 cursor-pointer"
                 aria-label="Tutup modal"
               >
                 <X className="w-4 h-4" />
@@ -118,6 +129,7 @@ export function EditorialModal({
           </motion.div>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

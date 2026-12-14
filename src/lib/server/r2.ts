@@ -593,6 +593,12 @@ export function canUploadCategory(
     case "cabinet_branding":
       return perms.canManageCabinets;
     case "leadership_photo":
+      if (perms.canManageCabinets || perms.isSystemAdmin) return true;
+      return (perms.activeAssignments ?? []).some(
+        (a) =>
+          (a.base_role === "ketum" || a.base_role === "waketum") &&
+          entityId === `${a.cabinet_id}-${a.base_role}`,
+      );
     case "field_icon":
       return perms.canManageCabinets || perms.isSystemAdmin;
     case "project_logo":

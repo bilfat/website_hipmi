@@ -166,46 +166,73 @@ export default function FeedbackInboxPage() {
         </select>
       </div>
 
-      {/* Feedback Cards */}
-      <div className="space-y-3">
+      {/* Feedback Table */}
+      <div className="rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm overflow-hidden">
         {feedbacks.length > 0 ? (
-          feedbacks.map((f) => {
-            const st = STATUS_MAP[f.status] || STATUS_MAP.submitted;
-            return (
-              <div
-                key={f.id}
-                onClick={() => openDetailModal(f)}
-                className="p-4 sm:p-5 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm hover:border-brand-burgundy/40 transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs"
-              >
-                <div className="space-y-1.5 min-w-0">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${st.tone}`}>
-                      {st.label}
-                    </span>
-                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-brand-burgundy/10 text-brand-burgundy">
-                      {f.receipt_code}
-                    </span>
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-[#FCF8F6] border border-[#E9E1DC] text-neutral-dark">
-                      {f.category}
-                    </span>
-                    {f.routed_to_unit && (
-                      <span className="text-[10px] font-medium text-purple-800 bg-purple-50 border border-purple-200 px-2 py-0.5 rounded-full">
-                        → {f.routed_to_unit}
-                      </span>
-                    )}
-                  </div>
-                  <strong className="font-serif text-base text-wine-950 block">{f.title}</strong>
-                  <p className="text-[11px] text-neutral-dark line-clamp-1">{f.message}</p>
-                </div>
-
-                <span className="px-4 py-2 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] text-xs font-semibold text-wine-950 shrink-0 self-start sm:self-center">
-                  {canManage ? "Tindak Lanjuti" : "Baca Detail"}
-                </span>
-              </div>
-            );
-          })
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse min-w-[780px]">
+              <thead className="bg-[#FCF8F6] border-b border-[#E9E1DC]">
+                <tr className="text-[11px] font-mono uppercase tracking-wider text-neutral-dark">
+                  <th className="py-3.5 px-4 sm:px-5 font-semibold">Kode Tiket</th>
+                  <th className="py-3.5 px-4 font-semibold">Aspirasi &amp; Pesan</th>
+                  <th className="py-3.5 px-4 font-semibold">Kategori &amp; Tujuan</th>
+                  <th className="py-3.5 px-4 font-semibold">Status</th>
+                  <th className="py-3.5 px-4 sm:px-5 text-right font-semibold">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E9E1DC]/70 text-xs">
+                {feedbacks.map((f) => {
+                  const st = STATUS_MAP[f.status] || STATUS_MAP.submitted;
+                  return (
+                    <tr
+                      key={f.id}
+                      onClick={() => openDetailModal(f)}
+                      className="hover:bg-[#FCF8F6]/70 transition-colors cursor-pointer"
+                    >
+                      <td className="py-3.5 px-4 sm:px-5 whitespace-nowrap">
+                        <span className="text-[10px] font-mono font-bold px-2.5 py-1 rounded bg-brand-burgundy/10 text-brand-burgundy">
+                          {f.receipt_code}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 max-w-[280px]">
+                        <p className="font-serif font-bold text-sm text-wine-950 truncate">{f.title}</p>
+                        <p className="text-[11px] text-neutral-dark truncate">{f.message}</p>
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-[#FCF8F6] border border-[#E9E1DC] text-neutral-dark mr-1.5">
+                          {f.category}
+                        </span>
+                        {f.routed_to_unit && (
+                          <span className="text-[10px] font-medium text-purple-800 bg-purple-50 border border-purple-200 px-2 py-0.5 rounded-full">
+                            → {f.routed_to_unit}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <span className={`text-[10px] font-semibold px-2.5 py-1 rounded-full border ${st.tone}`}>
+                          {st.label}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 sm:px-5 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openDetailModal(f);
+                          }}
+                          className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-xs font-semibold text-wine-950 hover:text-brand-burgundy transition-colors"
+                        >
+                          {canManage ? "Tindak Lanjuti" : "Baca Detail"}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         ) : (
-          <div className="p-10 rounded-3xl bg-white/95 border border-dashed border-[#E9E1DC] text-center text-xs text-neutral-dark">
+          <div className="p-10 text-center text-xs text-neutral-dark">
             Belum ada aspirasi kotak suara yang sesuai filter.
           </div>
         )}
