@@ -5,6 +5,11 @@ import Link from "next/link";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
 import {
+  normalizeCompartmentFromApi,
+  normalizeFieldFromApi,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
+import {
   ArrowLeft,
   FolderKanban,
   Edit3,
@@ -20,7 +25,7 @@ export default function UnitDetailPage({
   params: Promise<{ cabinetId: string; unitId: string }>;
 }) {
   const { cabinetId, unitId } = use(params);
-  const { store, refresh } = useAppData();
+  const { store, patchPayload } = useAppData();
 
   const cab =
     store.cabinets.find((c) => c.id === cabinetId) ||
@@ -75,11 +80,45 @@ export default function UnitDetailPage({
         ? `/api/v1/cabinets/${encodeURIComponent(cab.id)}/fields/${encodeURIComponent(unitId)}`
         : `/api/v1/cabinets/${encodeURIComponent(cab.id)}/compartments/${encodeURIComponent(unitId)}`;
 
-      await apiFetch(endpoint, {
-        method: "PATCH",
-        body: { description: description.trim() },
-      });
-      await refresh();
+      if (isField) {
+        const res = await apiFetch<{ field: Record<string, unknown> }>(endpoint, {
+          method: "PATCH",
+          skipGlobalMutationEvent: true,
+          body: { description: description.trim() },
+        });
+        patchPayload(
+          (prev) => ({
+            ...prev,
+            fields: upsertEntityInSlice(
+              prev.fields,
+              normalizeFieldFromApi(
+                res.field,
+                prev.fields.find((item) => item.id === unitId),
+              ),
+            ),
+          }),
+          { touchesPublicSlice: true },
+        );
+      } else {
+        const res = await apiFetch<{ compartment: Record<string, unknown> }>(endpoint, {
+          method: "PATCH",
+          skipGlobalMutationEvent: true,
+          body: { description: description.trim() },
+        });
+        patchPayload(
+          (prev) => ({
+            ...prev,
+            compartments: upsertEntityInSlice(
+              prev.compartments,
+              normalizeCompartmentFromApi(
+                res.compartment,
+                prev.compartments.find((item) => item.id === unitId),
+              ),
+            ),
+          }),
+          { touchesPublicSlice: true },
+        );
+      }
       setFeedback("Deskripsi unit berhasil disimpan!");
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Gagal menyimpan deskripsi unit.");

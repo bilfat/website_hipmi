@@ -649,19 +649,25 @@ export function DashboardSidebar({
           ],
         },
         {
-          title: "Akun & Keamanan",
+          title: "Akun & Sistem",
           items: [
             { label: "Manajemen Pengguna", href: `/admin/cabinets/${cabId}/users`, icon: Users },
-            { label: "Database Kader (NIM)", href: `/admin/cabinets/${cabId}/cadres`, icon: Award },
             { label: "Hak Akses Admin", href: `/admin/cabinets/${cabId}/permissions`, icon: Shield },
+            { label: "Log Audit Sistem", href: `/admin/cabinets/${cabId}/audit`, icon: ShieldAlert },
+            { label: "Validasi Arsip", href: `/admin/cabinets/${cabId}/archive`, icon: Building },
           ],
         },
         {
-          title: "Sistem & Konfigurasi",
+          title: "7 Layanan Khusus",
           items: [
-            { label: "Konfigurasi Modul", href: `/admin/cabinets/${cabId}/modules`, icon: Settings },
-            { label: "Log Audit Sistem", href: `/admin/cabinets/${cabId}/audit`, icon: ShieldAlert },
-            { label: "Validasi Arsip", href: `/admin/cabinets/${cabId}/archive`, icon: Building },
+            { label: "Atur Distribusi Layanan", href: `/admin/cabinets/${cabId}/modules`, icon: Settings },
+            { label: "Database Kader (NIM)", href: `/admin/cabinets/${cabId}/cadres`, icon: Award },
+            { label: "Kader Berprestasi", href: `/admin/cabinets/${cabId}/services/achievements`, icon: Award },
+            { label: "Media Partner", href: `/admin/cabinets/${cabId}/services/medpart`, icon: Megaphone },
+            { label: "Berita & Artikel", href: `/admin/cabinets/${cabId}/services/articles`, icon: Newspaper },
+            { label: "Kotak Suara", href: `/admin/cabinets/${cabId}/services/feedback`, icon: MessageSquareHeart },
+            { label: "Bisnis Kader", href: `/admin/cabinets/${cabId}/services/businesses`, icon: Store },
+            { label: "Sponsor & Mitra", href: `/admin/cabinets/${cabId}/services/companies`, icon: Handshake },
           ],
         },
       ];

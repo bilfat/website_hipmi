@@ -381,24 +381,41 @@ export async function PATCH(
       .eq("id", row.id)
       .single();
 
-    await recordAuditLog({
-      actorId: auth.userId,
-      actorName,
-      action: `FUND_REQUEST_${parsed.action.toUpperCase()}`,
-      resourceType: "FundRequest",
-      resourceId: row.id,
-      beforeState: { status: row.status },
-      afterState: refreshed,
-    });
-    await recordActivityLog({
-      actorUserId: auth.userId,
-      actorName,
-      action: `memproses pengajuan dana (${parsed.action})`,
-      target: row.purpose,
-      module: "Keuangan",
-    });
+    let disbursedTx: Record<string, unknown> | null = null;
+    if (parsed.action === "disburse_tranche") {
+      const { data: latestTx } = await admin
+        .from("finance_transactions")
+        .select("*")
+        .eq("reference_id", row.id)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      disbursedTx = (latestTx as Record<string, unknown> | null) ?? null;
+    }
 
-    return apiOk({ request: refreshed });
+    await Promise.all([
+      recordAuditLog({
+        actorId: auth.userId,
+        actorName,
+        action: `FUND_REQUEST_${parsed.action.toUpperCase()}`,
+        resourceType: "FundRequest",
+        resourceId: row.id,
+        beforeState: { status: row.status },
+        afterState: refreshed,
+      }),
+      recordActivityLog({
+        actorUserId: auth.userId,
+        actorName,
+        action: `memproses pengajuan dana (${parsed.action})`,
+        target: row.purpose,
+        module: "Keuangan",
+      }),
+    ]);
+
+    return apiOk({
+      request: refreshed,
+      ...(disbursedTx ? { transaction: disbursedTx } : {}),
+    });
   } catch (error) {
     return apiError(error);
   }

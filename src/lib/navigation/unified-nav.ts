@@ -14,26 +14,124 @@ export interface TopNavItem {
   children?: TopNavSubItem[];
 }
 
+const ADMIN_SERVICE_LINK_REWRITES: Array<[string, string]> = [
+  ["/organization/cms/achievements", "achievements"],
+  ["/organization/cms/medpart", "medpart"],
+  ["/organization/cms/articles", "articles"],
+  ["/organization/cms/feedback", "feedback"],
+  ["/organization/directory/businesses", "businesses"],
+  ["/organization/directory/partnership-history", "companies/history"],
+  ["/organization/directory/companies", "companies"],
+  ["/organization/directory/cadres", "cadres"],
+];
+
+/**
+ * Rewrites `/organization/(cms|directory)/*` hrefs into `/admin/cabinets/[cabinetId]/services/*`
+ * when currently browsing inside the Admin Panel so navigation never drops out of Admin chrome.
+ */
+export function resolveServiceHref(pathname: string, orgHref: string): string {
+  const match = pathname.match(/^\/admin\/cabinets\/([^/]+)/);
+  if (!match || match[1] === "form") return orgHref;
+  const cabinetId = match[1];
+  if (orgHref === "/organization/directory/cadres") {
+    return `/admin/cabinets/${cabinetId}/cadres`;
+  }
+  for (const [orgPrefix, adminKey] of ADMIN_SERVICE_LINK_REWRITES) {
+    if (
+      orgHref === orgPrefix ||
+      orgHref.startsWith(`${orgPrefix}/`) ||
+      orgHref.startsWith(`${orgPrefix}?`)
+    ) {
+      const rest = orgHref.slice(orgPrefix.length);
+      return `/admin/cabinets/${cabinetId}/services/${adminKey}${rest}`;
+    }
+  }
+  return orgHref;
+}
+
 /**
  * Builds the Admin Panel CeLOE-Style Horizontal Topbar navigation (when inside a selected cabinet).
  */
 export function buildAdminCabinetTopNav(cabinetId: string): TopNavItem[] {
   return [
     { id: "adm-overview", label: "Ringkasan", href: `/admin/cabinets/${cabinetId}` },
-    { id: "adm-structure", label: "Struktur & Jabatan", href: `/admin/cabinets/${cabinetId}/structure` },
-    { id: "adm-users", label: "Pengguna", href: `/admin/cabinets/${cabinetId}/users` },
-    { id: "adm-cadres", label: "Database Kader", href: `/admin/cabinets/${cabinetId}/cadres` },
-    { id: "adm-services", label: "7 Layanan", href: `/admin/cabinets/${cabinetId}/modules` },
-    { id: "adm-audit", label: "Audit", href: `/admin/cabinets/${cabinetId}/audit` },
     {
-      id: "adm-system",
-      label: "Arsip & Sistem",
+      id: "adm-structure",
+      label: "Struktur & Akun",
       children: [
+        {
+          label: "Struktur & Jabatan",
+          href: `/admin/cabinets/${cabinetId}/structure`,
+          description: "Bidang, kompartemen & penempatan pimpinan unit",
+        },
+        {
+          label: "Master Jabatan",
+          href: `/admin/cabinets/${cabinetId}/structure?tab=positions`,
+          description: "Daftar jabatan kabinet & level struktural",
+        },
+        {
+          label: "Manajemen Pengguna",
+          href: `/admin/cabinets/${cabinetId}/users`,
+          description: "Kelola akun mahasiswa, NIM & rekam jejak",
+        },
         {
           label: "Hak Akses Admin",
           href: `/admin/cabinets/${cabinetId}/permissions`,
           description: "Kelola akun dengan otoritas system_admin",
         },
+      ],
+    },
+    {
+      id: "adm-services",
+      label: "Layanan Khusus",
+      children: [
+        {
+          label: "Atur Distribusi 7 Layanan",
+          href: `/admin/cabinets/${cabinetId}/modules`,
+          description: "Tetapkan kompartemen pemilik layanan & reviewer LPJ",
+        },
+        {
+          label: "Database Kader (NIM)",
+          href: `/admin/cabinets/${cabinetId}/cadres`,
+          description: "Input NIM manual/Excel, verifikasi kader & e-KTA",
+        },
+        {
+          label: "Kader Berprestasi",
+          href: `/admin/cabinets/${cabinetId}/services/achievements`,
+          description: "Catat, verifikasi & publish prestasi kader",
+        },
+        {
+          label: "Media Partner",
+          href: `/admin/cabinets/${cabinetId}/services/medpart`,
+          description: "Paket medpart, review pengajuan & bukti bayar",
+        },
+        {
+          label: "Berita & Artikel",
+          href: `/admin/cabinets/${cabinetId}/services/articles`,
+          description: "Kelola & publikasikan warta kegiatan HIPMI",
+        },
+        {
+          label: "Kotak Suara",
+          href: `/admin/cabinets/${cabinetId}/services/feedback`,
+          description: "Pantau & tindak lanjuti aspirasi masuk",
+        },
+        {
+          label: "Bisnis Kader",
+          href: `/admin/cabinets/${cabinetId}/services/businesses`,
+          description: "Kurasi & publikasikan etalase usaha kader",
+        },
+        {
+          label: "Sponsor & Mitra",
+          href: `/admin/cabinets/${cabinetId}/services/companies`,
+          description: "Direktori mitra sponsor & kontak PIC privat",
+        },
+      ],
+    },
+    { id: "adm-audit", label: "Audit", href: `/admin/cabinets/${cabinetId}/audit` },
+    {
+      id: "adm-system",
+      label: "Sistem",
+      children: [
         {
           label: "Arsip & Tutup Kabinet",
           href: `/admin/cabinets/${cabinetId}/archive`,

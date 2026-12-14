@@ -4,6 +4,11 @@ import { use, useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import {
+  patchEntityInSlice,
+  removeEntityFromSlice,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
 import { ArrowLeft, Plus, Trash2, AlertCircle } from "lucide-react";
 import { ProjectTask, TaskStatus } from "@/types/domain";
 
@@ -13,7 +18,7 @@ export default function ProjectTaskBoardPage({
   params: Promise<{ projectId: string }>;
 }) {
   const { projectId } = use(params);
-  const { store, refresh } = useAppData();
+  const { store, patchPayload } = useAppData();
 
   const project = store.projects.find((p) => p.id === projectId);
   const [tasks, setTasks] = useState<ProjectTask[]>([]);
@@ -57,36 +62,88 @@ export default function ProjectTaskBoardPage({
     e.preventDefault();
     if (!newTitle.trim()) return;
     setErrorMsg(null);
+    const title = newTitle.trim();
+    const description = newDesc.trim();
+    const tempId = `temp-task-${Date.now()}`;
+    const optimisticTask: ProjectTask = {
+      id: tempId,
+      project_id: project.id,
+      title,
+      description,
+      status: "To Do",
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+    const prevTasks = tasks;
+    setTasks((curr) => [optimisticTask, ...curr]);
+    patchPayload((prev) => ({
+      ...prev,
+      projectTasks: upsertEntityInSlice(prev.projectTasks, optimisticTask, "prepend"),
+    }));
+    setNewTitle("");
+    setNewDesc("");
+    setIsAdding(false);
     try {
-      await apiFetch(`/api/v1/projects/${encodeURIComponent(project.id)}/tasks`, {
-        method: "POST",
-        body: {
-          title: newTitle.trim(),
-          description: newDesc.trim(),
-          status: "To Do",
+      const res = await apiFetch<{ task: ProjectTask }>(
+        `/api/v1/projects/${encodeURIComponent(project.id)}/tasks`,
+        {
+          method: "POST",
+          skipGlobalMutationEvent: true,
+          body: { title, description, status: "To Do" },
         },
-      });
-      await Promise.all([loadTasks(), refresh()]);
-      setNewTitle("");
-      setNewDesc("");
-      setIsAdding(false);
+      );
+      setTasks((curr) =>
+        upsertEntityInSlice(removeEntityFromSlice(curr, tempId), res.task, "prepend"),
+      );
+      patchPayload((prev) => ({
+        ...prev,
+        projectTasks: upsertEntityInSlice(
+          removeEntityFromSlice(prev.projectTasks, tempId),
+          res.task,
+          "prepend",
+        ),
+      }));
     } catch (err) {
+      setTasks(prevTasks);
+      patchPayload((prev) => ({
+        ...prev,
+        projectTasks: removeEntityFromSlice(prev.projectTasks, tempId),
+      }));
       setErrorMsg(err instanceof Error ? err.message : "Gagal menambahkan tugas.");
     }
   };
 
   const handleMoveTask = async (taskId: string, targetStatus: TaskStatus) => {
     setErrorMsg(null);
+    const prevTasks = tasks;
+    setTasks((curr) => patchEntityInSlice(curr, taskId, { status: targetStatus }));
+    patchPayload((prev) => ({
+      ...prev,
+      projectTasks: patchEntityInSlice(prev.projectTasks, taskId, { status: targetStatus }),
+    }));
     try {
-      await apiFetch(
+      const res = await apiFetch<{ task: ProjectTask }>(
         `/api/v1/projects/${encodeURIComponent(project.id)}/tasks/${encodeURIComponent(taskId)}`,
         {
           method: "PATCH",
+          skipGlobalMutationEvent: true,
           body: { status: targetStatus },
         },
       );
-      await loadTasks();
+      setTasks((curr) => upsertEntityInSlice(curr, res.task));
+      patchPayload((prev) => ({
+        ...prev,
+        projectTasks: upsertEntityInSlice(prev.projectTasks, res.task),
+      }));
     } catch (err) {
+      setTasks(prevTasks);
+      const original = prevTasks.find((t) => t.id === taskId);
+      if (original) {
+        patchPayload((prev) => ({
+          ...prev,
+          projectTasks: upsertEntityInSlice(prev.projectTasks, original),
+        }));
+      }
       setErrorMsg(err instanceof Error ? err.message : "Gagal memindahkan status tugas.");
     }
   };
@@ -94,13 +151,26 @@ export default function ProjectTaskBoardPage({
   const handleDeleteTask = async (taskId: string) => {
     if (!window.confirm("Hapus tugas ini dari papan?")) return;
     setErrorMsg(null);
+    const prevTasks = tasks;
+    const removed = prevTasks.find((t) => t.id === taskId);
+    setTasks((curr) => removeEntityFromSlice(curr, taskId));
+    patchPayload((prev) => ({
+      ...prev,
+      projectTasks: removeEntityFromSlice(prev.projectTasks, taskId),
+    }));
     try {
       await apiFetch(
         `/api/v1/projects/${encodeURIComponent(project.id)}/tasks/${encodeURIComponent(taskId)}`,
-        { method: "DELETE" },
+        { method: "DELETE", skipGlobalMutationEvent: true },
       );
-      await loadTasks();
     } catch (err) {
+      setTasks(prevTasks);
+      if (removed) {
+        patchPayload((prev) => ({
+          ...prev,
+          projectTasks: upsertEntityInSlice(prev.projectTasks, removed),
+        }));
+      }
       setErrorMsg(err instanceof Error ? err.message : "Gagal menghapus tugas.");
     }
   };

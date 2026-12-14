@@ -4,6 +4,10 @@ import { useState, useEffect } from "react";
 import { CadreBusiness, User } from "@/types/domain";
 import { apiFetch } from "@/lib/client/api";
 import { useAppData } from "@/lib/client/app-data";
+import {
+  normalizeBusinessFromApi,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { FileUploadField } from "@/components/shared/file-upload-field";
 import { AlertCircle, Save } from "lucide-react";
@@ -33,7 +37,7 @@ export function BusinessFormModal({
   editingBusiness,
   onSuccess,
 }: BusinessFormModalProps) {
-  const { refresh } = useAppData();
+  const { patchPayload } = useAppData();
   const [name, setName] = useState("");
   const [category, setCategory] = useState(BUSINESS_CATEGORIES[0]);
   const [description, setDescription] = useState("");
@@ -78,17 +82,48 @@ export function BusinessFormModal({
       }
 
       if (editingBusiness?.id) {
-        await apiFetch(`/api/v1/businesses/${encodeURIComponent(editingBusiness.id)}`, {
-          method: "PATCH",
-          body: payload,
-        });
+        const res = await apiFetch<{ business: Record<string, unknown> }>(
+          `/api/v1/businesses/${encodeURIComponent(editingBusiness.id)}`,
+          {
+            method: "PATCH",
+            skipGlobalMutationEvent: true,
+            body: payload,
+          },
+        );
+        patchPayload(
+          (prev) => ({
+            ...prev,
+            businesses: upsertEntityInSlice(
+              prev.businesses,
+              normalizeBusinessFromApi(
+                res.business,
+                prev.businesses.find((item) => item.id === editingBusiness.id),
+              ),
+            ),
+          }),
+          { touchesPublicSlice: true },
+        );
       } else {
-        await apiFetch("/api/v1/businesses", {
+        const res = await apiFetch<{ business: Record<string, unknown> }>("/api/v1/businesses", {
           method: "POST",
+          skipGlobalMutationEvent: true,
           body: payload,
         });
+        patchPayload(
+          (prev) => ({
+            ...prev,
+            businesses: upsertEntityInSlice(
+              prev.businesses,
+              normalizeBusinessFromApi({
+                ...res.business,
+                owner_name: currentUser.name,
+              }),
+              "prepend",
+            ),
+          }),
+          { touchesPublicSlice: true },
+        );
       }
-      await refresh();
       onSuccess?.(
         editingBusiness
           ? `Profil usaha "${name.trim()}" berhasil diperbarui!`

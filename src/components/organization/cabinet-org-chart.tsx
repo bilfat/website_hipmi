@@ -156,8 +156,15 @@ export const CabinetOrgChart: React.FC = () => {
   const activeAssignments = data.cabinetAssignments.filter(
     (a) => a.status === "active" && (!activeCabId || a.cabinet_id === activeCabId)
   );
-  const resolveAssignmentName = (role: string) => {
-    const assignment = activeAssignments.find((a) => a.base_role === role);
+  const isDeputyTitle = (title?: string | null) =>
+    Boolean(title && /\bwakil\b/i.test(title));
+  const resolveAssignmentName = (role: string, opts?: { deputy?: boolean }) => {
+    const assignment = activeAssignments.find((a) => {
+      if (a.base_role !== role) return false;
+      if (opts?.deputy === true) return isDeputyTitle(a.position_title);
+      if (opts?.deputy === false) return !isDeputyTitle(a.position_title);
+      return true;
+    });
     if (!assignment) return null;
     if ("display_name" in assignment) return assignment.display_name;
     return store.users.find((u) => u.id === assignment.user_id)?.name || null;
@@ -171,8 +178,10 @@ export const CabinetOrgChart: React.FC = () => {
     resolveAssignmentName("waketum") ||
     "Belum Ditunjuk";
   const sekjenName = resolveAssignmentName("sekjen") || "Belum Ditunjuk";
-  const bendumName = resolveAssignmentName("bendum") || "Belum Ditunjuk";
-  const sekumName = resolveAssignmentName("sekum") || "Belum Ditunjuk";
+  const bendumName = resolveAssignmentName("bendum", { deputy: false }) || "Belum Ditunjuk";
+  const wakabendumName = resolveAssignmentName("bendum", { deputy: true }) || "Belum Ditunjuk";
+  const sekumName = resolveAssignmentName("sekum", { deputy: false }) || "Belum Ditunjuk";
+  const wakasekumName = resolveAssignmentName("sekum", { deputy: true }) || "Belum Ditunjuk";
 
   // Enrich Bidang & Compartment with store data when available
   const enrichedBidang = ORG_BIDANG.map((b) => {
@@ -386,9 +395,9 @@ export const CabinetOrgChart: React.FC = () => {
                       setSelectedNode({
                         title: "Wakil Bendahara Umum",
                         role: "Pendamping Kebendaharaan",
-                        leader: "Wakil Bendahara Umum",
+                        leader: wakabendumName,
                         description:
-                          "Membantu pengelolaan administrasi keuangan, verifikasi bukti transaksi, dan pencairan dana program kerja.",
+                          "Membantu pengelolaan administrasi keuangan, verifikasi bukti transaksi, dan pencairan dana program kerja (lingkup peran setara Bendahara Umum).",
                         type: "top management",
                       })
                     }
@@ -396,6 +405,9 @@ export const CabinetOrgChart: React.FC = () => {
                   >
                     <div className="font-serif font-bold text-xs text-wine-950">
                       Wakil Bendahara Umum
+                    </div>
+                    <div className="text-[11px] text-neutral-dark">
+                      {wakabendumName}
                     </div>
                   </button>
                 </div>
@@ -437,9 +449,9 @@ export const CabinetOrgChart: React.FC = () => {
                       setSelectedNode({
                         title: "Wakil Sekretaris Umum",
                         role: "Pendamping Kesekretariatan",
-                        leader: "Wakil Sekretaris Umum",
+                        leader: wakasekumName,
                         description:
-                          "Membantu pencatatan agenda rapat, pengelolaan database surat menyurat, dan pengarsipan dokumen kabinet.",
+                          "Membantu pencatatan agenda rapat, pengelolaan database surat menyurat, dan pengarsipan dokumen kabinet (lingkup peran setara Sekretaris Umum).",
                         type: "top management",
                       })
                     }
@@ -447,6 +459,9 @@ export const CabinetOrgChart: React.FC = () => {
                   >
                     <div className="font-serif font-bold text-xs text-wine-950">
                       Wakil Sekretaris Umum
+                    </div>
+                    <div className="text-[11px] text-neutral-dark">
+                      {wakasekumName}
                     </div>
                   </button>
                 </div>

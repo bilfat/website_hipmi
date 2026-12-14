@@ -364,8 +364,8 @@ describe("computeServerPermissions — Pure All-in-One 7 Special Services", () =
   });
 });
 
-describe("computeServerPermissions — System Admin Segregation of Duties", () => {
-  it("grants ONLY admin capabilities (and personal) to pure isSystemAdmin without structural role", () => {
+describe("computeServerPermissions — System Admin Segregation of Duties & 7 Special Services", () => {
+  it("grants admin capabilities + full 7 special services to pure isSystemAdmin while blocking operational/financial approvals", () => {
     const adminPerms = computeServerPermissions(
       makeContext({
         userId: "admin-1",
@@ -384,7 +384,23 @@ describe("computeServerPermissions — System Admin Segregation of Duties", () =
     expect(adminPerms.canViewAuditLogs).toBe(true);
     expect(adminPerms.canManageUsers).toBe(true);
 
-    // Must NEVER grant operational approvals or private non-admin capabilities
+    // Full CRUD across all 7 special services (Opsi B)
+    expect(adminPerms.canManageCadres).toBe(true);
+    expect(adminPerms.canVerifyCadres).toBe(true);
+    expect(adminPerms.canManageArticles).toBe(true);
+    expect(adminPerms.canManageAchievements).toBe(true);
+    expect(adminPerms.canCreateContent).toBe(true);
+    expect(adminPerms.canPublishContent).toBe(true);
+    expect(adminPerms.canReviewMedpart).toBe(true);
+    expect(adminPerms.canPublishMedpart).toBe(true);
+    expect(adminPerms.canManageBusinesses).toBe(true);
+    expect(adminPerms.canManagePartnerships).toBe(true);
+    expect(adminPerms.canReadSponsors).toBe(true);
+    expect(adminPerms.canReadPrivatePartnerPic).toBe(true);
+    expect(adminPerms.canManageFeedback).toBe(true);
+    expect(adminPerms.canReadFeedback).toBe(true);
+
+    // Must STILL NEVER grant operational/financial approvals or non-admin proker access
     expect(adminPerms.canAccessOrganization).toBe(false);
     expect(adminPerms.canAccessWorkspace).toBe(false);
     expect(adminPerms.canReviewLetter).toBe(false);
@@ -393,13 +409,6 @@ describe("computeServerPermissions — System Admin Segregation of Duties", () =
     expect(adminPerms.canDisburseFund).toBe(false);
     expect(adminPerms.canManageFinance).toBe(false);
     expect(adminPerms.canReviewLPJ).toBe(false);
-    expect(adminPerms.canManageFeedback).toBe(false);
-    expect(adminPerms.canReadFeedback).toBe(false);
-    expect(adminPerms.canManagePartnerships).toBe(false);
-    expect(adminPerms.canReadSponsors).toBe(false);
-    expect(adminPerms.canReadPrivatePartnerPic).toBe(false);
-    expect(adminPerms.canReviewMedpart).toBe(false);
-    expect(adminPerms.canPublishMedpart).toBe(false);
     expect(adminPerms.canVerifyTicketPayment).toBe(false);
     expect(adminPerms.canManageEvents).toBe(false);
 

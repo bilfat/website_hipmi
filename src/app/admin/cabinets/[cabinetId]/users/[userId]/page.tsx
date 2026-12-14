@@ -5,7 +5,9 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch, ClientApiError } from "@/lib/client/api";
+import { upsertEntityInSlice } from "@/lib/client/app-data-patchers";
 import { formatRoleLabel } from "@/lib/personal/labels";
+import type { BootstrapUser } from "@/types/bootstrap";
 import { CadreStatus } from "@/types/domain";
 import {
   ChevronLeft,
@@ -29,7 +31,7 @@ export default function AdminUserTrackRecordPage({
   params: Promise<{ cabinetId: string; userId: string }>;
 }) {
   const { cabinetId, userId } = use(params);
-  const { store, refresh } = useAppData();
+  const { store, currentUser, patchPayload, refreshMeOnly } = useAppData();
 
   const user = store.users.find((u) => u.id === userId);
   const [activeTab, setActiveTab] = useState<DetailTab>("identitas");
@@ -82,27 +84,61 @@ export default function AdminUserTrackRecordPage({
   const handleSaveCadreVerification = async () => {
     try {
       const nextNim = nim.trim();
+      let latestUser: BootstrapUser | undefined;
       if (nextNim && nextNim !== (user.nim || "")) {
-        await apiFetch(`/api/v1/admin/users/${encodeURIComponent(user.id)}`, {
-          method: "PATCH",
-          body: { nim: nextNim },
-        });
+        const uRes = await apiFetch<{ user: BootstrapUser }>(
+          `/api/v1/admin/users/${encodeURIComponent(user.id)}`,
+          {
+            method: "PATCH",
+            skipGlobalMutationEvent: true,
+            body: { nim: nextNim },
+          },
+        );
+        latestUser = uRes.user;
       }
+      let matchedRegistryId: string | null = null;
       if (cadreStatus === "verified" && user.cadre_status !== "verified") {
-        await apiFetch(`/api/v1/cadres/${encodeURIComponent(user.id)}/verify`, {
+        const vRes = await apiFetch<{
+          cadre?: BootstrapUser;
+          matched_registry_id?: string | null;
+        }>(`/api/v1/cadres/${encodeURIComponent(user.id)}/verify`, {
           method: "POST",
+          skipGlobalMutationEvent: true,
           body: memberId.trim() ? { member_id: memberId.trim() } : undefined,
         });
+        latestUser = vRes.cadre ?? latestUser;
+        matchedRegistryId = vRes.matched_registry_id ?? null;
       } else {
-        await apiFetch(`/api/v1/cadres/${encodeURIComponent(user.id)}`, {
-          method: "PATCH",
-          body: {
-            cadre_status: cadreStatus,
-            member_id: memberId.trim() || undefined,
+        const cRes = await apiFetch<{ cadre?: BootstrapUser }>(
+          `/api/v1/cadres/${encodeURIComponent(user.id)}`,
+          {
+            method: "PATCH",
+            skipGlobalMutationEvent: true,
+            body: {
+              cadre_status: cadreStatus,
+              member_id: memberId.trim() || undefined,
+            },
           },
-        });
+        );
+        latestUser = cRes.cadre ?? latestUser;
       }
-      await refresh();
+      if (latestUser) {
+        const finalizedUser = latestUser;
+        patchPayload((prev) => ({
+          ...prev,
+          users: upsertEntityInSlice(prev.users, finalizedUser),
+          cadreRegistry: matchedRegistryId
+            ? prev.cadreRegistry.map((reg) =>
+                reg.id === matchedRegistryId
+                  ? { ...reg, matched_profile_id: user.id }
+                  : reg,
+              )
+            : prev.cadreRegistry,
+        }));
+      }
+      if (user.id === currentUser?.id) {
+        await refreshMeOnly();
+      }
       setNotice("NIM, status kader, dan nomor e-KTA berhasil diperbarui.");
     } catch (err) {
       setNotice(err instanceof ClientApiError ? err.message : "Gagal memperbarui data kader.");

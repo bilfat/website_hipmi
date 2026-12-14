@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import { removeEntityFromSlice, upsertEntityInSlice } from "@/lib/client/app-data-patchers";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { CalendarEvent } from "@/types/domain";
 import {
@@ -50,7 +51,7 @@ const CATEGORY_STYLES: Record<string, { label: string; tone: string; dot: string
 };
 
 export default function OrganizationCalendarPage() {
-  const { store, currentUser, permissions, refresh } = useAppData();
+  const { store, currentUser, permissions, patchPayload } = useAppData();
 
   // Default List View on mobile, Month View on desktop (front_end.md CAL-01)
   const [viewMode, setViewMode] = useState<"month" | "list">("month");
@@ -117,8 +118,9 @@ export default function OrganizationCalendarPage() {
     if (!title.trim() || !dateStr) return;
 
     try {
-      await apiFetch("/api/v1/calendar", {
+      const res = await apiFetch<{ event: CalendarEvent }>("/api/v1/calendar", {
         method: "POST",
+        skipGlobalMutationEvent: true,
         body: {
           cabinet_id: activeCab?.id,
           title: title.trim(),
@@ -130,7 +132,13 @@ export default function OrganizationCalendarPage() {
           visibility,
         },
       });
-      await refresh();
+      patchPayload(
+        (prev) => ({
+          ...prev,
+          calendarEvents: upsertEntityInSlice(prev.calendarEvents, res.event),
+        }),
+        { touchesPublicSlice: visibility === "public" },
+      );
       setFeedback(`Jadwal "${title.trim()}" berhasil ditambahkan ke Kalender Organisasi.`);
       setTitle("");
       setDescription("");
@@ -141,9 +149,19 @@ export default function OrganizationCalendarPage() {
   };
 
   const handleDeleteSchedule = async (id: string) => {
+    const existingCal = calendarEvents.find((ev) => ev.id === id);
     try {
-      await apiFetch(`/api/v1/calendar/${encodeURIComponent(id)}`, { method: "DELETE" });
-      await refresh();
+      await apiFetch(`/api/v1/calendar/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        skipGlobalMutationEvent: true,
+      });
+      patchPayload(
+        (prev) => ({
+          ...prev,
+          calendarEvents: removeEntityFromSlice(prev.calendarEvents, id),
+        }),
+        { touchesPublicSlice: existingCal?.visibility === "public" },
+      );
       setSelectedEvent(null);
       setFeedback("Jadwal berhasil dibatalkan dan dihapus dari kalender.");
     } catch (err) {

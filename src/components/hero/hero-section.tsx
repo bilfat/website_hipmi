@@ -114,14 +114,14 @@ export const HeroSection: React.FC = () => {
       </div>
 
       {/* LAYER 3: Giant Backdrop Typography "ARTHAKARSA"
-          On mobile sits softly behind the leader portrait stage (lower half); on desktop spans upper backdrop */}
+          On mobile sits softly behind the "MENCETAK WIRAUSAHA" tagline; on desktop spans upper backdrop */}
       <div
-        className="absolute inset-0 flex items-end lg:items-center justify-center pointer-events-none z-10 overflow-hidden pb-44 sm:pb-52 lg:pb-0 lg:-translate-y-32 xl:-translate-y-36"
+        className="absolute inset-0 flex items-start lg:items-center justify-center pointer-events-none z-10 overflow-hidden pt-[258px] sm:pt-[285px] md:pt-[275px] lg:pt-0 lg:-translate-y-32 xl:-translate-y-36"
         aria-hidden="true"
       >
         <motion.div
           key={`backdrop-${slide.id}`}
-          className="w-full text-center px-2 sm:px-4"
+          className="w-full max-w-[1440px] mx-auto text-center px-3 sm:px-6 lg:px-8"
           initial={isReducedMotion ? undefined : { x: 80, opacity: 0 }}
           animate={{ x: 0, opacity: 1 }}
           transition={{
@@ -131,7 +131,7 @@ export const HeroSection: React.FC = () => {
           }}
         >
           <span
-            className="block font-ui font-black text-[13.5vw] sm:text-[13vw] md:text-[13vw] lg:text-[160px] xl:text-[195px] 2xl:text-[230px] leading-none tracking-[0.04em] sm:tracking-[0.08em] md:tracking-[0.10em] uppercase select-none"
+            className="block font-ui font-black whitespace-nowrap text-[10.8vw] sm:text-[10.8vw] md:text-[10.6vw] lg:text-[min(10.4vw,152px)] xl:text-[min(10.2vw,176px)] 2xl:text-[min(10vw,196px)] leading-none tracking-[0.02em] sm:tracking-[0.04em] lg:tracking-[0.05em] uppercase select-none"
             style={{
               background:
                 "linear-gradient(180deg, rgba(90, 23, 34, 0.28) 0%, rgba(221, 165, 173, 0.18) 65%, rgba(90, 23, 34, 0.04) 100%)",

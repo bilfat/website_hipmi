@@ -7,6 +7,10 @@ import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
 import {
+  normalizeCorrespondenceFromApi,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
+import {
   FileText,
   ChevronLeft,
   CheckCircle2,
@@ -31,7 +35,7 @@ export default function CorrespondenceDetailPage({
 }) {
   const { requestId } = use(params);
   const router = useRouter();
-  const { store, refresh } = useAppData();
+  const { store, patchPayload } = useAppData();
 
   const letter = store.correspondence.find((c) => c.id === requestId);
 
@@ -69,19 +73,38 @@ export default function CorrespondenceDetailPage({
   const allChecklistCompleted = checklist.every((c) => c.checked);
 
   const toggleChecklistItem = async (index: number) => {
+    const prevChecklist = checklist;
     const updated = [...checklist];
     updated[index] = { ...updated[index], checked: !updated[index].checked };
     setChecklist(updated);
     const targetId = (updated[index] as { id?: string }).id;
     if (targetId) {
-      await apiFetch(`/api/v1/correspondence/${encodeURIComponent(letter.id)}`, {
-        method: "PATCH",
-        body: {
-          toggle_checklist_id: targetId,
-          toggle_checklist_checked: updated[index].checked,
-        },
-      });
-      await refresh();
+      try {
+        const res = await apiFetch<{ request: Record<string, unknown> }>(
+          `/api/v1/correspondence/${encodeURIComponent(letter.id)}`,
+          {
+            method: "PATCH",
+            skipGlobalMutationEvent: true,
+            body: {
+              toggle_checklist_id: targetId,
+              toggle_checklist_checked: updated[index].checked,
+            },
+          },
+        );
+        patchPayload((prev) => ({
+          ...prev,
+          correspondenceRequests: upsertEntityInSlice(
+            prev.correspondenceRequests,
+            normalizeCorrespondenceFromApi(
+              res.request,
+              prev.correspondenceRequests.find((c) => c.id === letter.id),
+            ),
+          ),
+        }));
+      } catch (err) {
+        setChecklist(prevChecklist);
+        alert(err instanceof Error ? err.message : "Gagal memperbarui checklist.");
+      }
     }
   };
 
@@ -92,11 +115,24 @@ export default function CorrespondenceDetailPage({
     }
 
     try {
-      await apiFetch(`/api/v1/correspondence/${encodeURIComponent(letter.id)}`, {
-        method: "PATCH",
-        body: { status: "approved", reviewer_notes: reviewerNotes || null },
-      });
-      await refresh();
+      const res = await apiFetch<{ request: Record<string, unknown> }>(
+        `/api/v1/correspondence/${encodeURIComponent(letter.id)}`,
+        {
+          method: "PATCH",
+          skipGlobalMutationEvent: true,
+          body: { status: "approved", reviewer_notes: reviewerNotes || null },
+        },
+      );
+      patchPayload((prev) => ({
+        ...prev,
+        correspondenceRequests: upsertEntityInSlice(
+          prev.correspondenceRequests,
+          normalizeCorrespondenceFromApi(
+            res.request,
+            prev.correspondenceRequests.find((c) => c.id === letter.id),
+          ),
+        ),
+      }));
       setActionNotice("Surat berhasil disetujui oleh Sekum!");
     } catch (err) {
       alert(err instanceof Error ? err.message : "Gagal menyetujui surat.");
@@ -110,11 +146,24 @@ export default function CorrespondenceDetailPage({
     }
 
     try {
-      await apiFetch(`/api/v1/correspondence/${encodeURIComponent(letter.id)}`, {
-        method: "PATCH",
-        body: { status: "revision_needed", reviewer_notes: reviewerNotes },
-      });
-      await refresh();
+      const res = await apiFetch<{ request: Record<string, unknown> }>(
+        `/api/v1/correspondence/${encodeURIComponent(letter.id)}`,
+        {
+          method: "PATCH",
+          skipGlobalMutationEvent: true,
+          body: { status: "revision_needed", reviewer_notes: reviewerNotes },
+        },
+      );
+      patchPayload((prev) => ({
+        ...prev,
+        correspondenceRequests: upsertEntityInSlice(
+          prev.correspondenceRequests,
+          normalizeCorrespondenceFromApi(
+            res.request,
+            prev.correspondenceRequests.find((c) => c.id === letter.id),
+          ),
+        ),
+      }));
       setActionNotice("Permintaan revisi berhasil dikirim ke pengaju.");
     } catch (err) {
       alert(err instanceof Error ? err.message : "Gagal meminta revisi.");
@@ -128,11 +177,24 @@ export default function CorrespondenceDetailPage({
     }
 
     try {
-      await apiFetch(`/api/v1/correspondence/${encodeURIComponent(letter.id)}`, {
-        method: "PATCH",
-        body: { status: "in_review", reviewer_notes: `REOPEN: ${reopenReason}` },
-      });
-      await refresh();
+      const res = await apiFetch<{ request: Record<string, unknown> }>(
+        `/api/v1/correspondence/${encodeURIComponent(letter.id)}`,
+        {
+          method: "PATCH",
+          skipGlobalMutationEvent: true,
+          body: { status: "in_review", reviewer_notes: `REOPEN: ${reopenReason}` },
+        },
+      );
+      patchPayload((prev) => ({
+        ...prev,
+        correspondenceRequests: upsertEntityInSlice(
+          prev.correspondenceRequests,
+          normalizeCorrespondenceFromApi(
+            res.request,
+            prev.correspondenceRequests.find((c) => c.id === letter.id),
+          ),
+        ),
+      }));
       setShowReopenModal(false);
       setActionNotice("Surat berhasil di-reopen untuk peninjauan ulang.");
     } catch (err) {

@@ -4,7 +4,12 @@ import { use, useState } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
+import { useServiceHref } from "@/lib/client/use-service-href";
 import { apiFetch } from "@/lib/client/api";
+import {
+  normalizeFeedbackFromApi,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
 import {
   Inbox,
   ChevronLeft,
@@ -23,7 +28,8 @@ export default function FeedbackDetailTriagePage({
   params: Promise<{ feedbackId: string }>;
 }) {
   const { feedbackId } = use(params);
-  const { store, refresh } = useAppData();
+  const { store, patchPayload } = useAppData();
+  const serviceHref = useServiceHref();
 
   const feedback = store.feedback.find(
     (f) => f.id === feedbackId || f.receipt_code === feedbackId
@@ -42,7 +48,7 @@ export default function FeedbackDetailTriagePage({
           <h2 className="text-xl font-bold font-display text-wine-950">Aspirasi Tidak Ditemukan</h2>
           <p className="text-sm text-wine-600">ID "{feedbackId}" tidak terdaftar.</p>
           <Link
-            href="/organization/cms/feedback"
+            href={serviceHref("/organization/cms/feedback")}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-burgundy text-white text-xs font-semibold"
           >
             <ChevronLeft className="w-4 h-4" /> Kembali ke Kotak Suara
@@ -55,15 +61,28 @@ export default function FeedbackDetailTriagePage({
   const handleSaveTriage = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await apiFetch(`/api/v1/feedback/${encodeURIComponent(feedback.id)}`, {
-        method: "PATCH",
-        body: {
-          status,
-          routed_unit_name: routedUnit || null,
-          internal_notes: followupNotes || null,
+      const res = await apiFetch<{ feedback: Record<string, unknown> }>(
+        `/api/v1/feedback/${encodeURIComponent(feedback.id)}`,
+        {
+          method: "PATCH",
+          skipGlobalMutationEvent: true,
+          body: {
+            status,
+            routed_unit_name: routedUnit || null,
+            internal_notes: followupNotes || null,
+          },
         },
-      });
-      await refresh();
+      );
+      patchPayload((prev) => ({
+        ...prev,
+        feedbackSubmissions: upsertEntityInSlice(
+          prev.feedbackSubmissions,
+          normalizeFeedbackFromApi(
+            res.feedback,
+            prev.feedbackSubmissions.find((f) => f.id === feedback.id),
+          ),
+        ),
+      }));
       setNotice("Tindak lanjut disposisi aspirasi berhasil disimpan!");
       setTimeout(() => setNotice(null), 3000);
     } catch (err) {
@@ -78,7 +97,7 @@ export default function FeedbackDetailTriagePage({
         <div className="flex items-center justify-between border-b border-wine-100 pb-5">
           <div className="flex items-center gap-2">
             <Link
-              href="/organization/cms/feedback"
+              href={serviceHref("/organization/cms/feedback")}
               className="text-xs font-semibold text-brand-burgundy hover:underline inline-flex items-center gap-1"
             >
               <ChevronLeft className="w-3.5 h-3.5" /> Kotak Suara

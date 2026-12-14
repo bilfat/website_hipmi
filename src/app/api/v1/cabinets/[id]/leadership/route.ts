@@ -20,6 +20,11 @@ import {
   requireAuth,
 } from "@/lib/server/http";
 import { recordActivityLog, recordAuditLog } from "@/lib/server/logging";
+import {
+  hydrateLeadershipRecords,
+  resolveLinkedLeadershipUserId,
+  syncProfileFromLeadershipUpdate,
+} from "@/lib/server/leadership-sync";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 
 export const dynamic = "force-dynamic";
@@ -78,7 +83,11 @@ export async function GET(
       });
     }
 
-    const profiles = ((data ?? []) as LeadershipDbRow[]).map(mapLeadershipRecord);
+    const profiles = await hydrateLeadershipRecords(
+      admin,
+      id,
+      (data ?? []) as LeadershipDbRow[],
+    );
     const ketum = profiles.find((p) => p.leader_role === "ketum") ?? null;
     const waketum = profiles.find((p) => p.leader_role === "waketum") ?? null;
 
@@ -166,9 +175,15 @@ export async function PUT(
         ? parsed.instagram_url
         : parsed.linkedin_url;
 
-    const resolvedProfileId = auth.perms.isSystemAdmin
+    const explicitOrExistingProfileId = auth.perms.isSystemAdmin
       ? (parsed.profile_id ?? existingRow?.profile_id ?? null)
       : (existingRow?.profile_id ?? auth.userId);
+    const resolvedProfileId = await resolveLinkedLeadershipUserId(
+      admin,
+      cabinet.id,
+      parsed.leader_role,
+      explicitOrExistingProfileId,
+    );
 
     const { data: savedRow, error: upsertErr } = await admin
       .from("cabinet_leadership_profiles")
@@ -204,6 +219,15 @@ export async function PUT(
     }
 
     const saved = savedRow as LeadershipDbRow;
+    if (resolvedProfileId) {
+      await syncProfileFromLeadershipUpdate(admin, {
+        profileId: resolvedProfileId,
+        displayName: parsed.display_name,
+        facultyName: parsed.faculty_name,
+        studyProgramName: parsed.study_program_name,
+        photoKey,
+      });
+    }
     const actorName = await resolveActorName(admin, auth.userId, auth.email);
 
     await recordAuditLog({

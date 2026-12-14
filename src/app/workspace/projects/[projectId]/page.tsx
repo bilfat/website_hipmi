@@ -6,6 +6,11 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import {
+  normalizeProjectFromApi,
+  removeEntityFromSlice,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
 import { PROJECT_STATUS_LABELS } from "@/lib/personal/labels";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { FileUploadField } from "@/components/shared/file-upload-field";
@@ -100,7 +105,7 @@ export default function Project360Page({
 
 function Project360Content({ project }: { project: Project }) {
   const router = useRouter();
-  const { store, currentUser, permissions, refresh } = useAppData();
+  const { store, currentUser, permissions, patchPayload, runOptimisticMutation, refreshMeOnly } = useAppData();
   const compartment = store.compartments.find((c) => c.id === project?.compartment_id);
   const field = store.fields.find((f) => f.id === project?.field_id);
   const cabinet = store.cabinets.find((c) => c.id === project?.cabinet_id);
@@ -259,18 +264,34 @@ function Project360Content({ project }: { project: Project }) {
     }
 
     try {
-      await apiFetch(`/api/v1/projects/${encodeURIComponent(project.id)}`, {
-        method: "PATCH",
-        body: {
-          name: editName.trim(),
-          purpose: editPurpose.trim(),
-          location: editLocation.trim(),
-          logo_key: editLogoKey ?? undefined,
-          operational_status: editOpStatus === "archived" ? "post_event" : editOpStatus,
-          publication_status: editPubStatus,
+      const res = await apiFetch<{ project: Record<string, unknown> }>(
+        `/api/v1/projects/${encodeURIComponent(project.id)}`,
+        {
+          method: "PATCH",
+          skipGlobalMutationEvent: true,
+          body: {
+            name: editName.trim(),
+            purpose: editPurpose.trim(),
+            location: editLocation.trim(),
+            logo_key: editLogoKey ?? undefined,
+            operational_status: editOpStatus === "archived" ? "post_event" : editOpStatus,
+            publication_status: editPubStatus,
+          },
         },
-      });
-      await refresh();
+      );
+      patchPayload(
+        (prev) => ({
+          ...prev,
+          projects: upsertEntityInSlice(
+            prev.projects,
+            normalizeProjectFromApi(
+              res.project,
+              prev.projects.find((p) => p.id === project.id),
+            ),
+          ),
+        }),
+        { touchesPublicSlice: true },
+      );
       setEditInfoOpen(false);
       setFeedback("Identitas dan status program kerja berhasil diperbarui.");
     } catch (err) {
@@ -282,22 +303,88 @@ function Project360Content({ project }: { project: Project }) {
     e.preventDefault();
     if (!progAchievements.trim()) return;
 
+    const noteStage = progStage.trim() || "Tahap Pelaksanaan";
+    const noteAch = progAchievements.trim();
+    const noteObs = progObstacles.trim() || "Tidak ada kendala berarti.";
+    const notePlans = progPlans.trim() || "Lanjut sesuai linimasa.";
+    const tempId = `temp-note-${Date.now()}`;
+    const optimisticNote = {
+      id: tempId,
+      project_id: project.id,
+      stage: noteStage,
+      achievements: noteAch,
+      obstacles: noteObs,
+      plans: notePlans,
+      created_at: new Date().toISOString(),
+    };
+
     try {
-      await apiFetch(`/api/v1/projects/${encodeURIComponent(project.id)}/progress`, {
-        method: "POST",
-        body: {
-          stage: progStage.trim() || "Tahap Pelaksanaan",
-          achievements: progAchievements.trim(),
-          obstacles: progObstacles.trim() || "Tidak ada kendala berarti.",
-          plans: progPlans.trim() || "Lanjut sesuai linimasa.",
-        },
-      });
-      await refresh();
       setProgAchievements("");
       setProgObstacles("");
       setProgPlans("");
       setProgressModalOpen(false);
       setFeedback("Catatan perkembangan naratif berhasil ditambahkan.");
+      await runOptimisticMutation({
+        captureSnapshot: (prev) => ({
+          projectProgressNotes: prev.projectProgressNotes,
+          projects: prev.projects,
+        }),
+        applyOptimistic: (prev) => ({
+          ...prev,
+          projectProgressNotes: upsertEntityInSlice(
+            prev.projectProgressNotes,
+            optimisticNote,
+            "prepend",
+          ),
+          projects: prev.projects.map((p) =>
+            p.id === project.id
+              ? {
+                  ...p,
+                  progress_notes: [optimisticNote, ...(p.progress_notes ?? [])],
+                }
+              : p,
+          ),
+        }),
+        rollback: (prev, snap) => ({
+          ...prev,
+          projectProgressNotes: snap.projectProgressNotes,
+          projects: snap.projects,
+        }),
+        request: () =>
+          apiFetch<{ note: typeof optimisticNote }>(
+            `/api/v1/projects/${encodeURIComponent(project.id)}/progress`,
+            {
+              method: "POST",
+              skipGlobalMutationEvent: true,
+              body: {
+                stage: noteStage,
+                achievements: noteAch,
+                obstacles: noteObs,
+                plans: notePlans,
+              },
+            },
+          ),
+        applyConfirmed: (prev, res) => ({
+          ...prev,
+          projectProgressNotes: upsertEntityInSlice(
+            removeEntityFromSlice(prev.projectProgressNotes, tempId),
+            res.note,
+            "prepend",
+          ),
+          projects: prev.projects.map((p) =>
+            p.id === project.id
+              ? {
+                  ...p,
+                  progress_notes: [
+                    res.note,
+                    ...(p.progress_notes ?? []).filter((n) => n.id !== tempId && n.id !== res.note.id),
+                  ],
+                }
+              : p,
+          ),
+        }),
+        touchesPublicSlice: true,
+      });
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : "Gagal menyimpan catatan progres.");
     }
@@ -330,27 +417,39 @@ function Project360Content({ project }: { project: Project }) {
         (u) => rosterNim.trim() && u.nim === rosterNim.trim()
       );
       if (editingRosterId) {
-        await apiFetch(
+        const res = await apiFetch<{ member: (typeof store.roster)[number] }>(
           `/api/v1/projects/${encodeURIComponent(project.id)}/roster/${encodeURIComponent(editingRosterId)}`,
           {
             method: "PATCH",
+            skipGlobalMutationEvent: true,
             body: { role_title: rosterRole.trim() || "Anggota Tim" },
           }
         );
+        patchPayload((prev) => ({
+          ...prev,
+          projectRoster: upsertEntityInSlice(prev.projectRoster, res.member),
+        }));
       } else {
-        await apiFetch(`/api/v1/projects/${encodeURIComponent(project.id)}/roster`, {
-          method: "POST",
-          body: {
-            user_id: matchedUser?.id || null,
-            name: rosterName.trim(),
-            nim: rosterNim.trim() || null,
-            role_title: rosterRole.trim() || "Anggota Tim",
-            access_level: "Member",
-            is_cadre: matchedUser?.cadre_status === "verified",
-          },
-        });
+        const res = await apiFetch<{ member: (typeof store.roster)[number] }>(
+          `/api/v1/projects/${encodeURIComponent(project.id)}/roster`,
+          {
+            method: "POST",
+            skipGlobalMutationEvent: true,
+            body: {
+              user_id: matchedUser?.id || null,
+              name: rosterName.trim(),
+              nim: rosterNim.trim() || null,
+              role_title: rosterRole.trim() || "Anggota Tim",
+              access_level: "Member",
+              is_cadre: matchedUser?.cadre_status === "verified",
+            },
+          }
+        );
+        patchPayload((prev) => ({
+          ...prev,
+          projectRoster: upsertEntityInSlice(prev.projectRoster, res.member),
+        }));
       }
-      await refresh();
       const wasEditing = Boolean(editingRosterId);
       setEditingRosterId(null);
       setRosterName("");
@@ -371,9 +470,12 @@ function Project360Content({ project }: { project: Project }) {
     try {
       await apiFetch(
         `/api/v1/projects/${encodeURIComponent(project.id)}/roster/${encodeURIComponent(memberId)}`,
-        { method: "DELETE" }
+        { method: "DELETE", skipGlobalMutationEvent: true }
       );
-      await refresh();
+      patchPayload((prev) => ({
+        ...prev,
+        projectRoster: removeEntityFromSlice(prev.projectRoster, memberId),
+      }));
       setFeedback(`${memberName} dihapus dari daftar roster panitia.`);
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : "Gagal menghapus anggota roster.");
@@ -386,23 +488,38 @@ function Project360Content({ project }: { project: Project }) {
     memberName: string
   ) => {
     try {
-      await apiFetch(
+      const rosterRes = await apiFetch<{ member: (typeof store.roster)[number] }>(
         `/api/v1/projects/${encodeURIComponent(project.id)}/roster/${encodeURIComponent(memberId)}`,
-        { method: "PATCH", body: { access_level: "Member" } }
+        { method: "PATCH", skipGlobalMutationEvent: true, body: { access_level: "Member" } }
       );
+      let updatedManager: { id: string; project_id: string; user_id: string; assigned_by: string; status: "active" | "ended" | "revoked"; assigned_at: string; ended_at: string | null } | null = null;
       if (userId) {
         const mgrRes = await apiFetch<{ managers: Array<{ id: string; user_id: string; status: string }> }>(
           `/api/v1/projects/${encodeURIComponent(project.id)}/managers`
         );
         const activeMgr = mgrRes.managers.find((m) => m.user_id === userId && m.status === "active");
         if (activeMgr) {
-          await apiFetch(`/api/v1/projects/${encodeURIComponent(project.id)}/managers`, {
-            method: "DELETE",
-            body: { manager_id: activeMgr.id },
-          });
+          const delMgr = await apiFetch<{ manager: NonNullable<typeof updatedManager> }>(
+            `/api/v1/projects/${encodeURIComponent(project.id)}/managers`,
+            {
+              method: "DELETE",
+              skipGlobalMutationEvent: true,
+              body: { manager_id: activeMgr.id },
+            }
+          );
+          updatedManager = delMgr.manager;
         }
       }
-      await refresh();
+      patchPayload((prev) => ({
+        ...prev,
+        projectRoster: upsertEntityInSlice(prev.projectRoster, rosterRes.member),
+        projectManagers: updatedManager
+          ? upsertEntityInSlice(prev.projectManagers, updatedManager)
+          : prev.projectManagers,
+      }));
+      if (userId && userId === currentUser?.id) {
+        await refreshMeOnly();
+      }
       setFeedback(`${memberName} diturunkan dari Pengelola menjadi Anggota Tim dan dicatat dalam audit.`);
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : "Gagal menurunkan pengelola proker.");
@@ -412,11 +529,35 @@ function Project360Content({ project }: { project: Project }) {
   const handleAssignManagerUser = async (candidate: User) => {
     if (candidate.account_status !== "active" || candidate.cadre_status !== "verified") return;
     try {
-      await apiFetch(`/api/v1/projects/${encodeURIComponent(project.id)}/managers`, {
+      const res = await apiFetch<{
+        manager: {
+          id: string;
+          project_id: string;
+          user_id: string;
+          assigned_by: string;
+          status: "active" | "ended" | "revoked";
+          assigned_at: string;
+          ended_at: string | null;
+        };
+      }>(`/api/v1/projects/${encodeURIComponent(project.id)}/managers`, {
         method: "POST",
+        skipGlobalMutationEvent: true,
         body: { user_id: candidate.id },
       });
-      await refresh();
+      const detail = await apiFetch<{
+        roster: (typeof store.roster);
+      }>(`/api/v1/projects/${encodeURIComponent(project.id)}`);
+      patchPayload((prev) => ({
+        ...prev,
+        projectManagers: upsertEntityInSlice(prev.projectManagers, res.manager),
+        projectRoster: [
+          ...prev.projectRoster.filter((r) => r.project_id !== project.id),
+          ...detail.roster,
+        ],
+      }));
+      if (candidate.id === currentUser?.id) {
+        await refreshMeOnly();
+      }
       setFeedback(`${candidate.name} (NIM: ${candidate.nim || "-"}) resmi ditunjuk sebagai Pengelola Proker.`);
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : "Gagal menunjuk pengelola proker.");
@@ -429,13 +570,35 @@ function Project360Content({ project }: { project: Project }) {
         `/api/v1/projects/${encodeURIComponent(project.id)}/managers`
       );
       const activeMgr = mgrRes.managers.find((m) => m.user_id === userId && m.status === "active");
+      let updatedMgr: {
+        id: string;
+        project_id: string;
+        user_id: string;
+        assigned_by: string;
+        status: "active" | "ended" | "revoked";
+        assigned_at: string;
+        ended_at: string | null;
+      } | null = null;
       if (activeMgr) {
-        await apiFetch(`/api/v1/projects/${encodeURIComponent(project.id)}/managers`, {
-          method: "DELETE",
-          body: { manager_id: activeMgr.id },
-        });
+        const res = await apiFetch<{ manager: NonNullable<typeof updatedMgr> }>(
+          `/api/v1/projects/${encodeURIComponent(project.id)}/managers`,
+          {
+            method: "DELETE",
+            skipGlobalMutationEvent: true,
+            body: { manager_id: activeMgr.id },
+          }
+        );
+        updatedMgr = res.manager;
       }
-      await refresh();
+      patchPayload((prev) => ({
+        ...prev,
+        projectManagers: updatedMgr
+          ? upsertEntityInSlice(prev.projectManagers, updatedMgr)
+          : prev.projectManagers,
+      }));
+      if (userId === currentUser?.id) {
+        await refreshMeOnly();
+      }
       setFeedback("Hak Pengelola Proker berhasil dicabut dan dicatat dalam histori audit.");
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : "Gagal mencabut pengelola proker.");
@@ -447,9 +610,18 @@ function Project360Content({ project }: { project: Project }) {
     try {
       await apiFetch(`/api/v1/projects/${encodeURIComponent(project.id)}/archive`, {
         method: "POST",
+        skipGlobalMutationEvent: true,
         body: { confirmation: "ARSIPKAN" },
       });
-      await refresh();
+      patchPayload(
+        (prev) => ({
+          ...prev,
+          projects: prev.projects.map((p) =>
+            p.id === project.id ? { ...p, operational_status: "archived" } : p,
+          ),
+        }),
+        { touchesPublicSlice: true },
+      );
       setClosureModalOpen(false);
       setFeedback("Program kerja berhasil ditutup dan diarsipkan dalam mode Read-Only.");
     } catch (err) {

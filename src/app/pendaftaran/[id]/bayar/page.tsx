@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { PublicShell } from "@/components/layout/public-shell";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import { patchEntityInSlice } from "@/lib/client/app-data-patchers";
 import { FileUploadField } from "@/components/shared/file-upload-field";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import {
@@ -34,7 +35,7 @@ export default function PaymentQRISPage({
 }) {
   const { id } = use(params);
   const router = useRouter();
-  const { store, refresh } = useAppData();
+  const { store, patchPayload } = useAppData();
 
   const [reservation, setReservation] = useState<ApiReservationDetail | null>(
     () => (store.reservations.find((r) => r.id === id) as ApiReservationDetail | undefined) ?? null,
@@ -142,12 +143,21 @@ export default function PaymentQRISPage({
     try {
       await apiFetch(`/api/v1/ticketing/reservations/${encodeURIComponent(reservation.id)}`, {
         method: "PATCH",
+        skipGlobalMutationEvent: true,
         body: {
           proof_object_key: proofKey,
           proof_file_name: proofFileName || "bukti-qris.jpg",
         },
       });
-      await refresh();
+      patchPayload((prev) => ({
+        ...prev,
+        reservations: patchEntityInSlice(prev.reservations, reservation.id, {
+          payment_status: "pending_verification",
+          registration_status: "pending_verification",
+          proof_file_name: proofFileName || "bukti-qris.jpg",
+          proof_submitted_at: new Date().toISOString(),
+        }),
+      }));
       router.push(`/pendaftaran/${reservation.id}/status`);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Gagal mengunggah bukti pembayaran.");

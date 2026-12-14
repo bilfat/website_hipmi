@@ -5,6 +5,7 @@ import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import { patchEntityInSlice } from "@/lib/client/app-data-patchers";
 import {
   Bell,
   CheckCircle2,
@@ -21,7 +22,7 @@ import {
 } from "lucide-react";
 
 export default function UniversalNotificationCenterPage() {
-  const { store, currentUser, permissions, refresh } = useAppData();
+  const { store, currentUser, permissions, runOptimisticMutation } = useAppData();
 
   const [categoryFilter, setCategoryFilter] = useState("all");
 
@@ -33,16 +34,44 @@ export default function UniversalNotificationCenterPage() {
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   const handleMarkAllRead = async () => {
-    await apiFetch("/api/v1/notifications/read", { method: "POST", body: { all: true } });
-    await refresh();
+    await runOptimisticMutation({
+      captureSnapshot: (prev) => ({ notifications: prev.notifications }),
+      applyOptimistic: (prev) => ({
+        ...prev,
+        notifications: prev.notifications.map((n) => ({ ...n, read: true })),
+      }),
+      rollback: (prev, snap) => ({
+        ...prev,
+        notifications: snap.notifications,
+      }),
+      request: () =>
+        apiFetch("/api/v1/notifications/read", {
+          method: "POST",
+          skipGlobalMutationEvent: true,
+          body: { all: true },
+        }),
+    });
   };
 
   const handleToggleRead = async (id: string, currentRead: boolean) => {
-    await apiFetch("/api/v1/notifications/read", {
-      method: "POST",
-      body: { id, is_read: !currentRead },
+    const nextRead = !currentRead;
+    await runOptimisticMutation({
+      captureSnapshot: (prev) => ({ notifications: prev.notifications }),
+      applyOptimistic: (prev) => ({
+        ...prev,
+        notifications: patchEntityInSlice(prev.notifications, id, { read: nextRead }),
+      }),
+      rollback: (prev, snap) => ({
+        ...prev,
+        notifications: snap.notifications,
+      }),
+      request: () =>
+        apiFetch("/api/v1/notifications/read", {
+          method: "POST",
+          skipGlobalMutationEvent: true,
+          body: { id, is_read: nextRead },
+        }),
     });
-    await refresh();
   };
 
   return (

@@ -208,16 +208,16 @@ export function resolveUserPermissions(user: User, store: MockStoreData): Resolv
   const canVerifyTicketPayment = isKakom || hasManagedProjects;
   const canScanAttendance = isKakom || hasManagedProjects || isStaff;
 
-  // 7 Special Services — Pure All-in-One (zero per-user granular permission overrides!)
+  // 7 Special Services — Pure All-in-One (System Admin also holds full CRUD across all 7 services)
   const canManageCadres = ownsService("cadres") || isSystemAdmin;
   const canVerifyCadres = ownsService("cadres") || isSystemAdmin;
-  const canReviewMedpart = ownsService("medpart");
-  const canPublishMedpart = ownsService("medpart");
-  const canCreateContent = ownsService("articles") || ownsService("achievements");
-  const canPublishContent = ownsService("articles") || ownsService("achievements");
-  const canManageBusinesses = ownsService("businesses");
-  const canManagePartnerships = ownsService("companies");
-  const canManageFeedback = ownsService("feedback");
+  const canReviewMedpart = ownsService("medpart") || isSystemAdmin;
+  const canPublishMedpart = ownsService("medpart") || isSystemAdmin;
+  const canCreateContent = ownsService("articles") || ownsService("achievements") || isSystemAdmin;
+  const canPublishContent = ownsService("articles") || ownsService("achievements") || isSystemAdmin;
+  const canManageBusinesses = ownsService("businesses") || isSystemAdmin;
+  const canManagePartnerships = ownsService("companies") || isSystemAdmin;
+  const canManageFeedback = ownsService("feedback") || isSystemAdmin;
 
   // Explicit System Config #2: lpj_reviewer_scope (Bendum is ALWAYS Read-Only on LPJ!)
   const canReviewLPJ =
@@ -254,12 +254,14 @@ export function resolveUserPermissions(user: User, store: MockStoreData): Resolv
     roleBadgeTitle = "Pimpinan Kabinet";
     roleScopeSubtitle = `${formatRoleLabel(role)} • Seluruh Kabinet`;
   } else if (isSekum) {
+    const sekumAsg = activeAssignments.find((a) => a.base_role === "sekum");
     orgRoleProfile = "sekum";
-    roleBadgeTitle = "Sekretaris Umum";
+    roleBadgeTitle = sekumAsg?.position_title || "Sekretaris Umum";
     roleScopeSubtitle = "Administrasi & Persuratan";
   } else if (isBendum) {
+    const bendumAsg = activeAssignments.find((a) => a.base_role === "bendum");
     orgRoleProfile = "bendum";
-    roleBadgeTitle = "Bendahara Umum";
+    roleBadgeTitle = bendumAsg?.position_title || "Bendahara Umum";
     roleScopeSubtitle = "Keuangan & Kas Kabinet";
   } else if (isKabid) {
     orgRoleProfile = "kabid";
@@ -295,8 +297,8 @@ export function resolveUserPermissions(user: User, store: MockStoreData): Resolv
     primaryWorkspaceHref = assignedWorkspaces[0].href;
   }
 
-  // Sponsor & Mitra Directory is open Read-Only reference for ALL org roles + Project Managers
-  const canReadSponsors = canAccessOrganization || isPureProjectManager;
+  // Sponsor & Mitra Directory is open for Org roles, Project Managers & System Admin
+  const canReadSponsors = canAccessOrganization || isPureProjectManager || isSystemAdmin;
 
   const allowedAreas: ("personal" | "organization" | "workspace" | "admin")[] = [];
   if (canAccessPersonal) allowedAreas.push("personal");

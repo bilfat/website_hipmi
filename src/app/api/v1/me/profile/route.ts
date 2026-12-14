@@ -8,6 +8,10 @@ import {
   requireAuth,
 } from "@/lib/server/http";
 import { recordActivityLog } from "@/lib/server/logging";
+import {
+  isAuthorizedSyncedAvatarKey,
+  syncLeadershipFromProfileUpdate,
+} from "@/lib/server/leadership-sync";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 
 const emptyStringToNull = (val: unknown) =>
@@ -37,24 +41,12 @@ const profilePatchSchema = z
   })
   .strict();
 
-function isValidAvatarObjectKey(userId: string, key: string): boolean {
-  if (
-    key.includes("..") ||
-    key.includes("\\") ||
-    key.startsWith("/") ||
-    /[\u0000-\u001f\u007f]/.test(key)
-  ) {
-    return false;
-  }
-  const expectedPrefix = `avatars/${userId}/`;
-  return key.startsWith(expectedPrefix) && key.length > expectedPrefix.length;
-}
-
 export async function PATCH(request: Request) {
   try {
     const auth = await requireAuth(request);
     const rawBody = await parseJsonBody(request);
     const parsed = profilePatchSchema.parse(rawBody);
+    const admin = createSupabaseAdminClient();
 
     const updates: Record<string, string | null> = {};
     if (parsed.name !== undefined) updates.name = parsed.name;
@@ -70,7 +62,7 @@ export async function PATCH(request: Request) {
     if (parsed.avatar_key !== undefined) {
       if (
         parsed.avatar_key !== null &&
-        !isValidAvatarObjectKey(auth.userId, parsed.avatar_key)
+        !(await isAuthorizedSyncedAvatarKey(admin, auth.userId, parsed.avatar_key))
       ) {
         throw new ApiError(
           400,
@@ -89,7 +81,6 @@ export async function PATCH(request: Request) {
       );
     }
 
-    const admin = createSupabaseAdminClient();
     const { error } = await admin
       .from("profiles")
       .update(updates)
@@ -104,6 +95,8 @@ export async function PATCH(request: Request) {
         "PROFILE_UPDATE_FAILED",
       );
     }
+
+    await syncLeadershipFromProfileUpdate(admin, auth.userId);
 
     const profile = await fetchMappedUserProfile(auth.userId);
     if (!profile) {

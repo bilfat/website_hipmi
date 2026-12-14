@@ -10,6 +10,10 @@ import {
 } from "@/types/domain";
 import { apiFetch } from "@/lib/client/api";
 import { useAppData } from "@/lib/client/app-data";
+import {
+  normalizeCorrespondenceFromApi,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import {
   Plus,
@@ -59,7 +63,7 @@ export function CreateLetterModal({
   lockedProjectId,
   onSuccess,
 }: CreateLetterModalProps) {
-  const { refresh } = useAppData();
+  const { patchPayload } = useAppData();
   const [title, setTitle] = useState("");
   const [destinationScope, setDestinationScope] = useState<"internal" | "external">("internal");
   const [destinationTarget, setDestinationTarget] = useState("");
@@ -126,8 +130,9 @@ export function CreateLetterModal({
         ? store.projects.find((p) => p.id === resolvedProjectId)
         : undefined;
 
-      await apiFetch("/api/v1/correspondence", {
+      const res = await apiFetch<{ request: Record<string, unknown> }>("/api/v1/correspondence", {
         method: "POST",
+        skipGlobalMutationEvent: true,
         body: {
           cabinet_id: activeCab?.id,
           project_id: resolvedProjectId,
@@ -146,7 +151,14 @@ export function CreateLetterModal({
               : ["Pemeriksaan kelengkapan dokumen surat"],
         },
       });
-      await refresh();
+      patchPayload((prev) => ({
+        ...prev,
+        correspondenceRequests: upsertEntityInSlice(
+          prev.correspondenceRequests,
+          normalizeCorrespondenceFromApi(res.request),
+          "prepend",
+        ),
+      }));
       onSuccess?.(
         `Pengajuan surat "${title.trim()}" berhasil dikirim ke Sekretaris Umum.`,
       );
@@ -363,7 +375,7 @@ export function LetterDetailModal({
   canReviewLetter,
   onUpdated,
 }: LetterDetailModalProps) {
-  const { refresh } = useAppData();
+  const { patchPayload } = useAppData();
   const [notes, setNotes] = useState("");
   const [isBusy, setIsBusy] = useState(false);
 
@@ -385,15 +397,28 @@ export function LetterDetailModal({
   const handleUpdateStatus = async (status: string, ditmawa_status?: DitmawaDispatchStatus) => {
     setIsBusy(true);
     try {
-      await apiFetch(`/api/v1/correspondence/${encodeURIComponent(letter.id)}`, {
-        method: "PATCH",
-        body: {
-          status,
-          ...(ditmawa_status ? { ditmawa_status } : {}),
-          ...(notes.trim() ? { reviewer_notes: notes.trim() } : {}),
+      const res = await apiFetch<{ request: Record<string, unknown> }>(
+        `/api/v1/correspondence/${encodeURIComponent(letter.id)}`,
+        {
+          method: "PATCH",
+          skipGlobalMutationEvent: true,
+          body: {
+            status,
+            ...(ditmawa_status ? { ditmawa_status } : {}),
+            ...(notes.trim() ? { reviewer_notes: notes.trim() } : {}),
+          },
         },
-      });
-      await refresh();
+      );
+      patchPayload((prev) => ({
+        ...prev,
+        correspondenceRequests: upsertEntityInSlice(
+          prev.correspondenceRequests,
+          normalizeCorrespondenceFromApi(
+            res.request,
+            prev.correspondenceRequests.find((c) => c.id === letter.id),
+          ),
+        ),
+      }));
       onUpdated?.(`Status surat "${letter.title}" diperbarui menjadi ${LETTER_STATUS_LABELS[status] || status}.`);
       onClose();
     } catch (err) {

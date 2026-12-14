@@ -6,7 +6,12 @@ import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import {
+  normalizeEventFromApi,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
 import { FileUploadField } from "@/components/shared/file-upload-field";
+import type { CalendarEvent } from "@/types/domain";
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
@@ -27,7 +32,7 @@ function AgendaFormContent() {
   const workspaceId = searchParams.get("workspaceId");
   const source = searchParams.get("source");
 
-  const { store, refresh } = useAppData();
+  const { store, patchPayload } = useAppData();
 
   // Find workspace context if provided
   const field = store.fields.find((f) => f.id === workspaceId);
@@ -104,24 +109,42 @@ function AgendaFormContent() {
         (!existingCalendarEvent && (source === "events" || formData.visibility === "public"));
       if (isTicketingEvent) {
         if (existingEvent) {
-          await apiFetch(`/api/v1/events/${encodeURIComponent(existingEvent.id)}`, {
-            method: "PATCH",
-            body: {
-              title: formData.title,
-              description: formData.description,
-              organizer_unit: formData.organizer_unit,
-              category: formData.category as "gratis" | "berbayar",
-              schedule_start: startIso,
-              schedule_end: endIso,
-              location: formData.location,
-              visibility: formData.visibility,
-              ...(formData.poster_key ? { poster_key: formData.poster_key } : {}),
-              ...(formData.qris_image_key ? { qris_image_key: formData.qris_image_key } : {}),
+          const res = await apiFetch<{ event: Record<string, unknown> }>(
+            `/api/v1/events/${encodeURIComponent(existingEvent.id)}`,
+            {
+              method: "PATCH",
+              skipGlobalMutationEvent: true,
+              body: {
+                title: formData.title,
+                description: formData.description,
+                organizer_unit: formData.organizer_unit,
+                category: formData.category as "gratis" | "berbayar",
+                schedule_start: startIso,
+                schedule_end: endIso,
+                location: formData.location,
+                visibility: formData.visibility,
+                ...(formData.poster_key ? { poster_key: formData.poster_key } : {}),
+                ...(formData.qris_image_key ? { qris_image_key: formData.qris_image_key } : {}),
+              },
             },
-          });
+          );
+          patchPayload(
+            (prev) => ({
+              ...prev,
+              events: upsertEntityInSlice(
+                prev.events,
+                normalizeEventFromApi(
+                  res.event,
+                  prev.events.find((item) => item.id === existingEvent.id),
+                ),
+              ),
+            }),
+            { touchesPublicSlice: true },
+          );
         } else {
-          await apiFetch("/api/v1/events", {
+          const res = await apiFetch<{ event: Record<string, unknown> }>("/api/v1/events", {
             method: "POST",
+            skipGlobalMutationEvent: true,
             body: {
               cabinet_id: activeCab?.id,
               project_id: formData.project_id || null,
@@ -139,23 +162,46 @@ function AgendaFormContent() {
               ...(formData.qris_image_key ? { qris_image_key: formData.qris_image_key } : {}),
             },
           });
+          patchPayload(
+            (prev) => ({
+              ...prev,
+              events: upsertEntityInSlice(
+                prev.events,
+                normalizeEventFromApi(res.event),
+                "prepend",
+              ),
+            }),
+            { touchesPublicSlice: true },
+          );
         }
       } else if (existingEvent || existingCalendarEvent) {
         const targetCalId = existingCalendarEvent?.id || existingEvent?.id || "";
-        await apiFetch(`/api/v1/calendar/${encodeURIComponent(targetCalId)}`, {
-          method: "PATCH",
-          body: {
-            title: formData.title,
-            description: formData.description,
-            start_time: startIso,
-            end_time: endIso,
-            location: formData.location,
-            visibility: formData.visibility,
+        const res = await apiFetch<{ event: CalendarEvent }>(
+          `/api/v1/calendar/${encodeURIComponent(targetCalId)}`,
+          {
+            method: "PATCH",
+            skipGlobalMutationEvent: true,
+            body: {
+              title: formData.title,
+              description: formData.description,
+              start_time: startIso,
+              end_time: endIso,
+              location: formData.location,
+              visibility: formData.visibility,
+            },
           },
-        });
+        );
+        patchPayload(
+          (prev) => ({
+            ...prev,
+            calendarEvents: upsertEntityInSlice(prev.calendarEvents, res.event),
+          }),
+          { touchesPublicSlice: formData.visibility === "public" },
+        );
       } else {
-        await apiFetch("/api/v1/calendar", {
+        const res = await apiFetch<{ event: CalendarEvent }>("/api/v1/calendar", {
           method: "POST",
+          skipGlobalMutationEvent: true,
           body: {
             cabinet_id: activeCab?.id,
             title: formData.title,
@@ -170,8 +216,14 @@ function AgendaFormContent() {
             project_id: formData.project_id || null,
           },
         });
+        patchPayload(
+          (prev) => ({
+            ...prev,
+            calendarEvents: upsertEntityInSlice(prev.calendarEvents, res.event),
+          }),
+          { touchesPublicSlice: formData.visibility === "public" },
+        );
       }
-      await refresh();
       setSavedSuccess(true);
       setTimeout(() => {
         if (source === "events") {

@@ -144,7 +144,19 @@ export async function PATCH(
       throwMappedDbError(error, { defaultMessage: "Gagal memperbarui event" });
     }
 
-    return apiOk({ event: data });
+    const evRow = data as Record<string, unknown>;
+    return apiOk({
+      event: {
+        ...evRow,
+        poster_url:
+          resolvePublicAssetUrl(
+            typeof evRow.poster_key === "string" ? evRow.poster_key : null,
+          ) ?? "",
+        qris_image_url: resolvePublicAssetUrl(
+          typeof evRow.qris_image_key === "string" ? evRow.qris_image_key : null,
+        ),
+      },
+    });
   } catch (error) {
     return apiError(error);
   }

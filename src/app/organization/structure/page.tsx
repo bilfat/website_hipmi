@@ -22,7 +22,7 @@ import {
 const BPH_ORDER = ["ketum", "waketum", "sekjen", "bendum", "sekum"] as const;
 
 export default function OrganizationStructureOverviewPage() {
-  const { store, currentUser, uiPermissions: permissions, refresh } = useAppData();
+  const { store, currentUser, uiPermissions: permissions } = useAppData();
 
   const activeCab = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
   const fields = activeCab ? store.fields.filter((f) => f.cabinet_id === activeCab.id) : [];
@@ -331,8 +331,7 @@ export default function OrganizationStructureOverviewPage() {
             allowedRoles={editableLeadershipRoles}
             initialRole={leaderModalRole}
             onCancel={() => setLeaderModalOpen(false)}
-            onSaved={async (_role, message) => {
-              await refresh();
+            onSaved={(_role, message) => {
               setLeaderModalOpen(false);
               setFeedback(message);
             }}

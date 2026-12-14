@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 
 export default function HomepageEditorPage() {
-  const { data, refresh } = useAppData();
+  const { data, patchPayload } = useAppData();
 
   const [formData, setFormData] = useState({
     hero_badge: "KABINET ARTHAKARSA 2026/2027",
@@ -54,9 +54,19 @@ export default function HomepageEditorPage() {
     try {
       await apiFetch("/api/v1/cms/settings/homepage_hero", {
         method: "PUT",
+        skipGlobalMutationEvent: true,
         body: { payload: formData },
       });
-      await refresh();
+      patchPayload(
+        (prev) => ({
+          ...prev,
+          cmsSettings: {
+            ...prev.cmsSettings,
+            homepage_hero: { ...formData },
+          },
+        }),
+        { touchesPublicSlice: true },
+      );
       setNotice("Konfigurasi konten beranda berhasil disimpan ke database!");
       setTimeout(() => setNotice(null), 3000);
     } catch (err) {

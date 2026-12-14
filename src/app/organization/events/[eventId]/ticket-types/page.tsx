@@ -5,6 +5,10 @@ import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import {
+  normalizeTicketTypeFromApi,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
 import { EventTicketType } from "@/types/domain";
 import {
   Ticket,
@@ -24,7 +28,7 @@ export default function TicketTypesManagementPage({
   params: Promise<{ eventId: string }>;
 }) {
   const { eventId } = use(params);
-  const { store, refresh } = useAppData();
+  const { store, patchPayload } = useAppData();
 
   const event = store.events.find((e) => e.id === eventId);
   const ticketTypes = store.ticket_types.filter((t) => t.event_id === eventId);
@@ -79,36 +83,66 @@ export default function TicketTypesManagementPage({
       const salesStartIso = new Date(formData.sales_start).toISOString();
       const salesEndIso = new Date(formData.sales_end).toISOString();
       if (isEditing === "new") {
-        await apiFetch(`/api/v1/events/${encodeURIComponent(eventId)}/ticket-types`, {
-          method: "POST",
-          body: {
-            name: formData.name,
-            description: formData.description,
-            price: Number(formData.price),
-            quota_total: Number(formData.quota_total),
-            sales_start: salesStartIso,
-            sales_end: salesEndIso,
-            status: formData.status,
+        const res = await apiFetch<{ ticket_type: Record<string, unknown> }>(
+          `/api/v1/events/${encodeURIComponent(eventId)}/ticket-types`,
+          {
+            method: "POST",
+            skipGlobalMutationEvent: true,
+            body: {
+              name: formData.name,
+              description: formData.description,
+              price: Number(formData.price),
+              quota_total: Number(formData.quota_total),
+              sales_start: salesStartIso,
+              sales_end: salesEndIso,
+              status: formData.status,
+            },
           },
-        });
+        );
+        patchPayload(
+          (prev) => ({
+            ...prev,
+            ticketTypes: upsertEntityInSlice(
+              prev.ticketTypes,
+              normalizeTicketTypeFromApi(res.ticket_type),
+            ),
+          }),
+          { touchesPublicSlice: true },
+        );
         setNotice(`Jenis tiket "${formData.name}" berhasil ditambahkan!`);
       } else if (isEditing) {
-        await apiFetch(`/api/v1/events/${encodeURIComponent(eventId)}/ticket-types`, {
-          method: "PATCH",
-          body: {
-            id: isEditing,
-            name: formData.name,
-            description: formData.description,
-            price: Number(formData.price),
-            quota_total: Number(formData.quota_total),
-            sales_start: salesStartIso,
-            sales_end: salesEndIso,
-            status: formData.status,
+        const res = await apiFetch<{ ticket_type: Record<string, unknown> }>(
+          `/api/v1/events/${encodeURIComponent(eventId)}/ticket-types`,
+          {
+            method: "PATCH",
+            skipGlobalMutationEvent: true,
+            body: {
+              id: isEditing,
+              name: formData.name,
+              description: formData.description,
+              price: Number(formData.price),
+              quota_total: Number(formData.quota_total),
+              sales_start: salesStartIso,
+              sales_end: salesEndIso,
+              status: formData.status,
+            },
           },
-        });
+        );
+        patchPayload(
+          (prev) => ({
+            ...prev,
+            ticketTypes: upsertEntityInSlice(
+              prev.ticketTypes,
+              normalizeTicketTypeFromApi(
+                res.ticket_type,
+                prev.ticketTypes.find((tt) => tt.id === isEditing),
+              ),
+            ),
+          }),
+          { touchesPublicSlice: true },
+        );
         setNotice("Pengaturan jenis tiket berhasil diperbarui!");
       }
-      await refresh();
       setIsEditing(null);
       setTimeout(() => setNotice(null), 3000);
     } catch (err) {

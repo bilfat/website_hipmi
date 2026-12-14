@@ -3,6 +3,7 @@
 import { use, useState } from "react";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch, ClientApiError } from "@/lib/client/api";
+import { patchEntityInSlice } from "@/lib/client/app-data-patchers";
 import { formatRoleLabel } from "@/lib/personal/labels";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { CadreNimLookup } from "@/components/organization/cadre-nim-lookup";
@@ -93,7 +94,7 @@ export default function AdminAccessPermissionsPage({
   params: Promise<{ cabinetId: string }>;
 }) {
   const { cabinetId } = use(params);
-  const { store, currentUser, refresh } = useAppData();
+  const { store, currentUser, patchPayload, refreshMeOnly } = useAppData();
 
   const cab = store.cabinets.find((c) => c.id === cabinetId) || store.cabinets[0];
 
@@ -120,9 +121,18 @@ export default function AdminAccessPermissionsPage({
     try {
       await apiFetch("/api/v1/admin/system-admins", {
         method: "POST",
+        skipGlobalMutationEvent: true,
         body: { user_id: selectedUser.id },
       });
-      await refresh();
+      patchPayload((prev) => ({
+        ...prev,
+        users: patchEntityInSlice(prev.users, selectedUser.id, {
+          is_system_admin: true,
+        }),
+      }));
+      if (selectedUser.id === currentUser?.id) {
+        await refreshMeOnly();
+      }
       setFeedback(`Hak akses Admin Sistem berhasil diberikan kepada ${selectedUser.name}.`);
       setSelectedUser(null);
       setGrantModalOpen(false);
@@ -139,8 +149,19 @@ export default function AdminAccessPermissionsPage({
     try {
       await apiFetch(`/api/v1/admin/system-admins?user_id=${encodeURIComponent(revokeTarget.id)}`, {
         method: "DELETE",
+        skipGlobalMutationEvent: true,
       });
-      await refresh();
+      patchPayload((prev) => ({
+        ...prev,
+        users: patchEntityInSlice(prev.users, revokeTarget.id, (u) => ({
+          ...u,
+          is_system_admin: false,
+          base_role: u.base_role === "system_admin" ? "kader" : u.base_role,
+          additional_permissions: (u.additional_permissions ?? []).filter(
+            (p) => p !== "system:superadmin",
+          ),
+        })),
+      }));
       setRevokeTarget(null);
       setFeedback(`Hak akses Admin Sistem untuk ${targetName} berhasil dicabut.`);
     } catch (err) {

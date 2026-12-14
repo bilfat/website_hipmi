@@ -27,7 +27,7 @@ interface PublicNavbarProps {
 export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { currentUser, uiPermissions: permissions, activeCabinet, refresh } = useAppData();
+  const { currentUser, uiPermissions: permissions, activeCabinet, clearAppDataCaches, refresh } = useAppData();
   const cabinetLabel = (activeCabinet?.name || "ARTHAKARSA").replace(/^kabinet\s+/i, "").toUpperCase();
   const cabinetLogoSrc = activeCabinet?.logo || "/assets/assets_logo/logo_ARTHAKARSA.PNG";
 
@@ -39,6 +39,7 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
     }
     setUserMenuOpen(false);
     setMobileMenuOpen(false);
+    clearAppDataCaches();
     await refresh();
     router.push("/masuk");
   };
@@ -102,8 +103,8 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
       <nav
         aria-label="Navigasi Utama"
         className={`w-full transition-all duration-300 ease-out pointer-events-auto ${isFloating
-            ? "max-w-[1520px] glass-navbar rounded-full px-4 sm:px-8 py-2.5 sm:py-4 shadow-xl border border-white/60"
-            : "w-full max-w-[1520px] mx-auto px-4 sm:px-8 lg:px-12 py-3 sm:py-3.5 lg:py-4 bg-transparent border-b border-brand-burgundy/10 shadow-none rounded-none"
+          ? "max-w-[1520px] glass-navbar rounded-full px-4 sm:px-8 py-2.5 sm:py-4 shadow-xl border border-white/60"
+          : "w-full max-w-[1520px] mx-auto px-4 sm:px-8 lg:px-12 py-3 sm:py-3.5 lg:py-4 bg-transparent border-b border-brand-burgundy/10 shadow-none rounded-none"
           }`}
       >
         <div className="flex items-center justify-between w-full gap-2 sm:gap-4">
@@ -152,8 +153,8 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
             <Link
               href="/"
               className={`px-3.5 xl:px-4 py-2 rounded-full text-xs xl:text-sm font-medium transition-all whitespace-nowrap ${pathname === "/"
-                  ? "bg-brand-burgundy text-white font-semibold shadow-sm"
-                  : "text-neutral-black hover:text-brand-burgundy hover:bg-wine-950/5"
+                ? "bg-brand-burgundy text-white font-semibold shadow-sm"
+                : "text-neutral-black hover:text-brand-burgundy hover:bg-wine-950/5"
                 }`}
             >
               Beranda
@@ -163,8 +164,8 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
             <Link
               href="/tentang-kami"
               className={`px-3.5 xl:px-4 py-2 rounded-full text-xs xl:text-sm font-medium transition-all whitespace-nowrap ${pathname.startsWith("/tentang-kami")
-                  ? "bg-brand-burgundy text-white font-semibold shadow-sm"
-                  : "text-neutral-black hover:text-brand-burgundy hover:bg-wine-950/5"
+                ? "bg-brand-burgundy text-white font-semibold shadow-sm"
+                : "text-neutral-black hover:text-brand-burgundy hover:bg-wine-950/5"
                 }`}
             >
               Tentang Kami
@@ -180,8 +181,8 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
                 type="button"
                 onClick={() => setActiveDropdown(activeDropdown === "organisasi" ? null : "organisasi")}
                 className={`px-3.5 xl:px-4 py-2 rounded-full text-xs xl:text-sm font-medium flex items-center gap-1 transition-all whitespace-nowrap ${pathname.startsWith("/organisasi")
-                    ? "bg-brand-burgundy text-white font-semibold shadow-sm"
-                    : "text-neutral-black hover:text-brand-burgundy hover:bg-wine-950/5"
+                  ? "bg-brand-burgundy text-white font-semibold shadow-sm"
+                  : "text-neutral-black hover:text-brand-burgundy hover:bg-wine-950/5"
                   }`}
               >
                 <span className="whitespace-nowrap">Organisasi</span>
@@ -222,17 +223,15 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
                       <Link
                         key={item.href}
                         href={item.href}
-                        className={`p-2 rounded-xl transition-all flex items-center gap-3 group ${
-                          isItemActive
-                            ? "bg-brand-burgundy/10 border border-brand-burgundy/30 shadow-xs"
-                            : "bg-white/50 hover:bg-gold-50/80 border border-gold-500/15 hover:border-gold-400/40"
-                        }`}
+                        className={`p-2 rounded-xl transition-all flex items-center gap-3 group ${isItemActive
+                          ? "bg-brand-burgundy/10 border border-brand-burgundy/30 shadow-xs"
+                          : "bg-white/50 hover:bg-gold-50/80 border border-gold-500/15 hover:border-gold-400/40"
+                          }`}
                       >
-                        <div className={`w-10 h-10 relative flex-shrink-0 rounded-lg overflow-hidden flex items-center justify-center transition-colors ${
-                          isItemActive
-                            ? "bg-brand-burgundy/15 border border-brand-burgundy/25"
-                            : "bg-surface-ivory/60"
-                        }`}>
+                        <div className={`w-10 h-10 relative flex-shrink-0 rounded-lg overflow-hidden flex items-center justify-center transition-colors ${isItemActive
+                          ? "bg-brand-burgundy/15 border border-brand-burgundy/25"
+                          : "bg-surface-ivory/60"
+                          }`}>
                           <Image
                             src={item.img}
                             alt={item.title}
@@ -243,11 +242,10 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-1">
-                            <h4 className={`text-xs truncate transition-colors ${
-                              isItemActive
-                                ? "font-bold text-brand-burgundy"
-                                : "font-semibold text-wine-950 group-hover:text-brand-burgundy"
-                            }`}>
+                            <h4 className={`text-xs truncate transition-colors ${isItemActive
+                              ? "font-bold text-brand-burgundy"
+                              : "font-semibold text-wine-950 group-hover:text-brand-burgundy"
+                              }`}>
                               {item.title}
                             </h4>
                             {isItemActive && (
@@ -275,8 +273,8 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
                 type="button"
                 onClick={() => setActiveDropdown(activeDropdown === "aktivitas" ? null : "aktivitas")}
                 className={`px-3.5 xl:px-4 py-2 rounded-full text-xs xl:text-sm font-medium flex items-center gap-1 transition-all whitespace-nowrap ${pathname.startsWith("/aktivitas")
-                    ? "bg-brand-burgundy text-white font-semibold shadow-sm"
-                    : "text-neutral-black hover:text-brand-burgundy hover:bg-wine-950/5"
+                  ? "bg-brand-burgundy text-white font-semibold shadow-sm"
+                  : "text-neutral-black hover:text-brand-burgundy hover:bg-wine-950/5"
                   }`}
               >
                 <span className="whitespace-nowrap">Aktivitas</span>
@@ -311,17 +309,15 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
                       <Link
                         key={item.href}
                         href={item.href}
-                        className={`p-2 rounded-xl transition-all flex items-center gap-3 group ${
-                          isItemActive
-                            ? "bg-brand-burgundy/10 border border-brand-burgundy/30 shadow-xs"
-                            : "bg-white/50 hover:bg-gold-50/80 border border-gold-500/15 hover:border-gold-400/40"
-                        }`}
+                        className={`p-2 rounded-xl transition-all flex items-center gap-3 group ${isItemActive
+                          ? "bg-brand-burgundy/10 border border-brand-burgundy/30 shadow-xs"
+                          : "bg-white/50 hover:bg-gold-50/80 border border-gold-500/15 hover:border-gold-400/40"
+                          }`}
                       >
-                        <div className={`w-10 h-10 relative flex-shrink-0 rounded-lg overflow-hidden flex items-center justify-center transition-colors ${
-                          isItemActive
-                            ? "bg-brand-burgundy/15 border border-brand-burgundy/25"
-                            : "bg-surface-ivory/60"
-                        }`}>
+                        <div className={`w-10 h-10 relative flex-shrink-0 rounded-lg overflow-hidden flex items-center justify-center transition-colors ${isItemActive
+                          ? "bg-brand-burgundy/15 border border-brand-burgundy/25"
+                          : "bg-surface-ivory/60"
+                          }`}>
                           <Image
                             src={item.img}
                             alt={item.title}
@@ -332,11 +328,10 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-1">
-                            <h4 className={`text-xs truncate transition-colors ${
-                              isItemActive
-                                ? "font-bold text-brand-burgundy"
-                                : "font-semibold text-wine-950 group-hover:text-brand-burgundy"
-                            }`}>
+                            <h4 className={`text-xs truncate transition-colors ${isItemActive
+                              ? "font-bold text-brand-burgundy"
+                              : "font-semibold text-wine-950 group-hover:text-brand-burgundy"
+                              }`}>
                               {item.title}
                             </h4>
                             {isItemActive && (
@@ -364,8 +359,8 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
                 type="button"
                 onClick={() => setActiveDropdown(activeDropdown === "karya" ? null : "karya")}
                 className={`px-3.5 xl:px-4 py-2 rounded-full text-xs xl:text-sm font-medium flex items-center gap-1 transition-all whitespace-nowrap ${pathname.startsWith("/karya-kader")
-                    ? "bg-brand-burgundy text-white font-semibold shadow-sm"
-                    : "text-neutral-black hover:text-brand-burgundy hover:bg-wine-950/5"
+                  ? "bg-brand-burgundy text-white font-semibold shadow-sm"
+                  : "text-neutral-black hover:text-brand-burgundy hover:bg-wine-950/5"
                   }`}
               >
                 <span className="whitespace-nowrap">Karya Kader</span>
@@ -394,17 +389,15 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
                       <Link
                         key={item.href}
                         href={item.href}
-                        className={`p-2 rounded-xl transition-all flex items-center gap-3 group ${
-                          isItemActive
-                            ? "bg-brand-burgundy/10 border border-brand-burgundy/30 shadow-xs"
-                            : "bg-white/50 hover:bg-gold-50/80 border border-gold-500/15 hover:border-gold-400/40"
-                        }`}
+                        className={`p-2 rounded-xl transition-all flex items-center gap-3 group ${isItemActive
+                          ? "bg-brand-burgundy/10 border border-brand-burgundy/30 shadow-xs"
+                          : "bg-white/50 hover:bg-gold-50/80 border border-gold-500/15 hover:border-gold-400/40"
+                          }`}
                       >
-                        <div className={`w-10 h-10 relative flex-shrink-0 rounded-lg overflow-hidden flex items-center justify-center transition-colors ${
-                          isItemActive
-                            ? "bg-brand-burgundy/15 border border-brand-burgundy/25"
-                            : "bg-surface-ivory/60"
-                        }`}>
+                        <div className={`w-10 h-10 relative flex-shrink-0 rounded-lg overflow-hidden flex items-center justify-center transition-colors ${isItemActive
+                          ? "bg-brand-burgundy/15 border border-brand-burgundy/25"
+                          : "bg-surface-ivory/60"
+                          }`}>
                           <Image
                             src={item.img}
                             alt={item.title}
@@ -415,11 +408,10 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-1">
-                            <h4 className={`text-xs truncate transition-colors ${
-                              isItemActive
-                                ? "font-bold text-brand-burgundy"
-                                : "font-semibold text-wine-950 group-hover:text-brand-burgundy"
-                            }`}>
+                            <h4 className={`text-xs truncate transition-colors ${isItemActive
+                              ? "font-bold text-brand-burgundy"
+                              : "font-semibold text-wine-950 group-hover:text-brand-burgundy"
+                              }`}>
                               {item.title}
                             </h4>
                             {isItemActive && (
@@ -441,8 +433,8 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
             <Link
               href="/kotak-suara"
               className={`px-3.5 xl:px-4 py-2 rounded-full text-xs xl:text-sm font-medium transition-all whitespace-nowrap ${pathname === "/kotak-suara"
-                  ? "bg-brand-burgundy text-white font-semibold shadow-sm"
-                  : "text-neutral-black hover:text-brand-burgundy hover:bg-wine-950/5"
+                ? "bg-brand-burgundy text-white font-semibold shadow-sm"
+                : "text-neutral-black hover:text-brand-burgundy hover:bg-wine-950/5"
                 }`}
             >
               Kotak Suara
@@ -505,11 +497,10 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
                     <Link
                       href="/personal/dashboard"
                       aria-current={pathname.startsWith("/personal") ? "page" : undefined}
-                      className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-colors ${
-                        pathname.startsWith("/personal")
-                          ? "bg-brand-burgundy/10 text-brand-burgundy font-semibold border border-brand-burgundy/25"
-                          : "text-neutral-black hover:bg-gold-50/80 hover:text-brand-burgundy"
-                      }`}
+                      className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-colors ${pathname.startsWith("/personal")
+                        ? "bg-brand-burgundy/10 text-brand-burgundy font-semibold border border-brand-burgundy/25"
+                        : "text-neutral-black hover:bg-gold-50/80 hover:text-brand-burgundy"
+                        }`}
                     >
                       <span className="flex items-center gap-2">
                         <LayoutDashboard className="w-3.5 h-3.5" />
@@ -526,11 +517,10 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
                       <Link
                         href="/organization/dashboard"
                         aria-current={pathname.startsWith("/organization") ? "page" : undefined}
-                        className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-colors ${
-                          pathname.startsWith("/organization")
-                            ? "bg-brand-burgundy/10 text-brand-burgundy font-semibold border border-brand-burgundy/25"
-                            : "text-neutral-black hover:bg-gold-50/80 hover:text-brand-burgundy"
-                        }`}
+                        className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-colors ${pathname.startsWith("/organization")
+                          ? "bg-brand-burgundy/10 text-brand-burgundy font-semibold border border-brand-burgundy/25"
+                          : "text-neutral-black hover:bg-gold-50/80 hover:text-brand-burgundy"
+                          }`}
                       >
                         <span className="flex items-center gap-2">
                           <ShieldCheck className="w-3.5 h-3.5 text-brand-burgundy" />
@@ -548,11 +538,10 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
                       <Link
                         href="/admin/cabinets"
                         aria-current={pathname.startsWith("/admin") ? "page" : undefined}
-                        className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-colors ${
-                          pathname.startsWith("/admin")
-                            ? "bg-brand-burgundy/10 text-brand-burgundy font-semibold border border-brand-burgundy/25"
-                            : "text-neutral-black hover:bg-gold-50/80 hover:text-brand-burgundy"
-                        }`}
+                        className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-colors ${pathname.startsWith("/admin")
+                          ? "bg-brand-burgundy/10 text-brand-burgundy font-semibold border border-brand-burgundy/25"
+                          : "text-neutral-black hover:bg-gold-50/80 hover:text-brand-burgundy"
+                          }`}
                       >
                         <span className="flex items-center gap-2">
                           <ShieldCheck className="w-3.5 h-3.5 text-gold-700" />
@@ -648,11 +637,10 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
               <Link
                 href="/"
                 onClick={() => setMobileMenuOpen(false)}
-                className={`min-h-[44px] flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all ${
-                  pathname === "/"
-                    ? "bg-brand-burgundy text-white font-semibold shadow-sm"
-                    : "text-neutral-black hover:bg-gold-50/80 hover:text-brand-burgundy font-medium"
-                }`}
+                className={`min-h-[44px] flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all ${pathname === "/"
+                  ? "bg-brand-burgundy text-white font-semibold shadow-sm"
+                  : "text-neutral-black hover:bg-gold-50/80 hover:text-brand-burgundy font-medium"
+                  }`}
               >
                 <span>Beranda</span>
                 {pathname === "/" && <span className="w-1.5 h-1.5 rounded-full bg-gold-300 shrink-0" />}
@@ -662,11 +650,10 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
               <Link
                 href="/tentang-kami"
                 onClick={() => setMobileMenuOpen(false)}
-                className={`min-h-[44px] flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all ${
-                  pathname.startsWith("/tentang-kami")
-                    ? "bg-brand-burgundy text-white font-semibold shadow-sm"
-                    : "text-neutral-black hover:bg-gold-50/80 hover:text-brand-burgundy font-medium"
-                }`}
+                className={`min-h-[44px] flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all ${pathname.startsWith("/tentang-kami")
+                  ? "bg-brand-burgundy text-white font-semibold shadow-sm"
+                  : "text-neutral-black hover:bg-gold-50/80 hover:text-brand-burgundy font-medium"
+                  }`}
               >
                 <span>Tentang Kami</span>
                 {pathname.startsWith("/tentang-kami") && <span className="w-1.5 h-1.5 rounded-full bg-gold-300 shrink-0" />}
@@ -759,19 +746,17 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
                       type="button"
                       onClick={() => setMobileSubmenu(isExpanded ? null : group.id)}
                       aria-expanded={isExpanded}
-                      className={`w-full min-h-[44px] flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all ${
-                        isGroupActive
-                          ? "bg-brand-burgundy text-white font-semibold shadow-sm"
-                          : isExpanded
+                      className={`w-full min-h-[44px] flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all ${isGroupActive
+                        ? "bg-brand-burgundy text-white font-semibold shadow-sm"
+                        : isExpanded
                           ? "bg-gold-50/90 text-brand-burgundy font-semibold"
                           : "text-neutral-black hover:bg-gold-50/80 hover:text-brand-burgundy font-medium"
-                      }`}
+                        }`}
                     >
                       <span>{group.label}</span>
                       <ChevronDown
-                        className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
-                          isExpanded ? "rotate-180" : ""
-                        }`}
+                        className={`w-4 h-4 shrink-0 transition-transform duration-200 ${isExpanded ? "rotate-180" : ""
+                          }`}
                         aria-hidden="true"
                       />
                     </button>
@@ -785,18 +770,16 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
                               key={item.href}
                               href={item.href}
                               onClick={() => setMobileMenuOpen(false)}
-                              className={`min-h-[48px] p-2 rounded-xl transition-all flex items-center gap-3 ${
-                                isItemActive
-                                  ? "bg-brand-burgundy/10 border border-brand-burgundy/30"
-                                  : "bg-white hover:bg-gold-50/80 border border-gold-400/20"
-                              }`}
+                              className={`min-h-[48px] p-2 rounded-xl transition-all flex items-center gap-3 ${isItemActive
+                                ? "bg-brand-burgundy/10 border border-brand-burgundy/30"
+                                : "bg-white hover:bg-gold-50/80 border border-gold-400/20"
+                                }`}
                             >
                               <div
-                                className={`w-9 h-9 relative shrink-0 rounded-lg overflow-hidden flex items-center justify-center ${
-                                  isItemActive
-                                    ? "bg-brand-burgundy/15 border border-brand-burgundy/25"
-                                    : "bg-surface-ivory"
-                                }`}
+                                className={`w-9 h-9 relative shrink-0 rounded-lg overflow-hidden flex items-center justify-center ${isItemActive
+                                  ? "bg-brand-burgundy/15 border border-brand-burgundy/25"
+                                  : "bg-surface-ivory"
+                                  }`}
                               >
                                 <Image
                                   src={item.img}
@@ -809,11 +792,10 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center justify-between gap-1">
                                   <span
-                                    className={`text-xs truncate ${
-                                      isItemActive
-                                        ? "font-bold text-brand-burgundy"
-                                        : "font-semibold text-wine-950"
-                                    }`}
+                                    className={`text-xs truncate ${isItemActive
+                                      ? "font-bold text-brand-burgundy"
+                                      : "font-semibold text-wine-950"
+                                      }`}
                                   >
                                     {item.title}
                                   </span>
@@ -838,11 +820,10 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
               <Link
                 href="/kotak-suara"
                 onClick={() => setMobileMenuOpen(false)}
-                className={`min-h-[44px] flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all ${
-                  pathname === "/kotak-suara"
-                    ? "bg-brand-burgundy text-white font-semibold shadow-sm"
-                    : "text-neutral-black hover:bg-gold-50/80 hover:text-brand-burgundy font-medium"
-                }`}
+                className={`min-h-[44px] flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all ${pathname === "/kotak-suara"
+                  ? "bg-brand-burgundy text-white font-semibold shadow-sm"
+                  : "text-neutral-black hover:bg-gold-50/80 hover:text-brand-burgundy font-medium"
+                  }`}
               >
                 <span>Kotak Suara</span>
                 {pathname === "/kotak-suara" && <span className="w-1.5 h-1.5 rounded-full bg-gold-300 shrink-0" />}

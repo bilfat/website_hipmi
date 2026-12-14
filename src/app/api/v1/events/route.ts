@@ -161,7 +161,22 @@ export async function POST(request: Request) {
       throwMappedDbError(error, { defaultMessage: "Gagal membuat event baru" });
     }
 
-    return apiOk({ event: data }, 201);
+    const evRow = data as Record<string, unknown>;
+    return apiOk(
+      {
+        event: {
+          ...evRow,
+          poster_url:
+            resolvePublicAssetUrl(
+              typeof evRow.poster_key === "string" ? evRow.poster_key : null,
+            ) ?? "",
+          qris_image_url: resolvePublicAssetUrl(
+            typeof evRow.qris_image_key === "string" ? evRow.qris_image_key : null,
+          ),
+        },
+      },
+      201,
+    );
   } catch (error) {
     return apiError(error);
   }

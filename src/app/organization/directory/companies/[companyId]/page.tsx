@@ -4,7 +4,12 @@ import { use, useState } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
+import { useServiceHref } from "@/lib/client/use-service-href";
 import { apiFetch } from "@/lib/client/api";
+import {
+  normalizeCompanyFromApi,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
 import {
   Building2,
   ChevronLeft,
@@ -25,7 +30,8 @@ export default function CompanyDetailPage({
   params: Promise<{ companyId: string }>;
 }) {
   const { companyId } = use(params);
-  const { store, refresh } = useAppData();
+  const { store, patchPayload } = useAppData();
+  const serviceHref = useServiceHref();
 
   const company = store.companies.find((c) => c.id === companyId);
 
@@ -49,7 +55,7 @@ export default function CompanyDetailPage({
           <h2 className="text-xl font-bold font-display text-wine-950">Perusahaan Tidak Ditemukan</h2>
           <p className="text-sm text-wine-600">ID "{companyId}" tidak terdaftar.</p>
           <Link
-            href="/organization/directory/companies"
+            href={serviceHref("/organization/directory/companies")}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-burgundy text-white text-xs font-semibold"
           >
             <ChevronLeft className="w-4 h-4" /> Kembali ke Database
@@ -62,19 +68,32 @@ export default function CompanyDetailPage({
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await apiFetch(`/api/v1/companies/${encodeURIComponent(company.id)}`, {
-        method: "PATCH",
-        body: {
-          name: formData.name,
-          category: formData.category,
-          industry: formData.industry,
-          official_contact: formData.official_contact,
-          pic_private_name: formData.pic_private_name || null,
-          pic_private_contact: formData.pic_private_contact || null,
-          relation_status: formData.relation_status,
+      const res = await apiFetch<{ company: Record<string, unknown> }>(
+        `/api/v1/companies/${encodeURIComponent(company.id)}`,
+        {
+          method: "PATCH",
+          skipGlobalMutationEvent: true,
+          body: {
+            name: formData.name,
+            category: formData.category,
+            industry: formData.industry,
+            official_contact: formData.official_contact,
+            pic_private_name: formData.pic_private_name || null,
+            pic_private_contact: formData.pic_private_contact || null,
+            relation_status: formData.relation_status,
+          },
         },
-      });
-      await refresh();
+      );
+      patchPayload((prev) => ({
+        ...prev,
+        companies: upsertEntityInSlice(
+          prev.companies,
+          normalizeCompanyFromApi(
+            res.company,
+            prev.companies.find((item) => item.id === company.id),
+          ),
+        ),
+      }));
       setNotice("Data profil kemitraan perusahaan berhasil disimpan!");
       setTimeout(() => setNotice(null), 3000);
     } catch (err) {
@@ -89,7 +108,7 @@ export default function CompanyDetailPage({
         <div className="flex items-center justify-between border-b border-wine-100 pb-5">
           <div className="flex items-center gap-2">
             <Link
-              href="/organization/directory/companies"
+              href={serviceHref("/organization/directory/companies")}
               className="text-xs font-semibold text-brand-burgundy hover:underline inline-flex items-center gap-1"
             >
               <ChevronLeft className="w-4 h-4" /> Database Perusahaan

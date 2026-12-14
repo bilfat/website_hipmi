@@ -2,7 +2,9 @@
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useAppData } from "@/lib/client/app-data";
+import { resolveServiceHref } from "@/lib/navigation/unified-nav";
 import {
   Search,
   X,
@@ -42,7 +44,17 @@ interface PaletteItem {
 }
 
 export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
+  const pathname = usePathname();
   const { data, currentUser, uiPermissions: permissions } = useAppData();
+  const serviceHref = (orgHref: string) => {
+    const adminBase =
+      pathname.startsWith("/admin/cabinets/")
+        ? pathname
+        : permissions.isSystemAdmin && !permissions.canAccessOrganization && data.activeCabinetId
+        ? `/admin/cabinets/${data.activeCabinetId}`
+        : "";
+    return adminBase ? resolveServiceHref(adminBase, orgHref) : orgHref;
+  };
   const inputRef = useRef<HTMLInputElement>(null);
 
   const [query, setQuery] = useState("");
@@ -91,7 +103,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
       id: "mod-spo",
       title: "Direktori Sponsor & Mitra",
       subtitle: "Referensi perusahaan, kontak mitra & riwayat kerja sama HIPMI",
-      href: "/organization/directory/companies",
+      href: serviceHref("/organization/directory/companies"),
       icon: Handshake,
       category: "modules",
       badge: "Referensi",
@@ -153,10 +165,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
   }
 
   if (permissions.isTopManagement || permissions.isSekum || permissions.canManageCadres) {
-    const adminCadreHref =
-      permissions.isSystemAdmin && data.activeCabinetId
-        ? `/admin/cabinets/${data.activeCabinetId}/cadres`
-        : "/organization/directory/cadres";
+    const adminCadreHref = serviceHref("/organization/directory/cadres");
     moduleItems.push({
       id: "mod-cadre",
       title: "Database Kader (NIM)",
@@ -173,7 +182,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
       id: "mod-biz",
       title: "Pengelolaan Bisnis Kader",
       subtitle: "Database & kurasi publikasi bisnis mahasiswa kader",
-      href: "/organization/directory/businesses",
+      href: serviceHref("/organization/directory/businesses"),
       icon: Store,
       category: "modules",
       badge: "Layanan",
@@ -185,7 +194,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
       id: "mod-med",
       title: "Media Partner (Medpart)",
       subtitle: "Paket medpart gratis/berbayar & review pengajuan",
-      href: "/organization/cms/medpart",
+      href: serviceHref("/organization/cms/medpart"),
       icon: Megaphone,
       category: "modules",
       badge: "Layanan",
@@ -203,7 +212,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
         id: "mod-news",
         title: "Berita & Artikel",
         subtitle: "Publikasi warta kegiatan ke portal publik",
-        href: "/organization/cms/articles",
+        href: serviceHref("/organization/cms/articles"),
         icon: Newspaper,
         category: "modules",
         badge: "Layanan",
@@ -212,7 +221,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
         id: "mod-ach",
         title: "Kader Berprestasi",
         subtitle: "Posting & kelola rekam jejak prestasi kader",
-        href: "/organization/cms/achievements",
+        href: serviceHref("/organization/cms/achievements"),
         icon: Award,
         category: "modules",
         badge: "Layanan",
@@ -225,7 +234,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
       id: "mod-fbk",
       title: "Kotak Suara",
       subtitle: "Triage & tindak lanjut aspirasi publik",
-      href: "/organization/cms/feedback",
+      href: serviceHref("/organization/cms/feedback"),
       icon: MessageSquareHeart,
       category: "modules",
       badge: "Layanan",

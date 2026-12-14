@@ -3,6 +3,12 @@
 import { useState } from "react";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import {
+  normalizeMedpartPackageFromApi,
+  normalizeMedpartSubmissionFromApi,
+  removeEntityFromSlice,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { MedpartSubmission, MedpartPackageConfig } from "@/types/domain";
 import {
@@ -28,7 +34,7 @@ const MEDPART_STATUS_MAP: Record<string, { label: string; tone: string }> = {
 };
 
 export default function MedpartManagementPage() {
-  const { store, permissions, refresh } = useAppData();
+  const { store, permissions, patchPayload } = useAppData();
 
   const canReview = Boolean(permissions?.canReviewMedpart || permissions?.canPublishMedpart);
   const canPublish = Boolean(permissions?.canPublishMedpart);
@@ -81,14 +87,27 @@ export default function MedpartManagementPage() {
   ) => {
     if (!liveSelected) return;
     try {
-      await apiFetch(`/api/v1/medpart/submissions/${encodeURIComponent(liveSelected.id)}`, {
-        method: "PATCH",
-        body: {
-          status: nextStatus,
-          reviewer_notes: reviewNotes.trim() || null,
+      const res = await apiFetch<{ submission: Record<string, unknown> }>(
+        `/api/v1/medpart/submissions/${encodeURIComponent(liveSelected.id)}`,
+        {
+          method: "PATCH",
+          skipGlobalMutationEvent: true,
+          body: {
+            status: nextStatus,
+            reviewer_notes: reviewNotes.trim() || null,
+          },
         },
-      });
-      await refresh();
+      );
+      patchPayload((prev) => ({
+        ...prev,
+        medpartSubmissions: upsertEntityInSlice(
+          prev.medpartSubmissions,
+          normalizeMedpartSubmissionFromApi(
+            res.submission,
+            prev.medpartSubmissions.find((m) => m.id === liveSelected.id),
+          ),
+        ),
+      }));
       setSelectedSub(null);
       setFeedback(
         nextStatus === "published"
@@ -104,8 +123,9 @@ export default function MedpartManagementPage() {
     e.preventDefault();
     if (!pkgName.trim()) return;
     try {
-      await apiFetch("/api/v1/medpart/packages", {
+      const res = await apiFetch<{ package: Record<string, unknown> }>("/api/v1/medpart/packages", {
         method: "POST",
+        skipGlobalMutationEvent: true,
         body: {
           name: pkgName.trim(),
           type: pkgType,
@@ -118,7 +138,16 @@ export default function MedpartManagementPage() {
           is_active: true,
         },
       });
-      await refresh();
+      patchPayload(
+        (prev) => ({
+          ...prev,
+          medpartPackages: upsertEntityInSlice(
+            prev.medpartPackages,
+            normalizeMedpartPackageFromApi(res.package),
+          ),
+        }),
+        { touchesPublicSlice: true },
+      );
       setPkgName("");
       setPkgBenefits("");
       setPkgReqs("");
@@ -132,8 +161,15 @@ export default function MedpartManagementPage() {
     try {
       await apiFetch(`/api/v1/medpart/packages?id=${encodeURIComponent(pkgId)}`, {
         method: "DELETE",
+        skipGlobalMutationEvent: true,
       });
-      await refresh();
+      patchPayload(
+        (prev) => ({
+          ...prev,
+          medpartPackages: removeEntityFromSlice(prev.medpartPackages, pkgId),
+        }),
+        { touchesPublicSlice: true },
+      );
       setFeedback("Paket media partner berhasil dihapus.");
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : "Gagal menghapus paket media partner.");

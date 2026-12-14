@@ -473,20 +473,25 @@ export function computeServerPermissions(
     canManageEvents: isKakom || hasManagedProjects || isTopManagement,
     canVerifyTicketPayment: !isBendum && (isKakom || hasManagedProjects),
     canScanAttendance: !isBendum && (isKakom || hasManagedProjects || isStaff),
-    canReviewMedpart: ownsService("medpart"),
-    canPublishMedpart: ownsService("medpart"),
-    canCreateContent: ownsService("articles") || ownsService("achievements"),
-    canPublishContent: ownsService("articles") || ownsService("achievements"),
-    canManageArticles: ownsService("articles"),
-    canManageAchievements: ownsService("achievements"),
+    canReviewMedpart: ownsService("medpart") || isSystemAdmin,
+    canPublishMedpart: ownsService("medpart") || isSystemAdmin,
+    canCreateContent:
+      ownsService("articles") || ownsService("achievements") || isSystemAdmin,
+    canPublishContent:
+      ownsService("articles") || ownsService("achievements") || isSystemAdmin,
+    canManageArticles: ownsService("articles") || isSystemAdmin,
+    canManageAchievements: ownsService("achievements") || isSystemAdmin,
     canManageCadres: ownsService("cadres") || isSystemAdmin,
     canVerifyCadres: ownsService("cadres") || isSystemAdmin,
-    canManageBusinesses: ownsService("businesses"),
-    canManagePartnerships: ownsService("companies"),
-    canReadSponsors: hasStructuralAssignment || hasManagedProjects,
-    canReadPrivatePartnerPic: ownsService("companies") || isTopManagement,
-    canManageFeedback: ownsService("feedback"),
-    canReadFeedback: ownsService("feedback") || isTopManagement || isSekum,
+    canManageBusinesses: ownsService("businesses") || isSystemAdmin,
+    canManagePartnerships: ownsService("companies") || isSystemAdmin,
+    canReadSponsors:
+      hasStructuralAssignment || hasManagedProjects || isSystemAdmin,
+    canReadPrivatePartnerPic:
+      ownsService("companies") || isTopManagement || isSystemAdmin,
+    canManageFeedback: ownsService("feedback") || isSystemAdmin,
+    canReadFeedback:
+      ownsService("feedback") || isTopManagement || isSekum || isSystemAdmin,
     canReviewLPJ,
   };
 }

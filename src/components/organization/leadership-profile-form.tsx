@@ -3,7 +3,10 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Save } from "lucide-react";
 import { apiFetch } from "@/lib/client/api";
+import { useAppData } from "@/lib/client/app-data";
+import { upsertEntityInSlice } from "@/lib/client/app-data-patchers";
 import { FileUploadField } from "@/components/shared/file-upload-field";
+import type { CabinetLeadershipProfile } from "@/types/bootstrap";
 
 export type LeadershipRoleKey = "ketum" | "waketum";
 
@@ -124,6 +127,7 @@ export function LeadershipProfileEditor({
   onError,
   onCancel,
 }: LeadershipProfileEditorProps) {
+  const { store, patchPayload } = useAppData();
   const defaultRole: LeadershipRoleKey =
     initialRole && allowedRoles.includes(initialRole)
       ? initialRole
@@ -195,33 +199,80 @@ export function LeadershipProfileEditor({
     setLocalError(null);
     try {
       const normalizedIg = normalizeInstagramInput(activeForm.instagram_url);
-      await apiFetch(`/api/v1/cabinets/${encodeURIComponent(cabinetId)}/leadership`, {
-        method: "PUT",
-        body: {
-          leader_role: leadershipRole,
-          display_name: activeForm.display_name.trim(),
-          role_title:
-            activeForm.role_title.trim() ||
-            (leadershipRole === "ketum" ? "Ketua Umum" : "Wakil Ketua Umum"),
-          sub_role: activeForm.sub_role.trim(),
-          tag: activeForm.tag.trim(),
-          faculty_name: activeForm.faculty_name.trim(),
-          study_program_name: activeForm.study_program_name.trim(),
-          photo_key: activeForm.photo_key || null,
-          is_full_body_photo: activeForm.is_full_body_photo,
-          quote: activeForm.quote.trim(),
-          duties: activeForm.duties
-            .split("\n")
-            .map((s) => s.trim())
-            .filter(Boolean),
-          achievements: activeForm.achievements
-            .split("\n")
-            .map((s) => s.trim())
-            .filter(Boolean),
-          official_email: activeForm.official_email.trim() || null,
-          instagram_url: normalizedIg,
+      const res = await apiFetch<{ profile: CabinetLeadershipProfile }>(
+        `/api/v1/cabinets/${encodeURIComponent(cabinetId)}/leadership`,
+        {
+          method: "PUT",
+          skipGlobalMutationEvent: true,
+          body: {
+            leader_role: leadershipRole,
+            display_name: activeForm.display_name.trim(),
+            role_title:
+              activeForm.role_title.trim() ||
+              (leadershipRole === "ketum" ? "Ketua Umum" : "Wakil Ketua Umum"),
+            sub_role: activeForm.sub_role.trim(),
+            tag: activeForm.tag.trim(),
+            faculty_name: activeForm.faculty_name.trim(),
+            study_program_name: activeForm.study_program_name.trim(),
+            photo_key: activeForm.photo_key || null,
+            is_full_body_photo: activeForm.is_full_body_photo,
+            quote: activeForm.quote.trim(),
+            duties: activeForm.duties
+              .split("\n")
+              .map((s) => s.trim())
+              .filter(Boolean),
+            achievements: activeForm.achievements
+              .split("\n")
+              .map((s) => s.trim())
+              .filter(Boolean),
+            official_email: activeForm.official_email.trim() || null,
+            instagram_url: normalizedIg,
+          },
         },
-      });
+      );
+      if (res.profile) {
+        const linkedAssignment = (store.cabinet_assignments || []).find(
+          (a) =>
+            a.cabinet_id === cabinetId &&
+            a.base_role === leadershipRole &&
+            a.status === "active",
+        );
+        const targetProfileId = res.profile.profile_id || linkedAssignment?.user_id || null;
+        patchPayload(
+          (prev) => ({
+            ...prev,
+            leadershipProfiles: upsertEntityInSlice(prev.leadershipProfiles, res.profile),
+            currentUser:
+              prev.currentUser && prev.currentUser.id === targetProfileId
+                ? {
+                    ...prev.currentUser,
+                    name: res.profile.display_name || prev.currentUser.name,
+                    full_name: res.profile.display_name || prev.currentUser.full_name,
+                    study_program:
+                      res.profile.study_program_name || prev.currentUser.study_program,
+                    avatar_key: res.profile.photo_key || prev.currentUser.avatar_key,
+                    avatar_url: res.profile.photo_url || prev.currentUser.avatar_url,
+                  }
+                : prev.currentUser,
+            users: targetProfileId
+              ? prev.users.map((u) =>
+                  u.id === targetProfileId
+                    ? {
+                        ...u,
+                        name: res.profile.display_name || u.name,
+                        full_name: res.profile.display_name || u.full_name,
+                        study_program:
+                          res.profile.study_program_name || u.study_program,
+                        avatar_key: res.profile.photo_key || u.avatar_key,
+                        avatar_url: res.profile.photo_url || u.avatar_url,
+                      }
+                    : u,
+                )
+              : prev.users,
+          }),
+          { touchesPublicSlice: true },
+        );
+      }
       if (normalizedIg) {
         setActiveForm({ instagram_url: normalizedIg });
       }
@@ -287,6 +338,25 @@ export function LeadershipProfileEditor({
           {localError}
         </div>
       )}
+
+      {(() => {
+        const linkedAsg = (store.cabinet_assignments || []).find(
+          (a) =>
+            a.cabinet_id === cabinetId &&
+            a.base_role === leadershipRole &&
+            a.status === "active",
+        );
+        const linkedAcc = linkedAsg
+          ? store.users.find((u) => u.id === linkedAsg.user_id)
+          : null;
+        if (!linkedAcc) return null;
+        return (
+          <div className="p-3 rounded-xl bg-emerald-50/90 border border-emerald-200 text-emerald-900 text-[11px] leading-relaxed">
+            <strong>Tersinkron 2-Arah dengan Akun:</strong> {linkedAcc.name}
+            {linkedAcc.nim ? ` (NIM: ${linkedAcc.nim})` : ""}. Perubahan nama, prodi, fakultas, atau foto R2 di sini maupun di halaman Profil Saya akan otomatis saling memperbarui.
+          </div>
+        );
+      })()}
 
       {loading ? (
         <p className="text-neutral-dark py-6 text-center">Memuat profil pimpinan...</p>

@@ -5,6 +5,10 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import {
+  normalizeCabinetFromApi,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { FileUploadField } from "@/components/shared/file-upload-field";
 import { ArrowLeft, Save, Building, AlertCircle, CheckCircle2 } from "lucide-react";
@@ -24,7 +28,7 @@ function CabinetFormContent() {
   const mode = searchParams.get("mode") || "create";
   const recordId = searchParams.get("recordId") || "";
 
-  const { store, refresh } = useAppData();
+  const { store, patchPayload } = useAppData();
 
   const existingCab = recordId ? store.cabinets.find((c) => c.id === recordId) : null;
 
@@ -67,22 +71,40 @@ function CabinetFormContent() {
 
     try {
       if (mode === "edit" && existingCab) {
-        await apiFetch(`/api/v1/cabinets/${encodeURIComponent(existingCab.id)}`, {
-          method: "PATCH",
-          body: {
-            name: name.trim(),
-            period_label: periodLabel,
-            period_start: normalizedStart,
-            period_end: normalizedEnd,
-            vision: vision.trim(),
-            mission: missionsList,
-            philosophy: philosophy.trim(),
-            ...(logoKey ? { logo_key: logoKey } : {}),
+        const res = await apiFetch<{ cabinet: Record<string, unknown> }>(
+          `/api/v1/cabinets/${encodeURIComponent(existingCab.id)}`,
+          {
+            method: "PATCH",
+            skipGlobalMutationEvent: true,
+            body: {
+              name: name.trim(),
+              period_label: periodLabel,
+              period_start: normalizedStart,
+              period_end: normalizedEnd,
+              vision: vision.trim(),
+              mission: missionsList,
+              philosophy: philosophy.trim(),
+              ...(logoKey ? { logo_key: logoKey } : {}),
+            },
           },
-        });
+        );
+        patchPayload(
+          (prev) => ({
+            ...prev,
+            cabinets: upsertEntityInSlice(
+              prev.cabinets,
+              normalizeCabinetFromApi(
+                res.cabinet,
+                prev.cabinets.find((c) => c.id === existingCab.id),
+              ),
+            ),
+          }),
+          { touchesPublicSlice: true },
+        );
       } else {
-        await apiFetch("/api/v1/cabinets", {
+        const res = await apiFetch<{ cabinet: Record<string, unknown> }>("/api/v1/cabinets", {
           method: "POST",
+          skipGlobalMutationEvent: true,
           body: {
             name: name.trim(),
             period_label: periodLabel,
@@ -95,8 +117,18 @@ function CabinetFormContent() {
             ...(logoKey ? { logo_key: logoKey } : {}),
           },
         });
+        patchPayload(
+          (prev) => ({
+            ...prev,
+            cabinets: upsertEntityInSlice(
+              prev.cabinets,
+              normalizeCabinetFromApi(res.cabinet),
+              "prepend",
+            ),
+          }),
+          { touchesPublicSlice: true },
+        );
       }
-      await refresh();
       router.push("/admin/cabinets");
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Gagal menyimpan kabinet.");

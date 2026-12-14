@@ -5,6 +5,10 @@ import Link from "next/link";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
 import {
+  normalizeLpjFromApi,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
+import {
   ChevronLeft,
   Save,
   Send,
@@ -32,7 +36,7 @@ export default function LPJDetailEditorPage({
   params: Promise<{ lpjId: string }>;
 }) {
   const { lpjId } = use(params);
-  const { store, currentUser, permissions, refresh } = useAppData();
+  const { store, currentUser, permissions, patchPayload } = useAppData();
 
   const lpj = store.lpjs.find((l) => l.id === lpjId);
   const project = lpj ? store.projects.find((p) => p.id === lpj.project_id) : null;
@@ -101,9 +105,11 @@ export default function LPJDetailEditorPage({
     }
 
     try {
+      let res: { lpj: Record<string, unknown> };
       if (nextStatus === "draft" || nextStatus === "submitted") {
-        await apiFetch("/api/v1/lpj", {
+        res = await apiFetch<{ lpj: Record<string, unknown> }>("/api/v1/lpj", {
           method: "POST",
+          skipGlobalMutationEvent: true,
           body: {
             project_id: lpj.project_id,
             title: formData.title,
@@ -118,15 +124,28 @@ export default function LPJDetailEditorPage({
           },
         });
       } else {
-        await apiFetch(`/api/v1/lpj/${encodeURIComponent(lpj.id)}`, {
-          method: "PATCH",
-          body: {
-            status: nextStatus,
-            reviewer_notes: formData.reviewer_notes || null,
+        res = await apiFetch<{ lpj: Record<string, unknown> }>(
+          `/api/v1/lpj/${encodeURIComponent(lpj.id)}`,
+          {
+            method: "PATCH",
+            skipGlobalMutationEvent: true,
+            body: {
+              status: nextStatus,
+              reviewer_notes: formData.reviewer_notes || null,
+            },
           },
-        });
+        );
       }
-      await refresh();
+      patchPayload((prev) => ({
+        ...prev,
+        lpjReports: upsertEntityInSlice(
+          prev.lpjReports,
+          normalizeLpjFromApi(
+            res.lpj,
+            prev.lpjReports.find((l) => l.id === lpj.id),
+          ),
+        ),
+      }));
       setNotice(msg);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Gagal memperbarui LPJ.");

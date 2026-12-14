@@ -4,14 +4,22 @@ import { use, useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import {
+  normalizeCompartmentFromApi,
+  normalizeFieldFromApi,
+  removeEntityFromSlice,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
 import { formatRoleLabel } from "@/lib/personal/labels";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { CadreNimLookup } from "@/components/organization/cadre-nim-lookup";
 import { LeadershipProfileEditor } from "@/components/organization/leadership-profile-form";
 import { FileUploadField } from "@/components/shared/file-upload-field";
+import type { CabinetLeadershipProfile } from "@/types/bootstrap";
 import {
   BaseRole,
+  CabinetAssignment,
   Compartment,
   Field,
   MasterPositionItem,
@@ -40,7 +48,7 @@ export default function AdminStructurePage({
   params: Promise<{ cabinetId: string }>;
 }) {
   const { cabinetId } = use(params);
-  const { store, refresh } = useAppData();
+  const { store, currentUser, patchPayload, refreshMeOnly } = useAppData();
 
   const cabinet =
     store.cabinets.find((c) => c.id === cabinetId) ||
@@ -100,10 +108,32 @@ export default function AdminStructurePage({
   const [placementModalOpen, setPlacementModalOpen] = useState(false);
   const [selectedCandidate, setSelectedCandidate] = useState<User | null>(null);
   const [assignRole, setAssignRole] = useState<BaseRole>("kakom");
+  const [assignMasterPositionId, setAssignMasterPositionId] = useState<string>("");
   const [assignFieldId, setAssignFieldId] = useState(fields[0]?.id || "");
   const [assignCompId, setAssignCompId] = useState(compartments[0]?.id || "");
   const [assignSkNumber, setAssignSkNumber] = useState("");
   const [editingAssignmentId, setEditingAssignmentId] = useState<string | null>(null);
+
+  const ROLE_SORT_ORDER: Record<string, number> = {
+    ketum: 1,
+    waketum: 2,
+    sekjen: 3,
+    sekum: 4,
+    bendum: 5,
+    kabid: 6,
+    kakom: 7,
+  };
+  const assignablePositions = positions
+    .filter((p) => p.base_role !== "staff" && p.base_role !== "kader" && p.base_role !== "mahasiswa" && p.base_role !== "system_admin")
+    .sort((a, b) => {
+      const ra = ROLE_SORT_ORDER[a.base_role] ?? 99;
+      const rb = ROLE_SORT_ORDER[b.base_role] ?? 99;
+      if (ra !== rb) return ra - rb;
+      const wa = /\bwakil\b/i.test(a.title) ? 1 : 0;
+      const wb = /\bwakil\b/i.test(b.title) ? 1 : 0;
+      if (wa !== wb) return wa - wb;
+      return a.title.localeCompare(b.title);
+    });
 
   if (!cabinet) {
     return (
@@ -143,10 +173,11 @@ export default function AdminStructurePage({
     setErrorMsg(null);
     try {
       if (editingField) {
-        await apiFetch(
+        const res = await apiFetch<{ field: Record<string, unknown> }>(
           `/api/v1/cabinets/${encodeURIComponent(cabinet.id)}/fields/${encodeURIComponent(editingField.id)}`,
           {
             method: "PATCH",
+            skipGlobalMutationEvent: true,
             body: {
               name: fieldName.trim(),
               code: fieldCode.trim() || editingField.code,
@@ -155,12 +186,26 @@ export default function AdminStructurePage({
             },
           },
         );
+        patchPayload(
+          (prev) => ({
+            ...prev,
+            fields: upsertEntityInSlice(
+              prev.fields,
+              normalizeFieldFromApi(
+                res.field,
+                prev.fields.find((item) => item.id === editingField.id),
+              ),
+            ),
+          }),
+          { touchesPublicSlice: true },
+        );
         setFeedback(`Bidang "${fieldName.trim()}" diperbarui.`);
       } else {
-        await apiFetch(
+        const res = await apiFetch<{ field: Record<string, unknown> }>(
           `/api/v1/cabinets/${encodeURIComponent(cabinet.id)}/fields`,
           {
             method: "POST",
+            skipGlobalMutationEvent: true,
             body: {
               name: fieldName.trim(),
               code: fieldCode.trim() || `BID-${fields.length + 1}`,
@@ -170,9 +215,15 @@ export default function AdminStructurePage({
             },
           },
         );
+        patchPayload(
+          (prev) => ({
+            ...prev,
+            fields: upsertEntityInSlice(prev.fields, normalizeFieldFromApi(res.field)),
+          }),
+          { touchesPublicSlice: true },
+        );
         setFeedback(`Bidang baru "${fieldName.trim()}" ditambahkan.`);
       }
-      await refresh();
       setFieldModalOpen(false);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Gagal menyimpan bidang.");
@@ -188,9 +239,16 @@ export default function AdminStructurePage({
     try {
       await apiFetch(
         `/api/v1/cabinets/${encodeURIComponent(cabinet.id)}/fields/${encodeURIComponent(f.id)}`,
-        { method: "DELETE" },
+        { method: "DELETE", skipGlobalMutationEvent: true },
       );
-      await refresh();
+      patchPayload(
+        (prev) => ({
+          ...prev,
+          fields: removeEntityFromSlice(prev.fields, f.id),
+          compartments: prev.compartments.filter((c) => c.field_id !== f.id),
+        }),
+        { touchesPublicSlice: true },
+      );
       setFeedback(`Bidang "${f.name}" telah dihapus.`);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Gagal menghapus bidang.");
@@ -226,10 +284,11 @@ export default function AdminStructurePage({
     setErrorMsg(null);
     try {
       if (editingComp) {
-        await apiFetch(
+        const res = await apiFetch<{ compartment: Record<string, unknown> }>(
           `/api/v1/cabinets/${encodeURIComponent(cabinet.id)}/compartments/${encodeURIComponent(editingComp.id)}`,
           {
             method: "PATCH",
+            skipGlobalMutationEvent: true,
             body: {
               name: compName.trim(),
               code: compCode.trim() || editingComp.code,
@@ -238,12 +297,26 @@ export default function AdminStructurePage({
             },
           },
         );
+        patchPayload(
+          (prev) => ({
+            ...prev,
+            compartments: upsertEntityInSlice(
+              prev.compartments,
+              normalizeCompartmentFromApi(
+                res.compartment,
+                prev.compartments.find((item) => item.id === editingComp.id),
+              ),
+            ),
+          }),
+          { touchesPublicSlice: true },
+        );
         setFeedback(`Kompartemen "${compName.trim()}" diperbarui.`);
       } else {
-        await apiFetch(
+        const res = await apiFetch<{ compartment: Record<string, unknown> }>(
           `/api/v1/cabinets/${encodeURIComponent(cabinet.id)}/compartments`,
           {
             method: "POST",
+            skipGlobalMutationEvent: true,
             body: {
               field_id: compFieldId,
               name: compName.trim(),
@@ -253,9 +326,18 @@ export default function AdminStructurePage({
             },
           },
         );
+        patchPayload(
+          (prev) => ({
+            ...prev,
+            compartments: upsertEntityInSlice(
+              prev.compartments,
+              normalizeCompartmentFromApi(res.compartment),
+            ),
+          }),
+          { touchesPublicSlice: true },
+        );
         setFeedback(`Kompartemen baru "${compName.trim()}" ditambahkan.`);
       }
-      await refresh();
       setCompModalOpen(false);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Gagal menyimpan kompartemen.");
@@ -271,9 +353,15 @@ export default function AdminStructurePage({
     try {
       await apiFetch(
         `/api/v1/cabinets/${encodeURIComponent(cabinet.id)}/compartments/${encodeURIComponent(c.id)}`,
-        { method: "DELETE" },
+        { method: "DELETE", skipGlobalMutationEvent: true },
       );
-      await refresh();
+      patchPayload(
+        (prev) => ({
+          ...prev,
+          compartments: removeEntityFromSlice(prev.compartments, c.id),
+        }),
+        { touchesPublicSlice: true },
+      );
       setFeedback(`Kompartemen "${c.name}" telah dihapus.`);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Gagal menghapus kompartemen.");
@@ -289,10 +377,11 @@ export default function AdminStructurePage({
     setIsSubmitting(true);
     setErrorMsg(null);
     try {
-      await apiFetch(
+      const res = await apiFetch<{ position: MasterPositionItem }>(
         `/api/v1/cabinets/${encodeURIComponent(cabinet.id)}/master-positions`,
         {
           method: "POST",
+          skipGlobalMutationEvent: true,
           body: {
             title: posTitle.trim(),
             base_role: posRole,
@@ -301,7 +390,10 @@ export default function AdminStructurePage({
           },
         },
       );
-      await refresh();
+      patchPayload((prev) => ({
+        ...prev,
+        masterPositions: upsertEntityInSlice(prev.masterPositions, res.position),
+      }));
       setFeedback(`Master jabatan "${posTitle.trim()}" berhasil ditambahkan.`);
       setPosTitle("");
       setPosDesc("");
@@ -320,9 +412,12 @@ export default function AdminStructurePage({
     try {
       await apiFetch(
         `/api/v1/cabinets/${encodeURIComponent(cabinet.id)}/master-positions/${encodeURIComponent(pos.id)}`,
-        { method: "DELETE" },
+        { method: "DELETE", skipGlobalMutationEvent: true },
       );
-      await refresh();
+      patchPayload((prev) => ({
+        ...prev,
+        masterPositions: removeEntityFromSlice(prev.masterPositions, pos.id),
+      }));
       setFeedback(`Master jabatan "${pos.title}" telah dihapus.`);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Gagal menghapus master jabatan.");
@@ -339,37 +434,77 @@ export default function AdminStructurePage({
     setErrorMsg(null);
 
     try {
+      let endedAssign: CabinetAssignment | null = null;
+      let newAssign: CabinetAssignment | null = null;
       if (editingAssignmentId && assignRole === "kader") {
-        await apiFetch(
+        const res = await apiFetch<{ assignment: CabinetAssignment }>(
           `/api/v1/assignments/${encodeURIComponent(editingAssignmentId)}/end`,
-          { method: "POST" },
+          { method: "POST", skipGlobalMutationEvent: true },
         );
+        endedAssign = res.assignment;
         setFeedback(
           `Jabatan struktural ${selectedCandidate.name} berhasil diakhiri.`,
         );
       } else if (assignRole !== "kader" && assignRole !== "mahasiswa") {
         if (editingAssignmentId) {
-          await apiFetch(
+          const endRes = await apiFetch<{ assignment: CabinetAssignment }>(
             `/api/v1/assignments/${encodeURIComponent(editingAssignmentId)}/end`,
-            { method: "POST" },
+            { method: "POST", skipGlobalMutationEvent: true },
           );
+          endedAssign = endRes.assignment;
         }
-        await apiFetch("/api/v1/assignments/leadership", {
-          method: "POST",
-          body: {
-            cabinet_id: cabinet.id,
-            user_id: selectedCandidate.id,
-            base_role: assignRole,
-            field_id: assignRole === "kabid" ? assignFieldId || null : null,
-            compartment_id: assignRole === "kakom" ? assignCompId || null : null,
-            sk_number: assignSkNumber.trim() || null,
+        const selectedPos = assignablePositions.find((p) => p.id === assignMasterPositionId);
+        const res = await apiFetch<{ assignment: CabinetAssignment }>(
+          "/api/v1/assignments/leadership",
+          {
+            method: "POST",
+            skipGlobalMutationEvent: true,
+            body: {
+              cabinet_id: cabinet.id,
+              user_id: selectedCandidate.id,
+              base_role: assignRole,
+              master_position_id: selectedPos?.id || null,
+              position_title: selectedPos?.title || undefined,
+              field_id: assignRole === "kabid" ? assignFieldId || null : null,
+              compartment_id: assignRole === "kakom" ? assignCompId || null : null,
+              sk_number: assignSkNumber.trim() || null,
+            },
           },
-        });
+        );
+        newAssign = res.assignment;
+        const assignedLabel = selectedPos?.title || formatRoleLabel(assignRole);
         setFeedback(
-          `${selectedCandidate.name} (NIM: ${selectedCandidate.nim || "-"}) resmi ditempatkan sebagai ${formatRoleLabel(assignRole)}.`,
+          `${selectedCandidate.name} (NIM: ${selectedCandidate.nim || "-"}) resmi ditempatkan sebagai ${assignedLabel}.`,
         );
       }
-      await refresh();
+      patchPayload(
+        (prev) => {
+          let nextAssignments = prev.cabinetAssignments;
+          if (endedAssign) {
+            nextAssignments = upsertEntityInSlice(nextAssignments, endedAssign);
+          }
+          if (newAssign) {
+            nextAssignments = upsertEntityInSlice(nextAssignments, newAssign);
+          }
+          return { ...prev, cabinetAssignments: nextAssignments };
+        },
+        { touchesPublicSlice: true },
+      );
+      if (assignRole === "ketum" || assignRole === "waketum" || endedAssign?.base_role === "ketum" || endedAssign?.base_role === "waketum") {
+        const leadRes = await apiFetch<{ profiles: CabinetLeadershipProfile[] }>(
+          `/api/v1/cabinets/${encodeURIComponent(cabinet.id)}/leadership`,
+        );
+        patchPayload(
+          (prev) => ({
+            ...prev,
+            leadershipProfiles: leadRes.profiles?.length ? leadRes.profiles : prev.leadershipProfiles,
+          }),
+          { touchesPublicSlice: true },
+        );
+      }
+      if (selectedCandidate.id === currentUser?.id) {
+        await refreshMeOnly();
+      }
       setPlacementModalOpen(false);
       setSelectedCandidate(null);
       setEditingAssignmentId(null);
@@ -386,11 +521,32 @@ export default function AdminStructurePage({
     setIsSubmitting(true);
     setErrorMsg(null);
     try {
-      await apiFetch(
+      const res = await apiFetch<{ assignment: CabinetAssignment }>(
         `/api/v1/assignments/${encodeURIComponent(assignmentId)}/end`,
-        { method: "POST" },
+        { method: "POST", skipGlobalMutationEvent: true },
       );
-      await refresh();
+      patchPayload(
+        (prev) => ({
+          ...prev,
+          cabinetAssignments: upsertEntityInSlice(prev.cabinetAssignments, res.assignment),
+        }),
+        { touchesPublicSlice: true },
+      );
+      if (res.assignment?.base_role === "ketum" || res.assignment?.base_role === "waketum") {
+        const leadRes = await apiFetch<{ profiles: CabinetLeadershipProfile[] }>(
+          `/api/v1/cabinets/${encodeURIComponent(cabinet.id)}/leadership`,
+        );
+        patchPayload(
+          (prev) => ({
+            ...prev,
+            leadershipProfiles: leadRes.profiles?.length ? leadRes.profiles : prev.leadershipProfiles,
+          }),
+          { touchesPublicSlice: true },
+        );
+      }
+      if (res.assignment?.user_id === currentUser?.id) {
+        await refreshMeOnly();
+      }
       setFeedback(`Jabatan aktif ${userName} telah diakhiri.`);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Gagal mengakhiri jabatan.");
@@ -468,7 +624,11 @@ export default function AdminStructurePage({
                   setSelectedCandidate(null);
                   setEditingAssignmentId(null);
                   setAssignSkNumber("");
-                  setAssignRole("kakom");
+                  const defaultPos =
+                    assignablePositions.find((p) => p.base_role === "kakom") ||
+                    assignablePositions[0];
+                  setAssignRole(defaultPos?.base_role || "kakom");
+                  setAssignMasterPositionId(defaultPos?.id || "");
                   setAssignFieldId(fields[0]?.id || "");
                   setAssignCompId(compartments[0]?.id || "");
                   setPlacementModalOpen(true);
@@ -749,7 +909,7 @@ export default function AdminStructurePage({
           <div className="p-4 rounded-2xl bg-amber-50/90 border border-amber-200 text-xs text-amber-950 flex items-start gap-2.5">
             <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
             <span>
-              <strong>Kewenangan Penunjukan Berjenjang:</strong> Admin Sistem menempatkan jabatan <strong>Top Management (Ketum, Waketum, Sekjen, Bendum, Sekum), Kepala Bidang, dan Kepala Kompartemen</strong>. Penunjukan &amp; pencabutan <strong>Staff Kompartemen</strong> ({staffAssignmentsCount} staff aktif saat ini) dilakukan oleh masing-masing <strong>Kepala Kompartemen</strong> di Workspace Kompartemen.
+              <strong>Kewenangan Penunjukan Berjenjang:</strong> Admin Sistem menempatkan jabatan <strong>Top Management (Ketum, Waketum, Sekjen, Bendum, Wakil Bendum, Sekum, Wakil Sekum), Kepala Bidang, dan Kepala Kompartemen</strong>. Penunjukan &amp; pencabutan <strong>Staff Kompartemen</strong> ({staffAssignmentsCount} staff aktif saat ini) dilakukan oleh masing-masing <strong>Kepala Kompartemen</strong> di Workspace Kompartemen.
             </span>
           </div>
 
@@ -813,6 +973,15 @@ export default function AdminStructurePage({
                                 setSelectedCandidate(u);
                                 setEditingAssignmentId(asg.id);
                                 setAssignRole(asg.base_role);
+                                setAssignMasterPositionId(
+                                  asg.master_position_id ||
+                                    assignablePositions.find(
+                                      (p) =>
+                                        p.base_role === asg.base_role &&
+                                        p.title === asg.position_title,
+                                    )?.id ||
+                                    "",
+                                );
                                 setAssignSkNumber(asg.sk_number || "");
                                 if (asg.field_id) setAssignFieldId(asg.field_id);
                                 if (asg.compartment_id) setAssignCompId(asg.compartment_id);
@@ -896,6 +1065,15 @@ export default function AdminStructurePage({
                                       setSelectedCandidate(u);
                                       setEditingAssignmentId(asg.id);
                                       setAssignRole(asg.base_role);
+                                      setAssignMasterPositionId(
+                                        asg.master_position_id ||
+                                          assignablePositions.find(
+                                            (p) =>
+                                              p.base_role === asg.base_role &&
+                                              p.title === asg.position_title,
+                                          )?.id ||
+                                          "",
+                                      );
                                       setAssignSkNumber(asg.sk_number || "");
                                       if (asg.field_id) setAssignFieldId(asg.field_id);
                                       if (asg.compartment_id) setAssignCompId(asg.compartment_id);
@@ -943,9 +1121,8 @@ export default function AdminStructurePage({
             cabinetId={cabinet.id}
             isArchived={isArchived}
             allowedRoles={["ketum", "waketum"]}
-            onSaved={async (_role, message) => {
+            onSaved={(_role, message) => {
               setErrorMsg(null);
-              await refresh();
               setFeedback(message);
             }}
             onError={(msg) => setErrorMsg(msg)}
@@ -1135,21 +1312,53 @@ export default function AdminStructurePage({
             <div className="space-y-1">
               <label className="font-semibold text-wine-950">2. Jabatan Pimpinan / Kepala Unit</label>
               <select
-                value={assignRole}
-                onChange={(e) => setAssignRole(e.target.value as BaseRole)}
+                value={
+                  assignRole === "kader"
+                    ? "kader"
+                    : assignMasterPositionId ||
+                      assignablePositions.find((p) => p.base_role === assignRole)?.id ||
+                      assignRole
+                }
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === "kader") {
+                    setAssignRole("kader");
+                    setAssignMasterPositionId("");
+                    return;
+                  }
+                  const pos = assignablePositions.find((p) => p.id === val);
+                  if (pos) {
+                    setAssignMasterPositionId(pos.id);
+                    setAssignRole(pos.base_role);
+                  } else {
+                    setAssignMasterPositionId("");
+                    setAssignRole(val as BaseRole);
+                  }
+                }}
                 className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs"
               >
-                <option value="ketum">Ketua Umum</option>
-                <option value="waketum">Wakil Ketua Umum</option>
-                <option value="sekjen">Sekretaris Jenderal</option>
-                <option value="sekum">Sekretaris Umum</option>
-                <option value="bendum">Bendahara Umum</option>
-                <option value="kabid">Kepala Bidang</option>
-                <option value="kakom">Kepala Kompartemen</option>
+                {assignablePositions.length > 0 ? (
+                  assignablePositions.map((pos) => (
+                    <option key={pos.id} value={pos.id}>
+                      {pos.title}
+                      {/\bwakil\b/i.test(pos.title) ? ` (role: ${pos.base_role})` : ""}
+                    </option>
+                  ))
+                ) : (
+                  <>
+                    <option value="ketum">Ketua Umum</option>
+                    <option value="waketum">Wakil Ketua Umum</option>
+                    <option value="sekjen">Sekretaris Jenderal</option>
+                    <option value="sekum">Sekretaris Umum</option>
+                    <option value="bendum">Bendahara Umum</option>
+                    <option value="kabid">Kepala Bidang</option>
+                    <option value="kakom">Kepala Kompartemen</option>
+                  </>
+                )}
                 {editingAssignmentId && <option value="kader">Kader Biasa (Lepas Jabatan)</option>}
               </select>
               <p className="text-[11px] text-[#5C5350]">
-                Penunjukan Staff Kompartemen dilakukan oleh Kakom unit terkait di Workspace Kompartemen.
+                Jabatan wakil (mis. Wakil Sekretaris Umum / Wakil Bendahara Umum) otomatis memiliki hak akses penuh sesuai rolenya.
               </p>
             </div>
 

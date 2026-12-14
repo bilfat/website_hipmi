@@ -4,6 +4,8 @@ import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch, ClientApiError } from "@/lib/client/api";
+import { upsertEntityInSlice } from "@/lib/client/app-data-patchers";
+import type { BootstrapUser } from "@/types/bootstrap";
 import { formatRoleLabel } from "@/lib/personal/labels";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { UserAvatar } from "@/components/ui/user-avatar";
@@ -36,7 +38,7 @@ export default function AdminUsersAndCadresPage({
   params: Promise<{ cabinetId: string }>;
 }) {
   const { cabinetId } = use(params);
-  const { store, currentUser, refresh } = useAppData();
+  const { store, currentUser, patchPayload, refreshMeOnly } = useAppData();
 
   const [searchTerm, setSearchTerm] = useState("");
   const [cadreFilter, setCadreFilter] = useState("all");
@@ -106,11 +108,30 @@ export default function AdminUsersAndCadresPage({
 
   const handleQuickPromoteToCadre = async (u: User) => {
     try {
-      const res = await apiFetch<{ member_id?: string }>(
+      const res = await apiFetch<{
+        cadre?: BootstrapUser;
+        member_id?: string;
+        matched_registry_id?: string | null;
+      }>(
         `/api/v1/cadres/${encodeURIComponent(u.id)}/verify`,
-        { method: "POST" }
+        { method: "POST", skipGlobalMutationEvent: true }
       );
-      await refresh();
+      patchPayload((prev) => ({
+        ...prev,
+        users: res.cadre
+          ? upsertEntityInSlice(prev.users, res.cadre)
+          : prev.users,
+        cadreRegistry: res.matched_registry_id
+          ? prev.cadreRegistry.map((reg) =>
+              reg.id === res.matched_registry_id
+                ? { ...reg, matched_profile_id: u.id }
+                : reg,
+            )
+          : prev.cadreRegistry,
+      }));
+      if (u.id === currentUser?.id) {
+        await refreshMeOnly();
+      }
       setFeedback(
         `${u.name} resmi berubah menjadi Kader Terverifikasi${res.member_id ? ` dengan e-KTA ${res.member_id}` : ""}.`
       );
@@ -124,24 +145,43 @@ export default function AdminUsersAndCadresPage({
     if (!editingUser || !nim.trim()) return;
 
     try {
+      let latestUser: BootstrapUser | undefined;
       if (nim.trim() !== (editingUser.nim || "") || accountStatus !== editingUser.account_status) {
-        await apiFetch(`/api/v1/admin/users/${encodeURIComponent(editingUser.id)}`, {
-          method: "PATCH",
-          body: {
-            nim: nim.trim(),
-            account_status: accountStatus,
+        const uRes = await apiFetch<{ user: BootstrapUser }>(
+          `/api/v1/admin/users/${encodeURIComponent(editingUser.id)}`,
+          {
+            method: "PATCH",
+            skipGlobalMutationEvent: true,
+            body: {
+              nim: nim.trim(),
+              account_status: accountStatus,
+            },
           },
-        });
+        );
+        latestUser = uRes.user;
       }
-      await apiFetch(`/api/v1/cadres/${encodeURIComponent(editingUser.id)}`, {
-        method: "PATCH",
-        body: {
-          cadre_status: cadreStatus,
-          member_id: memberId.trim() || undefined,
+      const cRes = await apiFetch<{ cadre: BootstrapUser }>(
+        `/api/v1/cadres/${encodeURIComponent(editingUser.id)}`,
+        {
+          method: "PATCH",
+          skipGlobalMutationEvent: true,
+          body: {
+            cadre_status: cadreStatus,
+            member_id: memberId.trim() || undefined,
+          },
         },
-      });
+      );
+      const updatedUser = cRes.cadre ?? latestUser;
+      if (updatedUser) {
+        patchPayload((prev) => ({
+          ...prev,
+          users: upsertEntityInSlice(prev.users, updatedUser),
+        }));
+      }
+      if (editingUser.id === currentUser?.id) {
+        await refreshMeOnly();
+      }
       setFeedback(`Data akun & status kader "${name.trim() || editingUser.name}" berhasil diperbarui.`);
-      await refresh();
       setModalOpen(false);
     } catch (err) {
       setFeedback(err instanceof ClientApiError ? err.message : "Gagal menyimpan data akun.");
@@ -152,11 +192,24 @@ export default function AdminUsersAndCadresPage({
     if (!deleteTarget) return;
     const removedName = deleteTarget.name;
     try {
-      await apiFetch(`/api/v1/admin/users/${encodeURIComponent(deleteTarget.id)}`, {
-        method: "PATCH",
-        body: { account_status: "inactive" },
-      });
-      await refresh();
+      const res = await apiFetch<{ user?: BootstrapUser }>(
+        `/api/v1/admin/users/${encodeURIComponent(deleteTarget.id)}`,
+        {
+          method: "PATCH",
+          skipGlobalMutationEvent: true,
+          body: { account_status: "inactive" },
+        },
+      );
+      patchPayload((prev) => ({
+        ...prev,
+        users: res.user
+          ? upsertEntityInSlice(prev.users, res.user)
+          : prev.users.map((item) =>
+              item.id === deleteTarget.id
+                ? { ...item, account_status: "inactive" }
+                : item,
+            ),
+      }));
       setDeleteTarget(null);
       setFeedback(`Akun "${removedName}" telah dinonaktifkan.`);
     } catch (err) {

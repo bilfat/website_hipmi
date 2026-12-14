@@ -6,6 +6,10 @@ import Link from "next/link";
 import { PublicShell } from "@/components/layout/public-shell";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import {
+  normalizeMedpartSubmissionFromApi,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
 import { FileUploadField } from "@/components/shared/file-upload-field";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { Send, ArrowLeft, ArrowRight, CheckCircle2, Copy, AlertCircle, FileCheck } from "lucide-react";
@@ -15,7 +19,7 @@ function SubmitMedpartContent() {
   const initialPackageId = searchParams.get("packageId") || "";
   const initialPackageType = searchParams.get("package") || "";
 
-  const { store, data, refresh } = useAppData();
+  const { store, data, patchPayload } = useAppData();
   const activePackages = (store.medpart_packages ?? []).filter((p) => p.active !== false);
   const medpartConfig = (data.cmsSettings?.medpart_config ?? {}) as {
     qris_url?: string;
@@ -64,10 +68,11 @@ function SubmitMedpartContent() {
     }
 
     try {
-      const res = await apiFetch<{ submission: { tracking_code: string } }>(
+      const res = await apiFetch<{ submission: Record<string, unknown> & { tracking_code: string } }>(
         "/api/v1/medpart/submissions",
         {
           method: "POST",
+          skipGlobalMutationEvent: true,
           body: {
             package_id: resolvedPkg.id,
             organization_name: organization.trim(),
@@ -81,7 +86,21 @@ function SubmitMedpartContent() {
           },
         }
       );
-      await refresh();
+      if (data.authenticated) {
+        patchPayload((prev) => ({
+          ...prev,
+          medpartSubmissions: upsertEntityInSlice(
+            prev.medpartSubmissions,
+            normalizeMedpartSubmissionFromApi({
+              ...res.submission,
+              package_type: resolvedPkg.type,
+              package_name: resolvedPkg.name,
+              amount: resolvedPkg.price,
+            }),
+            "prepend",
+          ),
+        }));
+      }
       setSubmittedCode(res.submission.tracking_code);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Gagal mengirim pengajuan media partner.");

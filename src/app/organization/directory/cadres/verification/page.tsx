@@ -4,6 +4,9 @@ import { useState } from "react";
 import Link from "next/link";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch, ClientApiError } from "@/lib/client/api";
+import { upsertEntityInSlice } from "@/lib/client/app-data-patchers";
+import type { BootstrapUser } from "@/types/bootstrap";
+import type { CadreRegistryEntry } from "@/types/domain";
 import {
   UserCheck,
   ChevronLeft,
@@ -24,7 +27,7 @@ import {
  *   so PSDM/Admin clicks "Jadikan Akun Kader" -> status `verified`, e-KTA issued, Keanggotaan unlocked.
  */
 export default function CadreVerificationDeskPage() {
-  const { store, currentUser, uiPermissions: permissions, refresh } = useAppData();
+  const { store, currentUser, uiPermissions: permissions, patchPayload, refreshMeOnly } = useAppData();
   const canVerify = permissions.canVerifyCadres;
 
   const registry = store.cadre_registry || [];
@@ -70,7 +73,16 @@ export default function CadreVerificationDeskPage() {
         );
         return;
       }
-      await refresh();
+      const regRes = await apiFetch<{ entries?: CadreRegistryEntry[] }>("/api/v1/cadres/registry");
+      if (Array.isArray(regRes.entries)) {
+        patchPayload((prev) => ({
+          ...prev,
+          cadreRegistry: regRes.entries!,
+        }));
+      }
+      if (res.autoVerifiedCount && res.autoVerifiedCount > 0) {
+        await refreshMeOnly();
+      }
       setNewNim("");
       setActionNotice(
         res.autoVerifiedCount && res.autoVerifiedCount > 0
@@ -88,10 +100,30 @@ export default function CadreVerificationDeskPage() {
     if (!canVerify) return;
     setIsBusy(true);
     try {
-      const res = await apiFetch<{ member_id?: string }>(`/api/v1/cadres/${encodeURIComponent(userId)}/verify`, {
+      const res = await apiFetch<{
+        cadre?: BootstrapUser;
+        member_id?: string;
+        matched_registry_id?: string | null;
+      }>(`/api/v1/cadres/${encodeURIComponent(userId)}/verify`, {
         method: "POST",
+        skipGlobalMutationEvent: true,
       });
-      await refresh();
+      patchPayload((prev) => ({
+        ...prev,
+        users: res.cadre
+          ? upsertEntityInSlice(prev.users, res.cadre)
+          : prev.users,
+        cadreRegistry: res.matched_registry_id
+          ? prev.cadreRegistry.map((reg) =>
+              reg.id === res.matched_registry_id
+                ? { ...reg, matched_profile_id: userId }
+                : reg,
+            )
+          : prev.cadreRegistry,
+      }));
+      if (userId === currentUser?.id) {
+        await refreshMeOnly();
+      }
       setActionNotice(
         `Akun resmi dikonfirmasi sebagai Kader Terverifikasi!${res.member_id ? ` Nomor e-KTA: ${res.member_id}.` : ""}`
       );
@@ -106,10 +138,21 @@ export default function CadreVerificationDeskPage() {
     if (!canVerify) return;
     setIsBusy(true);
     try {
-      await apiFetch(`/api/v1/cadres/${encodeURIComponent(userId)}/reject`, {
-        method: "POST",
-      });
-      await refresh();
+      const res = await apiFetch<{ cadre?: BootstrapUser }>(
+        `/api/v1/cadres/${encodeURIComponent(userId)}/reject`,
+        {
+          method: "POST",
+          skipGlobalMutationEvent: true,
+        },
+      );
+      patchPayload((prev) => ({
+        ...prev,
+        users: res.cadre
+          ? upsertEntityInSlice(prev.users, res.cadre)
+          : prev.users.map((item) =>
+              item.id === userId ? { ...item, cadre_status: "rejected" } : item,
+            ),
+      }));
       setActionNotice("Konfirmasi kader ditolak. NIM akun mahasiswa tetap tersimpan untuk menjaga riwayat tiket.");
     } catch (err) {
       setActionNotice(err instanceof ClientApiError ? err.message : "Gagal menolak verifikasi kader.");

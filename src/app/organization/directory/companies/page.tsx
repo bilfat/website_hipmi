@@ -3,6 +3,10 @@
 import { useState } from "react";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import {
+  normalizeCompanyFromApi,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { CompanyPartner } from "@/types/domain";
 import {
@@ -19,7 +23,7 @@ import {
 } from "lucide-react";
 
 export default function CompaniesAndSponsorsPage() {
-  const { store, currentUser, permissions, refresh } = useAppData();
+  const { store, currentUser, permissions, patchPayload } = useAppData();
 
   const canManage = Boolean(permissions?.canManagePartnerships);
 
@@ -54,8 +58,9 @@ export default function CompaniesAndSponsorsPage() {
     e.preventDefault();
     if (!compName.trim() || !compIndustry.trim()) return;
     try {
-      await apiFetch("/api/v1/companies", {
+      const res = await apiFetch<{ company: Record<string, unknown> }>("/api/v1/companies", {
         method: "POST",
+        skipGlobalMutationEvent: true,
         body: {
           name: compName.trim(),
           category: compCategory,
@@ -65,7 +70,14 @@ export default function CompaniesAndSponsorsPage() {
           pic_private_contact: picContact.trim() || null,
         },
       });
-      await refresh();
+      patchPayload((prev) => ({
+        ...prev,
+        companies: upsertEntityInSlice(
+          prev.companies,
+          normalizeCompanyFromApi(res.company),
+          "prepend",
+        ),
+      }));
       setFeedback(`Perusahaan "${compName.trim()}" berhasil ditambahkan ke Direktori Sponsor & Mitra.`);
       setCompName("");
       setCompIndustry("");
@@ -82,14 +94,35 @@ export default function CompaniesAndSponsorsPage() {
     e.preventDefault();
     if (!selectedCompany || !newHistoryNote.trim()) return;
     try {
-      await apiFetch(`/api/v1/companies/${encodeURIComponent(selectedCompany.id)}/histories`, {
-        method: "POST",
-        body: {
-          project_name_snapshot: newHistoryProj.trim() || null,
-          notes: newHistoryNote.trim(),
+      const res = await apiFetch<{ history: { created_at?: string; notes: string; project_name_snapshot?: string | null } }>(
+        `/api/v1/companies/${encodeURIComponent(selectedCompany.id)}/histories`,
+        {
+          method: "POST",
+          skipGlobalMutationEvent: true,
+          body: {
+            project_name_snapshot: newHistoryProj.trim() || null,
+            notes: newHistoryNote.trim(),
+          },
         },
-      });
-      await refresh();
+      );
+      const nextNote = {
+        date: (res.history?.created_at || new Date().toISOString()).slice(0, 10),
+        notes: res.history?.notes || newHistoryNote.trim(),
+        project_name: res.history?.project_name_snapshot || newHistoryProj.trim() || undefined,
+      };
+      patchPayload((prev) => ({
+        ...prev,
+        companies: prev.companies.map((c) =>
+          c.id === selectedCompany.id
+            ? { ...c, history_notes: [nextNote, ...(c.history_notes ?? [])] }
+            : c,
+        ),
+      }));
+      setSelectedCompany((prev) =>
+        prev
+          ? { ...prev, history_notes: [nextNote, ...(prev.history_notes ?? [])] }
+          : null,
+      );
       setNewHistoryNote("");
       setNewHistoryProj("");
       setFeedback("Catatan riwayat kerja sama berhasil ditambahkan.");

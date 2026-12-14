@@ -9,6 +9,7 @@ import {
   recordActivityLog,
   recordAuditLog,
 } from "@/lib/server/logging";
+import { unlinkLeadershipOnRoleEnded } from "@/lib/server/leadership-sync";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 import type { BaseRole } from "@/types/domain";
 
@@ -112,6 +113,12 @@ export async function POST(
         defaultMessage: "Gagal mengakhiri penugasan kabinet",
       });
     }
+
+    await unlinkLeadershipOnRoleEnded(admin, {
+      cabinetId: asg.cabinet_id,
+      baseRole: asg.base_role,
+      userId: asg.user_id,
+    });
 
     const actorName = await resolveActorName(admin, auth.userId, auth.email);
 

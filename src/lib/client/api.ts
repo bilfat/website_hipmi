@@ -23,6 +23,7 @@ export class ClientApiError extends Error {
 
 export interface ApiFetchInit extends Omit<RequestInit, "body"> {
   body?: BodyInit | Record<string, unknown> | unknown[] | null;
+  skipGlobalMutationEvent?: boolean;
 }
 
 interface ApiEnvelope<T> {
@@ -85,8 +86,8 @@ export async function apiFetch<T>(
 ): Promise<T> {
   const startedAt = typeof performance !== "undefined" ? performance.now() : 0;
   const method = (init?.method ?? "GET").toUpperCase();
-  const headers = new Headers(init?.headers);
-  const rawBody = init?.body;
+  const { skipGlobalMutationEvent, body: rawBody, ...restInit } = init ?? {};
+  const headers = new Headers(restInit.headers);
   let preparedBody: BodyInit | null | undefined;
 
   if (rawBody === undefined || rawBody === null) {
@@ -107,10 +108,10 @@ export async function apiFetch<T>(
 
   try {
     const response = await fetch(path, {
-      ...init,
+      ...restInit,
       headers,
       body: preparedBody,
-      credentials: init?.credentials ?? "same-origin",
+      credentials: restInit.credentials ?? "same-origin",
     });
 
     let payload: ApiEnvelope<T> | null = null;
@@ -138,7 +139,11 @@ export async function apiFetch<T>(
       throw new ClientApiError(response.status, code, message, errObj?.details);
     }
 
-    if (typeof window !== "undefined" && !["GET", "HEAD", "OPTIONS"].includes(method)) {
+    if (
+      typeof window !== "undefined" &&
+      !skipGlobalMutationEvent &&
+      !["GET", "HEAD", "OPTIONS"].includes(method)
+    ) {
       const routeGroup = path.match(/^\/api\/v1\/([a-z-]+)/)?.[1] ?? "other";
       window.dispatchEvent(new CustomEvent("hipmi:api-mutation", { detail: routeGroup }));
     }

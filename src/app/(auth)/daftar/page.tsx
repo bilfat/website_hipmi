@@ -14,7 +14,7 @@ interface RegisterResponse {
 
 export default function RegisterPage() {
   const router = useRouter();
-  const { store, refresh } = useAppData();
+  const { store, clearAppDataCaches, refresh } = useAppData();
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -82,6 +82,7 @@ export default function RegisterPage() {
       if (res.requiresEmailVerification) {
         router.push(`/verifikasi-email?email=${encodeURIComponent(email.trim())}`);
       } else {
+        clearAppDataCaches();
         await refresh();
         router.push("/personal/dashboard");
       }

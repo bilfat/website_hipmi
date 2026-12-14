@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
+import { useServiceHref } from "@/lib/client/use-service-href";
 import { apiFetch } from "@/lib/client/api";
 import {
   Building2,
@@ -17,7 +18,8 @@ import {
 } from "lucide-react";
 
 export default function PartnershipHistoryPage() {
-  const { store, refresh } = useAppData();
+  const { store, patchPayload } = useAppData();
+  const serviceHref = useServiceHref();
 
   const companies = store.companies || [];
 
@@ -34,14 +36,30 @@ export default function PartnershipHistoryPage() {
     if (!company) return;
 
     try {
-      await apiFetch(`/api/v1/companies/${encodeURIComponent(selectedCompanyId)}/histories`, {
-        method: "POST",
-        body: {
-          project_name_snapshot: newProjectName.trim() || null,
-          notes: newNote.trim(),
+      const res = await apiFetch<{ history: { created_at?: string; notes: string; project_name_snapshot?: string | null } }>(
+        `/api/v1/companies/${encodeURIComponent(selectedCompanyId)}/histories`,
+        {
+          method: "POST",
+          skipGlobalMutationEvent: true,
+          body: {
+            project_name_snapshot: newProjectName.trim() || null,
+            notes: newNote.trim(),
+          },
         },
-      });
-      await refresh();
+      );
+      const nextNote = {
+        date: (res.history?.created_at || new Date().toISOString()).slice(0, 10),
+        notes: res.history?.notes || newNote.trim(),
+        project_name: res.history?.project_name_snapshot || newProjectName.trim() || undefined,
+      };
+      patchPayload((prev) => ({
+        ...prev,
+        companies: prev.companies.map((c) =>
+          c.id === selectedCompanyId
+            ? { ...c, history_notes: [nextNote, ...(c.history_notes ?? [])] }
+            : c,
+        ),
+      }));
       setNewNote("");
       setNotice(`Catatan riwayat kerja sama dengan ${company.name} berhasil ditambahkan!`);
       setTimeout(() => setNotice(null), 3000);
@@ -58,7 +76,7 @@ export default function PartnershipHistoryPage() {
           <div>
             <div className="flex items-center gap-2 mb-1">
               <Link
-                href="/organization/directory/companies"
+                href={serviceHref("/organization/directory/companies")}
                 className="text-xs font-semibold text-brand-burgundy hover:underline inline-flex items-center gap-1"
               >
                 <ChevronLeft className="w-3.5 h-3.5" /> Database Perusahaan
@@ -153,7 +171,7 @@ export default function PartnershipHistoryPage() {
                     </span>
                   </div>
                   <Link
-                    href={`/organization/directory/companies/${c.id}`}
+                    href={serviceHref(`/organization/directory/companies/${c.id}`)}
                     className="text-xs text-brand-burgundy font-semibold hover:underline"
                   >
                     Profil Lengkap →

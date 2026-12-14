@@ -55,6 +55,10 @@ export const CabinetMembersDirectory: React.FC = () => {
       .filter((p) => !activeCabId || p.cabinet_id === activeCabId)
       .sort((a, b) => (a.leader_role === "ketum" ? -1 : b.leader_role === "ketum" ? 1 : 0));
 
+    const activeAssignments = data.cabinetAssignments.filter(
+      (a) => a.status === "active" && (!activeCabId || a.cabinet_id === activeCabId)
+    );
+
     for (const p of activeLeaders) {
       seenLeaderRoles.add(p.leader_role);
       const roleTitle =
@@ -63,6 +67,11 @@ export const CabinetMembersDirectory: React.FC = () => {
         p.sub_role && !/presidium/i.test(p.sub_role)
           ? p.sub_role
           : "Top Management Kabinet";
+      const linkedAsg = activeAssignments.find((a) => a.base_role === p.leader_role);
+      const linkedUser =
+        linkedAsg && "user_id" in linkedAsg
+          ? store.users.find((u) => u.id === linkedAsg.user_id)
+          : undefined;
       items.push({
         id: `leader-${p.id}`,
         name: p.display_name,
@@ -74,19 +83,15 @@ export const CabinetMembersDirectory: React.FC = () => {
         departmentKey: "top_management",
         faculty: p.faculty_name || "Universitas Telkom",
         program: p.study_program_name || "-",
-        nim: "-",
-        email: p.official_email || "-",
-        realPhoto: p.photo_url || undefined,
+        nim: linkedUser?.nim || "-",
+        email: p.official_email || linkedUser?.email || "-",
+        realPhoto: p.photo_url || linkedUser?.avatar_url || undefined,
         isFullBodyPhoto: p.is_full_body_photo,
         isVerified: true,
         tier: "Top Management",
         bio: p.quote || roleTitle,
       });
     }
-
-    const activeAssignments = data.cabinetAssignments.filter(
-      (a) => a.status === "active" && (!activeCabId || a.cabinet_id === activeCabId)
-    );
 
     for (const a of activeAssignments) {
       if ((a.base_role === "ketum" || a.base_role === "waketum") && seenLeaderRoles.has(a.base_role)) {
@@ -128,8 +133,8 @@ export const CabinetMembersDirectory: React.FC = () => {
         departmentKey,
         faculty: facultyName || "Universitas Telkom",
         program: studyProgram || "-",
-        nim: "-",
-        email: "-",
+        nim: linkedUser?.nim || "-",
+        email: linkedUser?.email || "-",
         avatarUrl: avatar || undefined,
         realPhoto: avatar || undefined,
         isVerified: true,
@@ -138,7 +143,22 @@ export const CabinetMembersDirectory: React.FC = () => {
       });
     }
 
-    return items;
+    const hierarchyRank = (item: CabinetRosterItem): number => {
+      const roleLower = item.role.toLowerCase();
+      if (item.tier === "Top Management") {
+        if (roleLower === "ketua umum") return 0;
+        if (roleLower === "wakil ketua umum") return 1;
+        if (roleLower.includes("jenderal") || roleLower === "sekjen") return 2;
+        if (roleLower.includes("bendahara")) return /\bwakil\b/i.test(roleLower) ? 4 : 3;
+        if (roleLower.includes("sekretaris")) return /\bwakil\b/i.test(roleLower) ? 6 : 5;
+        return 7;
+      }
+      if (item.tier === "Kabid") return 8;
+      if (item.tier === "Kakom") return 9;
+      return 10;
+    };
+
+    return items.sort((a, b) => hierarchyRank(a) - hierarchyRank(b));
   }, [data.activeCabinetId, data.leadershipProfiles, data.cabinetAssignments, store.fields, store.compartments, store.users, store.faculties]);
 
   const filteredMembers = useMemo(() => {

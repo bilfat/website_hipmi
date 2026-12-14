@@ -1,8 +1,11 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { MockStoreData, User } from "@/types/domain";
+import { MockStoreData, RosterMember, User } from "@/types/domain";
+import { BootstrapProjectManager } from "@/types/bootstrap";
+import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import { normalizeProjectFromApi, upsertEntityInSlice } from "@/lib/client/app-data-patchers";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { CadreNimLookup } from "@/components/organization/cadre-nim-lookup";
 import { FileUploadField } from "@/components/shared/file-upload-field";
@@ -27,6 +30,7 @@ export function CreateProjectModal({
   onCreated,
   onRefresh,
 }: CreateProjectModalProps) {
+  const { patchPayload, refreshMeOnly } = useAppData();
   const compId = defaultCompartmentId || store.compartments[0]?.id || "";
   const comp = store.compartments.find((c) => c.id === compId) || store.compartments[0];
   const field = store.fields.find((f) => f.id === comp?.field_id);
@@ -80,10 +84,11 @@ export function CreateProjectModal({
 
     setIsSubmitting(true);
     try {
-      const created = await apiFetch<{ project: { id: string; name: string } }>(
+      const created = await apiFetch<{ project: Record<string, unknown> & { id: string; name: string } }>(
         "/api/v1/projects",
         {
           method: "POST",
+          skipGlobalMutationEvent: true,
           body: {
             compartment_id: comp.id,
             name: name.trim(),
@@ -103,24 +108,57 @@ export function CreateProjectModal({
       );
 
       const managerUser = verifiedCadres.find((u) => u.id === managerUserId);
+      let createdManager: BootstrapProjectManager | null = null;
+      let createdRoster: RosterMember | null = null;
       if (managerUser) {
-        await apiFetch(`/api/v1/projects/${encodeURIComponent(created.project.id)}/managers`, {
-          method: "POST",
-          body: { user_id: managerUser.id },
-        });
-        await apiFetch(`/api/v1/projects/${encodeURIComponent(created.project.id)}/roster`, {
-          method: "POST",
-          body: {
-            user_id: managerUser.id,
-            name: managerUser.name,
-            nim: managerUser.nim || null,
-            role_title: "Ketua Pelaksana (Manager)",
-            access_level: "Manager",
-            is_cadre: true,
+        const mgrRes = await apiFetch<{ manager: BootstrapProjectManager }>(
+          `/api/v1/projects/${encodeURIComponent(created.project.id)}/managers`,
+          {
+            method: "POST",
+            skipGlobalMutationEvent: true,
+            body: { user_id: managerUser.id },
           },
-        });
+        );
+        createdManager = mgrRes.manager;
+        const rosterRes = await apiFetch<{ member: RosterMember }>(
+          `/api/v1/projects/${encodeURIComponent(created.project.id)}/roster`,
+          {
+            method: "POST",
+            skipGlobalMutationEvent: true,
+            body: {
+              user_id: managerUser.id,
+              name: managerUser.name,
+              nim: managerUser.nim || null,
+              role_title: "Ketua Pelaksana (Manager)",
+              access_level: "Manager",
+              is_cadre: true,
+            },
+          },
+        );
+        createdRoster = rosterRes.member;
       }
 
+      patchPayload(
+        (prev) => ({
+          ...prev,
+          projects: upsertEntityInSlice(
+            prev.projects,
+            normalizeProjectFromApi(created.project),
+            "prepend",
+          ),
+          projectManagers: createdManager
+            ? upsertEntityInSlice(prev.projectManagers, createdManager, "prepend")
+            : prev.projectManagers,
+          projectRoster: createdRoster
+            ? upsertEntityInSlice(prev.projectRoster, createdRoster, "prepend")
+            : prev.projectRoster,
+        }),
+        { touchesPublicSlice: true },
+      );
+
+      if (managerUser?.id === currentUser.id) {
+        await refreshMeOnly();
+      }
       if (onRefresh) {
         await onRefresh();
       }

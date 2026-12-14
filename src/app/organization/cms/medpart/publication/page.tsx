@@ -4,7 +4,12 @@ import { useState } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
+import { useServiceHref } from "@/lib/client/use-service-href";
 import { apiFetch } from "@/lib/client/api";
+import {
+  normalizeMedpartSubmissionFromApi,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
 import {
   Globe,
   ChevronLeft,
@@ -17,7 +22,8 @@ import {
 } from "lucide-react";
 
 export default function MedpartPublicationDeskPage() {
-  const { store, refresh } = useAppData();
+  const { store, patchPayload } = useAppData();
+  const serviceHref = useServiceHref();
 
   const approvedMedparts = store.medpart_submissions.filter(
     (m) => m.status === "approved" || m.status === "published"
@@ -31,11 +37,24 @@ export default function MedpartPublicationDeskPage() {
 
     const newStatus = item.status === "published" ? "approved" : "published";
     try {
-      await apiFetch(`/api/v1/medpart/submissions/${encodeURIComponent(submissionId)}`, {
-        method: "PATCH",
-        body: { status: newStatus },
-      });
-      await refresh();
+      const res = await apiFetch<{ submission: Record<string, unknown> }>(
+        `/api/v1/medpart/submissions/${encodeURIComponent(submissionId)}`,
+        {
+          method: "PATCH",
+          skipGlobalMutationEvent: true,
+          body: { status: newStatus },
+        },
+      );
+      patchPayload((prev) => ({
+        ...prev,
+        medpartSubmissions: upsertEntityInSlice(
+          prev.medpartSubmissions,
+          normalizeMedpartSubmissionFromApi(
+            res.submission,
+            prev.medpartSubmissions.find((m) => m.id === submissionId),
+          ),
+        ),
+      }));
       setNotice(
         newStatus === "published"
           ? `Materi ${item.event_name} resmi DITAYANGKAN (Published) secara manual oleh Medkom!`
@@ -55,7 +74,7 @@ export default function MedpartPublicationDeskPage() {
           <div>
             <div className="flex items-center gap-2 mb-1">
               <Link
-                href="/organization/cms/medpart"
+                href={serviceHref("/organization/cms/medpart")}
                 className="text-xs font-semibold text-brand-burgundy hover:underline inline-flex items-center gap-1"
               >
                 <ChevronLeft className="w-3.5 h-3.5" /> Media Partner

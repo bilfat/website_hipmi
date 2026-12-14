@@ -7,6 +7,10 @@ import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
 import {
+  normalizeFundRequestFromApi,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
+import {
   DollarSign,
   ChevronLeft,
   CheckCircle2,
@@ -28,7 +32,7 @@ export default function FundRequestDetailPage({
 }) {
   const { requestId } = use(params);
   const router = useRouter();
-  const { store, permissions, refresh } = useAppData();
+  const { store, permissions, patchPayload } = useAppData();
 
   const request = store.fund_requests.find((r) => r.id === requestId);
 
@@ -63,16 +67,29 @@ export default function FundRequestDetailPage({
     }
 
     try {
-      await apiFetch(`/api/v1/finance/fund-requests/${encodeURIComponent(request.id)}`, {
-        method: "PATCH",
-        body: {
-          action: "review",
-          status: "approved",
-          approved_amount: approvedAmount,
-          reviewer_notes: reviewerNotes || null,
+      const res = await apiFetch<{ request: Record<string, unknown> }>(
+        `/api/v1/finance/fund-requests/${encodeURIComponent(request.id)}`,
+        {
+          method: "PATCH",
+          skipGlobalMutationEvent: true,
+          body: {
+            action: "review",
+            status: "approved",
+            approved_amount: approvedAmount,
+            reviewer_notes: reviewerNotes || null,
+          },
         },
-      });
-      await refresh();
+      );
+      patchPayload((prev) => ({
+        ...prev,
+        fundRequests: upsertEntityInSlice(
+          prev.fundRequests,
+          normalizeFundRequestFromApi(
+            res.request,
+            prev.fundRequests.find((r) => r.id === request.id),
+          ),
+        ),
+      }));
       setFeedbackNotice("Pengajuan dana berhasil disetujui!");
     } catch (err) {
       alert(err instanceof Error ? err.message : "Gagal menyetujui pengajuan dana.");
@@ -86,15 +103,28 @@ export default function FundRequestDetailPage({
     }
 
     try {
-      await apiFetch(`/api/v1/finance/fund-requests/${encodeURIComponent(request.id)}`, {
-        method: "PATCH",
-        body: {
-          action: "review",
-          status: "rejected",
-          reviewer_notes: reviewerNotes,
+      const res = await apiFetch<{ request: Record<string, unknown> }>(
+        `/api/v1/finance/fund-requests/${encodeURIComponent(request.id)}`,
+        {
+          method: "PATCH",
+          skipGlobalMutationEvent: true,
+          body: {
+            action: "review",
+            status: "rejected",
+            reviewer_notes: reviewerNotes,
+          },
         },
-      });
-      await refresh();
+      );
+      patchPayload((prev) => ({
+        ...prev,
+        fundRequests: upsertEntityInSlice(
+          prev.fundRequests,
+          normalizeFundRequestFromApi(
+            res.request,
+            prev.fundRequests.find((r) => r.id === request.id),
+          ),
+        ),
+      }));
       setFeedbackNotice("Pengajuan dana telah ditolak dan catatan dikirimkan ke pengaju.");
     } catch (err) {
       alert(err instanceof Error ? err.message : "Gagal menolak pengajuan dana.");

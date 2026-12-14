@@ -6,6 +6,10 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch, ClientApiError } from "@/lib/client/api";
 import {
+  normalizeBusinessFromApi,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
+import {
   formatRoleLabel,
   formatCadreStatus,
   isStructuralRole,
@@ -49,7 +53,7 @@ export default function KeanggotaanPage() {
 function KeanggotaanContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { store, currentUser, uiPermissions: permissions, activeCabinet, refresh } = useAppData();
+  const { store, currentUser, uiPermissions: permissions, activeCabinet, patchPayload } = useAppData();
   const isCadre = permissions.canAccessKeanggotaan;
 
   const initialTab = (searchParams.get("tab") as KeanggotaanTab) || "kta";
@@ -101,10 +105,26 @@ function KeanggotaanContent() {
 
   const handleRequestReview = async (businessId: string) => {
     try {
-      await apiFetch(`/api/v1/businesses/${encodeURIComponent(businessId)}/submit-review`, {
-        method: "POST",
-      });
-      await refresh();
+      const res = await apiFetch<{ business: Record<string, unknown> }>(
+        `/api/v1/businesses/${encodeURIComponent(businessId)}/submit-review`,
+        {
+          method: "POST",
+          skipGlobalMutationEvent: true,
+        },
+      );
+      patchPayload(
+        (prev) => ({
+          ...prev,
+          businesses: upsertEntityInSlice(
+            prev.businesses,
+            normalizeBusinessFromApi(
+              res.business,
+              prev.businesses.find((item) => item.id === businessId),
+            ),
+          ),
+        }),
+        { touchesPublicSlice: true },
+      );
       setFeedback("Usaha berhasil diajukan untuk proses kurasi oleh Kompartemen Bisnis.");
     } catch (err) {
       setFeedback(
@@ -229,19 +249,17 @@ function KeanggotaanContent() {
               role="tab"
               aria-selected={isActive}
               onClick={() => handleTabChange(tab.id)}
-              className={`min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
-                isActive
-                  ? "bg-brand-burgundy text-white shadow-sm"
-                  : "text-neutral-dark hover:text-wine-950 hover:bg-[#FCF8F6]"
-              }`}
+              className={`min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${isActive
+                ? "bg-brand-burgundy text-white shadow-sm"
+                : "text-neutral-dark hover:text-wine-950 hover:bg-[#FCF8F6]"
+                }`}
             >
               <Icon className="w-3.5 h-3.5 shrink-0" />
               <span>{tab.label}</span>
               {typeof tab.count === "number" && (
                 <span
-                  className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full ${
-                    isActive ? "bg-white/20 text-white" : "bg-[#FCF8F6] text-neutral-dark border border-[#E9E1DC]"
-                  }`}
+                  className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full ${isActive ? "bg-white/20 text-white" : "bg-[#FCF8F6] text-neutral-dark border border-[#E9E1DC]"
+                    }`}
                 >
                   {tab.count}
                 </span>
@@ -358,18 +376,16 @@ function KeanggotaanContent() {
                     return (
                       <div
                         key={step.lv}
-                        className={`p-3 rounded-2xl border xs:text-center flex xs:block items-center gap-3 xs:space-y-1 ${
-                          achieved
-                            ? "bg-[#FBF2F4] border-brand-burgundy/40"
-                            : "bg-[#FAF6F3] border-[#E7DDD5] opacity-75"
-                        }`}
+                        className={`p-3 rounded-2xl border xs:text-center flex xs:block items-center gap-3 xs:space-y-1 ${achieved
+                          ? "bg-[#FBF2F4] border-brand-burgundy/40"
+                          : "bg-[#FAF6F3] border-[#E7DDD5] opacity-75"
+                          }`}
                       >
                         <div
-                          className={`w-7 h-7 rounded-full xs:mx-auto flex items-center justify-center text-[11px] font-mono font-bold shrink-0 ${
-                            achieved
-                              ? "bg-brand-burgundy text-white"
-                              : "bg-stone-200 text-stone-700"
-                          }`}
+                          className={`w-7 h-7 rounded-full xs:mx-auto flex items-center justify-center text-[11px] font-mono font-bold shrink-0 ${achieved
+                            ? "bg-brand-burgundy text-white"
+                            : "bg-stone-200 text-stone-700"
+                            }`}
                         >
                           {step.lv}
                         </div>
@@ -423,11 +439,10 @@ function KeanggotaanContent() {
                     className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] flex items-start gap-3"
                   >
                     <div
-                      className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
-                        stage.achieved
-                          ? "bg-emerald-100 text-emerald-700"
-                          : "bg-neutral-200 text-neutral-500"
-                      }`}
+                      className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${stage.achieved
+                        ? "bg-emerald-100 text-emerald-700"
+                        : "bg-neutral-200 text-neutral-500"
+                        }`}
                     >
                       <CheckCircle2 className="w-4 h-4" />
                     </div>
@@ -479,20 +494,18 @@ function KeanggotaanContent() {
                   return (
                     <div
                       key={asg.id}
-                      className={`p-5 rounded-2xl border space-y-2.5 ${
-                        isActiveAsg
-                          ? "bg-[#FBF2F4]/80 border-[#E6CCD3] border-l-4 border-l-[#5A1722]"
-                          : "bg-[#FAF6F3] border-[#E7DDD5]"
-                      }`}
+                      className={`p-5 rounded-2xl border space-y-2.5 ${isActiveAsg
+                        ? "bg-[#FBF2F4]/80 border-[#E6CCD3] border-l-4 border-l-[#5A1722]"
+                        : "bg-[#FAF6F3] border-[#E7DDD5]"
+                        }`}
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div className="space-y-1">
                           <span
-                            className={`inline-block text-[10px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full border ${
-                              isActiveAsg
-                                ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                                : "bg-stone-100 text-stone-700 border-stone-200"
-                            }`}
+                            className={`inline-block text-[10px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full border ${isActiveAsg
+                              ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                              : "bg-stone-100 text-stone-700 border-stone-200"
+                              }`}
                           >
                             {isActiveAsg ? "Masa Bakti Aktif" : "Demisioner / Arsip"} •{" "}
                             {cab?.name || asg.cabinet_id}
@@ -667,11 +680,10 @@ function KeanggotaanContent() {
                           {reviewInfo.label}
                         </span>
                         <span
-                          className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full ${
-                            isPublished
-                              ? "bg-emerald-600 text-white"
-                              : "bg-neutral-100 text-neutral-600"
-                          }`}
+                          className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full ${isPublished
+                            ? "bg-emerald-600 text-white"
+                            : "bg-neutral-100 text-neutral-600"
+                            }`}
                         >
                           {isPublished ? "Tayang Publik" : "Belum Tayang"}
                         </span>
@@ -774,7 +786,7 @@ function KeanggotaanContent() {
       )}
 
       {/* Modals */}
-                      <KtaModal
+      <KtaModal
         isOpen={ktaModalOpen}
         onClose={() => setKtaModalOpen(false)}
         currentUser={currentUser}

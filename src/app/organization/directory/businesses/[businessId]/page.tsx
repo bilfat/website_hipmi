@@ -4,7 +4,12 @@ import { use, useState } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
+import { useServiceHref } from "@/lib/client/use-service-href";
 import { apiFetch } from "@/lib/client/api";
+import {
+  normalizeBusinessFromApi,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
 import {
   Briefcase,
   ChevronLeft,
@@ -24,7 +29,8 @@ export default function BusinessDetailVerificationPage({
   params: Promise<{ businessId: string }>;
 }) {
   const { businessId } = use(params);
-  const { store, refresh } = useAppData();
+  const { store, patchPayload } = useAppData();
+  const serviceHref = useServiceHref();
 
   const business = store.businesses.find((b) => b.id === businessId);
 
@@ -43,7 +49,7 @@ export default function BusinessDetailVerificationPage({
           <h2 className="text-xl font-bold font-display text-wine-950">Bisnis Tidak Ditemukan</h2>
           <p className="text-sm text-wine-600">ID "{businessId}" tidak terdaftar.</p>
           <Link
-            href="/organization/directory/businesses"
+            href={serviceHref("/organization/directory/businesses")}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-burgundy text-white text-xs font-semibold"
           >
             <ChevronLeft className="w-4 h-4" /> Kembali ke Database Bisnis
@@ -55,18 +61,34 @@ export default function BusinessDetailVerificationPage({
 
   const handleUpdate = async () => {
     try {
-      await apiFetch(`/api/v1/businesses/${encodeURIComponent(business.id)}`, {
-        method: "PATCH",
-        body: {
-          review_status: reviewStatus,
-          publication_status:
-            reviewStatus === "approved" && publicationStatus === "published"
-              ? "published"
-              : "unpublished",
-          reviewer_notes: reviewerNotes.trim() || null,
+      const res = await apiFetch<{ business: Record<string, unknown> }>(
+        `/api/v1/businesses/${encodeURIComponent(business.id)}`,
+        {
+          method: "PATCH",
+          skipGlobalMutationEvent: true,
+          body: {
+            review_status: reviewStatus,
+            publication_status:
+              reviewStatus === "approved" && publicationStatus === "published"
+                ? "published"
+                : "unpublished",
+            reviewer_notes: reviewerNotes.trim() || null,
+          },
         },
-      });
-      await refresh();
+      );
+      patchPayload(
+        (prev) => ({
+          ...prev,
+          businesses: upsertEntityInSlice(
+            prev.businesses,
+            normalizeBusinessFromApi(
+              res.business,
+              prev.businesses.find((item) => item.id === business.id),
+            ),
+          ),
+        }),
+        { touchesPublicSlice: true },
+      );
       setNotice("Pembaruan status verifikasi dan publikasi bisnis berhasil disimpan!");
       setTimeout(() => setNotice(null), 3000);
     } catch (err) {
@@ -81,7 +103,7 @@ export default function BusinessDetailVerificationPage({
         <div className="flex items-center justify-between border-b border-wine-100 pb-5">
           <div className="flex items-center gap-2">
             <Link
-              href="/organization/directory/businesses"
+              href={serviceHref("/organization/directory/businesses")}
               className="text-xs font-semibold text-brand-burgundy hover:underline inline-flex items-center gap-1"
             >
               <ChevronLeft className="w-4 h-4" /> Database Bisnis

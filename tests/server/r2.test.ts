@@ -740,12 +740,12 @@ describe("canAccessPrivateObjectKey — Prefix & Entity Authorization", () => {
     expect(canAccessPrivateObjectKey(pureAdmin, "documents/doc-1/v1.pdf")).toBe(false);
     expect(canAccessPrivateObjectKey(kader, "documents/doc-1/v1.pdf")).toBe(false);
 
-    // medpart (Bendum explicitly allowed for revenue audit)
+    // medpart (Bendum explicitly allowed for revenue audit; System Admin has full 7-service access)
     expect(canAccessPrivateObjectKey(staffMedkom, "medpart/sub-1/proof.png")).toBe(true);
     expect(canAccessPrivateObjectKey(ketum, "medpart/sub-1/proof.png")).toBe(true);
     expect(canAccessPrivateObjectKey(bendum, "medpart/sub-1/proof.png")).toBe(true);
     expect(canAccessPrivateObjectKey(kakomBisnis, "medpart/sub-1/proof.png")).toBe(false);
-    expect(canAccessPrivateObjectKey(pureAdmin, "medpart/sub-1/proof.png")).toBe(false);
+    expect(canAccessPrivateObjectKey(pureAdmin, "medpart/sub-1/proof.png")).toBe(true);
 
     // tickets: strictly scoped to event organizer/panitia & related Kakom; Bendum & TopMgmt denied
     expect(canAccessPrivateObjectKey(pmOwn, "tickets/res-1/proof.jpg")).toBe(false);

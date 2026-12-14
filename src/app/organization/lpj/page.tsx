@@ -4,6 +4,10 @@ import { useState } from "react";
 import Link from "next/link";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import {
+  normalizeLpjFromApi,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import {
   Search,
@@ -25,7 +29,7 @@ const LPJ_STATUS_MAP: Record<string, { label: string; tone: string }> = {
 };
 
 export default function LPJManagementPage() {
-  const { store, currentUser, permissions, refresh } = useAppData();
+  const { store, currentUser, permissions, patchPayload } = useAppData();
 
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -68,8 +72,9 @@ export default function LPJManagementPage() {
     const totalFund = fundReqs.reduce((s, r) => s + (r.approved_amount || r.requested_amount), 0);
 
     try {
-      await apiFetch("/api/v1/lpj", {
+      const res = await apiFetch<{ lpj: Record<string, unknown> }>("/api/v1/lpj", {
         method: "POST",
+        skipGlobalMutationEvent: true,
         body: {
           project_id: selectedProjectId,
           title: lpjTitle.trim(),
@@ -83,7 +88,14 @@ export default function LPJManagementPage() {
           status: "draft",
         },
       });
-      await refresh();
+      patchPayload((prev) => ({
+        ...prev,
+        lpjReports: upsertEntityInSlice(
+          prev.lpjReports,
+          normalizeLpjFromApi(res.lpj),
+          "prepend",
+        ),
+      }));
       setCreateOpen(false);
       setSelectedProjectId("");
       setLpjTitle("");

@@ -23,6 +23,7 @@ import {
   recordActivityLog,
   recordAuditLog,
 } from "@/lib/server/logging";
+import { syncLeadershipOnRoleAssigned } from "@/lib/server/leadership-sync";
 import { assertCanAssignStructuralRole } from "@/lib/server/permissions";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 import type { BaseRole, CadreStatus, AccountStatus } from "@/types/domain";
@@ -297,6 +298,11 @@ export async function POST(request: Request) {
     }
 
     const asgRow = inserted as { id: string };
+    await syncLeadershipOnRoleAssigned(admin, {
+      cabinetId: cabinet.id,
+      leaderRole: parsed.base_role,
+      targetUserId: target.id,
+    });
     const actorName = await resolveActorName(admin, auth.userId, auth.email);
 
     await createUserNotification({

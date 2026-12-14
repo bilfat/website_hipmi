@@ -5,7 +5,9 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch, ClientApiError } from "@/lib/client/api";
+import { upsertEntityInSlice } from "@/lib/client/app-data-patchers";
 import { formatRoleLabel } from "@/lib/personal/labels";
+import type { BootstrapUser } from "@/types/bootstrap";
 import { CadreStatus } from "@/types/domain";
 import {
   ChevronLeft,
@@ -29,7 +31,7 @@ export default function CadreDetailPage({
   params: Promise<{ cadreId: string }>;
 }) {
   const { cadreId } = use(params);
-  const { store, currentUser, uiPermissions: permissions, refresh } = useAppData();
+  const { store, currentUser, uiPermissions: permissions, patchPayload, refreshMeOnly } = useAppData();
   const canManage = permissions.canManageCadres || permissions.canVerifyCadres;
 
   const user = store.users.find((u) => u.id === cadreId);
@@ -83,14 +85,26 @@ export default function CadreDetailPage({
 
   const handleSaveMembership = async () => {
     try {
-      await apiFetch(`/api/v1/cadres/${encodeURIComponent(user.id)}`, {
-        method: "PATCH",
-        body: {
-          cadre_status: cadreStatus,
-          member_id: memberId.trim() || undefined,
+      const res = await apiFetch<{ cadre?: BootstrapUser }>(
+        `/api/v1/cadres/${encodeURIComponent(user.id)}`,
+        {
+          method: "PATCH",
+          skipGlobalMutationEvent: true,
+          body: {
+            cadre_status: cadreStatus,
+            member_id: memberId.trim() || undefined,
+          },
         },
-      });
-      await refresh();
+      );
+      if (res.cadre) {
+        patchPayload((prev) => ({
+          ...prev,
+          users: upsertEntityInSlice(prev.users, res.cadre!),
+        }));
+      }
+      if (user.id === currentUser?.id) {
+        await refreshMeOnly();
+      }
       setNotice("Status keanggotaan dan nomor e-KTA berhasil diperbarui.");
     } catch (err) {
       setNotice(err instanceof ClientApiError ? err.message : "Gagal memperbarui keanggotaan.");

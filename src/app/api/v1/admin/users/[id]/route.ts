@@ -23,6 +23,7 @@ import {
   requireAuth,
 } from "@/lib/server/http";
 import { recordActivityLog, recordAuditLog } from "@/lib/server/logging";
+import { syncLeadershipFromProfileUpdate } from "@/lib/server/leadership-sync";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 
 export const dynamic = "force-dynamic";
@@ -194,6 +195,7 @@ export async function PATCH(
     }
 
     let updated = updatedRow as RawProfileRow;
+    await syncLeadershipFromProfileUpdate(admin, id);
 
     // Option B auto-verify: if Admin updated NIM and it now matches cadre_registry
     if (

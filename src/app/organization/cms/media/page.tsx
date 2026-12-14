@@ -5,7 +5,9 @@ import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import { removeEntityFromSlice, upsertEntityInSlice } from "@/lib/client/app-data-patchers";
 import { FileUploadField } from "@/components/shared/file-upload-field";
+import type { BootstrapMediaAsset } from "@/types/bootstrap";
 import {
   ChevronLeft,
   Plus,
@@ -16,7 +18,7 @@ import {
 } from "lucide-react";
 
 export default function MediaLibraryPage() {
-  const { data, refresh } = useAppData();
+  const { data, patchPayload } = useAppData();
 
   const [newTitle, setNewTitle] = useState("");
   const [newTag, setNewTag] = useState("Kegiatan");
@@ -38,8 +40,9 @@ export default function MediaLibraryPage() {
 
     setSubmitting(true);
     try {
-      await apiFetch("/api/v1/cms/media", {
+      const res = await apiFetch<{ asset: BootstrapMediaAsset }>("/api/v1/cms/media", {
         method: "POST",
+        skipGlobalMutationEvent: true,
         body: {
           title: newTitle.trim(),
           object_key: uploadedKey,
@@ -48,7 +51,10 @@ export default function MediaLibraryPage() {
           size_bytes: uploadedSize,
         },
       });
-      await refresh();
+      patchPayload((prev) => ({
+        ...prev,
+        mediaAssets: upsertEntityInSlice(prev.mediaAssets, res.asset, "prepend"),
+      }));
       setNewTitle("");
       setUploadedKey("");
       setUploadedUrl("");
@@ -65,8 +71,12 @@ export default function MediaLibraryPage() {
     try {
       await apiFetch(`/api/v1/cms/media?id=${encodeURIComponent(id)}`, {
         method: "DELETE",
+        skipGlobalMutationEvent: true,
       });
-      await refresh();
+      patchPayload((prev) => ({
+        ...prev,
+        mediaAssets: removeEntityFromSlice(prev.mediaAssets, id),
+      }));
     } catch (err) {
       alert(err instanceof Error ? err.message : "Gagal menghapus aset media.");
     }

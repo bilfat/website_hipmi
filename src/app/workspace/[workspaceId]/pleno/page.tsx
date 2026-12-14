@@ -4,6 +4,7 @@ import { use, useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import { removeEntityFromSlice, upsertEntityInSlice } from "@/lib/client/app-data-patchers";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import {
   ArrowLeft,
@@ -38,7 +39,7 @@ export default function WorkspacePlenoNotesPage({
   params: Promise<{ workspaceId: string }>;
 }) {
   const { workspaceId } = use(params);
-  const { store, currentUser, permissions, refresh } = useAppData();
+  const { store, currentUser, permissions, patchPayload } = useAppData();
 
   const field = store.fields.find((f) => f.id === workspaceId);
   const compartment = store.compartments.find((c) => c.id === workspaceId);
@@ -117,8 +118,9 @@ export default function WorkspacePlenoNotesPage({
     setErrorMsg(null);
 
     try {
-      await apiFetch("/api/v1/pleno-notes", {
+      const res = await apiFetch<{ note: PlenoApiNote }>("/api/v1/pleno-notes", {
         method: "POST",
+        skipGlobalMutationEvent: true,
         body: {
           compartment_id: compartment.id,
           calendar_event_id: linkedCalId || null,
@@ -137,7 +139,27 @@ export default function WorkspacePlenoNotesPage({
           deadline: deadline || null,
         },
       });
-      await Promise.all([loadNotes(), refresh()]);
+      setNotes((curr) => upsertEntityInSlice(curr, res.note, "prepend"));
+      patchPayload((prev) => ({
+        ...prev,
+        plenoNotes: upsertEntityInSlice(
+          prev.plenoNotes,
+          {
+            id: res.note.id,
+            workspace_id: res.note.compartment_id,
+            title: res.note.title,
+            date: res.note.meeting_date,
+            leader: res.note.leader_name,
+            summary: res.note.summary,
+            decisions: res.note.decisions ?? [],
+            follow_ups: res.note.follow_ups ?? [],
+            deadline: res.note.deadline ?? undefined,
+            calendar_event_id: res.note.calendar_event_id ?? undefined,
+            created_at: res.note.created_at,
+          },
+          "prepend",
+        ),
+      }));
       setModalOpen(false);
       setFeedback(`Notulensi "${title.trim()}" berhasil disimpan ke riwayat pleno unit.`);
     } catch (err) {
@@ -150,13 +172,20 @@ export default function WorkspacePlenoNotesPage({
   const handleDeleteNote = async (id: string) => {
     if (!window.confirm("Hapus notulensi rapat pleno ini?")) return;
     setErrorMsg(null);
+    const prevNotes = notes;
+    setNotes((curr) => removeEntityFromSlice(curr, id));
     try {
       await apiFetch(`/api/v1/pleno-notes/${encodeURIComponent(id)}`, {
         method: "DELETE",
+        skipGlobalMutationEvent: true,
       });
-      await loadNotes();
+      patchPayload((prev) => ({
+        ...prev,
+        plenoNotes: removeEntityFromSlice(prev.plenoNotes, id),
+      }));
       setFeedback("Notulensi pleno berhasil dihapus.");
     } catch (err) {
+      setNotes(prevNotes);
       setErrorMsg(err instanceof Error ? err.message : "Gagal menghapus notulensi pleno.");
     }
   };

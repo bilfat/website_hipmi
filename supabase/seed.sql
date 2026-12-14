@@ -374,6 +374,22 @@ VALUES
     'staff',
     'Staff',
     'Pelaksana operasional kompartemen yang ditunjuk Kakom; otomatis mewarisi hak penuh Paket Layanan Khusus unitnya.'
+  ),
+  (
+    '23000000-0000-4000-8000-000000000009',
+    '20000000-0000-4000-8000-000000000001',
+    'Wakil Sekretaris Umum',
+    'sekum',
+    'BPH',
+    'Wakil pengelola pusat persuratan, ceklis kelengkapan surat, alur persetujuan & Ditmawa (hak akses setara Sekretaris Umum).'
+  ),
+  (
+    '23000000-0000-4000-8000-000000000010',
+    '20000000-0000-4000-8000-000000000001',
+    'Wakil Bendahara Umum',
+    'bendum',
+    'BPH',
+    'Wakil pengelola buku kas, review RAB, pencairan termin wajib bukti, settlement & laporan fiskal (hak akses setara Bendahara Umum).'
   )
 ON CONFLICT DO NOTHING;
 

@@ -3,12 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { PublicShell } from "@/components/layout/public-shell";
-import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
 import { MessageSquare, Send, CheckCircle2, Copy, Shield, Lock, AlertCircle } from "lucide-react";
 
 export default function PublicFeedbackPage() {
-  const { refresh } = useAppData();
 
   const [category, setCategory] = useState<"Aspirasi" | "Kritik" | "Saran" | "Pertanyaan">("Saran");
   const [title, setTitle] = useState("");
@@ -32,6 +30,7 @@ export default function PublicFeedbackPage() {
     try {
       const res = await apiFetch<{ feedback: { id: string; receipt_code: string } }>("/api/v1/feedback", {
         method: "POST",
+        skipGlobalMutationEvent: true,
         body: {
           category,
           title: title.trim(),
@@ -41,7 +40,6 @@ export default function PublicFeedbackPage() {
           sender_contact: senderContact.trim() || undefined,
         },
       });
-      await refresh();
       setReceiptCode(res.feedback.receipt_code || res.feedback.id.slice(0, 8).toUpperCase());
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Gagal mengirim masukan.");

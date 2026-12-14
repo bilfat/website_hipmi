@@ -6,6 +6,10 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import {
+  normalizeDocumentFromApi,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { FileUploadField } from "@/components/shared/file-upload-field";
 import { DocumentItem } from "@/types/domain";
@@ -24,7 +28,7 @@ type DocTab = "docs" | "lpj";
 
 export default function OrganizationDocumentsAndLpjPage() {
   const router = useRouter();
-  const { store, refresh } = useAppData();
+  const { store, patchPayload } = useAppData();
 
   const [activeTab, setActiveTab] = useState<DocTab>("docs");
   const [searchTerm, setSearchTerm] = useState("");
@@ -65,8 +69,9 @@ export default function OrganizationDocumentsAndLpjPage() {
     const activeCab = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
 
     try {
-      await apiFetch("/api/v1/documents", {
+      const res = await apiFetch<{ document: Record<string, unknown> }>("/api/v1/documents", {
         method: "POST",
+        skipGlobalMutationEvent: true,
         body: {
           cabinet_id: activeCab?.id,
           project_id: projectId || null,
@@ -79,7 +84,14 @@ export default function OrganizationDocumentsAndLpjPage() {
           ...(sizeBytes > 0 ? { size_bytes: sizeBytes } : {}),
         },
       });
-      await refresh();
+      patchPayload((prev) => ({
+        ...prev,
+        documents: upsertEntityInSlice(
+          prev.documents,
+          normalizeDocumentFromApi(res.document),
+          "prepend",
+        ),
+      }));
       setTitle("");
       setFileObjectKey("");
       setFileName("");

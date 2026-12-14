@@ -7,6 +7,10 @@ import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
 import {
+  normalizeEventFromApi,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
+import {
   Calendar as CalendarIcon,
   ChevronLeft,
   Clock,
@@ -29,7 +33,7 @@ export default function EventDetailPage({
 }) {
   const { eventId } = use(params);
   const router = useRouter();
-  const { store, refresh } = useAppData();
+  const { store, patchPayload } = useAppData();
 
   const event = store.events.find((e) => e.id === eventId);
   const calEvent = !event ? (store.calendar_events ?? []).find((c) => c.id === eventId) : null;
@@ -115,11 +119,27 @@ export default function EventDetailPage({
 
   const handleToggleStatus = async (newStatus: "draft" | "published" | "cancelled" | "completed") => {
     try {
-      await apiFetch(`/api/v1/events/${encodeURIComponent(event.id)}`, {
-        method: "PATCH",
-        body: { status: newStatus },
-      });
-      await refresh();
+      const res = await apiFetch<{ event: Record<string, unknown> }>(
+        `/api/v1/events/${encodeURIComponent(event.id)}`,
+        {
+          method: "PATCH",
+          skipGlobalMutationEvent: true,
+          body: { status: newStatus },
+        },
+      );
+      patchPayload(
+        (prev) => ({
+          ...prev,
+          events: upsertEntityInSlice(
+            prev.events,
+            normalizeEventFromApi(
+              res.event,
+              prev.events.find((item) => item.id === event.id),
+            ),
+          ),
+        }),
+        { touchesPublicSlice: true },
+      );
       setNotification(`Status agenda berhasil diubah menjadi: ${newStatus}`);
       setTimeout(() => setNotification(null), 3000);
     } catch (err) {

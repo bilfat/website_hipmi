@@ -160,23 +160,24 @@ export async function POST(request: Request) {
     const row = inserted as ProjectDbRow;
     const actorName = await resolveActorName(admin, auth.userId, auth.email);
 
-    await recordAuditLog({
-      actorId: auth.userId,
-      actorName,
-      action: "CREATE_PROJECT",
-      resourceType: "Project",
-      resourceId: row.id,
-      beforeState: null,
-      afterState: row,
-    });
-
-    await recordActivityLog({
-      actorUserId: auth.userId,
-      actorName,
-      action: "membuat program kerja baru",
-      target: `${row.name} (${comp.name})`,
-      module: "Workspace & Proker",
-    });
+    await Promise.all([
+      recordAuditLog({
+        actorId: auth.userId,
+        actorName,
+        action: "CREATE_PROJECT",
+        resourceType: "Project",
+        resourceId: row.id,
+        beforeState: null,
+        afterState: row,
+      }),
+      recordActivityLog({
+        actorUserId: auth.userId,
+        actorName,
+        action: "membuat program kerja baru",
+        target: `${row.name} (${comp.name})`,
+        module: "Workspace & Proker",
+      }),
+    ]);
 
     return apiOk({ project: mapProjectRow(row) }, 201);
   } catch (error) {

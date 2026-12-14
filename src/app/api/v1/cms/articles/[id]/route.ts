@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { assertValidId, nullableTrimmed, throwMappedDbError } from "@/lib/server/admin-domain";
 import { ApiError, apiError, apiOk, parseJsonBody, requireAuth } from "@/lib/server/http";
+import { resolvePublicAssetUrl } from "@/lib/server/r2";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 
 export const dynamic = "force-dynamic";
@@ -59,7 +60,16 @@ export async function PATCH(
       .single();
 
     if (error || !data) throwMappedDbError(error, { defaultMessage: "Gagal memperbarui artikel" });
-    return apiOk({ article: data });
+    const row = data as Record<string, unknown>;
+    return apiOk({
+      article: {
+        ...row,
+        cover_url:
+          resolvePublicAssetUrl(
+            typeof row.cover_key === "string" ? row.cover_key : null,
+          ) ?? "",
+      },
+    });
   } catch (error) {
     return apiError(error);
   }

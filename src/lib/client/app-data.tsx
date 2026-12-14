@@ -12,6 +12,7 @@ import React, {
 import type { ResolvedPermissions, OrgRoleProfile } from "@/lib/auth/permission-resolver";
 import { SPECIAL_SERVICES_CATALOG } from "@/lib/admin/service-catalog";
 import { apiFetch, ClientApiError } from "@/lib/client/api";
+import { executeOptimisticSliceUpdate } from "@/lib/client/app-data-patchers";
 import { formatRoleLabel } from "@/lib/personal/labels";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import type {
@@ -396,10 +397,12 @@ export function resolvePermissionsFromAppData(
     roleBadgeTitle = "Pimpinan Kabinet";
     roleScopeSubtitle = `${formatRoleLabel(primaryRole)} • Seluruh Kabinet`;
   } else if (serverPerms.isSekum) {
-    roleBadgeTitle = "Sekretaris Umum";
+    const sekumAsg = serverPerms.activeAssignments.find((a) => a.base_role === "sekum");
+    roleBadgeTitle = sekumAsg?.position_title || "Sekretaris Umum";
     roleScopeSubtitle = "Administrasi & Persuratan";
   } else if (serverPerms.isBendum) {
-    roleBadgeTitle = "Bendahara Umum";
+    const bendumAsg = serverPerms.activeAssignments.find((a) => a.base_role === "bendum");
+    roleBadgeTitle = bendumAsg?.position_title || "Bendahara Umum";
     roleScopeSubtitle = "Keuangan & Kas Kabinet";
   } else if (serverPerms.isKabid) {
     const field = data.fields.find((f) => f.id === serverPerms.managedFieldId);
@@ -522,6 +525,20 @@ export interface AppDataContextValue {
   isAuthenticated: boolean;
   error: string | null;
   refresh: () => Promise<void>;
+  refreshMeOnly: () => Promise<void>;
+  clearAppDataCaches: () => void;
+  patchPayload: (
+    updater: (prev: BootstrapPayload) => BootstrapPayload,
+    options?: { touchesPublicSlice?: boolean },
+  ) => void;
+  runOptimisticMutation: <TResult, TSnapshot>(opts: {
+    captureSnapshot: (prev: BootstrapPayload) => TSnapshot;
+    applyOptimistic: (prev: BootstrapPayload) => BootstrapPayload;
+    rollback: (prev: BootstrapPayload, snapshot: TSnapshot) => BootstrapPayload;
+    request: () => Promise<TResult>;
+    applyConfirmed?: (prev: BootstrapPayload, result: TResult) => BootstrapPayload;
+    touchesPublicSlice?: boolean;
+  }) => Promise<TResult>;
   markNotificationsRead: (notificationIds?: string[]) => Promise<void>;
 }
 
@@ -538,6 +555,10 @@ export function AppDataProvider({
   children: React.ReactNode;
 }) {
   const [data, setData] = useState<BootstrapPayload>(buildEmptyBootstrapPayload);
+  const dataRef = useRef<BootstrapPayload>(data);
+  useEffect(() => {
+    dataRef.current = data;
+  }, [data]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const requestSeqRef = useRef(0);
@@ -654,6 +675,80 @@ export function AppDataProvider({
     void refresh();
   }, [refresh]);
 
+  const clearAppDataCaches = useCallback(() => {
+    publicCacheRef.current = null;
+    publicLoadedVersionRef.current = -1;
+    sessionKnownRef.current = false;
+    anonymousRef.current = false;
+    authMutationRef.current = true;
+    refreshInFlightRef.current = null;
+  }, []);
+
+  const patchPayload = useCallback(
+    (
+      updater: (prev: BootstrapPayload) => BootstrapPayload,
+      options?: { touchesPublicSlice?: boolean },
+    ) => {
+      if (options?.touchesPublicSlice) {
+        // Never write authenticated/draft records into the anonymous public cache.
+        publicCacheRef.current = null;
+      }
+      setData((prev) => {
+        const next = updater(prev);
+        dataRef.current = next;
+        return next;
+      });
+    },
+    [],
+  );
+
+  const runOptimisticMutation = useCallback(
+    <TResult, TSnapshot>(opts: {
+      captureSnapshot: (prev: BootstrapPayload) => TSnapshot;
+      applyOptimistic: (prev: BootstrapPayload) => BootstrapPayload;
+      rollback: (prev: BootstrapPayload, snapshot: TSnapshot) => BootstrapPayload;
+      request: () => Promise<TResult>;
+      applyConfirmed?: (prev: BootstrapPayload, result: TResult) => BootstrapPayload;
+      touchesPublicSlice?: boolean;
+    }): Promise<TResult> =>
+      executeOptimisticSliceUpdate({
+        getState: () => dataRef.current,
+        applyPatch: patchPayload,
+        ...opts,
+      }),
+    [patchPayload],
+  );
+
+  const refreshMeOnly = useCallback(async () => {
+    try {
+      const mePayload = await apiFetch<BootstrapPayload>("/api/v1/me/bootstrap", {
+        method: "GET",
+        cache: "no-store",
+      });
+      sessionKnownRef.current = true;
+      anonymousRef.current = !mePayload.authenticated;
+      authMutationRef.current = false;
+      setData((prev) => {
+        const next = mergePublicAndMeBootstrap(
+          publicCacheRef.current?.payload ?? prev,
+          mePayload,
+        );
+        dataRef.current = next;
+        return next;
+      });
+      setError(null);
+    } catch (err: unknown) {
+      if (
+        err instanceof ClientApiError &&
+        (err.status === 401 || err.status === 403)
+      ) {
+        anonymousRef.current = true;
+        return;
+      }
+      throw err;
+    }
+  }, []);
+
   const markNotificationsRead = useCallback(
     async (notificationIds?: string[]) => {
       const userId = data.currentUser?.id;
@@ -725,6 +820,10 @@ export function AppDataProvider({
       isAuthenticated: Boolean(data.authenticated && data.currentUser),
       error,
       refresh,
+      refreshMeOnly,
+      clearAppDataCaches,
+      patchPayload,
+      runOptimisticMutation,
       markNotificationsRead,
     }),
     [
@@ -735,6 +834,10 @@ export function AppDataProvider({
       isLoading,
       error,
       refresh,
+      refreshMeOnly,
+      clearAppDataCaches,
+      patchPayload,
+      runOptimisticMutation,
       markNotificationsRead,
     ],
   );

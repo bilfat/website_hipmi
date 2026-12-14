@@ -23,6 +23,7 @@ import {
   requireAuth,
 } from "@/lib/server/http";
 import { recordActivityLog, recordAuditLog } from "@/lib/server/logging";
+import { syncLeadershipFromProfileUpdate } from "@/lib/server/leadership-sync";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 
 export const dynamic = "force-dynamic";
@@ -264,6 +265,7 @@ export async function PATCH(
           conflictMessage: "NIM atau nomor e-KTA sudah digunakan",
         });
       }
+      await syncLeadershipFromProfileUpdate(admin, id);
     }
 
     const updatedCadre = await fetchMappedUserProfile(id);

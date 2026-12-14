@@ -7,6 +7,10 @@ import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
 import {
+  normalizeFundRequestFromApi,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
+import {
   DollarSign,
   ChevronLeft,
   Plus,
@@ -24,7 +28,7 @@ function FundRequestFormContent() {
   const mode = searchParams.get("mode") || "create";
   const recordId = searchParams.get("recordId");
 
-  const { store, refresh } = useAppData();
+  const { store, patchPayload } = useAppData();
   const activeCab = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
   const existing = recordId ? store.fund_requests.find((r) => r.id === recordId) : null;
 
@@ -80,32 +84,57 @@ function FundRequestFormContent() {
 
     try {
       if (mode === "edit" && recordId) {
-        await apiFetch(`/api/v1/finance/fund-requests/${encodeURIComponent(recordId)}`, {
-          method: "PATCH",
-          body: {
-            action: "resubmit",
-            unit_name: formData.unit_name,
-            purpose: formData.purpose.trim(),
-            items: validItems,
-            proposal_external_url: formData.proposal_url.trim() || null,
-            status: actionStatus,
+        const res = await apiFetch<{ request: Record<string, unknown> }>(
+          `/api/v1/finance/fund-requests/${encodeURIComponent(recordId)}`,
+          {
+            method: "PATCH",
+            skipGlobalMutationEvent: true,
+            body: {
+              action: "resubmit",
+              unit_name: formData.unit_name,
+              purpose: formData.purpose.trim(),
+              items: validItems,
+              proposal_external_url: formData.proposal_url.trim() || null,
+              status: actionStatus,
+            },
           },
-        });
+        );
+        patchPayload((prev) => ({
+          ...prev,
+          fundRequests: upsertEntityInSlice(
+            prev.fundRequests,
+            normalizeFundRequestFromApi(
+              res.request,
+              prev.fundRequests.find((r) => r.id === recordId),
+            ),
+          ),
+        }));
       } else {
-        await apiFetch("/api/v1/finance/fund-requests", {
-          method: "POST",
-          body: {
-            cabinet_id: activeCab?.id,
-            project_id: formData.project_id || null,
-            unit_name: formData.unit_name,
-            purpose: formData.purpose.trim(),
-            items: validItems,
-            proposal_external_url: formData.proposal_url.trim() || null,
-            status: actionStatus,
+        const res = await apiFetch<{ request: Record<string, unknown> }>(
+          "/api/v1/finance/fund-requests",
+          {
+            method: "POST",
+            skipGlobalMutationEvent: true,
+            body: {
+              cabinet_id: activeCab?.id,
+              project_id: formData.project_id || null,
+              unit_name: formData.unit_name,
+              purpose: formData.purpose.trim(),
+              items: validItems,
+              proposal_external_url: formData.proposal_url.trim() || null,
+              status: actionStatus,
+            },
           },
-        });
+        );
+        patchPayload((prev) => ({
+          ...prev,
+          fundRequests: upsertEntityInSlice(
+            prev.fundRequests,
+            normalizeFundRequestFromApi(res.request),
+            "prepend",
+          ),
+        }));
       }
-      await refresh();
       setStatusNotice(
         actionStatus === "submitted"
           ? "Pengajuan dana berhasil disubmit langsung ke Bendahara Umum! Mengalihkan..."

@@ -5,11 +5,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import { upsertEntityInSlice } from "@/lib/client/app-data-patchers";
 import { ProjectCardGrid } from "@/components/organization/project-card-grid";
 import { CreateProjectModal } from "@/components/organization/create-project-modal";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { CadreNimLookup } from "@/components/organization/cadre-nim-lookup";
-import { User } from "@/types/domain";
+import { CabinetAssignment, User } from "@/types/domain";
 import {
   Layers,
   FolderKanban,
@@ -36,7 +37,7 @@ export default function WorkspaceOverviewPage({
 }) {
   const { workspaceId } = use(params);
   const router = useRouter();
-  const { store, currentUser, permissions, refresh } = useAppData();
+  const { store, currentUser, permissions, patchPayload, refreshMeOnly } = useAppData();
 
   const [createProjOpen, setCreateProjOpen] = useState(false);
   const [staffModalOpen, setStaffModalOpen] = useState(false);
@@ -107,15 +108,28 @@ export default function WorkspaceOverviewPage({
     setIsBusy(true);
     setErrorMsg(null);
     try {
-      await apiFetch("/api/v1/assignments/staff", {
-        method: "POST",
-        body: {
-          cabinet_id: compartment.cabinet_id,
-          compartment_id: compartment.id,
-          user_id: selectedStaffCandidate.id,
+      const res = await apiFetch<{ assignment: CabinetAssignment }>(
+        "/api/v1/assignments/staff",
+        {
+          method: "POST",
+          skipGlobalMutationEvent: true,
+          body: {
+            cabinet_id: compartment.cabinet_id,
+            compartment_id: compartment.id,
+            user_id: selectedStaffCandidate.id,
+          },
         },
-      });
-      await refresh();
+      );
+      patchPayload(
+        (prev) => ({
+          ...prev,
+          cabinetAssignments: upsertEntityInSlice(prev.cabinetAssignments, res.assignment),
+        }),
+        { touchesPublicSlice: true },
+      );
+      if (selectedStaffCandidate.id === currentUser?.id) {
+        await refreshMeOnly();
+      }
       setToastMsg(
         `${selectedStaffCandidate.name} resmi ditunjuk sebagai Staff ${compartment.name} (otomatis mewarisi paket layanan unit).`,
       );
@@ -134,10 +148,20 @@ export default function WorkspaceOverviewPage({
     setIsBusy(true);
     setErrorMsg(null);
     try {
-      await apiFetch(`/api/v1/assignments/${encodeURIComponent(assignmentId)}/end`, {
-        method: "POST",
-      });
-      await refresh();
+      const res = await apiFetch<{ assignment: CabinetAssignment }>(
+        `/api/v1/assignments/${encodeURIComponent(assignmentId)}/end`,
+        { method: "POST", skipGlobalMutationEvent: true },
+      );
+      patchPayload(
+        (prev) => ({
+          ...prev,
+          cabinetAssignments: upsertEntityInSlice(prev.cabinetAssignments, res.assignment),
+        }),
+        { touchesPublicSlice: true },
+      );
+      if (res.assignment?.user_id === currentUser?.id) {
+        await refreshMeOnly();
+      }
       setToastMsg(`Penugasan Staff ${staffName} pada ${compartment.name} telah diakhiri.`);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Gagal mencabut penugasan staff.");
@@ -507,7 +531,6 @@ export default function WorkspaceOverviewPage({
           store={store}
           currentUser={currentUser}
           defaultCompartmentId={compartment?.id}
-          onRefresh={refresh}
           onCreated={(projName) =>
             setToastMsg(`Draf program kerja "${projName}" berhasil dibuat di ${compartment?.name}!`)
           }

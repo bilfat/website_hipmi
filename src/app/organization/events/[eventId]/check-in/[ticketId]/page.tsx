@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import { patchEntityInSlice } from "@/lib/client/app-data-patchers";
 import {
   UserCheck,
   ChevronLeft,
@@ -25,7 +26,7 @@ export default function ManualCheckInDetailPage({
 }) {
   const { eventId, ticketId } = use(params);
   const router = useRouter();
-  const { store, currentUser, permissions, refresh } = useAppData();
+  const { store, currentUser, permissions, patchPayload } = useAppData();
 
   const event = store.events.find((e) => e.id === eventId);
   const ticket = store.tickets.find((t) => t.id === ticketId || t.ticket_token === ticketId);
@@ -59,13 +60,21 @@ export default function ManualCheckInDetailPage({
     try {
       await apiFetch(`/api/v1/events/${encodeURIComponent(eventId)}/check-in`, {
         method: "POST",
+        skipGlobalMutationEvent: true,
         body: {
           ticket_token: ticket.ticket_token,
           method: "manual_token",
           notes: operatorNotes.trim() || undefined,
         },
       });
-      await refresh();
+      patchPayload((prev) => ({
+        ...prev,
+        issuedTickets: patchEntityInSlice(prev.issuedTickets, ticket.id, {
+          is_checked_in: true,
+          checked_in_at: new Date().toISOString(),
+          check_in_operator_id: currentUser?.id ?? null,
+        }),
+      }));
       setActionNotice(
         `Status peserta "${ticket.participant_name}" berhasil diubah menjadi HADIR (Manual).`
       );

@@ -1571,7 +1571,7 @@ describe("Task 1 — Logging, Bootstrap SoD Isolation, Auth & Me APIs", () => {
         "https://cdn.hipmitelkom.org/branding/cabinets/cab-1/logo.png",
       );
       expect(payload.leadershipProfiles[0]?.photo_url).toBe(
-        "https://cdn.hipmitelkom.org/branding/leadership/ketum.png",
+        "https://cdn.hipmitelkom.org/avatars/user-ketum/ketum.webp",
       );
       expect(payload.leadershipProfiles[0]?.profile_id).toBeNull();
       expect(payload.fields[0]?.icon_path).toBe(
@@ -1643,7 +1643,7 @@ describe("Task 1 — Logging, Bootstrap SoD Isolation, Auth & Me APIs", () => {
       expect(payload.users).toEqual([]);
     });
 
-    it("pure isSystemAdmin receives auditLogs & cadreRegistry, ZERO feedbackSubmissions, ZERO companies, and ZERO other-participant tickets", async () => {
+    it("pure isSystemAdmin receives auditLogs, cadreRegistry & all 7 special services while receiving ZERO operational finance/letter/ticket data", async () => {
       const adminPerms = makePerms({
         userId: "user-admin",
         email: "admin@hipmitelkom.org",
@@ -1653,8 +1653,9 @@ describe("Task 1 — Logging, Bootstrap SoD Isolation, Auth & Me APIs", () => {
 
       const payload = await buildAuthenticatedBootstrapPayload(adminPerms);
 
-      expect(payload.feedbackSubmissions).toEqual([]);
-      expect(payload.companies).toEqual([]);
+      expect(payload.feedbackSubmissions).toHaveLength(1);
+      expect(payload.companies).toHaveLength(1);
+      expect(payload.companies[0]?.pic_private_name).not.toBeNull();
       expect(payload.auditLogs).toHaveLength(1);
       expect(payload.cadreRegistry).toHaveLength(1);
       expect(payload.correspondenceRequests).toEqual([]);
@@ -1663,7 +1664,7 @@ describe("Task 1 — Logging, Bootstrap SoD Isolation, Auth & Me APIs", () => {
       expect(payload.documents).toEqual([]);
       expect(payload.lpjReports).toEqual([]);
       expect(payload.plenoNotes).toEqual([]);
-      expect(payload.medpartSubmissions).toEqual([]);
+      expect(payload.medpartSubmissions).toHaveLength(1);
       expect(payload.reservations).toEqual([]);
       expect(payload.issuedTickets).toEqual([]);
     });

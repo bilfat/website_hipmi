@@ -25,7 +25,7 @@ interface VerifyEmailResponse {
 function ConfirmEmailContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { refresh } = useAppData();
+  const { clearAppDataCaches, refresh } = useAppData();
 
   const tokenHash = searchParams.get("token_hash") || "";
   const typeParam = (searchParams.get("type") || "signup") as
@@ -56,6 +56,7 @@ function ConfirmEmailContent() {
         },
       });
       setResult(res);
+      clearAppDataCaches();
       await refresh();
       setTimeout(() => {
         router.push("/personal/dashboard");

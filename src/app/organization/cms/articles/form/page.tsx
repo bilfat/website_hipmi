@@ -5,7 +5,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
+import { useServiceHref } from "@/lib/client/use-service-href";
 import { apiFetch } from "@/lib/client/api";
+import {
+  normalizeArticleFromApi,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
 import { FileUploadField } from "@/components/shared/file-upload-field";
 import { ArticleItem } from "@/types/domain";
 import {
@@ -21,11 +26,12 @@ import {
 
 function ArticleFormContent() {
   const router = useRouter();
+  const serviceHref = useServiceHref();
   const searchParams = useSearchParams();
   const mode = searchParams.get("mode") || "create";
   const recordId = searchParams.get("recordId");
 
-  const { store, currentUser, permissions, refresh } = useAppData();
+  const { store, currentUser, permissions, patchPayload } = useAppData();
   const existing = recordId ? store.articles.find((a) => a.id === recordId) : null;
 
   const [formData, setFormData] = useState({
@@ -73,23 +79,54 @@ function ArticleFormContent() {
         ...(formData.cover_key ? { cover_key: formData.cover_key } : {}),
       };
       if (existing) {
-        await apiFetch(`/api/v1/cms/articles/${encodeURIComponent(existing.id)}`, {
-          method: "PATCH",
-          body: payload,
-        });
+        const res = await apiFetch<{ article: Record<string, unknown> }>(
+          `/api/v1/cms/articles/${encodeURIComponent(existing.id)}`,
+          {
+            method: "PATCH",
+            skipGlobalMutationEvent: true,
+            body: payload,
+          },
+        );
+        patchPayload(
+          (prev) => ({
+            ...prev,
+            articles: upsertEntityInSlice(
+              prev.articles,
+              normalizeArticleFromApi(
+                res.article,
+                prev.articles.find((item) => item.id === existing.id),
+              ),
+            ),
+          }),
+          { touchesPublicSlice: true },
+        );
       } else {
-        await apiFetch("/api/v1/cms/articles", {
+        const res = await apiFetch<{ article: Record<string, unknown> }>("/api/v1/cms/articles", {
           method: "POST",
+          skipGlobalMutationEvent: true,
           body: { ...payload, slug: formData.slug || generateSlug(formData.title) },
         });
+        patchPayload(
+          (prev) => ({
+            ...prev,
+            articles: upsertEntityInSlice(
+              prev.articles,
+              normalizeArticleFromApi({
+                ...res.article,
+                ...(formData.cover_url ? { cover_url: formData.cover_url } : {}),
+              }),
+              "prepend",
+            ),
+          }),
+          { touchesPublicSlice: true },
+        );
       }
-      await refresh();
       setNotice(
         publishMode === "published"
           ? "Artikel resmi DIPUBLIKASIKAN ke portal publik!"
           : "Draft artikel berhasil disimpan!"
       );
-      setTimeout(() => router.push("/organization/cms/articles"), 600);
+      setTimeout(() => router.push(serviceHref("/organization/cms/articles")), 600);
     } catch (err) {
       alert(err instanceof Error ? err.message : "Gagal menyimpan artikel.");
     }
@@ -103,7 +140,7 @@ function ArticleFormContent() {
           <div>
             <div className="flex items-center gap-2 mb-1">
               <Link
-                href="/organization/cms/articles"
+                href={serviceHref("/organization/cms/articles")}
                 className="text-xs font-semibold text-brand-burgundy hover:underline inline-flex items-center gap-1"
               >
                 <ChevronLeft className="w-3.5 h-3.5" /> Manajemen Berita

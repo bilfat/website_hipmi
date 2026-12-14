@@ -4,6 +4,7 @@ import { use, useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import { patchEntityInSlice } from "@/lib/client/app-data-patchers";
 import {
   ArrowLeft,
   Camera,
@@ -29,7 +30,7 @@ export default function EventCameraScannerPage({
   params: Promise<{ eventId: string }>;
 }) {
   const { eventId } = use(params);
-  const { store, refresh } = useAppData();
+  const { store, patchPayload } = useAppData();
   const event = store.events.find((e) => e.id === eventId);
 
   const [cameraActive, setCameraActive] = useState(false);
@@ -57,12 +58,28 @@ export default function EventCameraScannerPage({
     setIsChecking(true);
     try {
       const res = await apiFetch<{
-        ticket: { ticket_token: string; participant_name: string; participant_nim: string };
+        ticket: {
+          id?: string;
+          ticket_token: string;
+          participant_name: string;
+          participant_nim: string;
+          checked_in_at?: string | null;
+        };
       }>(`/api/v1/events/${encodeURIComponent(eventId)}/check-in`, {
         method: "POST",
+        skipGlobalMutationEvent: true,
         body: { ticket_token: clean, method },
       });
-      await refresh();
+      if (res.ticket?.id) {
+        const ticketId = res.ticket.id;
+        patchPayload((prev) => ({
+          ...prev,
+          issuedTickets: patchEntityInSlice(prev.issuedTickets, ticketId, {
+            is_checked_in: true,
+            checked_in_at: res.ticket.checked_in_at ?? new Date().toISOString(),
+          }),
+        }));
+      }
       setLastResult({
         ok: true,
         ticketToken: res.ticket.ticket_token,

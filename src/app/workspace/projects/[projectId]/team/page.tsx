@@ -5,6 +5,10 @@ import Link from "next/link";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
 import {
+  removeEntityFromSlice,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
+import {
   ArrowLeft,
   UserPlus,
   Trash2,
@@ -19,7 +23,7 @@ export default function ProjectTeamRosterPage({
   params: Promise<{ projectId: string }>;
 }) {
   const { projectId } = use(params);
-  const { store, currentUser, permissions, refresh } = useAppData();
+  const { store, currentUser, permissions, patchPayload } = useAppData();
 
   const project = store.projects.find((p) => p.id === projectId);
   const [roster, setRoster] = useState<RosterMember[]>([]);
@@ -68,18 +72,26 @@ export default function ProjectTeamRosterPage({
     setErrorMsg(null);
 
     try {
-      await apiFetch(`/api/v1/projects/${encodeURIComponent(project.id)}/roster`, {
-        method: "POST",
-        body: {
-          user_id: user.id,
-          name: user.name,
-          nim: user.nim || null,
-          role_title: roleTitle.trim(),
-          access_level: accessLevel,
-          is_cadre: user.cadre_status === "verified",
+      const res = await apiFetch<{ member: RosterMember }>(
+        `/api/v1/projects/${encodeURIComponent(project.id)}/roster`,
+        {
+          method: "POST",
+          skipGlobalMutationEvent: true,
+          body: {
+            user_id: user.id,
+            name: user.name,
+            nim: user.nim || null,
+            role_title: roleTitle.trim(),
+            access_level: accessLevel,
+            is_cadre: user.cadre_status === "verified",
+          },
         },
-      });
-      await Promise.all([loadRoster(), refresh()]);
+      );
+      setRoster((curr) => upsertEntityInSlice(curr, res.member));
+      patchPayload((prev) => ({
+        ...prev,
+        projectRoster: upsertEntityInSlice(prev.projectRoster, res.member),
+      }));
       setFeedback(`Anggota ${user.name} berhasil ditambahkan ke tim!`);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Gagal menambahkan anggota tim.");
@@ -94,9 +106,13 @@ export default function ProjectTeamRosterPage({
     try {
       await apiFetch(
         `/api/v1/projects/${encodeURIComponent(project.id)}/roster/${encodeURIComponent(rosterId)}`,
-        { method: "DELETE" },
+        { method: "DELETE", skipGlobalMutationEvent: true },
       );
-      await Promise.all([loadRoster(), refresh()]);
+      setRoster((curr) => removeEntityFromSlice(curr, rosterId));
+      patchPayload((prev) => ({
+        ...prev,
+        projectRoster: removeEntityFromSlice(prev.projectRoster, rosterId),
+      }));
       setFeedback("Anggota tim berhasil dikeluarkan dari roster.");
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Gagal mengeluarkan anggota tim.");

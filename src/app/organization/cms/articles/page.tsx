@@ -3,6 +3,11 @@
 import { useState } from "react";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import {
+  normalizeArticleFromApi,
+  removeEntityFromSlice,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { FileUploadField } from "@/components/shared/file-upload-field";
 import { ArticleItem } from "@/types/domain";
@@ -24,7 +29,7 @@ const STATUS_MAP: Record<string, { label: string; tone: string }> = {
 };
 
 export default function ArticlesManagementPage() {
-  const { store, currentUser, permissions, refresh } = useAppData();
+  const { store, currentUser, permissions, patchPayload } = useAppData();
 
   const canCreate = Boolean(permissions?.canManageArticles);
   const canPublish = Boolean(permissions?.canManageArticles);
@@ -95,14 +100,48 @@ export default function ArticlesManagementPage() {
 
     try {
       if (editingArticle) {
-        await apiFetch(`/api/v1/cms/articles/${encodeURIComponent(editingArticle.id)}`, {
-          method: "PATCH",
+        const res = await apiFetch<{ article: Record<string, unknown> }>(
+          `/api/v1/cms/articles/${encodeURIComponent(editingArticle.id)}`,
+          {
+            method: "PATCH",
+            skipGlobalMutationEvent: true,
+            body: payload,
+          },
+        );
+        patchPayload(
+          (prev) => ({
+            ...prev,
+            articles: upsertEntityInSlice(
+              prev.articles,
+              normalizeArticleFromApi(
+                res.article,
+                prev.articles.find((item) => item.id === editingArticle.id),
+              ),
+            ),
+          }),
+          { touchesPublicSlice: true },
+        );
+      } else {
+        const res = await apiFetch<{ article: Record<string, unknown> }>("/api/v1/cms/articles", {
+          method: "POST",
+          skipGlobalMutationEvent: true,
           body: payload,
         });
-      } else {
-        await apiFetch("/api/v1/cms/articles", { method: "POST", body: payload });
+        patchPayload(
+          (prev) => ({
+            ...prev,
+            articles: upsertEntityInSlice(
+              prev.articles,
+              normalizeArticleFromApi({
+                ...res.article,
+                ...(coverUrl ? { cover_url: coverUrl } : {}),
+              }),
+              "prepend",
+            ),
+          }),
+          { touchesPublicSlice: true },
+        );
       }
-      await refresh();
       setModalOpen(false);
       setFeedback(
         nextStatus === "published"
@@ -120,11 +159,27 @@ export default function ArticlesManagementPage() {
     if (!canPublish) return;
     const nextStatus = a.status === "published" ? "draft" : "published";
     try {
-      await apiFetch(`/api/v1/cms/articles/${encodeURIComponent(a.id)}`, {
-        method: "PATCH",
-        body: { publication_status: nextStatus },
-      });
-      await refresh();
+      const res = await apiFetch<{ article: Record<string, unknown> }>(
+        `/api/v1/cms/articles/${encodeURIComponent(a.id)}`,
+        {
+          method: "PATCH",
+          skipGlobalMutationEvent: true,
+          body: { publication_status: nextStatus },
+        },
+      );
+      patchPayload(
+        (prev) => ({
+          ...prev,
+          articles: upsertEntityInSlice(
+            prev.articles,
+            normalizeArticleFromApi(
+              res.article,
+              prev.articles.find((item) => item.id === a.id),
+            ),
+          ),
+        }),
+        { touchesPublicSlice: true },
+      );
       setFeedback(
         nextStatus === "published"
           ? `Artikel "${a.title}" kini tayang di portal publik.`
@@ -138,8 +193,17 @@ export default function ArticlesManagementPage() {
   const handleDelete = async (a: ArticleItem) => {
     if (!canCreate) return;
     try {
-      await apiFetch(`/api/v1/cms/articles/${encodeURIComponent(a.id)}`, { method: "DELETE" });
-      await refresh();
+      await apiFetch(`/api/v1/cms/articles/${encodeURIComponent(a.id)}`, {
+        method: "DELETE",
+        skipGlobalMutationEvent: true,
+      });
+      patchPayload(
+        (prev) => ({
+          ...prev,
+          articles: removeEntityFromSlice(prev.articles, a.id),
+        }),
+        { touchesPublicSlice: true },
+      );
       setFeedback(`Artikel "${a.title}" dihapus.`);
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : "Gagal menghapus artikel.");

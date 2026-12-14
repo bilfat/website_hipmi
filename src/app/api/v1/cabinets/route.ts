@@ -172,6 +172,23 @@ export async function POST(request: Request) {
       });
     }
 
+    const defaultPositions = [
+      { title: "Ketua Umum", base_role: "ketum", level: "BPH", description: "Pimpinan tertinggi kabinet." },
+      { title: "Wakil Ketua Umum", base_role: "waketum", level: "BPH", description: "Pendamping Ketua Umum." },
+      { title: "Sekretaris Jenderal", base_role: "sekjen", level: "BPH", description: "Koordinator lintas bidang." },
+      { title: "Sekretaris Umum", base_role: "sekum", level: "BPH", description: "Pengelola pusat persuratan, alur persetujuan & Ditmawa." },
+      { title: "Wakil Sekretaris Umum", base_role: "sekum", level: "BPH", description: "Wakil Sekretaris Umum (hak akses setara Sekretaris Umum)." },
+      { title: "Bendahara Umum", base_role: "bendum", level: "BPH", description: "Pengelola buku kas, review RAB, pencairan & rekonsiliasi." },
+      { title: "Wakil Bendahara Umum", base_role: "bendum", level: "BPH", description: "Wakil Bendahara Umum (hak akses setara Bendahara Umum)." },
+      { title: "Kepala Bidang", base_role: "kabid", level: "Bidang", description: "Pemantau kompartemen & program kerja di bawah Bidang." },
+      { title: "Kepala Kompartemen", base_role: "kakom", level: "Kompartemen", description: "Pemilik unit kompartemen & proker." },
+      { title: "Staff Kompartemen", base_role: "staff", level: "Staff", description: "Pelaksana operasional kompartemen." },
+    ].map((pos) => ({ ...pos, cabinet_id: cabinetRow.id }));
+
+    await admin
+      .from("master_positions")
+      .upsert(defaultPositions, { onConflict: "cabinet_id,title", ignoreDuplicates: true });
+
     const actorName = await resolveActorName(admin, auth.userId, auth.email);
 
     await recordAuditLog({

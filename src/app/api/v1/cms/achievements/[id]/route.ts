@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { assertValidId, nullableTrimmed, throwMappedDbError } from "@/lib/server/admin-domain";
 import { ApiError, apiError, apiOk, parseJsonBody, requireAuth } from "@/lib/server/http";
+import { resolvePublicAssetUrl } from "@/lib/server/r2";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 
 export const dynamic = "force-dynamic";
@@ -106,7 +107,21 @@ export async function PATCH(
       .eq("id", id)
       .single();
 
-    return apiOk({ achievement: refreshed ?? data });
+    const row = (refreshed ?? data) as Record<string, unknown>;
+    const linked = Array.isArray(row.achievement_cadres)
+      ? (row.achievement_cadres as Array<{ profile_id?: string | null; cadre_name_snapshot?: string }>)
+      : [];
+    return apiOk({
+      achievement: {
+        ...row,
+        linked_cadre_ids: linked.map((c) => c.profile_id).filter(Boolean),
+        cadre_names: linked.map((c) => c.cadre_name_snapshot).filter(Boolean),
+        documentation_url:
+          resolvePublicAssetUrl(
+            typeof row.documentation_key === "string" ? row.documentation_key : null,
+          ) ?? "",
+      },
+    });
   } catch (error) {
     return apiError(error);
   }

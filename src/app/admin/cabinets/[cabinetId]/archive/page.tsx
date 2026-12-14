@@ -24,7 +24,7 @@ export default function CabinetArchivePage({
   params: Promise<{ cabinetId: string }>;
 }) {
   const { cabinetId } = use(params);
-  const { store, refresh } = useAppData();
+  const { store, clearAppDataCaches, refresh } = useAppData();
 
   const cab = store.cabinets.find((c) => c.id === cabinetId) || store.cabinets[0];
 
@@ -135,6 +135,7 @@ export default function CabinetArchivePage({
         method: "POST",
         body: { confirmation: "ARSIPKAN" },
       });
+      clearAppDataCaches();
       await refresh();
       setConfirmModalOpen(false);
       setConfirmText("");

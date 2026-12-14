@@ -6,6 +6,10 @@ import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import {
+  normalizeDocumentFromApi,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
 import { FileUploadField } from "@/components/shared/file-upload-field";
 import {
   FileText,
@@ -22,7 +26,7 @@ function DocumentFormContent() {
   const mode = searchParams.get("mode") || "create";
   const recordId = searchParams.get("recordId");
 
-  const { store, refresh } = useAppData();
+  const { store, patchPayload } = useAppData();
   const activeCab = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
   const existing = recordId ? store.documents.find((d) => d.id === recordId) : null;
 
@@ -56,21 +60,36 @@ function DocumentFormContent() {
 
     try {
       if (mode === "edit" && recordId) {
-        await apiFetch(`/api/v1/documents/${encodeURIComponent(recordId)}`, {
-          method: "PATCH",
-          body: {
-            title: formData.title.trim(),
-            category: formData.category,
-            project_id: formData.related_project_id || null,
-            status: formData.status,
-            ...(formData.file_object_key ? { file_object_key: formData.file_object_key } : {}),
-            ...(formData.external_url.trim() ? { external_url: formData.external_url.trim() } : {}),
-            ...(formData.change_notes.trim() ? { change_notes: formData.change_notes.trim() } : {}),
+        const res = await apiFetch<{ document: Record<string, unknown> }>(
+          `/api/v1/documents/${encodeURIComponent(recordId)}`,
+          {
+            method: "PATCH",
+            skipGlobalMutationEvent: true,
+            body: {
+              title: formData.title.trim(),
+              category: formData.category,
+              project_id: formData.related_project_id || null,
+              status: formData.status,
+              ...(formData.file_object_key ? { file_object_key: formData.file_object_key } : {}),
+              ...(formData.external_url.trim() ? { external_url: formData.external_url.trim() } : {}),
+              ...(formData.change_notes.trim() ? { change_notes: formData.change_notes.trim() } : {}),
+            },
           },
-        });
+        );
+        patchPayload((prev) => ({
+          ...prev,
+          documents: upsertEntityInSlice(
+            prev.documents,
+            normalizeDocumentFromApi(
+              res.document,
+              prev.documents.find((d) => d.id === recordId),
+            ),
+          ),
+        }));
       } else {
-        await apiFetch("/api/v1/documents", {
+        const res = await apiFetch<{ document: Record<string, unknown> }>("/api/v1/documents", {
           method: "POST",
+          skipGlobalMutationEvent: true,
           body: {
             cabinet_id: activeCab?.id,
             project_id: formData.related_project_id || null,
@@ -84,8 +103,15 @@ function DocumentFormContent() {
             ...(formData.change_notes.trim() ? { change_notes: formData.change_notes.trim() } : {}),
           },
         });
+        patchPayload((prev) => ({
+          ...prev,
+          documents: upsertEntityInSlice(
+            prev.documents,
+            normalizeDocumentFromApi(res.document),
+            "prepend",
+          ),
+        }));
       }
-      await refresh();
       setSuccess(true);
       setTimeout(() => {
         router.push("/organization/documents");

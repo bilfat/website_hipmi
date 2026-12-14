@@ -30,7 +30,7 @@ Hasil audit pada sistem saat ini menunjukkan:
 - Tetap menjaga seluruh aturan bisnis: isolasi role/kabinet (SoD), audit trail wajib (`recordAuditLog`), batas upload 5 MB & kompresi gambar <= 1 MB, serta integrasi Supabase, Cloudflare R2, dan Brevo.
 
 ### Non-Goals
-- Sistem antrean waiting room tiket (Opsi B) tidak diubah pada pekerjaan ini (tetap menjaga perubahan yang sudah ada tetap lulus test).
+- Alur antrean tunggu & reservasi tiket (Opsi B: `ticket_queue_controls`, `ticket_queue_entries`, `TicketWaitingGate`, `POST /api/v1/ticketing/queue`, `POST /api/v1/ticketing/reservations`, `reserve_event_ticket`, serta pengiriman PDF/email tiket) **tidak diubah** pada pekerjaan ini. Halaman pembelian/operasional tiket hanya disentuh sebatas menghapus pemanggilan refetch bootstrap global (`refresh()`), tanpa mengubah semantik reservasi atomik maupun antrean.
 - Tidak mengganti keseluruhan manajemen state menjadi library baru (seperti TanStack Query) dengan menulis ulang seluruh skema pagination/fetching semua modul sekaligus.
 - Tidak menerapkan migrasi database produksi pada fase ini.
 
@@ -61,15 +61,16 @@ Hasil audit pada sistem saat ini menunjukkan:
 
 Tambahkan method baru ke `AppDataContextValue` (bersifat aditif, tidak memecah pemanggil lama):
 
-1. **`patchPayload(updater: (prev: BootstrapPayload) => BootstrapPayload): void`**
-   - Memperbarui `data` via `setData(updater)` secara sinkron.
-   - Sekaligus menyinkronkan `publicCacheRef.current` pada slice publik (`cabinets`, `leadershipProfiles`, `fields`, `compartments`, `projects`, `projectProgressNotes`, `calendarEvents`, `events`, `ticketTypes`, `articles`, `businesses`, `achievements`, `medpartPackages`, `cmsSettings`) jika `publicCacheRef.current` ada, atau meng-invalidate hanya jika mutasi berdampak lintas struktur kompleks.
-   - Catatan penting: helper mutasi `patchPayload` TIDAK menaikkan `publicVersionRef` untuk mencegah pemanggilan ulang `/api/v1/public/bootstrap` yang tidak perlu ketika client sudah memiliki data terbaru; `apiFetch` tetap mengirim event hanya bila dibutuhkan, atau `AppDataProvider` mengizinkan opsi `{ skipGlobalInvalidation: true }` ketika caller menangani patching state secara lokal.
+1. **`patchPayload(updater: (prev: BootstrapPayload) => BootstrapPayload, options?: { touchesPublicSlice?: boolean }): void`**
+   - Memperbarui `data` via `setData(updater)` secara sinkron pada sesi aktif.
+   - **Keamanan Cache Publik (Anti-Leak):** `patchPayload` **tidak pernah** menuliskan entitas privat atau item berstatus `draft` ke `publicCacheRef.current`. Jika `options?.touchesPublicSlice` bernilai `true` (mutasi menyentuh slice publik seperti `cabinets`, `leadershipProfiles`, `fields`, `compartments`, `projects`, `projectProgressNotes`, `calendarEvents`, `events`, `ticketTypes`, `articles`, `businesses`, `achievements`, `medpartPackages`, `cmsSettings`), `patchPayload` cukup mengosongkan `publicCacheRef.current = null` tanpa menaikkan `publicVersionRef` dan tanpa memanggil `refresh()`—sehingga UI aktif tetap terbarui instan (`0 ms`), dan jika suatu saat cache publik diminta ulang (mis. logout atau reload), `public/bootstrap` tetap mengambil data tersaring & termasking resmi dari server.
+   - `clearAppDataCaches()` wajib dipanggil pada event auth (`login`, `logout`, `register`, `verify-email`) dan perpindahan akun/kabinet agar tidak ada sisa state antar role.
 2. **Helper Slice Deterministik (dalam modul `src/lib/client/app-data-patchers.ts`):**
    - `upsertById<K extends BootstrapCollectionKey>(key: K, item: ..., prepend = false)`
    - `removeById<K extends BootstrapCollectionKey>(key: K, id: string)`
    - `patchById<K extends BootstrapCollectionKey>(key: K, id: string, partial: ...)`
-   - `refreshMeOnly(): Promise<void>` — hanya memanggil `/api/v1/me/bootstrap` (tanpa `/api/v1/public/bootstrap`) untuk kasus khusus perubahan izin/jabatan/kabinet.
+   - `refreshMeOnly(): Promise<void>` — hanya memanggil `/api/v1/me/bootstrap` (tanpa menembak `/api/v1/public/bootstrap`) dan me-merge ke slice publik yang sudah ada di state, khusus untuk perubahan izin/jabatan/kabinet.
+   - Client-side normalizers di `src/lib/client/app-data-patchers.ts` memetakan payload mentah dari route backend ke tipe `BootstrapPayload` (`FundRequest`, `FinanceTransaction`, `CorrespondenceRequest`, `Project`, `AppEvent`, `EventTicketType`, dll.).
 3. **`runOptimisticMutation<T>(opts)`:**
    - Menyimpan snapshot `BootstrapPayload` sebelumnya.
    - Menjalankan `applyOptimistic(prev)` langsung sebelum `request()` agar UI berubah seketika (`0 ms` persepsi user).
@@ -83,29 +84,41 @@ Tambahkan method baru ke `AppDataContextValue` (bersifat aditif, tidak memecah p
 | :--- | :--- | :--- | :--- |
 | **A. Ringan & Mudah Dibatalkan (Optimistic)** | Update UI seketika (`runOptimisticMutation`) + rollback bila gagal | Task Board (`project_tasks` create/move/delete), Catatan Pleno (`pleno_notes`), Catatan Progres (`project_progress_notes`), Kalender event non-publik, Tandai notifikasi terbaca, Preferensi akun (`notif_*`, profil non-identitas), Edit status Feedback | ID sementara diganti payload server; jika error tampil pesan error & state kembali ke semula |
 | **B. CRUD Standar & Upload R2 (Targeted Server Patch)** | Tombol loading singkat -> setelah respons `2xx`, langsung `upsertById` / `removeById` tanpa `refresh()` | Bidang, Kompartemen, Master Jabatan, Edit Profil Kader, Bisnis Saya, Artikel CMS, Prestasi CMS, Media Assets, Paket Medpart, Dokumen Organisasi, Mitra Perusahaan, Roster Proker, Event & Ticket Types | Memakai objek lengkap dari respons `POST`/`PATCH` (termasuk URL R2 yang telah di-resolve server) |
-| **C. Transaksi Kritis & Approval (Strict Server-Confirmed + Targeted Patch)** | Wajib tunggu `2xx` sebelum sukses -> patch entity + slice terkait | Pengajuan/Approval/Pencairan/Settle RAB (`fundRequests`, `transactions`), Review Surat (`correspondenceRequests`), Review LPJ (`lpjReports`), Verifikasi Pembayaran Tiket & Medpart, Check-in QR, Tutup Proker (`archived`), Verifikasi Kader (`verified` + e-KTA) | Mengembalikan entity yang berubah + (jika terkait) objek anak/ringkasan |
+| **C. Transaksi Kritis & Approval (Strict Server-Confirmed + Targeted Patch)** | Wajib tunggu `2xx` sebelum sukses -> patch entity + slice terkait | Pengajuan/Approval/Pencairan/Settle RAB (`fundRequests` + `transactions`), Review Surat (`correspondenceRequests`), Review LPJ (`lpjReports`), Verifikasi Pembayaran Tiket & Medpart (`reservations` + `issuedTickets` + `ticketTypes`), Check-in QR (`issuedTickets`), Tutup Proker (`archived`), Verifikasi Kader (`users` + `cadreRegistry`) | Mengembalikan entity yang berubah beserta secondary business record secara aditif tanpa mengubah kontrak test existing |
 | **D. Mutasi Hak Akses, Kabinet & Bulk Impor (Scoped Sync)** | Tunggu `2xx` -> patch lokal + panggil refresh terbatas (`refreshMeOnly()` atau endpoint modul) | Penunjukan/Pencabutan `cabinet_assignments`, Penugasan `project_managers`, Konfigurasi 7 Layanan Khusus & Policy, `archive` kabinet, Impor Excel NIM Kader, Login/Logout | `refreshMeOnly()` menyinkronkan `ServerPermissions` tanpa mengambil ulang bootstrap publik, atau fetch endpoint spesifik (mis. `/api/v1/cadres/registry`) |
 
 ### 4.3 Penyelarasan Respons API Mutasi & Event `hipmi:api-mutation`
 
 1. **`apiFetch` (`src/lib/client/api.ts`):**
-   - Menambahkan opsi opsional `skipGlobalMutationEvent?: boolean` pada `ApiFetchInit` (atau membiarkan mutasi lokal menyinkronkan `publicCacheRef` agar tidak memicu refetch `public/bootstrap` selama 20 detik ke depan jika tidak diperlukan).
+   - Menambahkan opsi opsional `skipGlobalMutationEvent?: boolean` pada `ApiFetchInit` agar pemanggil yang sudah mem-patch state secara lokal tidak memicu invalidasi global `hipmi:api-mutation` yang tidak diperlukan.
    - Mempertahankan timing `performance.measure("hipmi-api:...")` untuk observability.
-2. **Audit Bentuk Respons Endpoint Mutasi (`/api/v1/**`):**
-   - Memastikan endpoint yang saat ini hanya mengembalikan `{ ok: true }` atau subset parsial ikut mengembalikan objek yang siap di-map ke `BootstrapPayload` (contoh: `events`, `ticket_types`, `correspondence`, `fund_requests`, `transactions`, `cabinet_assignments`, `cadre_registry`, `users`, `articles`, `achievements`, `businesses`, `companies`, `documents`, `lpj`).
-   - Untuk endpoint `DELETE`, pastikan mengembalikan `{ deleted: true, id }` (atau serupa) agar UI cukup memanggil `removeById(key, id)`.
+2. **Kontrak Respons Endpoint Mutasi & Normalisasi Client (Backward-Compatible):**
+   - Seluruh key respons yang sudah ada pada `/api/v1/**` dipertahankan agar 25 file test server existing (`357` test) tetap kompatibel 100%.
+   - Normalisasi perbedaan nama kolom DB vs tipe UI (mis. `is_active` → `active`, `tx_date` → `date`, child arrays seperti `fund_request_items`/`tranches`/`checklists`) dilakukan di client normalizer `src/lib/client/app-data-patchers.ts`.
+   - Untuk endpoint yang mengubah key aset publik R2 (`poster_key`, `cover_key`, `qris_image_key`, `logo_key`, `photo_key`, `image_key`, `icon_key`) atau memicu efek samping bisnis sekunder (`disburse_tranche` → `finance_transactions`; `cadres/[id]/verify|reject` → `cadre_registry`; `payments/[resId]/verify` → `ticket_type` & `reservation` lengkap), backend menambahkan field terkait secara **aditif** (`*_url`, `transaction`, `cadre_registry`, `ticket_type`) pada objek `data` yang dikembalikan.
+   - Untuk endpoint `DELETE`, pastikan mengembalikan `{ deleted: true, id }` (jika belum) agar UI cukup memanggil `removeById(key, id)`.
 
 ### 4.4 Perampingan Jalur Backend (`bootstrap.ts` & `logging.ts`)
 
-1. **Pembatasan & Proyeksi Query di `buildAuthenticatedBootstrapPayload` (`src/lib/server/bootstrap.ts`):**
-   - Menambahkan batas `.limit(...)` yang wajar pada log historis (`activity_logs`, `audit_logs`) agar payload tidak membengkak seiring waktu, sementara histori lengkap tetap diakses lewat endpoint log masing-masing (`/api/v1/admin/audit`).
-   - Memastikan query tidak menarik kolom besar yang belum dipakai di ringkasan list bila tidak diperlukan (`body` artikel di `me/bootstrap` sudah cukup bila ringkas, atau tetap dipertahankan bila editor artikel membutuhkannya secara langsung).
+1. **Pembatasan Aman Query Historis di `buildAuthenticatedBootstrapPayload` (`src/lib/server/bootstrap.ts`):**
+   - `activity_logs` dan `audit_logs` saat ini sudah memakai `.limit(200)`. Di Gelombang 4, batas tersebut diperketat menjadi `.limit(100)` (histori lengkap tetap tersedia via `/api/v1/admin/audit`), serta menambahkan `.limit(100)` pada query `notifications`.
+   - Data transaksional/agregat (`finance_transactions`, `issued_tickets`, `reservations`) dan `articles.body` **tetap utuh** tanpa pemotongan sepihak karena halaman laporan/keuangan & pembaca artikel membacanya langsung untuk kalkulasi agregat.
 2. **Menjaga `resolveServerPermissions` Tetap Ringkas:**
    - `resolveServerPermissions` di `src/lib/server/permissions.ts` sudah mendukung RPC `get_permission_context` dengan fallback 6 query paralel. Tidak perlu penambahan query baru di jalur `requireAuth()`.
-3. **Logging Audit vs Aktivitas:**
+3. **Logging Audit vs Aktivitas & Feed Sekunder:**
    - `recordAuditLog` tetap `await` sesuai aturan integritas audit pada operasi wajib. Untuk operasi yang mencatat keduanya (`recordAuditLog` + `recordActivityLog`), jalankan dengan `Promise.all` agar tidak menambah 2 round-trip berurutan.
+   - Mutasi tidak wajib mengembalikan baris `auditLogs` / `activityLogs` baru secara sinkron; tab Audit/Riwayat mengambil data saat tab dibuka atau via `/api/v1/admin/audit`.
 
-### 4.5 Pembagian Gelombang Implementasi (Rollout Waves)
+### 4.5 Keputusan Arsitektur Hasil Builder Check (Authoritative Calls)
+
+Ringkasan keputusan teknis yang dikunci untuk perencana & implementer:
+1. **Batas Opsi A1 vs Opsi B pada Tiket:** Rute antrean & reservasi (`queue`, `reservations`, `reserve_event_ticket`, PDF/email tiket) tidak disentuh. `pendaftaran/[id]/bayar/page.tsx` dan `organization/events/**` (`payments`, `scanner`, `ticket-types`) hanya menghilangkan blocking `await refresh()` via local patching / scoped fetch tanpa mengubah logika atomik reservasi.
+2. **Isolasi `publicCacheRef`:** `patchPayload` tidak pernah memodifikasi isi `publicCacheRef.current` secara langsung agar item `draft` maupun field sensitif tidak bocor ke cache publik; cache publik di-clear (`null`) bila mutasi mengubah slice publik.
+3. **Normalisasi Client + Field Aditif Server:** Kontrak JSON endpoint mutasi tetap kompatibel ke belakang; mapping bentuk DB → UI dipusatkan di `src/lib/client/app-data-patchers.ts`, dengan tambahan URL aset R2 & record bisnis sekunder secara aditif dari backend.
+4. **Prioritas Efek Samping Multi-Slice:** Efek samping bisnis (`transactions` saat pencairan dana, `cadre_registry` saat verifikasi kader, `ticket_type`/kuota saat verifikasi pembayaran tiket, `managers` & `roster` saat penugasan) dipatch langsung lintas slice; feed log/audit (`activityLogs`, `auditLogs`, `notifications`) tidak membebani respons mutasi.
+5. **Ruang Lingkup Trimming `bootstrap.ts`:** Hanya mengetatkan `.limit(100)` pada `activity_logs`, `audit_logs`, dan `notifications` (tidak memotong `finance_transactions`, `issued_tickets`, atau `articles.body` agar agregat keuangan & detail konten tidak rusak).
+
+### 4.6 Pembagian Gelombang Implementasi (Rollout Waves)
 
 Untuk menjaga perubahan tetap terstruktur dan mudah diuji pada **123 titik `refresh()`**:
 

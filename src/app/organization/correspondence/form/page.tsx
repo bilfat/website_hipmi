@@ -6,6 +6,10 @@ import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import {
+  normalizeCorrespondenceFromApi,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
 import { FileUploadField } from "@/components/shared/file-upload-field";
 import { CorrespondenceType } from "@/types/domain";
 import {
@@ -24,7 +28,7 @@ function CorrespondenceFormContent() {
   const mode = searchParams.get("mode") || "create";
   const recordId = searchParams.get("recordId");
 
-  const { store, refresh } = useAppData();
+  const { store, patchPayload } = useAppData();
 
   const existing = recordId ? store.correspondence.find((c) => c.id === recordId) : null;
   const existingExt = existing as unknown as Record<string, string | undefined> | null;
@@ -98,21 +102,39 @@ function CorrespondenceFormContent() {
       };
 
       if (existing?.id) {
-        await apiFetch(`/api/v1/correspondence/${encodeURIComponent(existing.id)}`, {
-          method: "PATCH",
-          body: basePayload,
-        });
+        const res = await apiFetch<{ request: Record<string, unknown> }>(
+          `/api/v1/correspondence/${encodeURIComponent(existing.id)}`,
+          { method: "PATCH", skipGlobalMutationEvent: true, body: basePayload },
+        );
+        patchPayload((prev) => ({
+          ...prev,
+          correspondenceRequests: upsertEntityInSlice(
+            prev.correspondenceRequests,
+            normalizeCorrespondenceFromApi(
+              res.request,
+              prev.correspondenceRequests.find((c) => c.id === existing.id),
+            ),
+          ),
+        }));
       } else {
-        await apiFetch("/api/v1/correspondence", {
+        const res = await apiFetch<{ request: Record<string, unknown> }>("/api/v1/correspondence", {
           method: "POST",
+          skipGlobalMutationEvent: true,
           body: {
             cabinet_id: activeCab?.id,
             ...basePayload,
           },
         });
+        patchPayload((prev) => ({
+          ...prev,
+          correspondenceRequests: upsertEntityInSlice(
+            prev.correspondenceRequests,
+            normalizeCorrespondenceFromApi(res.request),
+            "prepend",
+          ),
+        }));
       }
 
-      await refresh();
       setStatusMessage(
         actionType === "submitted"
           ? "Surat berhasil diajukan ke Sekum! Mengalihkan..."

@@ -4,6 +4,11 @@ import { useState } from "react";
 import Link from "next/link";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import {
+  normalizeEventFromApi,
+  normalizeTicketTypeFromApi,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { TicketCategory } from "@/types/domain";
 import {
@@ -22,7 +27,7 @@ import {
 } from "lucide-react";
 
 export default function OrganizationEventsPage() {
-  const { store, permissions, refresh } = useAppData();
+  const { store, permissions, patchPayload } = useAppData();
 
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
@@ -71,33 +76,55 @@ export default function OrganizationEventsPage() {
     const proj = store.projects.find((p) => p.id === projectId);
 
     try {
-      const created = await apiFetch<{ event: { id: string; title: string } }>("/api/v1/events", {
-        method: "POST",
-        body: {
-          cabinet_id: activeCab?.id,
-          project_id: projectId || null,
-          title: title.trim(),
-          description: description.trim() || "Agenda resmi HIPMI Perguruan Tinggi Universitas Telkom.",
-          organizer_unit: proj ? proj.name : "HIPMI PT Telkom",
-          category,
-          schedule_start: startIso,
-          schedule_end: startIso,
-          location: location.trim() || "Universitas Telkom",
-          public_terms: "Terbuka untuk mahasiswa Telkom University & umum.",
-          visibility: "public",
-          status: "published",
+      const created = await apiFetch<{ event: Record<string, unknown> & { id: string; title: string } }>(
+        "/api/v1/events",
+        {
+          method: "POST",
+          skipGlobalMutationEvent: true,
+          body: {
+            cabinet_id: activeCab?.id,
+            project_id: projectId || null,
+            title: title.trim(),
+            description: description.trim() || "Agenda resmi HIPMI Perguruan Tinggi Universitas Telkom.",
+            organizer_unit: proj ? proj.name : "HIPMI PT Telkom",
+            category,
+            schedule_start: startIso,
+            schedule_end: startIso,
+            location: location.trim() || "Universitas Telkom",
+            public_terms: "Terbuka untuk mahasiswa Telkom University & umum.",
+            visibility: "public",
+            status: "published",
+          },
         },
-      });
-      await apiFetch(`/api/v1/events/${encodeURIComponent(created.event.id)}/ticket-types`, {
-        method: "POST",
-        body: {
-          name: category === "gratis" ? "Tiket Gratis Mahasiswa" : "Tiket Reguler",
-          price: category === "gratis" ? 0 : Number(price) || 25000,
-          quota_total: Number(quota) || 100,
-          status: "open",
+      );
+      const ttCreated = await apiFetch<{ ticket_type: Record<string, unknown> }>(
+        `/api/v1/events/${encodeURIComponent(created.event.id)}/ticket-types`,
+        {
+          method: "POST",
+          skipGlobalMutationEvent: true,
+          body: {
+            name: category === "gratis" ? "Tiket Gratis Mahasiswa" : "Tiket Reguler",
+            price: category === "gratis" ? 0 : Number(price) || 25000,
+            quota_total: Number(quota) || 100,
+            status: "open",
+          },
         },
-      });
-      await refresh();
+      );
+      patchPayload(
+        (prev) => ({
+          ...prev,
+          events: upsertEntityInSlice(
+            prev.events,
+            normalizeEventFromApi(created.event),
+            "prepend",
+          ),
+          ticketTypes: upsertEntityInSlice(
+            prev.ticketTypes,
+            normalizeTicketTypeFromApi(ttCreated.ticket_type),
+          ),
+        }),
+        { touchesPublicSlice: true },
+      );
       setTitle("");
       setDescription("");
       setProjectId("");

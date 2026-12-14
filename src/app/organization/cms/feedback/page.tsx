@@ -3,6 +3,10 @@
 import { useState } from "react";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import {
+  normalizeFeedbackFromApi,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { FeedbackItem, FeedbackStatus } from "@/types/domain";
 import {
@@ -22,7 +26,7 @@ const STATUS_MAP: Record<string, { label: string; tone: string }> = {
 };
 
 export default function FeedbackInboxPage() {
-  const { store, currentUser, permissions, refresh } = useAppData();
+  const { store, currentUser, permissions, patchPayload } = useAppData();
   const canManage = permissions?.canManageFeedback;
 
   const [searchTerm, setSearchTerm] = useState("");
@@ -66,15 +70,28 @@ export default function FeedbackInboxPage() {
     if (!liveSelected || !canManage) return;
 
     try {
-      await apiFetch(`/api/v1/feedback/${encodeURIComponent(liveSelected.id)}`, {
-        method: "PATCH",
-        body: {
-          status: nextStatus,
-          routed_unit_name: routedUnit.trim() || null,
-          internal_notes: followupNotes.trim() || null,
+      const res = await apiFetch<{ feedback: Record<string, unknown> }>(
+        `/api/v1/feedback/${encodeURIComponent(liveSelected.id)}`,
+        {
+          method: "PATCH",
+          skipGlobalMutationEvent: true,
+          body: {
+            status: nextStatus,
+            routed_unit_name: routedUnit.trim() || null,
+            internal_notes: followupNotes.trim() || null,
+          },
         },
-      });
-      await refresh();
+      );
+      patchPayload((prev) => ({
+        ...prev,
+        feedbackSubmissions: upsertEntityInSlice(
+          prev.feedbackSubmissions,
+          normalizeFeedbackFromApi(
+            res.feedback,
+            prev.feedbackSubmissions.find((f) => f.id === liveSelected.id),
+          ),
+        ),
+      }));
       setSelectedItem(null);
       setFeedback(`Tindak lanjut aspirasi ${liveSelected.receipt_code} berhasil diperbarui.`);
     } catch (err) {

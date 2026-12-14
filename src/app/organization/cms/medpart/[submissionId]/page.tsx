@@ -4,7 +4,12 @@ import { use, useState } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
+import { useServiceHref } from "@/lib/client/use-service-href";
 import { apiFetch } from "@/lib/client/api";
+import {
+  normalizeMedpartSubmissionFromApi,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
 import {
   Share2,
   ChevronLeft,
@@ -24,7 +29,8 @@ export default function MedpartVerificationDetailPage({
   params: Promise<{ submissionId: string }>;
 }) {
   const { submissionId } = use(params);
-  const { store, refresh } = useAppData();
+  const { store, patchPayload } = useAppData();
+  const serviceHref = useServiceHref();
 
   const submission = store.medpart_submissions.find(
     (m) => m.id === submissionId || m.tracking_code === submissionId
@@ -42,7 +48,7 @@ export default function MedpartVerificationDetailPage({
           <h2 className="text-xl font-bold font-display text-wine-950">Pengajuan Medpart Tidak Ditemukan</h2>
           <p className="text-sm text-wine-600">ID "{submissionId}" tidak terdaftar.</p>
           <Link
-            href="/organization/cms/medpart"
+            href={serviceHref("/organization/cms/medpart")}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-burgundy text-white text-xs font-semibold"
           >
             <ChevronLeft className="w-4 h-4" /> Kembali ke Daftar
@@ -54,14 +60,27 @@ export default function MedpartVerificationDetailPage({
 
   const handleUpdate = async (newStatus: string) => {
     try {
-      await apiFetch(`/api/v1/medpart/submissions/${encodeURIComponent(submission.id)}`, {
-        method: "PATCH",
-        body: {
-          status: newStatus,
-          reviewer_notes: reviewerNotes || null,
+      const res = await apiFetch<{ submission: Record<string, unknown> }>(
+        `/api/v1/medpart/submissions/${encodeURIComponent(submission.id)}`,
+        {
+          method: "PATCH",
+          skipGlobalMutationEvent: true,
+          body: {
+            status: newStatus,
+            reviewer_notes: reviewerNotes || null,
+          },
         },
-      });
-      await refresh();
+      );
+      patchPayload((prev) => ({
+        ...prev,
+        medpartSubmissions: upsertEntityInSlice(
+          prev.medpartSubmissions,
+          normalizeMedpartSubmissionFromApi(
+            res.submission,
+            prev.medpartSubmissions.find((m) => m.id === submission.id),
+          ),
+        ),
+      }));
       setStatus(newStatus as typeof status);
       setNotice(`Status pengajuan medpart berhasil diubah menjadi: ${newStatus}!`);
       setTimeout(() => setNotice(null), 3000);
@@ -93,7 +112,7 @@ export default function MedpartVerificationDetailPage({
         <div className="flex items-center justify-between border-b border-wine-100 pb-5">
           <div className="flex items-center gap-2">
             <Link
-              href="/organization/cms/medpart"
+              href={serviceHref("/organization/cms/medpart")}
               className="text-xs font-semibold text-brand-burgundy hover:underline inline-flex items-center gap-1"
             >
               <ChevronLeft className="w-3.5 h-3.5" /> Media Partner
@@ -247,7 +266,7 @@ export default function MedpartVerificationDetailPage({
               </button>
 
               <Link
-                href="/organization/cms/medpart/publication"
+                href={serviceHref("/organization/cms/medpart/publication")}
                 className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs transition-all"
               >
                 <Globe className="w-4 h-4" /> Meja Tayang

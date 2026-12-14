@@ -50,7 +50,7 @@ export function DashboardTopbar({
 }: DashboardTopbarProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { store, currentUser, uiPermissions: permissions, markNotificationsRead, refresh } = useAppData();
+  const { store, currentUser, uiPermissions: permissions, markNotificationsRead, clearAppDataCaches, refresh } = useAppData();
 
   const isAdminArea = currentArea === "admin";
   const showGlobalSearch = permissions.canAccessOrganization || permissions.isPureProjectManager || isAdminArea;
@@ -63,6 +63,24 @@ export function DashboardTopbar({
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [recentPages, setRecentPages] = useState<RecentEntry[]>([]);
+  const [currentSearch, setCurrentSearch] = useState("");
+
+  useEffect(() => {
+    const syncSearch = () => {
+      if (typeof window !== "undefined") {
+        setCurrentSearch(window.location.search);
+      }
+    };
+    syncSearch();
+    window.addEventListener("popstate", syncSearch);
+    return () => window.removeEventListener("popstate", syncSearch);
+  }, [pathname]);
+
+  const handleHrefClickSearchSync = (href?: string) => {
+    if (!href) return;
+    const idx = href.indexOf("?");
+    setCurrentSearch(idx >= 0 ? href.slice(idx) : "");
+  };
 
   const navRef = useRef<HTMLDivElement>(null);
   const cabRef = useRef<HTMLDivElement>(null);
@@ -216,6 +234,7 @@ export function DashboardTopbar({
       // Proceed to clear client state even if session already expired
     }
     setProfileMenuOpen(false);
+    clearAppDataCaches();
     await refresh();
     router.push("/masuk");
   };
@@ -258,8 +277,8 @@ export function DashboardTopbar({
   const homeDashboardHref = permissions.isPureProjectManager
     ? permissions.primaryWorkspaceHref || "/personal/dashboard"
     : permissions.canAccessOrganization
-    ? "/organization/dashboard"
-    : "/personal/dashboard";
+      ? "/organization/dashboard"
+      : "/personal/dashboard";
 
   // ==================== ADMIN PANEL CeLOE-STYLE TOPBAR ====================
   if (isAdminArea) {
@@ -278,48 +297,38 @@ export function DashboardTopbar({
     const adminNavItems = cabId ? buildAdminCabinetTopNav(cabId) : [];
 
     const isAdminRouteActive = (href: string) => {
-      if (pathname === href) return true;
-      if (href === `/admin/cabinets/${cabId}`) return pathname === href;
-      if (href === "/admin/cabinets") return false;
-      return pathname.startsWith(href + "/");
+      const [cleanHref, queryPart] = href.split("?");
+      const currentTab = new URLSearchParams(currentSearch).get("tab");
+      if (queryPart) {
+        const expectedTab = new URLSearchParams(queryPart).get("tab");
+        if (expectedTab) return pathname === cleanHref && currentTab === expectedTab;
+      }
+      if (cleanHref === `/admin/cabinets/${cabId}/structure`) {
+        return pathname === cleanHref && currentTab !== "positions";
+      }
+      if (pathname === cleanHref) return true;
+      if (cleanHref === `/admin/cabinets/${cabId}` || cleanHref === "/admin/cabinets") {
+        return pathname === cleanHref;
+      }
+      if (
+        cleanHref === `/admin/cabinets/${cabId}/cadres` &&
+        (pathname.startsWith(`/admin/cabinets/${cabId}/services/cadres`) ||
+          pathname.startsWith("/organization/directory/cadres"))
+      ) {
+        return true;
+      }
+      return pathname.startsWith(cleanHref + "/");
     };
 
     const getCompactAdminLabel = (item: TopNavItem) => {
-      if (item.id === "adm-structure") {
-        return (
-          <>
-            <span>Struktur</span>
-            <span className="hidden xl:inline"> &amp; Jabatan</span>
-          </>
-        );
-      }
-      if (item.id === "adm-users") {
-        return <span>Pengguna</span>;
-      }
-      if (item.id === "adm-cadres") {
-        return (
-          <>
-            <span className="hidden xl:inline">Database </span>
-            <span>Kader</span>
-          </>
-        );
-      }
-      if (item.id === "adm-system") {
-        return (
-          <>
-            <span className="hidden xl:inline">Arsip &amp; </span>
-            <span>Sistem</span>
-          </>
-        );
-      }
       return <span>{item.label}</span>;
     };
 
     return (
       <header className="bg-[#FFFDFB]/95 border-b border-[#E9E1DC] sticky top-0 z-30 backdrop-blur-xl shadow-[0_2px_20px_rgba(61,15,22,0.05)]">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-3">
-          {/* Left: Hamburger (Mobile) + Brand/Cabinet Switcher + 6 Admin Links */}
-          <div className="flex items-center gap-2 sm:gap-2.5 xl:gap-3.5 min-w-0 flex-1">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+          {/* Left: Hamburger (Mobile) + Brand/Cabinet Switcher + Compact Dropdown Admin Nav */}
+          <div className="flex items-center gap-2 sm:gap-3 xl:gap-4 min-w-0 flex-1">
             {!isCabinetCenter && (
               <button
                 type="button"
@@ -347,7 +356,7 @@ export function DashboardTopbar({
 
             {/* Cabinet Switcher Pill (Active when inside a cabinet) */}
             {!isCabinetCenter && (
-              <div ref={cabRef} className="relative min-w-0 flex-1 sm:flex-initial">
+              <div ref={cabRef} className="relative min-w-0 flex-1 sm:flex-initial sm:max-w-[185px] xl:max-w-[215px]">
                 <button
                   type="button"
                   onClick={() => {
@@ -355,14 +364,15 @@ export function DashboardTopbar({
                     setOpenDropdownId(null);
                   }}
                   title={activeCab?.name || "Pilih Kabinet"}
-                  className="min-h-[44px] sm:min-h-[40px] px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#FBF7F4] border border-[#E2D7D0] hover:border-brand-burgundy/45 text-xs font-semibold text-wine-950 inline-flex items-center gap-1.5 w-full max-w-[185px] sm:w-auto sm:max-w-[205px] transition-colors"
+                  className="min-h-[44px] sm:min-h-[40px] px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#FBF7F4] border border-[#E2D7D0] hover:border-brand-burgundy/45 text-xs font-semibold text-wine-950 inline-flex items-center justify-between gap-1.5 w-full min-w-0 transition-colors"
                 >
-                  <span
-                    className={`w-2 h-2 rounded-full shrink-0 ${
-                      activeCab?.status === "active" ? "bg-emerald-500" : "bg-neutral-400"
-                    }`}
-                  />
-                  <span className="truncate">{activeCab?.name || "Kabinet"}</span>
+                  <span className="flex items-center gap-1.5 min-w-0">
+                    <span
+                      className={`w-2 h-2 rounded-full shrink-0 ${activeCab?.status === "active" ? "bg-emerald-500" : "bg-neutral-400"
+                        }`}
+                    />
+                    <span className="truncate">{activeCab?.name || "Kabinet"}</span>
+                  </span>
                   <ChevronDown className="w-3.5 h-3.5 text-[#6B6260] shrink-0" />
                 </button>
 
@@ -378,29 +388,44 @@ export function DashboardTopbar({
                       <span className="px-3 py-1 text-[10px] font-mono uppercase tracking-wider text-[#AF7D66] font-bold block">
                         Pilih Kabinet
                       </span>
-                      {store.cabinets.map((cab) => (
-                        <Link
-                          key={cab.id}
-                          href={`/admin/cabinets/${cab.id}`}
-                          onClick={() => setCabMenuOpen(false)}
-                          className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs transition-colors ${
-                            cab.id === cabId
-                              ? "bg-brand-burgundy/10 text-brand-burgundy font-semibold"
-                              : "text-wine-950 hover:bg-[#FCF8F6]"
-                          }`}
-                        >
-                          <span className="truncate">{cab.name}</span>
-                          <span
-                            className={`text-[9px] font-mono uppercase px-2 py-0.5 rounded-full shrink-0 ${
-                              cab.status === "active"
-                                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                                : "bg-neutral-100 text-neutral-600"
-                            }`}
+                      {store.cabinets.map((cab) => {
+                        const cabSelected = cab.id === cabId;
+                        return (
+                          <Link
+                            key={cab.id}
+                            href={`/admin/cabinets/${cab.id}`}
+                            onClick={() => setCabMenuOpen(false)}
+                            aria-current={cabSelected ? "page" : undefined}
+                            className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs transition-colors border ${cabSelected
+                              ? "bg-brand-burgundy/10 text-brand-burgundy font-semibold border-brand-burgundy/25"
+                              : "text-wine-950 hover:bg-[#FCF8F6] border-transparent"
+                              }`}
                           >
-                            {cab.status === "active" ? "Aktif" : "Arsip"}
-                          </span>
-                        </Link>
-                      ))}
+                            <span className="flex items-center gap-2 min-w-0">
+                              <span
+                                className={`w-1.5 h-4 rounded-full shrink-0 ${cabSelected ? "bg-brand-burgundy opacity-100" : "opacity-0"}`}
+                                aria-hidden="true"
+                              />
+                              <span className="truncate">{cab.name}</span>
+                            </span>
+                            <span className="flex items-center gap-1 shrink-0">
+                              {cabSelected && (
+                                <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded-full bg-brand-burgundy text-white">
+                                  Dipilih
+                                </span>
+                              )}
+                              <span
+                                className={`text-[9px] font-mono uppercase px-2 py-0.5 rounded-full shrink-0 ${cab.status === "active"
+                                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                  : "bg-neutral-100 text-neutral-600"
+                                  }`}
+                              >
+                                {cab.status === "active" ? "Aktif" : "Arsip"}
+                              </span>
+                            </span>
+                          </Link>
+                        );
+                      })}
                       <div className="border-t border-[#E9E1DC] pt-1 mt-1">
                         <Link
                           href="/admin/cabinets"
@@ -422,7 +447,7 @@ export function DashboardTopbar({
                 <span className="hidden lg:block h-5 w-px bg-[#E9E1DC] shrink-0" aria-hidden="true" />
                 <nav
                   ref={navRef}
-                  className="hidden lg:flex items-center gap-0.5 xl:gap-1 h-16 shrink-0"
+                  className="hidden lg:flex items-center gap-1 xl:gap-1.5 h-16 shrink-0"
                   aria-label="Navigasi Admin Kabinet"
                 >
                   {adminNavItems.map((item) => {
@@ -440,20 +465,24 @@ export function DashboardTopbar({
                               setOpenDropdownId((prev) => (prev === item.id ? null : item.id));
                               setCabMenuOpen(false);
                             }}
-                            className={`relative h-full px-2 xl:px-2.5 text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap ${
-                              active || isOpen
-                                ? "text-brand-burgundy"
-                                : "text-neutral-dark hover:text-wine-950"
-                            }`}
+                            className={`relative h-full px-2.5 xl:px-3 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${active || isOpen
+                              ? "text-brand-burgundy"
+                              : "text-neutral-dark hover:text-wine-950"
+                              }`}
                           >
+                            {active && (
+                              <span
+                                className="w-1.5 h-1.5 rounded-full bg-brand-burgundy shrink-0"
+                                aria-hidden="true"
+                              />
+                            )}
                             {getCompactAdminLabel(item)}
                             <ChevronDown
-                              className={`w-3.5 h-3.5 shrink-0 transition-transform ${
-                                isOpen ? "rotate-180 text-brand-burgundy" : "text-[#6B6260]"
-                              }`}
+                              className={`w-3.5 h-3.5 shrink-0 transition-transform ${isOpen ? "rotate-180 text-brand-burgundy" : "text-[#6B6260]"
+                                }`}
                             />
                             {active && (
-                              <span className="absolute left-2 right-2 bottom-0 h-[2.5px] rounded-t-full bg-brand-burgundy" />
+                              <span className="absolute left-2.5 right-2.5 bottom-0 h-[2.5px] rounded-t-full bg-brand-burgundy" />
                             )}
                           </button>
                           <AnimatePresence>
@@ -463,27 +492,48 @@ export function DashboardTopbar({
                                 animate={{ opacity: 1, y: 0, scale: 1 }}
                                 exit={{ opacity: 0, y: -6, scale: 0.98 }}
                                 transition={{ duration: 0.15 }}
-                                className="absolute right-0 top-full mt-1 w-72 p-2 rounded-2xl bg-[#FFFDFB] border border-[#E9E1DC] shadow-2xl z-50 space-y-0.5"
+                                className={`absolute ${item.id === "adm-system" ? "right-0" : "left-0"} top-full mt-1 w-80 max-h-[75vh] overflow-y-auto p-2 rounded-2xl bg-[#FFFDFB] border border-[#E9E1DC] shadow-2xl z-50 space-y-1`}
                               >
-                                {item.children.map((ch) => (
-                                  <Link
-                                    key={ch.href}
-                                    href={ch.href}
-                                    onClick={() => setOpenDropdownId(null)}
-                                    className={`block px-3.5 py-2.5 rounded-xl transition-colors ${
-                                      isAdminRouteActive(ch.href)
-                                        ? "bg-brand-burgundy/8 text-brand-burgundy"
-                                        : "text-wine-950 hover:bg-[#FCF8F6]"
-                                    }`}
-                                  >
-                                    <span className="text-xs font-semibold block">{ch.label}</span>
-                                    {ch.description && (
-                                      <span className="text-[11px] text-neutral-dark block mt-0.5">
-                                        {ch.description}
+                                {item.children.map((ch) => {
+                                  const childActive = isAdminRouteActive(ch.href);
+                                  return (
+                                    <Link
+                                      key={ch.href + ch.label}
+                                      href={ch.href}
+                                      onClick={() => {
+                                        handleHrefClickSearchSync(ch.href);
+                                        setOpenDropdownId(null);
+                                      }}
+                                      aria-current={childActive ? "page" : undefined}
+                                      className={`flex items-start justify-between gap-2.5 px-3 py-2.5 rounded-xl border transition-colors ${childActive
+                                        ? "bg-brand-burgundy/10 text-brand-burgundy border-brand-burgundy/25"
+                                        : "text-wine-950 hover:bg-[#FCF8F6] border-transparent"
+                                        }`}
+                                    >
+                                      <span className="flex items-start gap-2.5 min-w-0">
+                                        <span
+                                          className={`w-1.5 h-5 rounded-full shrink-0 mt-0.5 transition-opacity ${childActive ? "bg-brand-burgundy opacity-100" : "opacity-0"}`}
+                                          aria-hidden="true"
+                                        />
+                                        <span className="min-w-0">
+                                          <span className={`text-xs block ${childActive ? "font-bold" : "font-semibold"}`}>
+                                            {ch.label}
+                                          </span>
+                                          {ch.description && (
+                                            <span className="text-[11px] text-neutral-dark block mt-0.5">
+                                              {ch.description}
+                                            </span>
+                                          )}
+                                        </span>
                                       </span>
-                                    )}
-                                  </Link>
-                                ))}
+                                      {childActive && (
+                                        <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded-full bg-brand-burgundy text-white shrink-0 mt-0.5">
+                                          Aktif
+                                        </span>
+                                      )}
+                                    </Link>
+                                  );
+                                })}
                               </motion.div>
                             )}
                           </AnimatePresence>
@@ -496,15 +546,14 @@ export function DashboardTopbar({
                         key={item.id}
                         href={item.href || "/admin/cabinets"}
                         onClick={() => setOpenDropdownId(null)}
-                        className={`relative h-full px-2 xl:px-2.5 text-xs font-semibold inline-flex items-center transition-colors whitespace-nowrap ${
-                          active
-                            ? "text-brand-burgundy"
-                            : "text-neutral-dark hover:text-wine-950"
-                        }`}
+                        className={`relative h-full px-2.5 xl:px-3 text-xs font-semibold inline-flex items-center transition-colors whitespace-nowrap ${active
+                          ? "text-brand-burgundy"
+                          : "text-neutral-dark hover:text-wine-950"
+                          }`}
                       >
                         {getCompactAdminLabel(item)}
                         {active && (
-                          <span className="absolute left-2 right-2 bottom-0 h-[2.5px] rounded-t-full bg-brand-burgundy" />
+                          <span className="absolute left-2.5 right-2.5 bottom-0 h-[2.5px] rounded-t-full bg-brand-burgundy" />
                         )}
                       </Link>
                     );
@@ -623,17 +672,21 @@ export function DashboardTopbar({
                         setNotifMenuOpen(false);
                         setProfileMenuOpen(false);
                       }}
-                      className={`relative h-full px-3.5 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
-                        active || isOpen
-                          ? "text-brand-burgundy"
-                          : "text-neutral-dark hover:text-wine-950"
-                      }`}
+                      className={`relative h-full px-3.5 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${active || isOpen
+                        ? "text-brand-burgundy"
+                        : "text-neutral-dark hover:text-wine-950"
+                        }`}
                     >
+                      {active && (
+                        <span
+                          className="w-1.5 h-1.5 rounded-full bg-brand-burgundy shrink-0"
+                          aria-hidden="true"
+                        />
+                      )}
                       <span>{item.label}</span>
                       <ChevronDown
-                        className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                          isOpen ? "rotate-180 text-brand-burgundy" : "text-[#6B6260]"
-                        }`}
+                        className={`w-3.5 h-3.5 transition-transform duration-200 ${isOpen ? "rotate-180 text-brand-burgundy" : "text-[#6B6260]"
+                          }`}
                       />
                       {active && (
                         <motion.span
@@ -651,7 +704,7 @@ export function DashboardTopbar({
                           animate={{ opacity: 1, y: 0, scale: 1 }}
                           exit={{ opacity: 0, y: -6, scale: 0.98 }}
                           transition={{ duration: 0.15, ease: "easeOut" }}
-                          className="absolute left-0 top-full mt-1 w-72 p-2 rounded-2xl bg-[#FFFDFB] border border-[#E9E1DC] shadow-[0_20px_50px_rgba(61,15,22,0.14)] z-50 space-y-0.5"
+                          className="absolute left-0 top-full mt-1 w-72 p-2 rounded-2xl bg-[#FFFDFB] border border-[#E9E1DC] shadow-[0_20px_50px_rgba(61,15,22,0.14)] z-50 space-y-1"
                         >
                           {item.children.map((child) => {
                             const childActive = isRouteActive(child.href);
@@ -660,18 +713,31 @@ export function DashboardTopbar({
                                 key={child.href + child.label}
                                 href={child.href}
                                 onClick={() => setOpenDropdownId(null)}
-                                className={`block px-3.5 py-2.5 rounded-xl transition-colors ${
-                                  childActive
-                                    ? "bg-brand-burgundy/8 text-brand-burgundy"
-                                    : "text-wine-950 hover:bg-[#FCF8F6]"
-                                }`}
+                                aria-current={childActive ? "page" : undefined}
+                                className={`flex items-start justify-between gap-2.5 px-3 py-2.5 rounded-xl border transition-colors ${childActive
+                                  ? "bg-brand-burgundy/10 text-brand-burgundy border-brand-burgundy/25"
+                                  : "text-wine-950 hover:bg-[#FCF8F6] border-transparent"
+                                  }`}
                               >
-                                <span className="text-xs font-semibold block leading-snug">
-                                  {child.label}
+                                <span className="flex items-start gap-2.5 min-w-0">
+                                  <span
+                                    className={`w-1.5 h-5 rounded-full shrink-0 mt-0.5 transition-opacity ${childActive ? "bg-brand-burgundy opacity-100" : "opacity-0"}`}
+                                    aria-hidden="true"
+                                  />
+                                  <span className="min-w-0">
+                                    <span className={`text-xs block leading-snug ${childActive ? "font-bold" : "font-semibold"}`}>
+                                      {child.label}
+                                    </span>
+                                    {child.description && (
+                                      <span className="text-[11px] text-neutral-dark block mt-0.5 leading-snug">
+                                        {child.description}
+                                      </span>
+                                    )}
+                                  </span>
                                 </span>
-                                {child.description && (
-                                  <span className="text-[11px] text-neutral-dark block mt-0.5 leading-snug">
-                                    {child.description}
+                                {childActive && (
+                                  <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded-full bg-brand-burgundy text-white shrink-0 mt-0.5">
+                                    Aktif
                                   </span>
                                 )}
                               </Link>
@@ -689,11 +755,10 @@ export function DashboardTopbar({
                   key={item.id}
                   href={item.href || "/"}
                   onClick={() => setOpenDropdownId(null)}
-                  className={`relative h-full px-3.5 text-xs font-semibold inline-flex items-center transition-colors whitespace-nowrap ${
-                    active
-                      ? "text-brand-burgundy"
-                      : "text-neutral-dark hover:text-wine-950"
-                  }`}
+                  className={`relative h-full px-3.5 text-xs font-semibold inline-flex items-center transition-colors whitespace-nowrap ${active
+                    ? "text-brand-burgundy"
+                    : "text-neutral-dark hover:text-wine-950"
+                    }`}
                 >
                   <span>{item.label}</span>
                   {active && (
@@ -747,11 +812,10 @@ export function DashboardTopbar({
                   setNotifMenuOpen(false);
                   setProfileMenuOpen(false);
                 }}
-                className={`px-3 py-2 rounded-xl text-xs font-medium inline-flex items-center gap-1 transition-colors ${
-                  recentMenuOpen
-                    ? "bg-brand-burgundy/10 text-brand-burgundy"
-                    : "text-neutral-dark hover:text-wine-950 hover:bg-[#FAF6F3]"
-                }`}
+                className={`px-3 py-2 rounded-xl text-xs font-medium inline-flex items-center gap-1 transition-colors ${recentMenuOpen
+                  ? "bg-brand-burgundy/10 text-brand-burgundy"
+                  : "text-neutral-dark hover:text-wine-950 hover:bg-[#FAF6F3]"
+                  }`}
               >
                 <Clock className="w-3.5 h-3.5" />
                 <span className="hidden md:inline">Recent</span>
@@ -803,11 +867,10 @@ export function DashboardTopbar({
                 setRecentMenuOpen(false);
                 setProfileMenuOpen(false);
               }}
-              className={`relative min-h-[42px] min-w-[42px] sm:min-h-[38px] sm:min-w-[38px] flex items-center justify-center rounded-full transition-colors ${
-                notifMenuOpen
-                  ? "bg-brand-burgundy/10 text-brand-burgundy"
-                  : "hover:bg-[#FAF6F3] text-neutral-dark hover:text-brand-burgundy"
-              }`}
+              className={`relative min-h-[42px] min-w-[42px] sm:min-h-[38px] sm:min-w-[38px] flex items-center justify-center rounded-full transition-colors ${notifMenuOpen
+                ? "bg-brand-burgundy/10 text-brand-burgundy"
+                : "hover:bg-[#FAF6F3] text-neutral-dark hover:text-brand-burgundy"
+                }`}
               title="Notifikasi"
               aria-label="Notifikasi"
             >
@@ -858,16 +921,14 @@ export function DashboardTopbar({
                           key={item.id}
                           type="button"
                           onClick={() => handleMarkSingleRead(item.id, item.source_route)}
-                          className={`w-full text-left px-4 py-3 hover:bg-[#FCF8F6] transition-colors flex items-start gap-3 ${
-                            !item.read ? "bg-brand-burgundy/[0.03]" : ""
-                          }`}
+                          className={`w-full text-left px-4 py-3 hover:bg-[#FCF8F6] transition-colors flex items-start gap-3 ${!item.read ? "bg-brand-burgundy/[0.03]" : ""
+                            }`}
                         >
                           <div
-                              className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
-                              !item.read
-                                ? "bg-brand-burgundy text-white shadow-sm"
-                                : "bg-[#FAF6F3] text-[#6B6260] border border-[#E2D7D0]"
-                            }`}
+                            className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${!item.read
+                              ? "bg-brand-burgundy text-white shadow-sm"
+                              : "bg-[#FAF6F3] text-[#6B6260] border border-[#E2D7D0]"
+                              }`}
                           >
                             <Bell className="w-3.5 h-3.5" />
                           </div>
@@ -1005,23 +1066,20 @@ export function DashboardTopbar({
                             href={item.href}
                             onClick={() => setProfileMenuOpen(false)}
                             aria-current={item.active ? "page" : undefined}
-                            className={`flex items-center justify-between px-3 py-2 rounded-xl transition-colors ${
-                              item.active
-                                ? "bg-brand-burgundy/10 text-brand-burgundy font-semibold border border-brand-burgundy/25"
-                                : "text-wine-950 hover:bg-[#FCF8F6] hover:text-brand-burgundy border border-transparent"
-                            }`}
+                            className={`flex items-center justify-between px-3 py-2 rounded-xl transition-colors ${item.active
+                              ? "bg-brand-burgundy/10 text-brand-burgundy font-semibold border border-brand-burgundy/25"
+                              : "text-wine-950 hover:bg-[#FCF8F6] hover:text-brand-burgundy border border-transparent"
+                              }`}
                           >
                             <span className="flex items-center gap-2.5 min-w-0">
                               <span
-                                className={`w-1.5 h-4 rounded-full shrink-0 transition-opacity ${
-                                  item.active ? "bg-brand-burgundy opacity-100" : "opacity-0"
-                                }`}
+                                className={`w-1.5 h-4 rounded-full shrink-0 transition-opacity ${item.active ? "bg-brand-burgundy opacity-100" : "opacity-0"
+                                  }`}
                                 aria-hidden="true"
                               />
                               <Icon
-                                className={`w-4 h-4 shrink-0 ${
-                                  item.active ? "text-brand-burgundy" : "text-[#6B6260]"
-                                }`}
+                                className={`w-4 h-4 shrink-0 ${item.active ? "text-brand-burgundy" : "text-[#6B6260]"
+                                  }`}
                               />
                               <span className="truncate">{item.label}</span>
                             </span>
@@ -1050,23 +1108,20 @@ export function DashboardTopbar({
                           href="/personal/keamanan"
                           onClick={() => setProfileMenuOpen(false)}
                           aria-current={isSecurityActive ? "page" : undefined}
-                          className={`flex items-center justify-between px-3 py-2 rounded-xl transition-colors ${
-                            isSecurityActive
-                              ? "bg-brand-burgundy/10 text-brand-burgundy font-semibold border border-brand-burgundy/25"
-                              : "text-wine-950 hover:bg-[#FCF8F6] hover:text-brand-burgundy border border-transparent"
-                          }`}
+                          className={`flex items-center justify-between px-3 py-2 rounded-xl transition-colors ${isSecurityActive
+                            ? "bg-brand-burgundy/10 text-brand-burgundy font-semibold border border-brand-burgundy/25"
+                            : "text-wine-950 hover:bg-[#FCF8F6] hover:text-brand-burgundy border border-transparent"
+                            }`}
                         >
                           <span className="flex items-center gap-2.5">
                             <span
-                              className={`w-1.5 h-4 rounded-full shrink-0 ${
-                                isSecurityActive ? "bg-brand-burgundy opacity-100" : "opacity-0"
-                              }`}
+                              className={`w-1.5 h-4 rounded-full shrink-0 ${isSecurityActive ? "bg-brand-burgundy opacity-100" : "opacity-0"
+                                }`}
                               aria-hidden="true"
                             />
                             <SlidersHorizontal
-                              className={`w-4 h-4 ${
-                                isSecurityActive ? "text-brand-burgundy" : "text-[#6B6260]"
-                              }`}
+                              className={`w-4 h-4 ${isSecurityActive ? "text-brand-burgundy" : "text-[#6B6260]"
+                                }`}
                             />
                             <span>Pengaturan Akun</span>
                           </span>
@@ -1086,17 +1141,15 @@ export function DashboardTopbar({
                           href="/admin/cabinets"
                           onClick={() => setProfileMenuOpen(false)}
                           aria-current={isAdmActive ? "page" : undefined}
-                          className={`flex items-center justify-between px-3 py-2 rounded-xl font-semibold transition-colors ${
-                            isAdmActive
-                              ? "bg-brand-burgundy/12 text-brand-burgundy border border-brand-burgundy/25"
-                              : "text-brand-burgundy hover:bg-brand-burgundy/8 border border-transparent"
-                          }`}
+                          className={`flex items-center justify-between px-3 py-2 rounded-xl font-semibold transition-colors ${isAdmActive
+                            ? "bg-brand-burgundy/12 text-brand-burgundy border border-brand-burgundy/25"
+                            : "text-brand-burgundy hover:bg-brand-burgundy/8 border border-transparent"
+                            }`}
                         >
                           <span className="flex items-center gap-2.5">
                             <span
-                              className={`w-1.5 h-4 rounded-full shrink-0 ${
-                                isAdmActive ? "bg-brand-burgundy opacity-100" : "opacity-0"
-                              }`}
+                              className={`w-1.5 h-4 rounded-full shrink-0 ${isAdmActive ? "bg-brand-burgundy opacity-100" : "opacity-0"
+                                }`}
                               aria-hidden="true"
                             />
                             <Shield className="w-4 h-4" />

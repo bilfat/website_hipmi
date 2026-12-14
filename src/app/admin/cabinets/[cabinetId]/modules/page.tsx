@@ -1,13 +1,15 @@
 "use client";
 
 import { use, useState } from "react";
+import Link from "next/link";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch, ClientApiError } from "@/lib/client/api";
 import {
   SPECIAL_SERVICES_CATALOG,
   getCabinetServiceAssignment,
 } from "@/lib/admin/service-catalog";
-import { SpecialServiceKey } from "@/types/domain";
+import { CabinetServiceAssignment, SpecialServiceKey } from "@/types/domain";
+import { resolveServiceHref } from "@/lib/navigation/unified-nav";
 import {
   CheckCircle2,
   Sliders,
@@ -15,6 +17,7 @@ import {
   Eye,
   FileCheck,
   Info,
+  ArrowUpRight,
 } from "lucide-react";
 
 export default function AdminSpecialServicesDistributionPage({
@@ -23,7 +26,7 @@ export default function AdminSpecialServicesDistributionPage({
   params: Promise<{ cabinetId: string }>;
 }) {
   const { cabinetId } = use(params);
-  const { store, refresh } = useAppData();
+  const { store, patchPayload, refreshMeOnly } = useAppData();
 
   const cabinet = store.cabinets.find((c) => c.id === cabinetId) || store.cabinets[0];
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -48,14 +51,28 @@ export default function AdminSpecialServicesDistributionPage({
     };
 
     try {
-      await apiFetch(`/api/v1/cabinets/${encodeURIComponent(cabinet.id)}/services`, {
-        method: "PUT",
-        body: {
-          service_owners: nextOwners,
-          lpj_reviewer_scope: currentAssignment.lpj_reviewer_scope,
+      const res = await apiFetch<CabinetServiceAssignment>(
+        `/api/v1/cabinets/${encodeURIComponent(cabinet.id)}/services`,
+        {
+          method: "PUT",
+          skipGlobalMutationEvent: true,
+          body: {
+            service_owners: nextOwners,
+            lpj_reviewer_scope: currentAssignment.lpj_reviewer_scope,
+          },
         },
-      });
-      await refresh();
+      );
+      patchPayload((prev) => ({
+        ...prev,
+        cabinetServiceAssignments: prev.cabinetServiceAssignments.some(
+          (item) => item.cabinet_id === cabinet.id,
+        )
+          ? prev.cabinetServiceAssignments.map((item) =>
+              item.cabinet_id === cabinet.id ? res : item,
+            )
+          : [...prev.cabinetServiceAssignments, res],
+      }));
+      void refreshMeOnly();
       setFeedback(
         `Paket "${svc?.shortLabel}" kini dikelola penuh (All-in-One) oleh ${comp?.name || "Kompartemen terpilih"} dan langsung muncul di Topbar mereka.`
       );
@@ -66,14 +83,28 @@ export default function AdminSpecialServicesDistributionPage({
 
   const handleChangeLpjReviewer = async (scope: "top_management" | "sekum" | "both") => {
     try {
-      await apiFetch(`/api/v1/cabinets/${encodeURIComponent(cabinet.id)}/services`, {
-        method: "PUT",
-        body: {
-          service_owners: currentAssignment.service_owners,
-          lpj_reviewer_scope: scope,
+      const res = await apiFetch<CabinetServiceAssignment>(
+        `/api/v1/cabinets/${encodeURIComponent(cabinet.id)}/services`,
+        {
+          method: "PUT",
+          skipGlobalMutationEvent: true,
+          body: {
+            service_owners: currentAssignment.service_owners,
+            lpj_reviewer_scope: scope,
+          },
         },
-      });
-      await refresh();
+      );
+      patchPayload((prev) => ({
+        ...prev,
+        cabinetServiceAssignments: prev.cabinetServiceAssignments.some(
+          (item) => item.cabinet_id === cabinet.id,
+        )
+          ? prev.cabinetServiceAssignments.map((item) =>
+              item.cabinet_id === cabinet.id ? res : item,
+            )
+          : [...prev.cabinetServiceAssignments, res],
+      }));
+      void refreshMeOnly();
       setFeedback("Kebijakan Reviewer LPJ Organisasi berhasil diperbarui.");
     } catch (err) {
       setFeedback(err instanceof ClientApiError ? err.message : "Gagal memperbarui kebijakan LPJ.");
@@ -192,12 +223,21 @@ export default function AdminSpecialServicesDistributionPage({
                   </select>
                 </div>
 
-                <p className="text-[11px] text-neutral-dark flex items-center gap-1.5">
-                  <Eye className="w-3.5 h-3.5 text-[#6B6260] shrink-0" />
-                  <span>
-                    {svc.monitoringNote} ({assignedComp?.name || "Unit"}).
-                  </span>
-                </p>
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <p className="text-[11px] text-neutral-dark flex items-center gap-1.5 min-w-0">
+                    <Eye className="w-3.5 h-3.5 text-[#6B6260] shrink-0" />
+                    <span className="truncate">
+                      {svc.monitoringNote} ({assignedComp?.name || "Unit"}).
+                    </span>
+                  </p>
+                  <Link
+                    href={resolveServiceHref(`/admin/cabinets/${cabinet.id}/modules`, svc.href)}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-brand-burgundy/10 hover:bg-brand-burgundy text-brand-burgundy hover:text-white text-[11px] font-semibold transition-colors shrink-0"
+                  >
+                    <span>Kelola</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
               </div>
             </div>
           );

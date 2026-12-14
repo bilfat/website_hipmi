@@ -147,43 +147,44 @@ export async function POST(
     const updatedCadre = await fetchMappedUserProfile(target.id);
     const actorName = await resolveActorName(admin, auth.userId, auth.email);
 
-    await createUserNotification({
-      userId: target.id,
-      category: "cadre",
-      title: "Keanggotaan Kader Terverifikasi",
-      message: `Selamat! Akun Anda resmi diverifikasi sebagai Kader HIPMI PT. Nomor e-KTA: ${resolvedMemberId}.`,
-      sourceRoute: "/personal/keanggotaan",
-    });
-
-    await recordAuditLog({
-      actorId: auth.userId,
-      actorName,
-      action: "VERIFY_CADRE_ACCOUNT",
-      resourceType: "User",
-      resourceId: target.id,
-      beforeState: {
-        cadre_status: target.cadre_status,
-        cadre_level: target.cadre_level,
-        member_id: target.member_id,
-      },
-      afterState: {
-        cadre_status: "verified",
-        cadre_level: resolvedCadreLevel,
-        member_id: resolvedMemberId,
-      },
-    });
-
-    await recordActivityLog({
-      actorUserId: auth.userId,
-      actorName,
-      action: "memverifikasi akun menjadi Kader Resmi",
-      target: `${target.name} (${resolvedMemberId})`,
-      module: "Verifikasi Kader",
-    });
+    await Promise.all([
+      createUserNotification({
+        userId: target.id,
+        category: "cadre",
+        title: "Keanggotaan Kader Terverifikasi",
+        message: `Selamat! Akun Anda resmi diverifikasi sebagai Kader HIPMI PT. Nomor e-KTA: ${resolvedMemberId}.`,
+        sourceRoute: "/personal/keanggotaan",
+      }),
+      recordAuditLog({
+        actorId: auth.userId,
+        actorName,
+        action: "VERIFY_CADRE_ACCOUNT",
+        resourceType: "User",
+        resourceId: target.id,
+        beforeState: {
+          cadre_status: target.cadre_status,
+          cadre_level: target.cadre_level,
+          member_id: target.member_id,
+        },
+        afterState: {
+          cadre_status: "verified",
+          cadre_level: resolvedCadreLevel,
+          member_id: resolvedMemberId,
+        },
+      }),
+      recordActivityLog({
+        actorUserId: auth.userId,
+        actorName,
+        action: "memverifikasi akun menjadi Kader Resmi",
+        target: `${target.name} (${resolvedMemberId})`,
+        module: "Verifikasi Kader",
+      }),
+    ]);
 
     return apiOk({
       cadre: updatedCadre,
       member_id: resolvedMemberId,
+      matched_registry_id: registryMatch?.id ?? null,
     });
   } catch (error) {
     return apiError(error);

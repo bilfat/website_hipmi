@@ -4,6 +4,10 @@ import { useState } from "react";
 import Link from "next/link";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import {
+  normalizeCabinetFromApi,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { Cabinet } from "@/types/domain";
 import {
@@ -20,7 +24,7 @@ import {
 } from "lucide-react";
 
 export default function CabinetCenterPage() {
-  const { store, currentUser, refresh } = useAppData();
+  const { store, currentUser, patchPayload } = useAppData();
 
   const [statusTab, setStatusTab] = useState<"all" | "active" | "archived">("all");
   const [searchTerm, setSearchTerm] = useState("");
@@ -92,22 +96,40 @@ export default function CabinetCenterPage() {
 
     try {
       if (editingCab) {
-        await apiFetch(`/api/v1/cabinets/${encodeURIComponent(editingCab.id)}`, {
-          method: "PATCH",
-          body: {
-            name: name.trim(),
-            period_label: periodLabel,
-            period_start: periodStart,
-            period_end: periodEnd,
-            vision: vision.trim() || undefined,
-            philosophy: philosophy.trim() || undefined,
-            mission: missions.length > 0 ? missions : undefined,
+        const res = await apiFetch<{ cabinet: Record<string, unknown> }>(
+          `/api/v1/cabinets/${encodeURIComponent(editingCab.id)}`,
+          {
+            method: "PATCH",
+            skipGlobalMutationEvent: true,
+            body: {
+              name: name.trim(),
+              period_label: periodLabel,
+              period_start: periodStart,
+              period_end: periodEnd,
+              vision: vision.trim() || undefined,
+              philosophy: philosophy.trim() || undefined,
+              mission: missions.length > 0 ? missions : undefined,
+            },
           },
-        });
+        );
+        patchPayload(
+          (prev) => ({
+            ...prev,
+            cabinets: upsertEntityInSlice(
+              prev.cabinets,
+              normalizeCabinetFromApi(
+                res.cabinet,
+                prev.cabinets.find((c) => c.id === editingCab.id),
+              ),
+            ),
+          }),
+          { touchesPublicSlice: true },
+        );
         setFeedback(`Identitas Kabinet "${name.trim()}" berhasil diperbarui.`);
       } else {
-        await apiFetch("/api/v1/cabinets", {
+        const res = await apiFetch<{ cabinet: Record<string, unknown> }>("/api/v1/cabinets", {
           method: "POST",
+          skipGlobalMutationEvent: true,
           body: {
             name: name.trim(),
             period_label: periodLabel,
@@ -119,9 +141,19 @@ export default function CabinetCenterPage() {
             status,
           },
         });
+        patchPayload(
+          (prev) => ({
+            ...prev,
+            cabinets: upsertEntityInSlice(
+              prev.cabinets,
+              normalizeCabinetFromApi(res.cabinet),
+              "prepend",
+            ),
+          }),
+          { touchesPublicSlice: true },
+        );
         setFeedback(`Kabinet baru "${name.trim()}" (${periodLabel}) berhasil dibuat.`);
       }
-      await refresh();
       setModalOpen(false);
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : "Gagal menyimpan data kabinet.");

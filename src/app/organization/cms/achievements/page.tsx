@@ -3,6 +3,11 @@
 import { useState } from "react";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import {
+  normalizeAchievementFromApi,
+  removeEntityFromSlice,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { FileUploadField } from "@/components/shared/file-upload-field";
 import { AchievementItem } from "@/types/domain";
@@ -24,7 +29,7 @@ const STATUS_MAP: Record<string, { label: string; tone: string }> = {
 };
 
 export default function AchievementsManagementPage() {
-  const { store, currentUser, permissions, refresh } = useAppData();
+  const { store, currentUser, permissions, patchPayload } = useAppData();
 
   const canCreate = Boolean(permissions?.canManageAchievements);
   const canPublish = Boolean(permissions?.canManageAchievements);
@@ -101,14 +106,51 @@ export default function AchievementsManagementPage() {
 
     try {
       if (editingItem) {
-        await apiFetch(`/api/v1/cms/achievements/${encodeURIComponent(editingItem.id)}`, {
-          method: "PATCH",
-          body: payload,
-        });
+        const res = await apiFetch<{ achievement: Record<string, unknown> }>(
+          `/api/v1/cms/achievements/${encodeURIComponent(editingItem.id)}`,
+          {
+            method: "PATCH",
+            skipGlobalMutationEvent: true,
+            body: payload,
+          },
+        );
+        patchPayload(
+          (prev) => ({
+            ...prev,
+            achievements: upsertEntityInSlice(
+              prev.achievements,
+              normalizeAchievementFromApi(
+                res.achievement,
+                prev.achievements.find((item) => item.id === editingItem.id),
+              ),
+            ),
+          }),
+          { touchesPublicSlice: true },
+        );
       } else {
-        await apiFetch("/api/v1/cms/achievements", { method: "POST", body: payload });
+        const res = await apiFetch<{ achievement: Record<string, unknown> }>(
+          "/api/v1/cms/achievements",
+          {
+            method: "POST",
+            skipGlobalMutationEvent: true,
+            body: payload,
+          },
+        );
+        patchPayload(
+          (prev) => ({
+            ...prev,
+            achievements: upsertEntityInSlice(
+              prev.achievements,
+              normalizeAchievementFromApi({
+                ...res.achievement,
+                ...(docUrl ? { documentation_url: docUrl } : {}),
+              }),
+              "prepend",
+            ),
+          }),
+          { touchesPublicSlice: true },
+        );
       }
-      await refresh();
       setModalOpen(false);
       setFeedback(
         nextStatus === "published"
@@ -124,11 +166,27 @@ export default function AchievementsManagementPage() {
     if (!canPublish) return;
     const nextStatus = ach.status === "published" ? "draft" : "published";
     try {
-      await apiFetch(`/api/v1/cms/achievements/${encodeURIComponent(ach.id)}`, {
-        method: "PATCH",
-        body: { publication_status: nextStatus },
-      });
-      await refresh();
+      const res = await apiFetch<{ achievement: Record<string, unknown> }>(
+        `/api/v1/cms/achievements/${encodeURIComponent(ach.id)}`,
+        {
+          method: "PATCH",
+          skipGlobalMutationEvent: true,
+          body: { publication_status: nextStatus },
+        },
+      );
+      patchPayload(
+        (prev) => ({
+          ...prev,
+          achievements: upsertEntityInSlice(
+            prev.achievements,
+            normalizeAchievementFromApi(
+              res.achievement,
+              prev.achievements.find((item) => item.id === ach.id),
+            ),
+          ),
+        }),
+        { touchesPublicSlice: true },
+      );
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : "Gagal mengubah status publikasi.");
       return;
@@ -143,8 +201,17 @@ export default function AchievementsManagementPage() {
   const handleDelete = async (ach: AchievementItem) => {
     if (!canCreate) return;
     try {
-      await apiFetch(`/api/v1/cms/achievements/${encodeURIComponent(ach.id)}`, { method: "DELETE" });
-      await refresh();
+      await apiFetch(`/api/v1/cms/achievements/${encodeURIComponent(ach.id)}`, {
+        method: "DELETE",
+        skipGlobalMutationEvent: true,
+      });
+      patchPayload(
+        (prev) => ({
+          ...prev,
+          achievements: removeEntityFromSlice(prev.achievements, ach.id),
+        }),
+        { touchesPublicSlice: true },
+      );
       setFeedback(`Data prestasi "${ach.title}" berhasil dihapus.`);
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : "Gagal menghapus prestasi.");

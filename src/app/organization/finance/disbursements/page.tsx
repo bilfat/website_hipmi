@@ -5,6 +5,10 @@ import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import {
+  normalizeFundRequestFromApi,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
 import { FundRequestDetailModal } from "@/components/organization/finance-modals";
 import { FundRequest } from "@/types/domain";
 import {
@@ -16,7 +20,7 @@ import {
 } from "lucide-react";
 
 export default function FinanceDisbursementsPage() {
-  const { store, permissions, refresh } = useAppData();
+  const { store, permissions, patchPayload } = useAppData();
 
   const approvedRequests = store.fund_requests.filter(
     (r) =>
@@ -53,11 +57,24 @@ export default function FinanceDisbursementsPage() {
       | undefined;
     if (!request || !tranche?.id) return;
     try {
-      await apiFetch(`/api/v1/finance/fund-requests/${encodeURIComponent(requestId)}`, {
-        method: "PATCH",
-        body: { action: "confirm_tranche", tranche_id: tranche.id },
-      });
-      await refresh();
+      const res = await apiFetch<{ request: Record<string, unknown> }>(
+        `/api/v1/finance/fund-requests/${encodeURIComponent(requestId)}`,
+        {
+          method: "PATCH",
+          skipGlobalMutationEvent: true,
+          body: { action: "confirm_tranche", tranche_id: tranche.id },
+        },
+      );
+      patchPayload((prev) => ({
+        ...prev,
+        fundRequests: upsertEntityInSlice(
+          prev.fundRequests,
+          normalizeFundRequestFromApi(
+            res.request,
+            prev.fundRequests.find((item) => item.id === requestId),
+          ),
+        ),
+      }));
       setActionNotice(
         `Penerimaan dana termin #${tranche.tranche_number} telah dikonfirmasi oleh panitia pelaksana!`
       );
@@ -72,11 +89,24 @@ export default function FinanceDisbursementsPage() {
     if (!request || !permissions?.isBendum) return;
 
     try {
-      await apiFetch(`/api/v1/finance/fund-requests/${encodeURIComponent(requestId)}`, {
-        method: "PATCH",
-        body: { action: "settle" },
-      });
-      await refresh();
+      const res = await apiFetch<{ request: Record<string, unknown> }>(
+        `/api/v1/finance/fund-requests/${encodeURIComponent(requestId)}`,
+        {
+          method: "PATCH",
+          skipGlobalMutationEvent: true,
+          body: { action: "settle" },
+        },
+      );
+      patchPayload((prev) => ({
+        ...prev,
+        fundRequests: upsertEntityInSlice(
+          prev.fundRequests,
+          normalizeFundRequestFromApi(
+            res.request,
+            prev.fundRequests.find((item) => item.id === requestId),
+          ),
+        ),
+      }));
       setActionNotice(`Pengajuan dana "${request.purpose}" resmi ditandai Tuntas (settled) oleh Bendum!`);
       setTimeout(() => setActionNotice(null), 4000);
     } catch (err) {

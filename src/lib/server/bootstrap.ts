@@ -552,31 +552,52 @@ function mapCabinets(rows: RawCabinetRow[]): BootstrapCabinet[] {
   });
 }
 
+interface LeadershipProfileOverlay {
+  profile_id?: string | null;
+  display_name?: string;
+  faculty_name?: string;
+  study_program_name?: string;
+  photo_key?: string | null;
+}
+
 function mapLeadershipProfiles(
   rows: RawLeadershipRow[],
   stripProfileId = false,
+  overlayByRoleKey?: Map<string, LeadershipProfileOverlay>,
 ): CabinetLeadershipProfile[] {
-  return rows.map((row) => ({
-    id: row.id,
-    cabinet_id: row.cabinet_id,
-    profile_id: stripProfileId ? null : (row.profile_id ?? null),
-    leader_role: row.leader_role,
-    display_name: row.display_name,
-    role_title: row.role_title,
-    sub_role: row.sub_role ?? "",
-    tag: row.tag ?? "",
-    faculty_name: row.faculty_name ?? "",
-    study_program_name: row.study_program_name ?? "",
-    photo_key: row.photo_key ?? null,
-    photo_url: resolvePublicAssetUrl(row.photo_key) ?? "",
-    is_full_body_photo: Boolean(row.is_full_body_photo),
-    quote: row.quote ?? "",
-    duties: asStringArray(row.duties),
-    achievements: asStringArray(row.achievements),
-    official_email: row.official_email ?? null,
-    instagram_url: row.linkedin_url ?? null,
-    linkedin_url: row.linkedin_url ?? null,
-  }));
+  return rows.map((row) => {
+    const overlay = overlayByRoleKey?.get(`${row.cabinet_id}:${row.leader_role}`);
+    const overlayPhotoKey =
+      overlay?.photo_key && !overlay.photo_key.startsWith("/")
+        ? overlay.photo_key
+        : null;
+    const effectivePhotoKey = overlayPhotoKey ?? row.photo_key ?? null;
+
+    return {
+      id: row.id,
+      cabinet_id: row.cabinet_id,
+      profile_id: stripProfileId
+        ? null
+        : (overlay?.profile_id ?? row.profile_id ?? null),
+      leader_role: row.leader_role,
+      display_name: overlay?.display_name || row.display_name,
+      role_title: row.role_title,
+      sub_role: row.sub_role ?? "",
+      tag: row.tag ?? "",
+      faculty_name: overlay?.faculty_name || row.faculty_name || "",
+      study_program_name:
+        overlay?.study_program_name || row.study_program_name || "",
+      photo_key: effectivePhotoKey,
+      photo_url: resolvePublicAssetUrl(effectivePhotoKey) ?? "",
+      is_full_body_photo: Boolean(row.is_full_body_photo),
+      quote: row.quote ?? "",
+      duties: asStringArray(row.duties),
+      achievements: asStringArray(row.achievements),
+      official_email: row.official_email ?? null,
+      instagram_url: row.linkedin_url ?? null,
+      linkedin_url: row.linkedin_url ?? null,
+    };
+  });
 }
 
 function mapCmsSettings(
@@ -748,7 +769,7 @@ export async function buildPublicBootstrapPayload(): Promise<BootstrapPayload> {
     admin
       .from("cabinet_leadership_profiles")
       .select(
-        "id, cabinet_id, leader_role, display_name, role_title, sub_role, tag, faculty_name, study_program_name, photo_key, is_full_body_photo, quote, duties, achievements, official_email, linkedin_url",
+        "id, cabinet_id, profile_id, leader_role, display_name, role_title, sub_role, tag, faculty_name, study_program_name, photo_key, is_full_body_photo, quote, duties, achievements, official_email, linkedin_url",
       ),
     admin
       .from("fields")
@@ -869,9 +890,15 @@ export async function buildPublicBootstrapPayload(): Promise<BootstrapPayload> {
     (b) => b.review_status === "approved" && b.publication_status === "published",
   );
 
+  const rawLeadershipRows = assertDbOk(
+    "cabinet_leadership_profiles",
+    leadershipRes,
+  ) as RawLeadershipRow[];
+
   const profileIdsNeeded = Array.from(
     new Set([
       ...rawAssignments.map((a) => a.user_id),
+      ...rawLeadershipRows.map((l) => l.profile_id ?? ""),
       ...rawBusinesses.map((b) => b.owner_user_id),
     ]),
   ).filter(Boolean);
@@ -880,6 +907,7 @@ export async function buildPublicBootstrapPayload(): Promise<BootstrapPayload> {
     string,
     {
       name: string;
+      avatar_key: string | null;
       avatar_url: string;
       faculty_name: string;
       study_program_name: string;
@@ -904,6 +932,7 @@ export async function buildPublicBootstrapPayload(): Promise<BootstrapPayload> {
     for (const p of rawPublicProfiles) {
       publicProfileMap.set(p.id, {
         name: p.name,
+        avatar_key: p.avatar_key ?? null,
         avatar_url: resolvePublicAssetUrl(p.avatar_key) ?? "",
         faculty_name: p.faculty_id ? (facultyNameMap.get(p.faculty_id) ?? "") : "",
         study_program_name:
@@ -916,11 +945,44 @@ export async function buildPublicBootstrapPayload(): Promise<BootstrapPayload> {
     }
   }
 
+  const publicLeaderRoleUserMap = new Map<string, string>();
+  for (const a of rawAssignments) {
+    if (a.base_role === "ketum" || a.base_role === "waketum") {
+      const k = `${a.cabinet_id}:${a.base_role}`;
+      if (!publicLeaderRoleUserMap.has(k)) publicLeaderRoleUserMap.set(k, a.user_id);
+    }
+  }
+
+  const publicLeadershipOverlay = new Map<string, LeadershipProfileOverlay>();
+  const publicLeadershipPhotoByUser = new Map<string, string>();
+  for (const row of rawLeadershipRows) {
+    const key = `${row.cabinet_id}:${row.leader_role}`;
+    const linkedUserId = row.profile_id ?? publicLeaderRoleUserMap.get(key) ?? null;
+    if (linkedUserId) {
+      if (row.photo_key && !publicLeadershipPhotoByUser.has(linkedUserId)) {
+        publicLeadershipPhotoByUser.set(linkedUserId, row.photo_key);
+      }
+      const prof = publicProfileMap.get(linkedUserId);
+      if (prof) {
+        publicLeadershipOverlay.set(key, {
+          display_name: prof.name,
+          faculty_name: prof.faculty_name,
+          study_program_name: prof.study_program_name,
+          photo_key: prof.avatar_key ?? row.photo_key,
+        });
+      }
+    }
+  }
+
   const kabidLeaderByField = new Map<string, string>();
   const kakomLeaderByComp = new Map<string, string>();
   const publicAssignments: PublicCabinetAssignment[] = rawAssignments.map((a) => {
     const prof = publicProfileMap.get(a.user_id);
     const displayName = prof?.name ?? "";
+    const fallbackLeaderPhoto =
+      !prof?.avatar_url && (a.base_role === "ketum" || a.base_role === "waketum")
+        ? (resolvePublicAssetUrl(publicLeadershipPhotoByUser.get(a.user_id)) ?? "")
+        : "";
     if (a.base_role === "kabid" && a.field_id && !kabidLeaderByField.has(a.field_id)) {
       kabidLeaderByField.set(a.field_id, displayName);
     }
@@ -940,7 +1002,7 @@ export async function buildPublicBootstrapPayload(): Promise<BootstrapPayload> {
       compartment_id: a.compartment_id ?? null,
       status: a.status,
       display_name: displayName,
-      avatar_url: prof?.avatar_url ?? "",
+      avatar_url: prof?.avatar_url || fallbackLeaderPhoto,
       faculty_name: prof?.faculty_name ?? "",
       study_program_name: prof?.study_program_name ?? "",
     };
@@ -1201,8 +1263,9 @@ export async function buildPublicBootstrapPayload(): Promise<BootstrapPayload> {
   payload.faculties = faculties;
   payload.cabinets = cabinets;
   payload.leadershipProfiles = mapLeadershipProfiles(
-    assertDbOk("cabinet_leadership_profiles", leadershipRes) as RawLeadershipRow[],
+    rawLeadershipRows,
     true,
+    publicLeadershipOverlay,
   );
   payload.fields = fields;
   payload.compartments = compartments;
@@ -1251,7 +1314,7 @@ export async function buildAuthenticatedBootstrapPayload(
   const canReadProjects =
     isCabinetMember || perms.isPureProjectManager || perms.isSystemAdmin;
   const canReadCompanies =
-    perms.canAccessOrganization || perms.canManagePartnerships;
+    perms.canAccessOrganization || perms.canManagePartnerships || perms.isSystemAdmin;
   const canReadFeedback = perms.canReadFeedback;
   const canReadAuditLogs = perms.canViewAuditLogs;
   const canReadCadreRegistry = perms.canVerifyCadres || perms.isSystemAdmin;
@@ -1596,14 +1659,15 @@ export async function buildAuthenticatedBootstrapPayload(
         "id, user_id, category, title, message, source_route, is_read, created_at",
       )
       .or(`user_id.is.null,user_id.eq.${perms.userId}`)
-      .order("created_at", { ascending: false }),
+      .order("created_at", { ascending: false })
+      .limit(100),
     admin
       .from("activity_logs")
       .select(
         "id, actor_user_id, actor_name, action, target, module, project_id, created_at",
       )
       .order("created_at", { ascending: false })
-      .limit(200),
+      .limit(100),
     canReadAuditLogs
       ? admin
           .from("audit_logs")
@@ -1611,7 +1675,7 @@ export async function buildAuthenticatedBootstrapPayload(
             "id, actor_id, actor_name, action, resource_type, resource_id, before_state, after_state, created_at",
           )
           .order("created_at", { ascending: false })
-          .limit(200)
+          .limit(100)
       : emptyResult([]),
     canReadCadreRegistry
       ? admin
@@ -1705,18 +1769,79 @@ export async function buildAuthenticatedBootstrapPayload(
     }
   }
 
+  const rawLeadershipRows = assertDbOk(
+    "cabinet_leadership_profiles",
+    leadershipRes,
+  ) as RawLeadershipRow[];
+  const authLeaderRoleUserMap = new Map<string, string>();
+  for (const asg of unitLeaderRows) {
+    if (
+      asg.status === "active" &&
+      (asg.base_role === "ketum" || asg.base_role === "waketum")
+    ) {
+      const k = `${asg.cabinet_id}:${asg.base_role}`;
+      if (!authLeaderRoleUserMap.has(k)) authLeaderRoleUserMap.set(k, asg.user_id);
+    }
+  }
+  for (const asg of scopedAssignments) {
+    if (
+      asg.status === "active" &&
+      (asg.base_role === "ketum" || asg.base_role === "waketum")
+    ) {
+      const k = `${asg.cabinet_id}:${asg.base_role}`;
+      if (!authLeaderRoleUserMap.has(k)) authLeaderRoleUserMap.set(k, asg.user_id);
+    }
+  }
+  const authLeadershipPhotoByUser = new Map<string, string>();
+  for (const l of rawLeadershipRows) {
+    const linkedId =
+      l.profile_id ?? authLeaderRoleUserMap.get(`${l.cabinet_id}:${l.leader_role}`) ?? null;
+    if (linkedId && l.photo_key && !authLeadershipPhotoByUser.has(linkedId)) {
+      authLeadershipPhotoByUser.set(linkedId, l.photo_key);
+    }
+  }
+
   const rawProfiles = assertDbOk("profiles", profilesRes) as RawProfileRow[];
   const visibleProfileRows = canReadAllProfiles
     ? rawProfiles
     : rawProfiles.filter((p) => p.id === perms.userId);
 
-  const mappedUsers: BootstrapUser[] = visibleProfileRows.map((p) =>
-    mapProfileRowToUser(p, {
+  const mappedUsers: BootstrapUser[] = visibleProfileRows.map((p) => {
+    const effectiveRow =
+      !p.avatar_key && authLeadershipPhotoByUser.has(p.id)
+        ? { ...p, avatar_key: authLeadershipPhotoByUser.get(p.id)! }
+        : p;
+    return mapProfileRowToUser(effectiveRow, {
       activeRoles: activeRolesByUser.get(p.id) ?? [],
       facultyNameMap,
       studyProgramNameMap,
-    }),
-  );
+    });
+  });
+
+  const rawProfileById = new Map<string, RawProfileRow>();
+  for (const rp of rawProfiles) rawProfileById.set(rp.id, rp);
+  const authLeadershipOverlay = new Map<string, LeadershipProfileOverlay>();
+  for (const l of rawLeadershipRows) {
+    const key = `${l.cabinet_id}:${l.leader_role}`;
+    const linkedId = l.profile_id ?? authLeaderRoleUserMap.get(key) ?? null;
+    if (!linkedId) continue;
+    const rp = rawProfileById.get(linkedId);
+    if (!rp) continue;
+    const facName = rp.faculty_id ? (facultyNameMap.get(rp.faculty_id) ?? "") : "";
+    const spName =
+      rp.study_program && rp.study_program.trim() !== ""
+        ? rp.study_program.trim()
+        : rp.study_program_id
+          ? (studyProgramNameMap.get(rp.study_program_id) ?? "")
+          : "";
+    authLeadershipOverlay.set(key, {
+      profile_id: linkedId,
+      display_name: rp.name,
+      faculty_name: facName,
+      study_program_name: spName,
+      photo_key: rp.avatar_key ?? l.photo_key,
+    });
+  }
 
   const profileById = new Map<string, BootstrapUser>();
   for (const u of mappedUsers) {
@@ -2798,7 +2923,7 @@ export async function buildAuthenticatedBootstrapPayload(
         created_at: mp.created_at,
       }));
 
-  // Feedback (STRICT SoD: ONLY perms.canReadFeedback === true; NEVER pure System Admin!)
+  // Feedback (Service Owner, Top Management, Sekum, or System Admin monitoring/handling)
   const feedbackSubmissions: FeedbackItem[] = !canReadFeedback
     ? []
     : (
@@ -2989,8 +3114,9 @@ export async function buildAuthenticatedBootstrapPayload(
   payload.faculties = faculties;
   payload.cabinets = cabinets;
   payload.leadershipProfiles = mapLeadershipProfiles(
-    assertDbOk("cabinet_leadership_profiles", leadershipRes) as RawLeadershipRow[],
+    rawLeadershipRows,
     true,
+    authLeadershipOverlay,
   );
   payload.fields = fields;
   payload.compartments = compartments;
@@ -3071,7 +3197,7 @@ export async function fetchMappedUserProfile(
 ): Promise<BootstrapUser | null> {
   const admin = createSupabaseAdminClient();
 
-  const [profileRes, activeCabRes, facultiesRes, studyProgramsRes, assignmentsRes] =
+  const [profileRes, activeCabRes, facultiesRes, studyProgramsRes, assignmentsRes, linkedLeadRes] =
     await Promise.all([
       admin
         .from("profiles")
@@ -3090,6 +3216,10 @@ export async function fetchMappedUserProfile(
         .select("cabinet_id, base_role, status")
         .eq("user_id", userId)
         .eq("status", "active"),
+      admin
+        .from("cabinet_leadership_profiles")
+        .select("cabinet_id, leader_role, photo_key")
+        .eq("profile_id", userId),
     ]);
 
   if (profileRes.error) {
@@ -3129,7 +3259,17 @@ export async function fetchMappedUserProfile(
     studyProgramNameMap.set(sp.id, sp.name);
   }
 
-  return mapProfileRowToUser(rawProfile, {
+  let effectiveProfile = rawProfile;
+  if (!effectiveProfile.avatar_key) {
+    const linkedPhoto = (
+      (linkedLeadRes.data ?? []) as Array<{ photo_key?: string | null }>
+    ).find((l) => Boolean(l.photo_key))?.photo_key;
+    if (linkedPhoto) {
+      effectiveProfile = { ...effectiveProfile, avatar_key: linkedPhoto };
+    }
+  }
+
+  return mapProfileRowToUser(effectiveProfile, {
     activeRoles,
     facultyNameMap,
     studyProgramNameMap,

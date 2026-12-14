@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch, ClientApiError } from "@/lib/client/api";
+import type { BootstrapUser } from "@/types/bootstrap";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { BrandLoader } from "@/components/ui/brand-loader";
@@ -22,7 +23,7 @@ import {
 
 export default function AccountSettingsPage() {
   const router = useRouter();
-  const { currentUser, refresh } = useAppData();
+  const { currentUser, refresh, clearAppDataCaches, runOptimisticMutation } = useAppData();
 
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -102,11 +103,25 @@ export default function AccountSettingsPage() {
     setErrorMsg("");
     setIsUpdatingPref(true);
     try {
-      await apiFetch("/api/v1/me/preferences", {
-        method: "PATCH",
-        body: patch,
+      await runOptimisticMutation({
+        captureSnapshot: (prev) => ({ currentUser: prev.currentUser }),
+        applyOptimistic: (prev) => ({
+          ...prev,
+          currentUser: prev.currentUser ? { ...prev.currentUser, ...patch } : null,
+        }),
+        rollback: (prev, snap) => ({
+          ...prev,
+          currentUser: snap.currentUser,
+        }),
+        request: () =>
+          apiFetch<{ profile?: BootstrapUser }>("/api/v1/me/preferences", {
+            method: "PATCH",
+            skipGlobalMutationEvent: true,
+            body: patch,
+          }),
+        applyConfirmed: (prev, res) =>
+          res.profile ? { ...prev, currentUser: res.profile } : prev,
       });
-      await refresh();
       setFeedback(successMsg);
     } catch (err) {
       setErrorMsg(err instanceof ClientApiError ? err.message : "Gagal menyimpan preferensi.");
@@ -122,6 +137,7 @@ export default function AccountSettingsPage() {
     } catch {
       // ignore if already signed out
     }
+    clearAppDataCaches();
     await refresh();
     router.push("/masuk");
   };

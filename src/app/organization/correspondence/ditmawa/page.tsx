@@ -5,6 +5,10 @@ import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import {
+  normalizeCorrespondenceFromApi,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
 import { DitmawaDispatchStatus } from "@/types/domain";
 import {
   Share2,
@@ -20,7 +24,7 @@ import {
 } from "lucide-react";
 
 export default function DitmawaCorrespondencePage() {
-  const { store, refresh } = useAppData();
+  const { store, patchPayload } = useAppData();
 
   const ditmawaLetters = store.correspondence.filter((c) => c.routing === "Untuk Ditmawa");
 
@@ -49,14 +53,27 @@ export default function DitmawaCorrespondencePage() {
 
   const handleUpdateDitmawa = async (letterId: string) => {
     try {
-      await apiFetch(`/api/v1/correspondence/${encodeURIComponent(letterId)}`, {
-        method: "PATCH",
-        body: {
-          ditmawa_status: ditmawaStatus,
-          ditmawa_notes: followupNotes.trim() || null,
+      const res = await apiFetch<{ request: Record<string, unknown> }>(
+        `/api/v1/correspondence/${encodeURIComponent(letterId)}`,
+        {
+          method: "PATCH",
+          skipGlobalMutationEvent: true,
+          body: {
+            ditmawa_status: ditmawaStatus,
+            ditmawa_notes: followupNotes.trim() || null,
+          },
         },
-      });
-      await refresh();
+      );
+      patchPayload((prev) => ({
+        ...prev,
+        correspondenceRequests: upsertEntityInSlice(
+          prev.correspondenceRequests,
+          normalizeCorrespondenceFromApi(
+            res.request,
+            prev.correspondenceRequests.find((c) => c.id === letterId),
+          ),
+        ),
+      }));
       setSelectedLetterId(null);
       setUpdateNotice("Status dan catatan disposisi Ditmawa berhasil diperbarui!");
       setTimeout(() => setUpdateNotice(null), 3000);

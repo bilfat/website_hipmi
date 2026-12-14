@@ -82,40 +82,40 @@ export async function POST(
     const updatedCadre = await fetchMappedUserProfile(target.id);
     const actorName = await resolveActorName(admin, auth.userId, auth.email);
 
-    await createUserNotification({
-      userId: target.id,
-      category: "cadre",
-      title: "Verifikasi Keanggotaan Kader Ditolak",
-      message: parsed.reason
-        ? `Pengajuan verifikasi kader Anda belum dapat disetujui (${parsed.reason}). Hubungi PSDM atau Admin Sistem jika ada ketidaksesuaian NIM.`
-        : "Pengajuan verifikasi kader Anda belum dapat disetujui. Hubungi PSDM atau Admin Sistem untuk klarifikasi NIM.",
-      sourceRoute: "/personal/profil",
-    });
-
-    await recordAuditLog({
-      actorId: auth.userId,
-      actorName,
-      action: "REJECT_CADRE_VERIFICATION",
-      resourceType: "User",
-      resourceId: target.id,
-      beforeState: {
-        cadre_status: target.cadre_status,
-        nim: target.nim,
-      },
-      afterState: {
-        cadre_status: "rejected",
-        nim: target.nim,
-        reason: parsed.reason ?? null,
-      },
-    });
-
-    await recordActivityLog({
-      actorUserId: auth.userId,
-      actorName,
-      action: "menolak verifikasi kader",
-      target: `${target.name} (NIM: ${target.nim ?? "-"})`,
-      module: "Verifikasi Kader",
-    });
+    await Promise.all([
+      createUserNotification({
+        userId: target.id,
+        category: "cadre",
+        title: "Verifikasi Keanggotaan Kader Ditolak",
+        message: parsed.reason
+          ? `Pengajuan verifikasi kader Anda belum dapat disetujui (${parsed.reason}). Hubungi PSDM atau Admin Sistem jika ada ketidaksesuaian NIM.`
+          : "Pengajuan verifikasi kader Anda belum dapat disetujui. Hubungi PSDM atau Admin Sistem untuk klarifikasi NIM.",
+        sourceRoute: "/personal/profil",
+      }),
+      recordAuditLog({
+        actorId: auth.userId,
+        actorName,
+        action: "REJECT_CADRE_VERIFICATION",
+        resourceType: "User",
+        resourceId: target.id,
+        beforeState: {
+          cadre_status: target.cadre_status,
+          nim: target.nim,
+        },
+        afterState: {
+          cadre_status: "rejected",
+          nim: target.nim,
+          reason: parsed.reason ?? null,
+        },
+      }),
+      recordActivityLog({
+        actorUserId: auth.userId,
+        actorName,
+        action: "menolak verifikasi kader",
+        target: `${target.name} (NIM: ${target.nim ?? "-"})`,
+        module: "Verifikasi Kader",
+      }),
+    ]);
 
     return apiOk({ cadre: updatedCadre });
   } catch (error) {

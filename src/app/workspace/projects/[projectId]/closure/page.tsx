@@ -40,7 +40,7 @@ export default function ProjectClosurePage({
   params: Promise<{ projectId: string }>;
 }) {
   const { projectId } = use(params);
-  const { store, permissions, refresh } = useAppData();
+  const { store, permissions, patchPayload } = useAppData();
 
   const project = store.projects.find((p) => p.id === projectId);
   const [readiness, setReadiness] = useState<ClosureReadinessResponse | null>(null);
@@ -96,9 +96,18 @@ export default function ProjectClosurePage({
     try {
       await apiFetch(`/api/v1/projects/${encodeURIComponent(project.id)}/archive`, {
         method: "POST",
+        skipGlobalMutationEvent: true,
         body: { confirmation: "ARSIPKAN" },
       });
-      await Promise.all([refresh(), loadReadiness()]);
+      patchPayload(
+        (prev) => ({
+          ...prev,
+          projects: prev.projects.map((p) =>
+            p.id === project.id ? { ...p, operational_status: "archived" } : p,
+          ),
+        }),
+        { touchesPublicSlice: true },
+      );
       setFeedback(`Program kerja ${project.name} resmi ditutup & diarsipkan (Mode Read-Only)!`);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Gagal menutup program kerja.");

@@ -6,6 +6,10 @@ import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
 import {
+  patchEntityInSlice,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
+import {
   CreditCard,
   ChevronLeft,
   CheckCircle2,
@@ -24,7 +28,7 @@ export default function EventPaymentsVerificationPage({
   params: Promise<{ eventId: string }>;
 }) {
   const { eventId } = use(params);
-  const { store, refresh } = useAppData();
+  const { store, patchPayload } = useAppData();
 
   const event = store.events.find((e) => e.id === eventId);
   const reservations = store.reservations.filter((r) => r.event_id === eventId);
@@ -42,15 +46,50 @@ export default function EventPaymentsVerificationPage({
   if (!event) return null;
 
   const handleApprovePayment = async (reservationId: string) => {
+    const targetRes = reservations.find((r) => r.id === reservationId);
     try {
-      const res = await apiFetch<{ ticket: { ticket_token: string }; email_delivery: { status: string } | null }>(
+      const res = await apiFetch<{
+        ticket: { id?: string; ticket_token: string };
+        email_delivery: { status: string } | null;
+      }>(
         `/api/v1/events/${encodeURIComponent(eventId)}/payments/${encodeURIComponent(reservationId)}/verify`,
-        { method: "POST", body: { decision: "approve" } }
+        { method: "POST", skipGlobalMutationEvent: true, body: { decision: "approve" } }
+      );
+      patchPayload(
+        (prev) => ({
+          ...prev,
+          reservations: patchEntityInSlice(prev.reservations, reservationId, {
+            payment_status: "paid",
+            registration_status: "issued",
+          }),
+          issuedTickets:
+            res.ticket?.id && targetRes
+              ? upsertEntityInSlice(prev.issuedTickets, {
+                  id: res.ticket.id,
+                  reservation_id: reservationId,
+                  event_id: eventId,
+                  ticket_type_id: targetRes.ticket_type_id,
+                  ticket_token: res.ticket.ticket_token,
+                  participant_name: targetRes.participant_name,
+                  participant_nim: targetRes.participant_nim,
+                  participant_email: targetRes.participant_email,
+                  issued_at: new Date().toISOString(),
+                  is_checked_in: false,
+                })
+              : prev.issuedTickets,
+          ticketTypes: targetRes
+            ? patchEntityInSlice(prev.ticketTypes, targetRes.ticket_type_id, (tt) => ({
+                ...tt,
+                quota_reserved: Math.max(0, tt.quota_reserved - 1),
+                quota_sold: tt.quota_sold + 1,
+              }))
+            : prev.ticketTypes,
+        }),
+        { touchesPublicSlice: true },
       );
       setActionNotice(
         `Pembayaran disetujui! E-Tiket ${res.ticket.ticket_token} diterbitkan (Email: ${res.email_delivery?.status === "pending" ? "sedang dikirim" : res.email_delivery?.status ?? "sudah diproses"}).`
       );
-      void refresh();
     } catch (err) {
       setActionNotice(err instanceof Error ? err.message : "Gagal memverifikasi pembayaran.");
     }
@@ -62,15 +101,32 @@ export default function EventPaymentsVerificationPage({
       return;
     }
 
+    const targetRes = reservations.find((r) => r.id === reservationId);
     try {
       await apiFetch(
         `/api/v1/events/${encodeURIComponent(eventId)}/payments/${encodeURIComponent(reservationId)}/verify`,
         {
           method: "POST",
+          skipGlobalMutationEvent: true,
           body: { decision: "reject", rejection_reason: rejectReason },
         }
       );
-      await refresh();
+      patchPayload(
+        (prev) => ({
+          ...prev,
+          reservations: patchEntityInSlice(prev.reservations, reservationId, {
+            payment_status: "rejected",
+            registration_status: "rejected",
+          }),
+          ticketTypes: targetRes
+            ? patchEntityInSlice(prev.ticketTypes, targetRes.ticket_type_id, (tt) => ({
+                ...tt,
+                quota_reserved: Math.max(0, tt.quota_reserved - 1),
+              }))
+            : prev.ticketTypes,
+        }),
+        { touchesPublicSlice: true },
+      );
       setRejectId(null);
       setRejectReason("");
       setActionNotice("Pembayaran ditolak. Kuota telah dikembalikan.");

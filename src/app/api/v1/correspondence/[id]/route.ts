@@ -278,29 +278,31 @@ export async function PATCH(
 
     if (parsed.status && parsed.status !== row.status) {
       const actorName = await resolveActorName(admin, auth.userId, auth.email);
-      await createUserNotification({
-        userId: row.submitter_user_id,
-        category: "correspondence",
-        title: `Status Surat Diperbarui: ${row.title}`,
-        message: `Status pengajuan surat Anda kini: ${parsed.status}.`,
-        sourceRoute: `/organization/correspondence/${row.id}`,
-      });
-      await recordAuditLog({
-        actorId: auth.userId,
-        actorName,
-        action: "UPDATE_CORRESPONDENCE_STATUS",
-        resourceType: "CorrespondenceRequest",
-        resourceId: row.id,
-        beforeState: { status: row.status },
-        afterState: { status: parsed.status },
-      });
-      await recordActivityLog({
-        actorUserId: auth.userId,
-        actorName,
-        action: "memperbarui status surat",
-        target: `${row.title} -> ${parsed.status}`,
-        module: "Persuratan",
-      });
+      await Promise.all([
+        createUserNotification({
+          userId: row.submitter_user_id,
+          category: "correspondence",
+          title: `Status Surat Diperbarui: ${row.title}`,
+          message: `Status pengajuan surat Anda kini: ${parsed.status}.`,
+          sourceRoute: `/organization/correspondence/${row.id}`,
+        }),
+        recordAuditLog({
+          actorId: auth.userId,
+          actorName,
+          action: "UPDATE_CORRESPONDENCE_STATUS",
+          resourceType: "CorrespondenceRequest",
+          resourceId: row.id,
+          beforeState: { status: row.status },
+          afterState: { status: parsed.status },
+        }),
+        recordActivityLog({
+          actorUserId: auth.userId,
+          actorName,
+          action: "memperbarui status surat",
+          target: `${row.title} -> ${parsed.status}`,
+          module: "Persuratan",
+        }),
+      ]);
     }
 
     return apiOk({ request: refreshed });

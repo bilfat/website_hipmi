@@ -151,23 +151,24 @@ export async function PATCH(
     const row = updated as ProjectDbRow;
     const actorName = await resolveActorName(admin, auth.userId, auth.email);
 
-    await recordAuditLog({
-      actorId: auth.userId,
-      actorName,
-      action: "UPDATE_PROJECT",
-      resourceType: "Project",
-      resourceId: row.id,
-      beforeState: existing,
-      afterState: row,
-    });
-
-    await recordActivityLog({
-      actorUserId: auth.userId,
-      actorName,
-      action: "memperbarui program kerja",
-      target: row.name,
-      module: "Workspace & Proker",
-    });
+    await Promise.all([
+      recordAuditLog({
+        actorId: auth.userId,
+        actorName,
+        action: "UPDATE_PROJECT",
+        resourceType: "Project",
+        resourceId: row.id,
+        beforeState: existing,
+        afterState: row,
+      }),
+      recordActivityLog({
+        actorUserId: auth.userId,
+        actorName,
+        action: "memperbarui program kerja",
+        target: row.name,
+        module: "Workspace & Proker",
+      }),
+    ]);
 
     return apiOk({ project: mapProjectRow(row) });
   } catch (error) {

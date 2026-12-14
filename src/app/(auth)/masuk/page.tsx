@@ -24,7 +24,7 @@ function LoginContent() {
   const verifiedNotice = searchParams.get("verified");
   const nextParam = searchParams.get("next");
 
-  const { refresh } = useAppData();
+  const { clearAppDataCaches, refresh } = useAppData();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -46,6 +46,7 @@ function LoginContent() {
         method: "POST",
         body: { email: email.trim(), password },
       });
+      clearAppDataCaches();
       await refresh();
 
       if (nextParam) {

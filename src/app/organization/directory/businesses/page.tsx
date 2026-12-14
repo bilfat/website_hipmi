@@ -4,6 +4,10 @@ import { useState } from "react";
 import Link from "next/link";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import {
+  normalizeBusinessFromApi,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
 import { BUSINESS_REVIEW_LABELS } from "@/lib/personal/labels";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { CadreBusiness } from "@/types/domain";
@@ -20,7 +24,7 @@ import {
 } from "lucide-react";
 
 export default function CadreBusinessesManagementPage() {
-  const { store, currentUser, permissions, refresh } = useAppData();
+  const { store, currentUser, permissions, patchPayload } = useAppData();
   const canCurate = Boolean(permissions?.canManageBusinesses);
 
   const [searchTerm, setSearchTerm] = useState("");
@@ -50,15 +54,31 @@ export default function CadreBusinessesManagementPage() {
     try {
       const nextPub: "published" | "unpublished" =
         status === "approved" ? "published" : "unpublished";
-      await apiFetch(`/api/v1/businesses/${encodeURIComponent(selectedBiz.id)}`, {
-        method: "PATCH",
-        body: {
-          review_status: status,
-          publication_status: nextPub,
-          reviewer_notes: reviewerNote.trim() || null,
+      const res = await apiFetch<{ business: Record<string, unknown> }>(
+        `/api/v1/businesses/${encodeURIComponent(selectedBiz.id)}`,
+        {
+          method: "PATCH",
+          skipGlobalMutationEvent: true,
+          body: {
+            review_status: status,
+            publication_status: nextPub,
+            reviewer_notes: reviewerNote.trim() || null,
+          },
         },
-      });
-      await refresh();
+      );
+      patchPayload(
+        (prev) => ({
+          ...prev,
+          businesses: upsertEntityInSlice(
+            prev.businesses,
+            normalizeBusinessFromApi(
+              res.business,
+              prev.businesses.find((item) => item.id === selectedBiz.id),
+            ),
+          ),
+        }),
+        { touchesPublicSlice: true },
+      );
       setSelectedBiz((prev) =>
         prev
           ? {
@@ -86,11 +106,27 @@ export default function CadreBusinessesManagementPage() {
     const nextPub: "published" | "unpublished" =
       selectedBiz.publication_status === "published" ? "unpublished" : "published";
     try {
-      await apiFetch(`/api/v1/businesses/${encodeURIComponent(selectedBiz.id)}`, {
-        method: "PATCH",
-        body: { publication_status: nextPub },
-      });
-      await refresh();
+      const res = await apiFetch<{ business: Record<string, unknown> }>(
+        `/api/v1/businesses/${encodeURIComponent(selectedBiz.id)}`,
+        {
+          method: "PATCH",
+          skipGlobalMutationEvent: true,
+          body: { publication_status: nextPub },
+        },
+      );
+      patchPayload(
+        (prev) => ({
+          ...prev,
+          businesses: upsertEntityInSlice(
+            prev.businesses,
+            normalizeBusinessFromApi(
+              res.business,
+              prev.businesses.find((item) => item.id === selectedBiz.id),
+            ),
+          ),
+        }),
+        { touchesPublicSlice: true },
+      );
       setSelectedBiz((prev) =>
         prev ? { ...prev, publication_status: nextPub } : null
       );

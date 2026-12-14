@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch, ClientApiError } from "@/lib/client/api";
+import { upsertEntityInSlice } from "@/lib/client/app-data-patchers";
+import type { BootstrapUser } from "@/types/bootstrap";
 import { FileUploadField } from "@/components/shared/file-upload-field";
 import {
   formatRoleLabel,
@@ -41,7 +43,7 @@ export default function PersonalProfilePage() {
 function PersonalProfileContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { store, currentUser, uiPermissions: permissions, refresh } = useAppData();
+  const { store, currentUser, uiPermissions: permissions, patchPayload } = useAppData();
 
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -90,8 +92,9 @@ function PersonalProfileContent() {
     setErrorMsg(null);
 
     try {
-      await apiFetch("/api/v1/me/profile", {
+      const res = await apiFetch<{ profile: BootstrapUser }>("/api/v1/me/profile", {
         method: "PATCH",
+        skipGlobalMutationEvent: true,
         body: {
           name: name.trim(),
           phone: phone.trim(),
@@ -100,7 +103,49 @@ function PersonalProfileContent() {
           ...(avatarKey ? { avatar_key: avatarKey } : {}),
         },
       });
-      await refresh();
+      if (res.profile) {
+        patchPayload(
+          (prev) => {
+            const activeLeaderRoles = new Set(
+              prev.cabinetAssignments
+                .filter(
+                  (a) =>
+                    "user_id" in a &&
+                    a.user_id === res.profile.id &&
+                    a.status === "active" &&
+                    (a.base_role === "ketum" || a.base_role === "waketum"),
+                )
+                .map((a) => `${a.cabinet_id}:${a.base_role}`),
+            );
+            const facName =
+              prev.faculties.find((f) => f.id === res.profile.faculty_id)?.name || "";
+            return {
+              ...prev,
+              currentUser: res.profile,
+              users: prev.users.some((u) => u.id === res.profile.id)
+                ? upsertEntityInSlice(prev.users, res.profile)
+                : prev.users,
+              leadershipProfiles:
+                activeLeaderRoles.size > 0
+                  ? prev.leadershipProfiles.map((lp) =>
+                      activeLeaderRoles.has(`${lp.cabinet_id}:${lp.leader_role}`)
+                        ? {
+                            ...lp,
+                            display_name: res.profile.name,
+                            faculty_name: facName || lp.faculty_name,
+                            study_program_name:
+                              res.profile.study_program || lp.study_program_name,
+                            photo_key: res.profile.avatar_key ?? lp.photo_key,
+                            photo_url: res.profile.avatar_url || lp.photo_url,
+                          }
+                        : lp,
+                    )
+                  : prev.leadershipProfiles,
+            };
+          },
+          { touchesPublicSlice: true },
+        );
+      }
       setEditModalOpen(false);
       setFeedback("Data profil pribadi berhasil diperbarui.");
     } catch (err) {

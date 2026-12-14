@@ -4,7 +4,13 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
+import { useServiceHref } from "@/lib/client/use-service-href";
 import { apiFetch } from "@/lib/client/api";
+import {
+  normalizeMedpartPackageFromApi,
+  removeEntityFromSlice,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
 import { FileUploadField } from "@/components/shared/file-upload-field";
 import {
   ChevronLeft,
@@ -18,7 +24,8 @@ import {
 } from "lucide-react";
 
 export default function MedpartPackagesConfigPage() {
-  const { data, refresh } = useAppData();
+  const { data, patchPayload } = useAppData();
+  const serviceHref = useServiceHref();
 
   const [qrisKey, setQrisKey] = useState("");
   const [qrisUrl, setQrisUrl] = useState("");
@@ -84,11 +91,26 @@ export default function MedpartPackagesConfigPage() {
         requirements: pkgRequirements.trim(),
         is_active: pkgActive,
       };
-      await apiFetch("/api/v1/medpart/packages", {
+      const res = await apiFetch<{ package: Record<string, unknown> }>("/api/v1/medpart/packages", {
         method: pkgEditingId === "new" ? "POST" : "PATCH",
+        skipGlobalMutationEvent: true,
         body,
       });
-      await refresh();
+      patchPayload(
+        (prev) => ({
+          ...prev,
+          medpartPackages: upsertEntityInSlice(
+            prev.medpartPackages,
+            normalizeMedpartPackageFromApi(
+              res.package,
+              pkgEditingId && pkgEditingId !== "new"
+                ? prev.medpartPackages.find((p) => p.id === pkgEditingId)
+                : undefined,
+            ),
+          ),
+        }),
+        { touchesPublicSlice: true },
+      );
       setPkgEditingId(null);
       setNotice("Master paket media partner berhasil diperbarui di database!");
       setTimeout(() => setNotice(null), 3000);
@@ -105,8 +127,15 @@ export default function MedpartPackagesConfigPage() {
     try {
       await apiFetch(`/api/v1/medpart/packages?id=${encodeURIComponent(pkgId)}`, {
         method: "DELETE",
+        skipGlobalMutationEvent: true,
       });
-      await refresh();
+      patchPayload(
+        (prev) => ({
+          ...prev,
+          medpartPackages: removeEntityFromSlice(prev.medpartPackages, pkgId),
+        }),
+        { touchesPublicSlice: true },
+      );
       setNotice(`Paket "${name}" berhasil dihapus.`);
       setTimeout(() => setNotice(null), 3000);
     } catch (err) {
@@ -120,17 +149,26 @@ export default function MedpartPackagesConfigPage() {
     e.preventDefault();
     setSaving(true);
     try {
+      const configPayload = {
+        qris_key: qrisKey,
+        qris_url: qrisUrl,
+        bank_info: bankInfo,
+      };
       await apiFetch("/api/v1/cms/settings/medpart_config", {
         method: "PUT",
-        body: {
-          payload: {
-            qris_key: qrisKey,
-            qris_url: qrisUrl,
-            bank_info: bankInfo,
-          },
-        },
+        skipGlobalMutationEvent: true,
+        body: { payload: configPayload },
       });
-      await refresh();
+      patchPayload(
+        (prev) => ({
+          ...prev,
+          cmsSettings: {
+            ...prev.cmsSettings,
+            medpart_config: configPayload,
+          },
+        }),
+        { touchesPublicSlice: true },
+      );
       setNotice("Konfigurasi rekening & QRIS media partner berhasil disimpan ke database!");
       setTimeout(() => setNotice(null), 3000);
     } catch (err) {
@@ -148,7 +186,7 @@ export default function MedpartPackagesConfigPage() {
           <div>
             <div className="flex items-center gap-2 mb-1">
               <Link
-                href="/organization/cms/medpart"
+                href={serviceHref("/organization/cms/medpart")}
                 className="text-xs font-semibold text-brand-burgundy hover:underline inline-flex items-center gap-1"
               >
                 <ChevronLeft className="w-3.5 h-3.5" /> Media Partner

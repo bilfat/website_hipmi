@@ -5,6 +5,10 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import {
+  normalizeEventFromApi,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import {
   Calendar,
@@ -29,7 +33,7 @@ export default function EventDetailManagementPage({
   params: Promise<{ eventId: string }>;
 }) {
   const { eventId } = use(params);
-  const { store, currentUser, permissions, refresh } = useAppData();
+  const { store, currentUser, permissions, patchPayload } = useAppData();
 
   const event = store.events.find((e) => e.id === eventId);
   const ticketTypes = store.ticket_types.filter((t) => t.event_id === eventId);
@@ -69,11 +73,27 @@ export default function EventDetailManagementPage({
   const handleTogglePublish = async () => {
     const nextStatus: "draft" | "published" = event.status === "published" ? "draft" : "published";
     try {
-      await apiFetch(`/api/v1/events/${encodeURIComponent(event.id)}`, {
-        method: "PATCH",
-        body: { status: nextStatus },
-      });
-      await refresh();
+      const res = await apiFetch<{ event: Record<string, unknown> }>(
+        `/api/v1/events/${encodeURIComponent(event.id)}`,
+        {
+          method: "PATCH",
+          skipGlobalMutationEvent: true,
+          body: { status: nextStatus },
+        },
+      );
+      patchPayload(
+        (prev) => ({
+          ...prev,
+          events: upsertEntityInSlice(
+            prev.events,
+            normalizeEventFromApi(
+              res.event,
+              prev.events.find((item) => item.id === event.id),
+            ),
+          ),
+        }),
+        { touchesPublicSlice: true },
+      );
       setNotice(
         nextStatus === "published"
           ? "Event kini tayang di halaman Agenda & Event publik."
@@ -96,16 +116,32 @@ export default function EventDetailManagementPage({
     e.preventDefault();
     if (!editTitle.trim()) return;
     try {
-      await apiFetch(`/api/v1/events/${encodeURIComponent(event.id)}`, {
-        method: "PATCH",
-        body: {
-          title: editTitle.trim(),
-          location: editLocation.trim(),
-          description: editDesc.trim(),
-          public_terms: editTerms.trim(),
+      const res = await apiFetch<{ event: Record<string, unknown> }>(
+        `/api/v1/events/${encodeURIComponent(event.id)}`,
+        {
+          method: "PATCH",
+          skipGlobalMutationEvent: true,
+          body: {
+            title: editTitle.trim(),
+            location: editLocation.trim(),
+            description: editDesc.trim(),
+            public_terms: editTerms.trim(),
+          },
         },
-      });
-      await refresh();
+      );
+      patchPayload(
+        (prev) => ({
+          ...prev,
+          events: upsertEntityInSlice(
+            prev.events,
+            normalizeEventFromApi(
+              res.event,
+              prev.events.find((item) => item.id === event.id),
+            ),
+          ),
+        }),
+        { touchesPublicSlice: true },
+      );
       setEditModalOpen(false);
       setNotice("Detail agenda & event berhasil diperbarui.");
     } catch (err) {

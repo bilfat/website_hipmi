@@ -4,6 +4,8 @@ import { use, useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import { upsertEntityInSlice } from "@/lib/client/app-data-patchers";
+import type { BootstrapProjectManager } from "@/types/bootstrap";
 import { CadreNimLookup } from "@/components/organization/cadre-nim-lookup";
 import { User } from "@/types/domain";
 import {
@@ -31,7 +33,7 @@ export default function ProjectManagersPage({
   params: Promise<{ projectId: string }>;
 }) {
   const { projectId } = use(params);
-  const { store, permissions, refresh } = useAppData();
+  const { store, currentUser, permissions, patchPayload, refreshMeOnly } = useAppData();
 
   const project = store.projects.find((p) => p.id === projectId);
   const [managers, setManagers] = useState<ManagerRow[]>([]);
@@ -74,11 +76,29 @@ export default function ProjectManagersPage({
     setIsBusy(true);
     setErrorMsg(null);
     try {
-      await apiFetch(`/api/v1/projects/${encodeURIComponent(project.id)}/managers`, {
-        method: "POST",
-        body: { user_id: candidate.id },
-      });
-      await Promise.all([loadManagers(), refresh()]);
+      const res = await apiFetch<{ manager: BootstrapProjectManager }>(
+        `/api/v1/projects/${encodeURIComponent(project.id)}/managers`,
+        {
+          method: "POST",
+          skipGlobalMutationEvent: true,
+          body: { user_id: candidate.id },
+        },
+      );
+      const detail = await apiFetch<{ roster: typeof store.roster }>(
+        `/api/v1/projects/${encodeURIComponent(project.id)}`,
+      );
+      setManagers((curr) => upsertEntityInSlice(curr, res.manager));
+      patchPayload((prev) => ({
+        ...prev,
+        projectManagers: upsertEntityInSlice(prev.projectManagers, res.manager),
+        projectRoster: [
+          ...prev.projectRoster.filter((r) => r.project_id !== project.id),
+          ...detail.roster,
+        ],
+      }));
+      if (candidate.id === currentUser?.id) {
+        await refreshMeOnly();
+      }
       setFeedback(
         `${candidate.name} (NIM: ${candidate.nim || "-"}) resmi ditunjuk sebagai Pengelola Proker.`,
       );
@@ -95,11 +115,22 @@ export default function ProjectManagersPage({
     setIsBusy(true);
     setErrorMsg(null);
     try {
-      await apiFetch(`/api/v1/projects/${encodeURIComponent(project.id)}/managers`, {
-        method: "DELETE",
-        body: { manager_id: managerId },
-      });
-      await Promise.all([loadManagers(), refresh()]);
+      const res = await apiFetch<{ manager: BootstrapProjectManager }>(
+        `/api/v1/projects/${encodeURIComponent(project.id)}/managers`,
+        {
+          method: "DELETE",
+          skipGlobalMutationEvent: true,
+          body: { manager_id: managerId },
+        },
+      );
+      setManagers((curr) => upsertEntityInSlice(curr, res.manager));
+      patchPayload((prev) => ({
+        ...prev,
+        projectManagers: upsertEntityInSlice(prev.projectManagers, res.manager),
+      }));
+      if (res.manager?.user_id === currentUser?.id) {
+        await refreshMeOnly();
+      }
       setFeedback("Hak Pengelola Proker berhasil dicabut.");
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Gagal mencabut pengelola proker.");

@@ -5,7 +5,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
+import { useServiceHref } from "@/lib/client/use-service-href";
 import { apiFetch } from "@/lib/client/api";
+import {
+  normalizeAchievementFromApi,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
 import { FileUploadField } from "@/components/shared/file-upload-field";
 import { AchievementItem } from "@/types/domain";
 import {
@@ -20,11 +25,12 @@ import {
 
 function AchievementFormContent() {
   const router = useRouter();
+  const serviceHref = useServiceHref();
   const searchParams = useSearchParams();
   const mode = searchParams.get("mode") || "create";
   const recordId = searchParams.get("recordId");
 
-  const { store, refresh } = useAppData();
+  const { store, patchPayload } = useAppData();
   const existing = recordId ? store.achievements.find((a) => a.id === recordId) : null;
 
   const [formData, setFormData] = useState({
@@ -63,20 +69,53 @@ function AchievementFormContent() {
         ...(formData.image_key ? { documentation_key: formData.image_key } : {}),
       };
       if (existing) {
-        await apiFetch(`/api/v1/cms/achievements/${encodeURIComponent(existing.id)}`, {
-          method: "PATCH",
-          body: payload,
-        });
+        const res = await apiFetch<{ achievement: Record<string, unknown> }>(
+          `/api/v1/cms/achievements/${encodeURIComponent(existing.id)}`,
+          {
+            method: "PATCH",
+            skipGlobalMutationEvent: true,
+            body: payload,
+          },
+        );
+        patchPayload(
+          (prev) => ({
+            ...prev,
+            achievements: upsertEntityInSlice(
+              prev.achievements,
+              normalizeAchievementFromApi(
+                res.achievement,
+                prev.achievements.find((item) => item.id === existing.id),
+              ),
+            ),
+          }),
+          { touchesPublicSlice: true },
+        );
       } else {
-        await apiFetch("/api/v1/cms/achievements", { method: "POST", body: payload });
+        const res = await apiFetch<{ achievement: Record<string, unknown> }>(
+          "/api/v1/cms/achievements",
+          { method: "POST", skipGlobalMutationEvent: true, body: payload },
+        );
+        patchPayload(
+          (prev) => ({
+            ...prev,
+            achievements: upsertEntityInSlice(
+              prev.achievements,
+              normalizeAchievementFromApi({
+                ...res.achievement,
+                ...(formData.image_url ? { documentation_url: formData.image_url } : {}),
+              }),
+              "prepend",
+            ),
+          }),
+          { touchesPublicSlice: true },
+        );
       }
-      await refresh();
       setNotice(
         publishState === "published"
           ? "Prestasi kader berhasil diverifikasi dan DIPUBLIKASIKAN!"
           : "Draft data prestasi kader berhasil disimpan!"
       );
-      setTimeout(() => router.push("/organization/cms/achievements"), 600);
+      setTimeout(() => router.push(serviceHref("/organization/cms/achievements")), 600);
     } catch (err) {
       alert(err instanceof Error ? err.message : "Gagal menyimpan prestasi.");
     }
@@ -90,7 +129,7 @@ function AchievementFormContent() {
           <div>
             <div className="flex items-center gap-2 mb-1">
               <Link
-                href="/organization/cms/achievements"
+                href={serviceHref("/organization/cms/achievements")}
                 className="text-xs font-semibold text-brand-burgundy hover:underline inline-flex items-center gap-1"
               >
                 <ChevronLeft className="w-3.5 h-3.5" /> Manajemen Prestasi
