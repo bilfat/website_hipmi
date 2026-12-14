@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { assertValidId, throwMappedDbError } from "@/lib/server/admin-domain";
+import { assertValidId, nullableTrimmed, throwMappedDbError } from "@/lib/server/admin-domain";
 import { ApiError, apiError, apiOk, parseJsonBody, requireAuth } from "@/lib/server/http";
+import { resolvePublicAssetUrl } from "@/lib/server/r2";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 
 export const dynamic = "force-dynamic";
@@ -13,9 +14,20 @@ const packageSchema = z
     price: z.number().int().nonnegative().default(0),
     benefits: z.array(z.string().trim().min(1).max(200)).max(20).optional().default([]),
     requirements: z.string().trim().max(1000).optional().default(""),
+    qris_image_key: nullableTrimmed(300).optional(),
+    qris_note: nullableTrimmed(500).optional(),
     is_active: z.boolean().optional().default(true),
   })
   .strict();
+
+function serializePackage(pkg: Record<string, unknown>) {
+  const qrisKey = typeof pkg.qris_image_key === "string" ? pkg.qris_image_key : null;
+  return {
+    ...pkg,
+    qris_image_key: qrisKey,
+    qris_image_url: resolvePublicAssetUrl(qrisKey) ?? null,
+  };
+}
 
 export async function GET(request: Request) {
   try {
@@ -39,7 +51,9 @@ export async function GET(request: Request) {
 
     const { data, error } = await query;
     if (error) throwMappedDbError(error, { defaultMessage: "Gagal memuat paket media partner" });
-    return apiOk({ packages: data ?? [] });
+    return apiOk({
+      packages: ((data ?? []) as Array<Record<string, unknown>>).map(serializePackage),
+    });
   } catch (error) {
     return apiError(error);
   }
@@ -62,13 +76,15 @@ export async function POST(request: Request) {
         price: parsed.type === "Gratis" ? 0 : parsed.price,
         benefits: parsed.benefits,
         requirements: parsed.requirements,
+        qris_image_key: parsed.type === "Gratis" ? null : (parsed.qris_image_key ?? null),
+        qris_note: parsed.type === "Gratis" ? null : (parsed.qris_note ?? null),
         is_active: parsed.is_active,
       })
       .select("*")
       .single();
 
     if (error || !data) throwMappedDbError(error, { defaultMessage: "Gagal menambah paket medpart" });
-    return apiOk({ package: data }, 201);
+    return apiOk({ package: serializePackage(data as Record<string, unknown>) }, 201);
   } catch (error) {
     return apiError(error);
   }
@@ -86,22 +102,31 @@ export async function PATCH(request: Request) {
     assertValidId(parsed.id, "Package ID");
 
     const admin = createSupabaseAdminClient();
+    const updates: Record<string, unknown> = {
+      name: parsed.name,
+      type: parsed.type,
+      price: parsed.type === "Gratis" ? 0 : parsed.price,
+      benefits: parsed.benefits,
+      requirements: parsed.requirements,
+      is_active: parsed.is_active,
+    };
+    if (parsed.type === "Gratis") {
+      updates.qris_image_key = null;
+      updates.qris_note = null;
+    } else {
+      if (parsed.qris_image_key !== undefined) updates.qris_image_key = parsed.qris_image_key;
+      if (parsed.qris_note !== undefined) updates.qris_note = parsed.qris_note;
+    }
+
     const { data, error } = await admin
       .from("medpart_packages")
-      .update({
-        name: parsed.name,
-        type: parsed.type,
-        price: parsed.type === "Gratis" ? 0 : parsed.price,
-        benefits: parsed.benefits,
-        requirements: parsed.requirements,
-        is_active: parsed.is_active,
-      })
+      .update(updates)
       .eq("id", parsed.id)
       .select("*")
       .single();
 
     if (error || !data) throwMappedDbError(error, { defaultMessage: "Gagal memperbarui paket medpart" });
-    return apiOk({ package: data });
+    return apiOk({ package: serializePackage(data as Record<string, unknown>) });
   } catch (error) {
     return apiError(error);
   }

@@ -4,6 +4,12 @@ import { use, useState, useEffect } from "react";
 import Link from "next/link";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import {
+  normalizeCompartmentFromApi,
+  normalizeFieldFromApi,
+  normalizeProjectFromApi,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
 import { ArrowLeft, Edit3, Save, CheckCircle2, AlertCircle } from "lucide-react";
 
 export default function WorkspaceInformationPage({
@@ -12,7 +18,7 @@ export default function WorkspaceInformationPage({
   params: Promise<{ workspaceId: string }>;
 }) {
   const { workspaceId } = use(params);
-  const { store, refresh } = useAppData();
+  const { store, patchPayload } = useAppData();
 
   const field = store.fields.find((f) => f.id === workspaceId);
   const compartment = store.compartments.find((c) => c.id === workspaceId);
@@ -48,22 +54,51 @@ export default function WorkspaceInformationPage({
 
     try {
       if (field) {
-        await apiFetch(
+        const res = await apiFetch<{ field: Record<string, unknown> }>(
           `/api/v1/cabinets/${encodeURIComponent(field.cabinet_id)}/fields/${encodeURIComponent(field.id)}`,
-          { method: "PATCH", body: { description: description.trim() } },
+          { method: "PATCH", skipGlobalMutationEvent: true, body: { description: description.trim() } },
+        );
+        patchPayload(
+          (prev) => ({
+            ...prev,
+            fields: upsertEntityInSlice(
+              prev.fields,
+              normalizeFieldFromApi(res.field, prev.fields.find((item) => item.id === field.id)),
+            ),
+          }),
+          { touchesPublicSlice: true },
         );
       } else if (compartment) {
-        await apiFetch(
+        const res = await apiFetch<{ compartment: Record<string, unknown> }>(
           `/api/v1/cabinets/${encodeURIComponent(compartment.cabinet_id)}/compartments/${encodeURIComponent(compartment.id)}`,
-          { method: "PATCH", body: { description: description.trim() } },
+          { method: "PATCH", skipGlobalMutationEvent: true, body: { description: description.trim() } },
+        );
+        patchPayload(
+          (prev) => ({
+            ...prev,
+            compartments: upsertEntityInSlice(
+              prev.compartments,
+              normalizeCompartmentFromApi(res.compartment, prev.compartments.find((item) => item.id === compartment.id)),
+            ),
+          }),
+          { touchesPublicSlice: true },
         );
       } else if (project) {
-        await apiFetch(`/api/v1/projects/${encodeURIComponent(project.id)}`, {
-          method: "PATCH",
-          body: { description: description.trim() },
-        });
+        const res = await apiFetch<{ project: Record<string, unknown> }>(
+          `/api/v1/projects/${encodeURIComponent(project.id)}`,
+          { method: "PATCH", skipGlobalMutationEvent: true, body: { description: description.trim() } },
+        );
+        patchPayload(
+          (prev) => ({
+            ...prev,
+            projects: upsertEntityInSlice(
+              prev.projects,
+              normalizeProjectFromApi(res.project, prev.projects.find((item) => item.id === project.id)),
+            ),
+          }),
+          { touchesPublicSlice: true },
+        );
       }
-      await refresh();
       setFeedback("Profil ruang kerja berhasil disimpan!");
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Gagal menyimpan profil ruang kerja.");

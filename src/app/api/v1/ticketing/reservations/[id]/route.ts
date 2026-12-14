@@ -2,7 +2,7 @@ import { z } from "zod";
 import { assertValidId } from "@/lib/server/admin-domain";
 import { ApiError, apiError, apiOk, parseJsonBody } from "@/lib/server/http";
 import { assertReservationAccess } from "@/lib/server/guest-reservation-access";
-import { sanitizePrivateObjectKey } from "@/lib/server/r2";
+import { resolvePublicAssetUrl, sanitizePrivateObjectKey } from "@/lib/server/r2";
 import {
   readTicketClaimCookie,
   verifyTicketClaimToken,
@@ -31,7 +31,7 @@ export async function GET(
     const { data, error } = await admin
       .from("ticket_reservations")
       .select(
-        "id, event_id, ticket_type_id, user_id, participant_name, participant_nim, participant_email, participant_phone, participant_faculty, participant_study_program, amount, payment_status, registration_status, reservation_expires_at, proof_file_name, proof_submitted_at, rejection_reason, created_at, issued_tickets(id, ticket_token, is_checked_in)",
+        "id, event_id, ticket_type_id, user_id, participant_name, participant_nim, participant_email, participant_phone, participant_faculty, participant_study_program, amount, payment_status, registration_status, reservation_expires_at, proof_file_name, proof_submitted_at, rejection_reason, created_at, issued_tickets(id, ticket_token, is_checked_in), events(title, qris_image_key)",
       )
       .eq("id", id)
       .maybeSingle();
@@ -47,8 +47,23 @@ export async function GET(
     if (!claimOk) {
       await assertReservationAccess(request, data);
     }
-    const { user_id: _userId, ...reservation } = data;
-    const response = apiOk({ reservation });
+    const {
+      user_id: _userId,
+      events: rawEvent,
+      ...reservation
+    } = data as Record<string, unknown> & {
+      events?: { title?: string | null; qris_image_key?: string | null } | Array<{ title?: string | null; qris_image_key?: string | null }> | null;
+    };
+    const linkedEvent = Array.isArray(rawEvent) ? rawEvent[0] : rawEvent;
+    const eventQrisUrl = resolvePublicAssetUrl(linkedEvent?.qris_image_key ?? null) ?? null;
+
+    const response = apiOk({
+      reservation: {
+        ...reservation,
+        event_title: linkedEvent?.title ?? null,
+        event_qris_url: eventQrisUrl,
+      },
+    });
     response.headers.set("Cache-Control", "private, no-store");
     return response;
   } catch (error) {

@@ -331,6 +331,8 @@ export interface AppEvent {
   public_terms: string;
   visibility: "public" | "internal";
   status: EventStatus;
+  qris_image_key?: string | null;
+  qris_image_url?: string | null;
   qris_demo_image?: string;
 }
 

@@ -284,7 +284,7 @@ function SubmitMedpartContent() {
                       Rp {(resolvedPkg?.price ?? 0).toLocaleString("id-ID")}
                     </span>
                   </div>
-                  {(resolvedPkg?.qris_image_url || medpartConfig.qris_url) && (
+                  {(resolvedPkg?.qris_image_url || medpartConfig.qris_url) ? (
                     <div className="flex flex-col items-center gap-2 p-3 rounded-xl bg-white border border-wine-950/10">
                       <img
                         src={resolvedPkg?.qris_image_url || medpartConfig.qris_url}
@@ -294,6 +294,13 @@ function SubmitMedpartContent() {
                       <span className="text-[11px] text-neutral-dark text-center">
                         {resolvedPkg?.qris_note || medpartConfig.bank_info || "Scan QRIS resmi HIPMI PT Universitas Telkom"}
                       </span>
+                    </div>
+                  ) : (
+                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900">
+                      QRIS pembayaran belum diunggah oleh pengelola Media Partner.{" "}
+                      {resolvedPkg?.qris_note || medpartConfig.bank_info
+                        ? `Info pembayaran: ${resolvedPkg?.qris_note || medpartConfig.bank_info}`
+                        : "Silakan konfirmasi kepada tim Medkom sebelum mengunggah bukti bayar."}
                     </div>
                   )}
                 </div>

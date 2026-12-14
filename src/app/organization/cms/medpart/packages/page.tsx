@@ -12,6 +12,7 @@ import {
   upsertEntityInSlice,
 } from "@/lib/client/app-data-patchers";
 import { FileUploadField } from "@/components/shared/file-upload-field";
+import { EditorialModal } from "@/components/ui/editorial-modal";
 import {
   ChevronLeft,
   Save,
@@ -40,6 +41,9 @@ export default function MedpartPackagesConfigPage() {
   const [pkgPrice, setPkgPrice] = useState(0);
   const [pkgBenefitsText, setPkgBenefitsText] = useState("");
   const [pkgRequirements, setPkgRequirements] = useState("");
+  const [pkgQrisKey, setPkgQrisKey] = useState("");
+  const [pkgQrisUrl, setPkgQrisUrl] = useState("");
+  const [pkgQrisNote, setPkgQrisNote] = useState("");
   const [pkgActive, setPkgActive] = useState(true);
   const [pkgBusy, setPkgBusy] = useState(false);
 
@@ -61,6 +65,9 @@ export default function MedpartPackagesConfigPage() {
     setPkgPrice(0);
     setPkgBenefitsText("");
     setPkgRequirements("");
+    setPkgQrisKey("");
+    setPkgQrisUrl("");
+    setPkgQrisNote("");
     setPkgActive(true);
   };
 
@@ -71,10 +78,14 @@ export default function MedpartPackagesConfigPage() {
     setPkgPrice(pkg.price);
     setPkgBenefitsText((pkg.benefits || []).join(", "));
     setPkgRequirements(pkg.requirements || "");
+    setPkgQrisKey(pkg.qris_image_key || "");
+    setPkgQrisUrl(pkg.qris_image_url || "");
+    setPkgQrisNote(pkg.qris_note || "");
     setPkgActive(pkg.active);
   };
 
-  const handleSavePkg = async () => {
+  const handleSavePkg = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     if (!pkgName.trim()) return;
     setPkgBusy(true);
     try {
@@ -89,6 +100,8 @@ export default function MedpartPackagesConfigPage() {
         price: pkgType === "Gratis" ? 0 : Math.max(0, Number(pkgPrice) || 0),
         benefits,
         requirements: pkgRequirements.trim(),
+        qris_image_key: pkgType === "Gratis" ? null : (pkgQrisKey || null),
+        qris_note: pkgType === "Gratis" ? null : (pkgQrisNote.trim() || null),
         is_active: pkgActive,
       };
       const res = await apiFetch<{ package: Record<string, unknown> }>("/api/v1/medpart/packages", {
@@ -112,7 +125,7 @@ export default function MedpartPackagesConfigPage() {
         { touchesPublicSlice: true },
       );
       setPkgEditingId(null);
-      setNotice("Master paket media partner berhasil diperbarui di database!");
+      setNotice("Master paket media partner berhasil disimpan di database!");
       setTimeout(() => setNotice(null), 3000);
     } catch (err) {
       alert(err instanceof Error ? err.message : "Gagal menyimpan paket media partner.");
@@ -208,152 +221,99 @@ export default function MedpartPackagesConfigPage() {
           </div>
         )}
 
-        <form onSubmit={handleSave} className="space-y-6">
-          {/* Packages List from DB */}
-          <div className="p-6 rounded-2xl bg-white border border-wine-100 shadow-xs space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="font-display font-bold text-base text-wine-950 flex items-center gap-2">
-                <Share2 className="w-4 h-4 text-brand-burgundy" />
-                Daftar Paket Kerja Sama Media Partner
-              </h3>
-              <button
-                type="button"
-                onClick={openNewPkg}
-                className="px-3.5 py-1.5 rounded-xl bg-brand-burgundy text-white text-xs font-semibold inline-flex items-center gap-1"
-              >
-                <Plus className="w-3.5 h-3.5" /> Tambah Paket
-              </button>
-            </div>
-
-            {pkgEditingId && (
-              <div className="p-4 rounded-xl bg-[#FCF8F6] border border-wine-200 space-y-3 text-xs">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <input
-                    type="text"
-                    placeholder="Nama Paket (misal: Paket Gold)"
-                    value={pkgName}
-                    onChange={(e) => setPkgName(e.target.value)}
-                    className="px-3 py-2 rounded-lg border border-wine-200 bg-white"
-                  />
-                  <select
-                    value={pkgType}
-                    onChange={(e) => setPkgType(e.target.value as "Gratis" | "Berbayar")}
-                    className="px-3 py-2 rounded-lg border border-wine-200 bg-white"
-                  >
-                    <option value="Gratis">Gratis</option>
-                    <option value="Berbayar">Berbayar</option>
-                  </select>
-                  <input
-                    type="number"
-                    min={0}
-                    disabled={pkgType === "Gratis"}
-                    value={pkgType === "Gratis" ? 0 : pkgPrice}
-                    onChange={(e) => setPkgPrice(Number(e.target.value))}
-                    placeholder="Harga (Rp)"
-                    className="px-3 py-2 rounded-lg border border-wine-200 bg-white font-mono disabled:opacity-50"
-                  />
-                </div>
-                <input
-                  type="text"
-                  placeholder="Manfaat (pisahkan dengan koma, misal: IG Story 2x, IG Feed 1x)"
-                  value={pkgBenefitsText}
-                  onChange={(e) => setPkgBenefitsText(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-wine-200 bg-white"
-                />
-                <input
-                  type="text"
-                  placeholder="Syarat & Ketentuan (opsional)"
-                  value={pkgRequirements}
-                  onChange={(e) => setPkgRequirements(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-wine-200 bg-white"
-                />
-                <div className="flex items-center justify-between">
-                  <label className="inline-flex items-center gap-2 font-semibold text-wine-900">
-                    <input
-                      type="checkbox"
-                      checked={pkgActive}
-                      onChange={(e) => setPkgActive(e.target.checked)}
-                    />
-                    <span>Paket Aktif di Portal Publik</span>
-                  </label>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setPkgEditingId(null)}
-                      className="px-3 py-1.5 rounded-lg border border-wine-200 bg-white font-semibold"
-                    >
-                      Batal
-                    </button>
-                    <button
-                      type="button"
-                      disabled={pkgBusy}
-                      onClick={() => void handleSavePkg()}
-                      className="px-4 py-1.5 rounded-lg bg-brand-burgundy text-white font-semibold disabled:opacity-50"
-                    >
-                      {pkgBusy ? "Menyimpan..." : "Simpan Paket"}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {packages.length === 0 ? (
-              <div className="p-6 rounded-xl bg-surface-base border border-wine-100 text-center text-xs text-wine-600">
-                Belum ada paket media partner aktif di database.
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {packages.map((pkg) => (
-                  <div
-                    key={pkg.id}
-                    className="p-4 rounded-xl border border-wine-100 bg-surface-base space-y-2"
-                  >
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div className="space-y-0.5">
-                        <span className="font-bold text-sm text-wine-900">{pkg.name}</span>
-                        <span className="ml-2 px-2 py-0.5 rounded text-[10px] font-semibold bg-wine-100 text-brand-burgundy">
-                          {pkg.type}
-                        </span>
-                        {!pkg.active && (
-                          <span className="ml-2 px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-200 text-slate-700">
-                            Nonaktif
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-brand-burgundy font-mono">
-                          {pkg.price === 0 ? "GRATIS" : `Rp ${pkg.price.toLocaleString("id-ID")}`}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => openEditPkg(pkg)}
-                          className="p-1.5 rounded-lg border border-wine-200 bg-white text-wine-800 hover:bg-wine-50"
-                          title="Edit Paket"
-                        >
-                          <Edit2 className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={pkgBusy}
-                          onClick={() => void handleDeletePkg(pkg.id, pkg.name)}
-                          className="p-1.5 rounded-lg border border-rose-200 bg-white text-rose-700 hover:bg-rose-50"
-                          title="Hapus Paket"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-
-                    {pkg.benefits && pkg.benefits.length > 0 && (
-                      <p className="text-xs text-wine-600">{pkg.benefits.join(" • ")}</p>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
+        {/* Packages List from DB */}
+        <div className="p-6 rounded-2xl bg-white border border-wine-100 shadow-xs space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-display font-bold text-base text-wine-950 flex items-center gap-2">
+              <Share2 className="w-4 h-4 text-brand-burgundy" />
+              Daftar Paket Kerja Sama Media Partner
+            </h3>
+            <button
+              type="button"
+              onClick={openNewPkg}
+              className="min-h-[38px] px-4 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5" /> Tambah Paket
+            </button>
           </div>
 
+          {packages.length === 0 ? (
+            <div className="p-6 rounded-xl bg-surface-base border border-wine-100 text-center text-xs text-wine-600">
+              Belum ada paket media partner aktif di database.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {packages.map((pkg) => (
+                <div
+                  key={pkg.id}
+                  className="p-4 rounded-2xl border border-wine-100 bg-[#FCF8F6] space-y-2.5"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-serif font-bold text-sm text-wine-950">{pkg.name}</span>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-wine-100 text-brand-burgundy">
+                        {pkg.type}
+                      </span>
+                      {!pkg.active && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200 text-slate-700">
+                          Nonaktif
+                        </span>
+                      )}
+                      {pkg.type === "Berbayar" && (
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                            pkg.qris_image_url || qrisUrl
+                              ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                              : "bg-amber-50 text-amber-800 border border-amber-200"
+                          }`}
+                        >
+                          {pkg.qris_image_url
+                            ? "QRIS Khusus Paket"
+                            : qrisUrl
+                              ? "Pakai QRIS Default"
+                              : "QRIS Belum Diunggah"}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-bold text-brand-burgundy font-mono mr-1">
+                        {pkg.price === 0 ? "GRATIS" : `Rp ${pkg.price.toLocaleString("id-ID")}`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => openEditPkg(pkg)}
+                        className="min-h-[34px] px-3 py-1 rounded-full border border-wine-200 bg-white text-wine-950 hover:border-brand-burgundy/40 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors"
+                      >
+                        <Edit2 className="w-3 h-3" />
+                        <span>Edit Paket</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={pkgBusy}
+                        onClick={() => void handleDeletePkg(pkg.id, pkg.name)}
+                        className="min-h-[34px] min-w-[34px] flex items-center justify-center rounded-full border border-rose-200 bg-white text-rose-700 hover:bg-rose-50 transition-colors"
+                        title="Hapus Paket"
+                        aria-label={`Hapus paket ${pkg.name}`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {pkg.benefits && pkg.benefits.length > 0 && (
+                    <p className="text-xs text-wine-600">{pkg.benefits.join(" • ")}</p>
+                  )}
+                  {pkg.requirements && (
+                    <p className="text-[11px] text-neutral-dark">Syarat: {pkg.requirements}</p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <form onSubmit={handleSave} className="space-y-6">
           {/* QRIS Config Box */}
           <div className="p-6 rounded-2xl bg-white border border-wine-100 shadow-xs space-y-4">
             <h3 className="font-display font-bold text-base text-wine-950 flex items-center gap-2">
@@ -395,6 +355,137 @@ export default function MedpartPackagesConfigPage() {
             </button>
           </div>
         </form>
+
+        {/* Modal Tambah / Edit Paket Media Partner */}
+        <EditorialModal
+          isOpen={Boolean(pkgEditingId)}
+          onClose={() => setPkgEditingId(null)}
+          badge="Master Paket Media Partner"
+          title={pkgEditingId === "new" ? "Tambah Paket Media Partner Baru" : "Edit Paket Media Partner"}
+          subtitle="Kelola tarif, manfaat publikasi, syarat pengajuan, dan QRIS pembayaran untuk paket ini."
+          maxWidth="md"
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setPkgEditingId(null)}
+                className="px-4 py-2 rounded-full border border-[#E9E1DC] bg-white text-xs font-semibold text-wine-950"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={pkgBusy || !pkgName.trim()}
+                form="medpart-package-crud-form"
+                className="px-6 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine disabled:opacity-50 text-white text-xs font-semibold shadow-sm"
+              >
+                {pkgBusy ? "Menyimpan..." : "Simpan Paket"}
+              </button>
+            </>
+          }
+        >
+          <form
+            id="medpart-package-crud-form"
+            onSubmit={(e) => void handleSavePkg(e)}
+            className="space-y-3.5 text-xs"
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="sm:col-span-2 space-y-1">
+                <label className="font-semibold text-wine-950">Nama Paket *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Misal: Paket Gold / Paket Komunitas"
+                  value={pkgName}
+                  onChange={(e) => setPkgName(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#E9E1DC] bg-white text-wine-950"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="font-semibold text-wine-950">Tipe Paket</label>
+                <select
+                  value={pkgType}
+                  onChange={(e) => setPkgType(e.target.value as "Gratis" | "Berbayar")}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#E9E1DC] bg-white text-wine-950"
+                >
+                  <option value="Gratis">Gratis</option>
+                  <option value="Berbayar">Berbayar</option>
+                </select>
+              </div>
+            </div>
+
+            {pkgType === "Berbayar" && (
+              <div className="space-y-1">
+                <label className="font-semibold text-wine-950">Harga Paket (Rp) *</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={pkgPrice}
+                  onChange={(e) => setPkgPrice(Number(e.target.value))}
+                  placeholder="Harga (Rp)"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#E9E1DC] bg-white font-mono text-wine-950"
+                />
+              </div>
+            )}
+
+            <div className="space-y-1">
+              <label className="font-semibold text-wine-950">Manfaat Publikasi (pisahkan dengan koma)</label>
+              <input
+                type="text"
+                placeholder="Misal: IG Story 2x, IG Feed 1x, Logo di Poster"
+                value={pkgBenefitsText}
+                onChange={(e) => setPkgBenefitsText(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[#E9E1DC] bg-white text-wine-950"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="font-semibold text-wine-950">Syarat &amp; Ketentuan (opsional)</label>
+              <textarea
+                rows={2}
+                placeholder="Contoh: Follow @hipmitelkom dan kirim materi H-3..."
+                value={pkgRequirements}
+                onChange={(e) => setPkgRequirements(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[#E9E1DC] bg-white text-wine-950 resize-none"
+              />
+            </div>
+
+            {pkgType === "Berbayar" && (
+              <div className="p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-3">
+                <FileUploadField
+                  category="medpart_qris"
+                  entityId={pkgEditingId && pkgEditingId !== "new" ? pkgEditingId : "medpart-pkg-new"}
+                  label="QRIS Khusus Paket (Opsional — kosongkan untuk memakai QRIS Resmi Medpart Global)"
+                  accept="image/jpeg,image/png,image/webp"
+                  previewUrl={pkgQrisUrl || null}
+                  onUploaded={(res) => {
+                    setPkgQrisKey(res.objectKey);
+                    setPkgQrisUrl(res.publicUrl || "");
+                  }}
+                />
+                <div className="space-y-1">
+                  <label className="font-semibold text-wine-950">Catatan Rekening / Pembayaran Paket (opsional)</label>
+                  <input
+                    type="text"
+                    placeholder="Kosongkan untuk memakai informasi rekening global di bawah"
+                    value={pkgQrisNote}
+                    onChange={(e) => setPkgQrisNote(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-xl border border-[#E9E1DC] bg-white text-wine-950"
+                  />
+                </div>
+              </div>
+            )}
+
+            <label className="inline-flex items-center gap-2 font-semibold text-wine-900 pt-1">
+              <input
+                type="checkbox"
+                checked={pkgActive}
+                onChange={(e) => setPkgActive(e.target.checked)}
+              />
+              <span>Paket Aktif di Portal Publik</span>
+            </label>
+          </form>
+        </EditorialModal>
       </div>
     </OrganizationShell>
   );

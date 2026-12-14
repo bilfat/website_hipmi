@@ -620,7 +620,11 @@ export function canUploadCategory(
         perms.isSystemAdmin
       );
     case "medpart_qris":
-      return perms.canReviewMedpart || perms.canPublishMedpart;
+      return (
+        perms.canReviewMedpart ||
+        perms.canPublishMedpart ||
+        perms.isSystemAdmin
+      );
     case "business_image":
       return perms.canAccessKeanggotaan || perms.canManageBusinesses;
     case "achievement_doc":

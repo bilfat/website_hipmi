@@ -80,7 +80,7 @@ function AgendaFormContent() {
     poster_key: "",
     poster_url: existingEvent?.poster_url || "",
     qris_image_key: "",
-    qris_image_url: "",
+    qris_image_url: existingEvent?.qris_image_url || existingEvent?.qris_demo_image || "",
   });
 
   const [savedSuccess, setSavedSuccess] = useState(false);
@@ -122,6 +122,7 @@ function AgendaFormContent() {
                 schedule_start: startIso,
                 schedule_end: endIso,
                 location: formData.location,
+                public_terms: formData.public_terms,
                 visibility: formData.visibility,
                 ...(formData.poster_key ? { poster_key: formData.poster_key } : {}),
                 ...(formData.qris_image_key ? { qris_image_key: formData.qris_image_key } : {}),

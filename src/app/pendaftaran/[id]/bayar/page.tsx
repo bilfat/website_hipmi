@@ -26,6 +26,8 @@ interface ApiReservationDetail {
   registration_status: string;
   reservation_expires_at: string;
   rejection_reason?: string | null;
+  event_title?: string | null;
+  event_qris_url?: string | null;
 }
 
 export default function PaymentQRISPage({
@@ -123,6 +125,9 @@ export default function PaymentQRISPage({
 
   const evt = store.events.find((e) => e.id === reservation.event_id);
   const ticketType = store.ticket_types.find((t) => t.id === reservation.ticket_type_id);
+  const resolvedEventTitle = reservation.event_title || evt?.title || "Pembayaran Tiket";
+  const resolvedQrisUrl =
+    reservation.event_qris_url || evt?.qris_image_url || evt?.qris_demo_image || null;
   const isRejectedReupload = reservation.payment_status === "rejected";
   const uploadBlocked = isExpired && !isRejectedReupload;
 
@@ -183,7 +188,7 @@ export default function PaymentQRISPage({
               Pembayaran QRIS
             </span>
             <h1 className="font-serif text-3xl font-bold text-wine-950">
-              {evt?.title || "Pembayaran Tiket"}
+              {resolvedEventTitle}
             </h1>
             <p className="text-xs text-neutral-dark">
               {ticketType?.name || "Tiket"} • Total:{" "}
@@ -218,16 +223,23 @@ export default function PaymentQRISPage({
           </div>
         )}
 
-        {evt?.qris_demo_image && (
+        {resolvedQrisUrl ? (
           <div className="p-6 rounded-3xl bg-white border border-[#E9E1DC] shadow-sm flex flex-col items-center gap-3 text-center">
             <span className="text-xs font-semibold text-wine-950">Scan QRIS Resmi Event</span>
             <img
-              src={evt.qris_demo_image}
-              alt={`QRIS ${evt.title}`}
+              src={resolvedQrisUrl}
+              alt={`QRIS ${resolvedEventTitle}`}
               className="w-56 h-56 object-contain rounded-xl border border-[#E9E1DC] p-2 bg-white"
             />
             <span className="text-[11px] text-neutral-dark">
               Pastikan nominal transfer sesuai dengan tagihan Rp {reservation.amount.toLocaleString("id-ID")}.
+            </span>
+          </div>
+        ) : (
+          <div className="p-5 rounded-3xl bg-amber-50 border border-amber-200 text-xs text-amber-900 text-center space-y-1">
+            <strong className="block">QRIS Event Belum Diunggah Penyelenggara</strong>
+            <span>
+              Hubungi panitia {evt?.organizer_unit || "penyelenggara"} bila kode QRIS pembayaran belum tampil pada halaman ini.
             </span>
           </div>
         )}

@@ -206,13 +206,12 @@ export default function FinanceTransactionsPage() {
               >
                 <div className="flex items-start gap-3.5 min-w-0">
                   <div
-                    className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
-                      isIncome
-                        ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                        : isExpense
+                    className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${isIncome
+                      ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                      : isExpense
                         ? "bg-rose-50 text-rose-700 border border-rose-200"
                         : "bg-sky-50 text-sky-700 border border-sky-200"
-                    }`}
+                      }`}
                   >
                     {isIncome ? (
                       <TrendingUp className="w-4 h-4" />
@@ -248,13 +247,12 @@ export default function FinanceTransactionsPage() {
 
                 <div className="text-left sm:text-right shrink-0">
                   <span
-                    className={`font-mono font-bold text-base block ${
-                      isIncome
-                        ? "text-emerald-700"
-                        : isExpense
+                    className={`font-mono font-bold text-base block ${isIncome
+                      ? "text-emerald-700"
+                      : isExpense
                         ? "text-rose-700"
                         : "text-sky-700"
-                    }`}
+                      }`}
                   >
                     {isIncome ? "+" : isExpense ? "-" : ""} Rp {t.amount.toLocaleString("id-ID")}
                   </span>
@@ -307,9 +305,8 @@ export default function FinanceTransactionsPage() {
                   Nominal
                 </span>
                 <strong
-                  className={`font-mono text-base ${
-                    selectedTx.type === "income" ? "text-emerald-700" : "text-rose-700"
-                  }`}
+                  className={`font-mono text-base ${selectedTx.type === "income" ? "text-emerald-700" : "text-rose-700"
+                    }`}
                 >
                   {selectedTx.type === "income" ? "+" : "-"} Rp{" "}
                   {selectedTx.amount.toLocaleString("id-ID")}

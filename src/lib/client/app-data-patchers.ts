@@ -709,6 +709,10 @@ export function normalizeMedpartPackageFromApi(
     benefits: raw.benefits !== undefined ? strArr(raw.benefits) : (existing?.benefits ?? []),
     requirements: str(raw.requirements, existing?.requirements ?? ""),
     active: activeVal,
+    qris_note:
+      raw.qris_note !== undefined
+        ? (nullableStr(raw.qris_note) ?? undefined)
+        : existing?.qris_note,
     qris_image_key:
       raw.qris_image_key !== undefined
         ? nullableStr(raw.qris_image_key)

@@ -588,11 +588,10 @@ export function FundRequestDetailModal({
       onClose={onClose}
       badge={statusLabel}
       title={request.purpose}
-      subtitle={`Unit: ${request.unit_name} • Diajukan: Rp ${request.requested_amount.toLocaleString("id-ID")}${
-        request.approved_amount !== undefined
-          ? ` • Disetujui: Rp ${request.approved_amount.toLocaleString("id-ID")}`
-          : ""
-      }`}
+      subtitle={`Unit: ${request.unit_name} • Diajukan: Rp ${request.requested_amount.toLocaleString("id-ID")}${request.approved_amount !== undefined
+        ? ` • Disetujui: Rp ${request.approved_amount.toLocaleString("id-ID")}`
+        : ""
+        }`}
       maxWidth="lg"
       footer={
         <button

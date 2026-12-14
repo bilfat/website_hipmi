@@ -10,6 +10,7 @@ import {
   upsertEntityInSlice,
 } from "@/lib/client/app-data-patchers";
 import { EditorialModal } from "@/components/ui/editorial-modal";
+import { FileUploadField } from "@/components/shared/file-upload-field";
 import {
   Calendar,
   Ticket,
@@ -45,9 +46,19 @@ export default function EventDetailManagementPage({
   const [activeTab, setActiveTab] = useState<EventTab>("info");
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [editTitle, setEditTitle] = useState(event?.title || "");
+  const [editCategory, setEditCategory] = useState<"gratis" | "berbayar">(
+    event?.category === "berbayar" ? "berbayar" : "gratis",
+  );
   const [editLocation, setEditLocation] = useState(event?.location || "");
   const [editDesc, setEditDesc] = useState(event?.description || "");
   const [editTerms, setEditTerms] = useState(event?.public_terms || "");
+  const [editPosterKey, setEditPosterKey] = useState("");
+  const [editPosterUrl, setEditPosterUrl] = useState(event?.poster_url || "");
+  const [editQrisKey, setEditQrisKey] = useState("");
+  const [editQrisUrl, setEditQrisUrl] = useState(
+    event?.qris_image_url || event?.qris_demo_image || "",
+  );
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   if (!event) {
@@ -106,15 +117,21 @@ export default function EventDetailManagementPage({
 
   const openEdit = () => {
     setEditTitle(event.title);
+    setEditCategory(event.category === "berbayar" ? "berbayar" : "gratis");
     setEditLocation(event.location);
     setEditDesc(event.description);
     setEditTerms(event.public_terms);
+    setEditPosterKey("");
+    setEditPosterUrl(event.poster_url || "");
+    setEditQrisKey("");
+    setEditQrisUrl(event.qris_image_url || event.qris_demo_image || "");
     setEditModalOpen(true);
   };
 
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editTitle.trim()) return;
+    setIsSavingEdit(true);
     try {
       const res = await apiFetch<{ event: Record<string, unknown> }>(
         `/api/v1/events/${encodeURIComponent(event.id)}`,
@@ -123,9 +140,12 @@ export default function EventDetailManagementPage({
           skipGlobalMutationEvent: true,
           body: {
             title: editTitle.trim(),
+            category: editCategory,
             location: editLocation.trim(),
             description: editDesc.trim(),
             public_terms: editTerms.trim(),
+            ...(editPosterKey ? { poster_key: editPosterKey } : {}),
+            ...(editQrisKey ? { qris_image_key: editQrisKey } : {}),
           },
         },
       );
@@ -143,9 +163,11 @@ export default function EventDetailManagementPage({
         { touchesPublicSlice: true },
       );
       setEditModalOpen(false);
-      setNotice("Detail agenda & event berhasil diperbarui.");
+      setNotice("Detail agenda, poster & QRIS event berhasil diperbarui.");
     } catch (err) {
       setNotice(err instanceof Error ? err.message : "Gagal memperbarui event.");
+    } finally {
+      setIsSavingEdit(false);
     }
   };
 
@@ -311,11 +333,34 @@ export default function EventDetailManagementPage({
               <span className="text-[10px] font-mono uppercase text-neutral-light block">Lokasi Venue</span>
               <strong className="text-wine-950 block">{event.location}</strong>
             </div>
-            <div className="space-y-1">
+            <div className="space-y-2">
               <span className="text-[10px] font-mono uppercase text-neutral-light block">Kategori &amp; QRIS</span>
               <strong className="text-brand-burgundy capitalize block">
-                {event.category} • 1 QRIS khusus agenda ini
+                {event.category} •{" "}
+                {event.category === "berbayar"
+                  ? event.qris_image_url || event.qris_demo_image
+                    ? "QRIS terunggah"
+                    : "QRIS belum diunggah"
+                  : "Event gratis"}
               </strong>
+              {(event.qris_image_url || event.qris_demo_image) && (
+                <div className="pt-1">
+                  <img
+                    src={event.qris_image_url || event.qris_demo_image}
+                    alt={`QRIS ${event.title}`}
+                    className="w-28 h-28 object-contain rounded-xl border border-[#E9E1DC] bg-[#FCF8F6] p-1.5"
+                  />
+                </div>
+              )}
+              {event.category === "berbayar" && (
+                <button
+                  type="button"
+                  onClick={openEdit}
+                  className="text-[11px] font-semibold text-brand-burgundy hover:underline"
+                >
+                  {event.qris_image_url || event.qris_demo_image ? "Ganti Gambar QRIS →" : "Unggah Gambar QRIS →"}
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -451,24 +496,38 @@ export default function EventDetailManagementPage({
             </button>
             <button
               type="submit"
+              disabled={isSavingEdit}
               form="edit-event-detail-form"
-              className="px-6 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm"
+              className="px-6 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine disabled:opacity-50 text-white text-xs font-semibold shadow-sm"
             >
-              Simpan Perubahan
+              {isSavingEdit ? "Menyimpan..." : "Simpan Perubahan"}
             </button>
           </>
         }
       >
         <form id="edit-event-detail-form" onSubmit={handleSaveEdit} className="space-y-3.5 text-xs">
-          <div className="space-y-1">
-            <label className="font-semibold text-wine-950">Judul Event</label>
-            <input
-              type="text"
-              required
-              value={editTitle}
-              onChange={(e) => setEditTitle(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm text-wine-950"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="sm:col-span-2 space-y-1">
+              <label className="font-semibold text-wine-950">Judul Event</label>
+              <input
+                type="text"
+                required
+                value={editTitle}
+                onChange={(e) => setEditTitle(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm text-wine-950"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="font-semibold text-wine-950">Kategori Tiket</label>
+              <select
+                value={editCategory}
+                onChange={(e) => setEditCategory(e.target.value as "gratis" | "berbayar")}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950"
+              >
+                <option value="gratis">Gratis</option>
+                <option value="berbayar">Berbayar (QRIS)</option>
+              </select>
+            </div>
           </div>
           <div className="space-y-1">
             <label className="font-semibold text-wine-950">Lokasi Venue</label>
@@ -496,6 +555,32 @@ export default function EventDetailManagementPage({
               onChange={(e) => setEditTerms(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950 resize-none"
             />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <FileUploadField
+              category="event_poster"
+              entityId={event.id}
+              label="Poster Event (Maks 5 MB → ≤ 1 MB)"
+              accept="image/jpeg,image/png,image/webp"
+              previewUrl={editPosterUrl || null}
+              onUploaded={(res) => {
+                setEditPosterKey(res.objectKey);
+                setEditPosterUrl(res.publicUrl || editPosterUrl);
+              }}
+            />
+            {editCategory === "berbayar" && (
+              <FileUploadField
+                category="event_qris"
+                entityId={event.id}
+                label="QRIS Pembayaran Event (Maks 5 MB → ≤ 1 MB)"
+                accept="image/jpeg,image/png,image/webp"
+                previewUrl={editQrisUrl || null}
+                onUploaded={(res) => {
+                  setEditQrisKey(res.objectKey);
+                  setEditQrisUrl(res.publicUrl || editQrisUrl);
+                }}
+              />
+            )}
           </div>
         </form>
       </EditorialModal>
