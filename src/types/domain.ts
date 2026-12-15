@@ -375,12 +375,15 @@ export interface CalendarEvent {
   id: string; // e.g. "cal-01"
   cabinet_id: string;
   title: string;
-  category: "Rapat" | "Pleno" | "Event Formal" | "Main Event Proker" | "Lainnya";
+  category: "Rapat" | "Pleno" | "Radiv" | "Event Formal" | "Main Event Proker" | "Lainnya";
   start_time: string; // ISO
   end_time: string;   // ISO
   location: string;
   description: string;
   visibility: EventVisibility;
+  field_id?: string | null;
+  compartment_id?: string | null;
+  project_id?: string | null;
   related_project_id?: string;
   linked_event_id?: string;
   linked_project_id?: string;

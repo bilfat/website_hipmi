@@ -47,9 +47,42 @@ export default function EventDatabaseDetailPage({
   params: Promise<{ eventId: string }>;
 }) {
   const { eventId } = use(params);
-  const { store, patchPayload } = useAppData();
+  const { store, currentUser, permissions, patchPayload } = useAppData();
 
   const event = store.events.find((e) => e.id === eventId);
+  const linkedProj = event?.project_id
+    ? store.projects.find((p) => p.id === event.project_id)
+    : null;
+  const canManageThisEvent = Boolean(
+    event &&
+      (permissions?.isSystemAdmin ||
+        (currentUser?.id && event.lead_organizer_user_id === currentUser.id) ||
+        (event.project_id && permissions?.managedProjectIds.includes(event.project_id)) ||
+        (permissions?.isKakom &&
+          ((event.compartment_id &&
+            permissions.managedCompartmentIds.includes(event.compartment_id)) ||
+            (linkedProj?.compartment_id &&
+              permissions.managedCompartmentIds.includes(linkedProj.compartment_id)))) ||
+        (permissions?.isStaff &&
+          !event.project_id &&
+          Boolean(
+            event.compartment_id &&
+              permissions.managedCompartmentIds.includes(event.compartment_id),
+          )) ||
+        (permissions?.isKabid &&
+          ((event.field_id && permissions.managedFieldIds.includes(event.field_id)) ||
+            (linkedProj?.field_id &&
+              permissions.managedFieldIds.includes(linkedProj.field_id))))),
+  );
+  const canScanThisEvent = Boolean(
+    canManageThisEvent ||
+      (event &&
+        permissions?.isStaff &&
+        ((event.compartment_id &&
+          permissions.managedCompartmentIds.includes(event.compartment_id)) ||
+          (linkedProj?.compartment_id &&
+            permissions.managedCompartmentIds.includes(linkedProj.compartment_id)))),
+  );
   const ticketTypes = store.ticket_types.filter((tt) => tt.event_id === eventId);
   const primaryTicketType = ticketTypes[0] ?? null;
   const reservations = store.reservations.filter((r) => r.event_id === eventId);
@@ -617,6 +650,11 @@ export default function EventDatabaseDetailPage({
             <span className="px-3 py-1 rounded-full bg-brand-burgundy/10 border border-brand-burgundy/25 text-brand-burgundy text-[11px] font-bold">
               {primaryTicketType?.name || "Tiket Reguler"}
             </span>
+            {!canManageThisEvent && (
+              <span className="px-2.5 py-0.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] text-[#8C563E] text-[10px] font-mono font-bold uppercase">
+                Mode Pantau (Read-Only)
+              </span>
+            )}
           </div>
           <p className="text-xs text-neutral-dark">
             Database Tiket • Penyelenggara:{" "}
@@ -635,27 +673,41 @@ export default function EventDatabaseDetailPage({
             <span>Lihat</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setEditEventOpen(true)}
-            className="min-h-[38px] px-3.5 py-2 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <Edit3 className="w-3.5 h-3.5 text-neutral-dark" />
-            <span>Edit Event</span>
-          </button>
+          {canManageThisEvent && (
+            <button
+              type="button"
+              onClick={() => setEditEventOpen(true)}
+              className="min-h-[38px] px-3.5 py-2 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Edit3 className="w-3.5 h-3.5 text-neutral-dark" />
+              <span>Edit Event</span>
+            </button>
+          )}
 
-          <button
-            type="button"
-            disabled={isTogglingStatus}
-            onClick={() => void handleTogglePublish()}
-            className={`min-h-[38px] px-3.5 py-2 rounded-full text-xs font-semibold border cursor-pointer ${
-              event.status === "published"
-                ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                : "bg-neutral-100 border-neutral-200 text-neutral-700"
-            }`}
-          >
-            {event.status === "published" ? "Tayang" : "Non-Aktif Tayang"}
-          </button>
+          {canManageThisEvent ? (
+            <button
+              type="button"
+              disabled={isTogglingStatus}
+              onClick={() => void handleTogglePublish()}
+              className={`min-h-[38px] px-3.5 py-2 rounded-full text-xs font-semibold border cursor-pointer ${
+                event.status === "published"
+                  ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                  : "bg-neutral-100 border-neutral-200 text-neutral-700"
+              }`}
+            >
+              {event.status === "published" ? "Tayang" : "Non-Aktif Tayang"}
+            </button>
+          ) : (
+            <span
+              className={`min-h-[38px] px-3.5 py-2 rounded-full text-xs font-semibold border inline-flex items-center ${
+                event.status === "published"
+                  ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                  : "bg-neutral-100 border-neutral-200 text-neutral-700"
+              }`}
+            >
+              {event.status === "published" ? "Tayang" : "Non-Aktif Tayang"}
+            </span>
+          )}
 
           <button
             type="button"
@@ -666,26 +718,30 @@ export default function EventDatabaseDetailPage({
             <span>Export CSV</span>
           </button>
 
-          <Link
-            href={`/organization/events/${event.id}/scanner`}
-            className="min-h-[38px] px-4 py-2 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm"
-          >
-            <QrCode className="w-3.5 h-3.5" />
-            <span>Scan Kehadiran</span>
-          </Link>
+          {canScanThisEvent && (
+            <Link
+              href={`/organization/events/${event.id}/scanner`}
+              className="min-h-[38px] px-4 py-2 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm"
+            >
+              <QrCode className="w-3.5 h-3.5" />
+              <span>Scan Kehadiran</span>
+            </Link>
+          )}
 
-          <button
-            type="button"
-            onClick={() => {
-              setWiMethod(isPaidEvent ? "qris" : "free");
-              setWiError(null);
-              setWalkinOpen(true);
-            }}
-            className="min-h-[38px] px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
-          >
-            <ShoppingBag className="w-3.5 h-3.5" />
-            <span>Walk-in Sale</span>
-          </button>
+          {canManageThisEvent && (
+            <button
+              type="button"
+              onClick={() => {
+                setWiMethod(isPaidEvent ? "qris" : "free");
+                setWiError(null);
+                setWalkinOpen(true);
+              }}
+              className="min-h-[38px] px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
+            >
+              <ShoppingBag className="w-3.5 h-3.5" />
+              <span>Walk-in Sale</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -975,64 +1031,72 @@ export default function EventDatabaseDetailPage({
                                 <Eye className="w-3.5 h-3.5" />
                                 <span>Bukti</span>
                               </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setRejectRes(resRow);
-                                  setRejectReason("");
-                                }}
-                                className="min-h-[36px] px-3 py-1.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 font-semibold inline-flex items-center gap-1 cursor-pointer"
-                              >
-                                <XCircle className="w-3.5 h-3.5" />
-                                <span>Tolak</span>
-                              </button>
-                              <button
-                                type="button"
-                                disabled={approvingId === resRow.id}
-                                onClick={() => void handleApprove(resRow)}
-                                className="min-h-[36px] px-3.5 py-1.5 rounded-full bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-semibold inline-flex items-center gap-1 cursor-pointer"
-                              >
-                                <CheckCircle2 className="w-3.5 h-3.5" />
-                                <span>
-                                  {approvingId === resRow.id
-                                    ? "Memproses..."
-                                    : "Approve"}
-                                </span>
-                              </button>
+                              {canManageThisEvent && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setRejectRes(resRow);
+                                      setRejectReason("");
+                                    }}
+                                    className="min-h-[36px] px-3 py-1.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                  >
+                                    <XCircle className="w-3.5 h-3.5" />
+                                    <span>Tolak</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={approvingId === resRow.id}
+                                    onClick={() => void handleApprove(resRow)}
+                                    className="min-h-[36px] px-3.5 py-1.5 rounded-full bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                  >
+                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                    <span>
+                                      {approvingId === resRow.id
+                                        ? "Memproses..."
+                                        : "Approve"}
+                                    </span>
+                                  </button>
+                                </>
+                              )}
                             </div>
                           )}
 
                           {activeTab === "approve" && (
                             <div className="inline-flex items-center justify-end gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => openEditBuyer(resRow)}
-                                className="min-h-[36px] px-3 py-1.5 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 font-semibold inline-flex items-center gap-1 cursor-pointer"
-                              >
-                                <Edit3 className="w-3.5 h-3.5" />
-                                <span>Edit Data</span>
-                              </button>
+                              {canManageThisEvent && (
+                                <button
+                                  type="button"
+                                  onClick={() => openEditBuyer(resRow)}
+                                  className="min-h-[36px] px-3 py-1.5 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Edit3 className="w-3.5 h-3.5" />
+                                  <span>Edit Data</span>
+                                </button>
+                              )}
                               {ticket && (
                                 <>
-                                  <button
-                                    type="button"
-                                    disabled={resendingTicketId === ticket.id}
-                                    onClick={() =>
-                                      void handleResendTicket(
-                                        ticket.id,
-                                        ticket.ticket_token,
-                                        resRow.participant_email,
-                                      )
-                                    }
-                                    className="min-h-[36px] px-3 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine disabled:opacity-50 text-white font-semibold inline-flex items-center gap-1 cursor-pointer"
-                                  >
-                                    <Send className="w-3.5 h-3.5" />
-                                    <span>
-                                      {resendingTicketId === ticket.id
-                                        ? "Mengirim..."
-                                        : "Kirim Ulang E-Tiket"}
-                                    </span>
-                                  </button>
+                                  {canManageThisEvent && (
+                                    <button
+                                      type="button"
+                                      disabled={resendingTicketId === ticket.id}
+                                      onClick={() =>
+                                        void handleResendTicket(
+                                          ticket.id,
+                                          ticket.ticket_token,
+                                          resRow.participant_email,
+                                        )
+                                      }
+                                      className="min-h-[36px] px-3 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine disabled:opacity-50 text-white font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                    >
+                                      <Send className="w-3.5 h-3.5" />
+                                      <span>
+                                        {resendingTicketId === ticket.id
+                                          ? "Mengirim..."
+                                          : "Kirim Ulang E-Tiket"}
+                                      </span>
+                                    </button>
+                                  )}
                                   <Link
                                     href={`/tiket/${encodeURIComponent(ticket.ticket_token)}`}
                                     target="_blank"

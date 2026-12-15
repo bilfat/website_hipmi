@@ -44,6 +44,11 @@ const CATEGORY_STYLES: Record<
     tone: "bg-emerald-50 text-emerald-800 border-emerald-200",
     dot: "bg-emerald-600",
   },
+  Radiv: {
+    label: "Rapat Divisi (Radiv)",
+    tone: "bg-purple-50 text-purple-800 border-purple-200",
+    dot: "bg-purple-600",
+  },
   "Event Formal": {
     label: "Oprec / WWC / Formal",
     tone: "bg-[#E8B577]/25 text-[#6F4518] border-[#E8B577]/50",
@@ -76,11 +81,17 @@ export const ActivityCalendarPanel: React.FC<ActivityCalendarPanelProps> = ({
   defaultTab = "list",
 }) => {
   const shouldReduceMotion = useReducedMotion();
-  const { store, permissions, patchPayload } = useAppData();
+  const { store, currentUser, permissions, patchPayload } = useAppData();
 
   const [activeTab, setActiveTab] = useState<"list" | "calendar">(defaultTab);
   const [listDisplay, setListDisplay] = useState<"card" | "table">("card");
   const [categoryFilter, setCategoryFilter] = useState("all");
+  const [unitLevelFilter, setUnitLevelFilter] = useState<
+    "all" | "kabinet" | "bidang" | "kompartemen" | "proker"
+  >("all");
+  const [filterFieldId, setFilterFieldId] = useState("all");
+  const [filterCompId, setFilterCompId] = useState("all");
+  const [filterProjectId, setFilterProjectId] = useState("all");
   const [currentMonth, setCurrentMonth] = useState(() => {
     const firstEv = store.calendar_events?.[0];
     if (firstEv) {
@@ -164,7 +175,7 @@ export const ActivityCalendarPanel: React.FC<ActivityCalendarPanelProps> = ({
   // Resolve organizer unit label & ownership for each CalendarEvent
   const resolveEventMeta = (ev: ExtendedCalendarEvent) => {
     const projId =
-      ev.related_project_id || ev.linked_project_id || ev.project_id || null;
+      ev.project_id || ev.related_project_id || ev.linked_project_id || null;
     const proj = projId ? store.projects.find((p) => p.id === projId) : null;
     const ctxObj =
       ev.workspace_context && typeof ev.workspace_context === "object"
@@ -174,21 +185,46 @@ export const ActivityCalendarPanel: React.FC<ActivityCalendarPanelProps> = ({
 
     const comp =
       (proj ? store.compartments.find((c) => c.id === proj.compartment_id) : null) ||
+      (ev.compartment_id
+        ? store.compartments.find((c) => c.id === ev.compartment_id)
+        : null) ||
       (ctxId ? store.compartments.find((c) => c.id === ctxId) : null);
     const field =
       (proj ? store.fields.find((f) => f.id === proj.field_id) : null) ||
+      (comp ? store.fields.find((f) => f.id === comp.field_id) : null) ||
+      (ev.field_id ? store.fields.find((f) => f.id === ev.field_id) : null) ||
       (ctxId ? store.fields.find((f) => f.id === ctxId) : null);
 
-    const organizerLabel = comp
-      ? comp.name
-      : field
-      ? field.name
-      : ctxObj?.name || (proj ? proj.name : "Organisasi HIPMI");
+    const unitLevel: "proker" | "kompartemen" | "bidang" | "kabinet" = proj
+      ? "proker"
+      : comp
+        ? "kompartemen"
+        : field
+          ? "bidang"
+          : "kabinet";
+
+    const unitLevelBadge =
+      unitLevel === "proker"
+        ? "Proker"
+        : unitLevel === "kompartemen"
+          ? "Kompartemen"
+          : unitLevel === "bidang"
+            ? "Bidang"
+            : "Kabinet";
+
+    const organizerLabel = proj
+      ? `${proj.name}${comp ? ` • ${comp.name}` : ""}`
+      : comp
+        ? comp.name
+        : field
+          ? field.name
+          : ctxObj?.name || "Kabinet HIPMI PT";
 
     const belongsToOwnProject = Boolean(projId && managedProjectIds.has(projId));
     const belongsToOwnUnit =
       (permissions?.orgRoleProfile === "kabid" &&
         ((field && field.id === permissions.managedFieldId) ||
+          (comp && comp.field_id === permissions.managedFieldId) ||
           (proj && proj.field_id === permissions.managedFieldId))) ||
       ((permissions?.orgRoleProfile === "kakom" ||
         permissions?.orgRoleProfile === "staff") &&
@@ -207,6 +243,8 @@ export const ActivityCalendarPanel: React.FC<ActivityCalendarPanelProps> = ({
       proj,
       comp,
       field,
+      unitLevel,
+      unitLevelBadge,
       organizerLabel,
       belongsToOwnProject,
       belongsToOwnUnit,
@@ -215,18 +253,41 @@ export const ActivityCalendarPanel: React.FC<ActivityCalendarPanelProps> = ({
     };
   };
 
+  const profile = permissions?.orgRoleProfile;
+  const isExecutive =
+    !isPMView &&
+    (profile === "top_management" || profile === "sekum" || profile === "bendum");
+  const showUnitFilters =
+    !scopedProjectId &&
+    !scopedWorkspaceId &&
+    !isPMView &&
+    (isExecutive || profile === "kabid" || profile === "kakom");
+
+  const matchesUnitFilters = (ev: ExtendedCalendarEvent) => {
+    const meta = resolveEventMeta(ev);
+    if (unitLevelFilter !== "all" && meta.unitLevel !== unitLevelFilter) {
+      return false;
+    }
+    if (filterFieldId !== "all" && meta.field?.id !== filterFieldId) {
+      return false;
+    }
+    if (filterCompId !== "all" && meta.comp?.id !== filterCompId) {
+      return false;
+    }
+    if (filterProjectId !== "all" && meta.projId !== filterProjectId) {
+      return false;
+    }
+    return true;
+  };
+
   // Tab 1 (Daftar Kegiatan): Scoped to own unit + own projects (for Kakom/Kabid) or own proker (for PM)
   const scopedListEvents = useMemo(() => {
-    const profile = permissions?.orgRoleProfile;
-    const isExecutive =
-      !isPMView &&
-      (profile === "top_management" || profile === "sekum" || profile === "bendum");
-
     return calendarEvents
       .filter((ev) => {
         if (categoryFilter !== "all" && ev.category !== categoryFilter) {
           return false;
         }
+        if (!matchesUnitFilters(ev)) return false;
         if (isExecutive && !scopedWorkspaceId) return true;
         return resolveEventMeta(ev).isOwnScope;
       })
@@ -237,20 +298,40 @@ export const ActivityCalendarPanel: React.FC<ActivityCalendarPanelProps> = ({
   }, [
     calendarEvents,
     categoryFilter,
+    isExecutive,
     isPMView,
-    permissions?.orgRoleProfile,
     scopedWorkspaceId,
+    unitLevelFilter,
+    filterFieldId,
+    filterCompId,
+    filterProjectId,
   ]);
 
   // Tab 2 (Kalender): Shows ALL events across units & projects (masked when PM views other units)
   const calendarTabEvents = useMemo(() => {
     return calendarEvents
-      .filter((ev) => categoryFilter === "all" || ev.category === categoryFilter)
+      .filter((ev) => {
+        if (categoryFilter !== "all" && ev.category !== categoryFilter) {
+          return false;
+        }
+        if (showUnitFilters && !matchesUnitFilters(ev)) {
+          return false;
+        }
+        return true;
+      })
       .sort(
         (a, b) =>
           new Date(a.start_time).getTime() - new Date(b.start_time).getTime()
       );
-  }, [calendarEvents, categoryFilter]);
+  }, [
+    calendarEvents,
+    categoryFilter,
+    showUnitFilters,
+    unitLevelFilter,
+    filterFieldId,
+    filterCompId,
+    filterProjectId,
+  ]);
 
   const year = currentMonth.getFullYear();
   const month = currentMonth.getMonth();
@@ -265,33 +346,33 @@ export const ActivityCalendarPanel: React.FC<ActivityCalendarPanelProps> = ({
     e.preventDefault();
     if (!title.trim() || !dateStr) return;
 
-    const targetProjId = scopedProjectId || permissions?.managedProjectIds?.[0];
-    const targetCompId = permissions?.managedCompartmentId;
-    const targetFieldId = permissions?.managedFieldId;
+    const targetProjId = scopedProjectId || (isPMView ? permissions?.managedProjectIds?.[0] : undefined);
+    const targetProj = targetProjId ? store.projects.find((p) => p.id === targetProjId) : null;
+    const workspaceIsComp = Boolean(
+      scopedWorkspaceId && store.compartments.some((c) => c.id === scopedWorkspaceId),
+    );
+    const workspaceIsField = Boolean(
+      scopedWorkspaceId && store.fields.some((f) => f.id === scopedWorkspaceId),
+    );
 
-    const unitContext = isPMView && targetProjId
-      ? {
-          type: "project",
-          id: targetProjId,
-          name:
-            store.projects.find((p) => p.id === targetProjId)?.name ||
-            "Program Kerja",
-        }
-      : targetCompId
-      ? {
-          type: "compartment",
-          id: targetCompId,
-          name:
-            store.compartments.find((c) => c.id === targetCompId)?.name ||
-            "Kompartemen",
-        }
-      : targetFieldId
-      ? {
-          type: "field",
-          id: targetFieldId,
-          name: store.fields.find((f) => f.id === targetFieldId)?.name || "Bidang",
-        }
-      : undefined;
+    const targetCompId = isPMView
+      ? targetProj?.compartment_id ?? null
+      : workspaceIsComp
+        ? scopedWorkspaceId ?? null
+        : !isExecutive
+          ? permissions?.managedCompartmentId ?? null
+          : null;
+    const targetComp = targetCompId ? store.compartments.find((c) => c.id === targetCompId) : null;
+
+    const targetFieldId = isPMView
+      ? targetProj?.field_id ?? null
+      : targetComp
+        ? targetComp.field_id
+        : workspaceIsField
+          ? scopedWorkspaceId ?? null
+          : !isExecutive
+            ? permissions?.managedFieldId ?? null
+            : null;
 
     try {
       const res = await apiFetch<{ event: ExtendedCalendarEvent }>(
@@ -307,10 +388,11 @@ export const ActivityCalendarPanel: React.FC<ActivityCalendarPanelProps> = ({
             end_time: `${dateStr}T${endTime}:00+07:00`,
             location: location.trim() || "Telkom University",
             description:
-              description.trim() || "Kegiatan internal unit / program kerja.",
+              description.trim() || "Kegiatan internal kabinet / unit / program kerja.",
             visibility: "internal",
-            related_project_id: isPMView ? targetProjId : undefined,
-            workspace_context: unitContext,
+            field_id: targetFieldId,
+            compartment_id: targetCompId,
+            project_id: isPMView ? (targetProjId ?? null) : null,
           },
         }
       );
@@ -446,6 +528,7 @@ export const ActivityCalendarPanel: React.FC<ActivityCalendarPanelProps> = ({
               { key: "all", label: "Semua" },
               { key: "Pleno", label: "Pleno" },
               { key: "Rapat", label: "Rapat / Rasken" },
+              { key: "Radiv", label: "Radiv" },
               { key: "Main Event Proker", label: "Main Event" },
             ].map((cat) => (
               <button
@@ -495,6 +578,104 @@ export const ActivityCalendarPanel: React.FC<ActivityCalendarPanelProps> = ({
           )}
         </div>
       </div>
+
+      {/* Unit / Proker Filter Strip for Pimpinan Kabinet, Kabid, & Kakom */}
+      {showUnitFilters && (
+        <div className="p-3 rounded-2xl bg-white/95 border border-[#E9E1DC] shadow-2xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <select
+            aria-label="Filter tingkat unit agenda"
+            value={unitLevelFilter}
+            onChange={(e) =>
+              setUnitLevelFilter(
+                e.target.value as "all" | "kabinet" | "bidang" | "kompartemen" | "proker",
+              )
+            }
+            className="w-full px-3 py-2 rounded-xl border border-[#E9E1DC] text-xs bg-[#FCF8F6] text-wine-950 focus:outline-none focus:border-brand-burgundy"
+          >
+            <option value="all">Semua Tingkat Unit</option>
+            {isExecutive && <option value="kabinet">Level Kabinet</option>}
+            {(isExecutive || profile === "kabid") && (
+              <option value="bidang">Level Bidang</option>
+            )}
+            <option value="kompartemen">Level Kompartemen</option>
+            <option value="proker">Level Program Kerja</option>
+          </select>
+
+          {isExecutive && (
+            <select
+              aria-label="Filter Bidang agenda"
+              value={filterFieldId}
+              onChange={(e) => {
+                setFilterFieldId(e.target.value);
+                setFilterCompId("all");
+                setFilterProjectId("all");
+              }}
+              className="w-full px-3 py-2 rounded-xl border border-[#E9E1DC] text-xs bg-[#FCF8F6] text-wine-950 focus:outline-none focus:border-brand-burgundy"
+            >
+              <option value="all">Semua Bidang</option>
+              {store.fields
+                .filter((f) => !activeCab || f.cabinet_id === activeCab.id)
+                .map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.name}
+                  </option>
+                ))}
+            </select>
+          )}
+
+          {(isExecutive || profile === "kabid") && (
+            <select
+              aria-label="Filter Kompartemen agenda"
+              value={filterCompId}
+              onChange={(e) => {
+                setFilterCompId(e.target.value);
+                setFilterProjectId("all");
+              }}
+              className="w-full px-3 py-2 rounded-xl border border-[#E9E1DC] text-xs bg-[#FCF8F6] text-wine-950 focus:outline-none focus:border-brand-burgundy"
+            >
+              <option value="all">Semua Kompartemen</option>
+              {store.compartments
+                .filter(
+                  (c) =>
+                    (!activeCab || c.cabinet_id === activeCab.id) &&
+                    (profile === "kabid"
+                      ? c.field_id === permissions?.managedFieldId
+                      : filterFieldId === "all" || c.field_id === filterFieldId),
+                )
+                .map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+            </select>
+          )}
+
+          <select
+            aria-label="Filter Program Kerja agenda"
+            value={filterProjectId}
+            onChange={(e) => setFilterProjectId(e.target.value)}
+            className="w-full px-3 py-2 rounded-xl border border-[#E9E1DC] text-xs bg-[#FCF8F6] text-wine-950 focus:outline-none focus:border-brand-burgundy"
+          >
+            <option value="all">Semua Program Kerja</option>
+            {store.projects
+              .filter(
+                (p) =>
+                  (!activeCab || p.cabinet_id === activeCab.id) &&
+                  (profile === "kabid"
+                    ? p.field_id === permissions?.managedFieldId
+                    : profile === "kakom"
+                      ? p.compartment_id === permissions?.managedCompartmentId
+                      : (filterFieldId === "all" || p.field_id === filterFieldId) &&
+                        (filterCompId === "all" || p.compartment_id === filterCompId)),
+              )
+              .map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+          </select>
+        </div>
+      )}
 
       {/* Animated Tab Panels */}
       <AnimatePresence mode="wait">
@@ -551,6 +732,9 @@ export const ActivityCalendarPanel: React.FC<ActivityCalendarPanelProps> = ({
                             className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${st.tone}`}
                           >
                             {st.label}
+                          </span>
+                          <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] text-wine-950">
+                            {meta.unitLevelBadge}
                           </span>
                           <span className="text-[10px] font-mono text-[#6B6260] truncate">
                             {meta.organizerLabel}
@@ -631,6 +815,9 @@ export const ActivityCalendarPanel: React.FC<ActivityCalendarPanelProps> = ({
                             </span>
                           </td>
                           <td className="py-3 px-4 text-neutral-dark">
+                            <span className="text-[10px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-[#FCF8F6] border border-[#E9E1DC] text-wine-950 mr-1.5">
+                              {meta.unitLevelBadge}
+                            </span>
                             {meta.organizerLabel}
                           </td>
                           <td className="py-3 px-4 text-neutral-dark">
@@ -804,18 +991,40 @@ export const ActivityCalendarPanel: React.FC<ActivityCalendarPanelProps> = ({
         maxWidth="md"
         footer={
           <div className="flex items-center justify-between w-full">
-            {selectedEvent && !selectedEvent.masked ? (
-              <button
-                type="button"
-                onClick={() => handleDeleteSchedule(selectedEvent.event.id)}
-                className="px-4 py-2 rounded-full border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Hapus</span>
-              </button>
-            ) : (
-              <span />
-            )}
+            {selectedEvent &&
+            !selectedEvent.masked &&
+            (() => {
+              const ev = selectedEvent.event;
+              const meta = resolveEventMeta(ev);
+              const isCabLevel = !meta.projId && !meta.comp && !meta.field;
+              const canDeleteThis =
+                Boolean(permissions?.isSystemAdmin) ||
+                Boolean(currentUser?.id && ev.owner_user_id === currentUser.id) ||
+                Boolean(permissions?.isSekum) ||
+                Boolean(permissions?.isTopManagement && isCabLevel) ||
+                Boolean(
+                  (permissions?.isKakom || permissions?.isStaff) &&
+                    meta.comp &&
+                    meta.comp.id === permissions.managedCompartmentId,
+                ) ||
+                Boolean(
+                  permissions?.isKabid &&
+                    meta.field &&
+                    meta.field.id === permissions.managedFieldId,
+                ) ||
+                Boolean(isPMView && meta.belongsToOwnProject);
+              if (!canDeleteThis) return null;
+              return (
+                <button
+                  type="button"
+                  onClick={() => handleDeleteSchedule(ev.id)}
+                  className="px-4 py-2 rounded-full border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Hapus</span>
+                </button>
+              );
+            })() || <span />}
             <button
               type="button"
               onClick={() => setSelectedEvent(null)}
@@ -880,9 +1089,13 @@ export const ActivityCalendarPanel: React.FC<ActivityCalendarPanelProps> = ({
       <EditorialModal
         isOpen={addModalOpen}
         onClose={() => setAddModalOpen(false)}
-        badge="Penjadwalan Internal"
-        title="Tambah Kegiatan Internal"
-        subtitle="Catat rapat pleno, rasken, atau agenda internal unit/proker ke kalender."
+        badge={isExecutive && !scopedWorkspaceId ? "Penjadwalan Kabinet" : "Penjadwalan Internal"}
+        title={isExecutive && !scopedWorkspaceId ? "Tambah Agenda Kabinet" : "Tambah Kegiatan Internal"}
+        subtitle={
+          isExecutive && !scopedWorkspaceId
+            ? "Agenda level Kabinet (Rapat Pimpinan, Pleno, atau Koordinasi Lintas Unit) otomatis tampil di Kalender Organisasi."
+            : "Catat rapat pleno, rasken, radiv, atau agenda internal unit/proker ke kalender."
+        }
         maxWidth="md"
         footer={
           <>
@@ -932,6 +1145,7 @@ export const ActivityCalendarPanel: React.FC<ActivityCalendarPanelProps> = ({
               >
                 <option value="Pleno">Rapat Pleno</option>
                 <option value="Rapat">Rapat / Rasken</option>
+                <option value="Radiv">Rapat Divisi (Radiv)</option>
                 <option value="Event Formal">Oprec / WWC / Formal</option>
                 <option value="Main Event Proker">Main Event Proker</option>
                 <option value="Lainnya">Kegiatan Internal Lainnya</option>

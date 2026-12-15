@@ -49,11 +49,17 @@
   --glass-shadow-floating: 0 20px 54px rgba(61, 15, 22, 0.13);
 }
 
+html {
+  overflow-x: clip;
+  max-width: 100%;
+}
+
 body {
   color: var(--color-text-primary);
   background-color: var(--color-screen-background);
   font-family: var(--font-ui), Poppins, sans-serif;
-  overflow-x: hidden;
+  overflow-x: clip;
+  max-width: 100%;
   -webkit-font-smoothing: antialiased;
 }
 

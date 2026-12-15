@@ -158,6 +158,18 @@ export const CabinetOrgChart: React.FC = () => {
   );
   const isDeputyTitle = (title?: string | null) =>
     Boolean(title && /\bwakil\b/i.test(title));
+  const resolveAssignmentDisplayName = (
+    assignment: (typeof activeAssignments)[number]
+  ): string => {
+    if ("display_name" in assignment && assignment.display_name) {
+      return assignment.display_name;
+    }
+    if ("user_id" in assignment && assignment.user_id) {
+      return store.users.find((u) => u.id === assignment.user_id)?.name || "";
+    }
+    return "";
+  };
+
   const resolveAssignmentName = (role: string, opts?: { deputy?: boolean }) => {
     const assignment = activeAssignments.find((a) => {
       if (a.base_role !== role) return false;
@@ -166,8 +178,7 @@ export const CabinetOrgChart: React.FC = () => {
       return true;
     });
     if (!assignment) return null;
-    if ("display_name" in assignment) return assignment.display_name;
-    return store.users.find((u) => u.id === assignment.user_id)?.name || null;
+    return resolveAssignmentDisplayName(assignment) || null;
   };
   const ketumName =
     activeLeaders.find((p) => p.leader_role === "ketum")?.display_name ||
@@ -183,14 +194,176 @@ export const CabinetOrgChart: React.FC = () => {
   const sekumName = resolveAssignmentName("sekum", { deputy: false }) || "Belum Ditunjuk";
   const wakasekumName = resolveAssignmentName("sekum", { deputy: true }) || "Belum Ditunjuk";
 
-  // Enrich Bidang & Compartment with store data when available
+  // Enrich Bidang & Compartment with store data when available (handles name/alias/code matches)
+  const activeFields = store.fields.filter(
+    (f) => !activeCabId || f.cabinet_id === activeCabId
+  );
+  const activeCompartments = store.compartments.filter(
+    (c) => !activeCabId || c.cabinet_id === activeCabId
+  );
+
+  const normalizeName = (val: string) =>
+    val
+      .toLowerCase()
+      .replace(/^(bidang\s+\d+:?\s*|kompartemen\s+)/i, "")
+      .replace(/[^a-z0-9\s]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+
+  const COMP_ALIASES: Record<string, string[]> = {
+    psdm: ["psdm", "pengembangan sumber daya", "kaderisasi"],
+    adkeska: ["adkeska", "advokasi", "kesejahteraan kader"],
+    medkom: ["media komunikasi", "medkom", "media publikasi"],
+    medkraf: ["media kreatif", "medkraf"],
+    relation: ["relation", "hubungan kelembagaan"],
+    pengmas: ["pengabdian masyarakat", "pengmas"],
+    partnership: ["partnership", "kemitraan"],
+    "pengembangan-bisnis": ["pengembangan bisnis", "inkubasi bisnis"],
+    kompetisi: ["kompetisi"],
+    bumh: ["bumh", "badan usaha", "akselerasi usaha"],
+  };
+
+  const BIDANG_ALIASES: Record<string, string[]> = {
+    "B-01": ["okk", "organisasi", "kaderisasi"],
+    "B-02": ["medkominfo", "media komunikasi", "media"],
+    "B-03": ["eksternal", "hubungan eksternal"],
+    "B-04": ["ekonomi kreatif", "ekraf"],
+  };
+
+  const collectLeaderLabel = (
+    role: "kabid" | "kakom",
+    unitId: string | undefined,
+    fallbackName: string | undefined
+  ) => {
+    const names = Array.from(
+      new Set(
+        [
+          ...(unitId
+            ? activeAssignments
+                .filter((a) =>
+                  role === "kabid"
+                    ? a.base_role === "kabid" && a.field_id === unitId
+                    : a.base_role === "kakom" && a.compartment_id === unitId
+                )
+                .map(resolveAssignmentDisplayName)
+            : []),
+          fallbackName || "",
+        ]
+          .map((n) => n.trim())
+          .filter(Boolean)
+      )
+    );
+    return names.length > 0 ? names.join(" & ") : "Belum Ditunjuk";
+  };
+
+  const isLeaderAssigned = (name: string) =>
+    name.trim().length > 0 && name !== "Belum Ditunjuk";
+
+  const renderLeaderHighlight = (
+    name: string,
+    variant: "dark" | "light" | "compact" = "light"
+  ) => {
+    const assigned = isLeaderAssigned(name);
+    if (variant === "dark") {
+      return (
+        <div
+          className={`mt-1.5 inline-flex items-center justify-center gap-1.5 px-2.5 py-0.5 rounded-full max-w-full border ${
+            assigned
+              ? "bg-[#E8B577]/20 border-[#E8B577]/55 text-[#F8E2BF] font-semibold"
+              : "bg-white/10 border-white/20 text-white/70 italic"
+          } text-[11px]`}
+        >
+          <span
+            className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+              assigned ? "bg-[#E8B577]" : "bg-white/40"
+            }`}
+          />
+          <span className="truncate">{name}</span>
+        </div>
+      );
+    }
+
+    if (variant === "compact") {
+      return (
+        <span
+          className={`mt-0.5 inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-full max-w-full leading-tight ${
+            assigned
+              ? "bg-[#F8EFF1] border border-[#5A1722]/30 text-[#5A1722] font-semibold text-[9.5px] shadow-[0_1px_2px_rgba(90,23,34,0.06)]"
+              : "bg-stone-100/90 border border-dashed border-stone-300 text-[#8C827F] font-normal italic text-[9px]"
+          }`}
+        >
+          {assigned && (
+            <span className="w-1.5 h-1.5 rounded-full bg-[#5A1722] shrink-0" />
+          )}
+          <span className="line-clamp-2">{name}</span>
+        </span>
+      );
+    }
+
+    return (
+      <div
+        className={`mt-1.5 inline-flex items-center justify-center gap-1.5 px-2.5 py-0.5 rounded-full max-w-full ${
+          assigned
+            ? "bg-[#F8EFF1] border border-[#5A1722]/30 text-[#5A1722] font-semibold text-[11px] shadow-[0_1px_2px_rgba(90,23,34,0.06)]"
+            : "bg-stone-100/90 border border-dashed border-stone-300 text-[#8C827F] font-normal italic text-[10.5px]"
+        }`}
+      >
+        {assigned && (
+          <span className="w-1.5 h-1.5 rounded-full bg-[#5A1722] shrink-0" />
+        )}
+        <span className="truncate">{name}</span>
+      </div>
+    );
+  };
+
   const enrichedBidang = ORG_BIDANG.map((b) => {
-    const storeField = store.fields.find((f) => f.code === b.code);
+    const bKeywords = BIDANG_ALIASES[b.code] || [normalizeName(b.shortLabel)];
+    const storeField =
+      activeFields.find((f) => bKeywords.some((kw) => normalizeName(f.name).includes(kw))) ||
+      activeFields.find((f) => f.code === b.code);
+
+    const fieldComps = storeField
+      ? activeCompartments.filter((c) => c.field_id === storeField.id)
+      : activeCompartments;
+    const claimedCompIds = new Set<string>();
+
+    const enrichedComps = b.compartments.map((comp, idx) => {
+      const targetNorm = normalizeName(comp.name);
+      const aliases = COMP_ALIASES[comp.id] || [targetNorm];
+
+      const findMatch = (pool: typeof activeCompartments) =>
+        pool.find((c) => !claimedCompIds.has(c.id) && normalizeName(c.name) === targetNorm) ||
+        pool.find(
+          (c) =>
+            !claimedCompIds.has(c.id) &&
+            aliases.some((alias) => normalizeName(c.name).includes(alias))
+        );
+
+      let storeComp = findMatch(fieldComps) || findMatch(activeCompartments);
+      if (
+        !storeComp &&
+        fieldComps.length === b.compartments.length &&
+        fieldComps[idx] &&
+        !claimedCompIds.has(fieldComps[idx].id)
+      ) {
+        storeComp = fieldComps[idx];
+      }
+      if (storeComp) claimedCompIds.add(storeComp.id);
+
+      return {
+        ...comp,
+        storeId: storeComp?.id,
+        leader: collectLeaderLabel("kakom", storeComp?.id, storeComp?.leader_name),
+        description: storeComp?.description || comp.description,
+      };
+    });
+
     return {
       ...b,
       storeId: storeField?.id,
-      leader: storeField?.leader_name || b.leader,
+      leader: collectLeaderLabel("kabid", storeField?.id, storeField?.leader_name),
       description: storeField?.description || b.description,
+      compartments: enrichedComps,
     };
   });
 
@@ -216,10 +389,19 @@ export const CabinetOrgChart: React.FC = () => {
               Bagan Struktur Kabinet
             </h2>
             <p className="font-ui text-xs sm:text-sm text-neutral-dark max-w-2xl leading-relaxed">
-              Garis komando dari Ketua Umum, Wakil Ketua Umum, Sekretariat
+              Garis komando dari Ketua Umum, Wakil Ketua Umum, Sekretaris
               Jenderal, Bendahara &amp; Sekretaris Umum, hingga 4 Bidang dan 10
               Kompartemen pelaksana.
             </p>
+            <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px]">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#F8EFF1] border border-[#5A1722]/30 text-[#5A1722] font-semibold">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#5A1722]" />
+                <span>Nama Pejabat Sudah Ditunjuk</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-stone-100 border border-dashed border-stone-300 text-[#8C827F] italic">
+                <span>Belum Ditunjuk (Kosong)</span>
+              </span>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -256,13 +438,13 @@ export const CabinetOrgChart: React.FC = () => {
            ======================================================== */}
         <InteractiveDiagramCanvas
           contentWidth={1120}
-          contentHeight={740}
-          viewportClassName="h-[340px] sm:h-[480px] lg:h-[780px]"
+          contentHeight={820}
+          viewportClassName="h-[340px] sm:h-[480px] lg:h-[820px]"
           resetKey={activeFilter}
           hintText="Cubit / klik + − untuk zoom bagan • Geser kanvas • Ketuk node untuk detail"
         >
           <div className="w-[1120px] p-5 flex flex-col items-center">
-            {/* TIER 1: Ketua Umum -> Wakil Ketua Umum -> Sekretariat Jenderal */}
+            {/* TIER 1: Ketua Umum -> Wakil Ketua Umum -> Sekretaris Jenderal */}
             <div className="flex flex-col items-center">
               {/* Ketua Umum */}
               <button
@@ -284,9 +466,7 @@ export const CabinetOrgChart: React.FC = () => {
                   <span>Mandataris</span>
                 </div>
                 <div className="font-serif font-bold text-sm">Ketua Umum</div>
-                <div className="text-[11px] text-white/80">
-                  {ketumName}
-                </div>
+                {renderLeaderHighlight(ketumName, "dark")}
               </button>
 
               {/* Stem */}
@@ -310,20 +490,18 @@ export const CabinetOrgChart: React.FC = () => {
                 <div className="font-serif font-bold text-sm">
                   Wakil Ketua Umum
                 </div>
-                <div className="text-[11px] text-white/80">
-                  {waketumName}
-                </div>
+                {renderLeaderHighlight(waketumName, "dark")}
               </button>
 
               {/* Stem */}
               <div className="w-0.5 h-5 bg-brand-burgundy/50" />
 
-              {/* Sekretariat Jenderal */}
+              {/* Sekretaris Jenderal */}
               <button
                 type="button"
                 onClick={() =>
                   setSelectedNode({
-                    title: "Sekretariat Jenderal",
+                    title: "Sekretaris Jenderal",
                     role: "Sekretaris Jenderal",
                     leader: sekjenName,
                     description:
@@ -331,24 +509,26 @@ export const CabinetOrgChart: React.FC = () => {
                     type: "top management",
                   })
                 }
-                className="w-60 px-4 py-2.5 rounded-2xl bg-white hover:bg-surface-ivory text-wine-950 border-2 border-brand-burgundy/50 shadow-md transition-colors text-center cursor-pointer"
+                className={`w-60 px-4 py-2.5 rounded-2xl text-wine-950 transition-colors text-center cursor-pointer ${
+                  isLeaderAssigned(sekjenName)
+                    ? "bg-white hover:bg-surface-ivory border-2 border-brand-burgundy/60 shadow-md"
+                    : "bg-[#FAF7F5] hover:bg-white border-2 border-dashed border-[#D4C7C2] shadow-xs"
+                }`}
               >
                 <div className="flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-brand-burgundy mb-0.5">
                   <Shield className="w-3 h-3" />
-                  <span>Kesekjenan</span>
+                  <span>Sekjen</span>
                 </div>
                 <div className="font-serif font-bold text-sm">
-                  Sekretariat Jenderal
+                  Sekretaris Jenderal
                 </div>
-                <div className="text-[11px] text-neutral-dark">
-                  {sekjenName}
-                </div>
+                {renderLeaderHighlight(sekjenName, "light")}
               </button>
             </div>
 
             {/* TIER 2: Central Trunk + Bendahara Umum (Left) & Sekretaris Umum (Right) */}
             <div className="relative w-full max-w-3xl flex flex-col items-center">
-              {/* Vertical drop from Sekretariat Jenderal */}
+              {/* Vertical drop from Sekretaris Jenderal */}
               <div className="w-0.5 h-7 bg-brand-burgundy/50" />
 
               {/* Horizontal T-bar to Left (Bendum) and Right (Sekum) + Center vertical trunk continuing down */}
@@ -373,7 +553,11 @@ export const CabinetOrgChart: React.FC = () => {
                         type: "top management",
                       })
                     }
-                    className="w-full px-4 py-2.5 rounded-2xl bg-white hover:bg-surface-ivory border border-gold-400/70 shadow-sm text-center cursor-pointer"
+                    className={`w-full px-4 py-2.5 rounded-2xl text-center cursor-pointer transition-colors ${
+                      isLeaderAssigned(bendumName)
+                        ? "bg-white hover:bg-surface-ivory border-2 border-gold-400 shadow-sm"
+                        : "bg-[#FAF7F5] hover:bg-white border border-dashed border-[#D4C7C2]"
+                    }`}
                   >
                     <div className="flex items-center justify-center gap-1 text-[10px] font-bold text-gold-700 uppercase">
                       <DollarSign className="w-3 h-3" />
@@ -382,9 +566,7 @@ export const CabinetOrgChart: React.FC = () => {
                     <div className="font-serif font-bold text-sm text-wine-950">
                       Bendahara Umum
                     </div>
-                    <div className="text-[11px] text-neutral-dark">
-                      {bendumName}
-                    </div>
+                    {renderLeaderHighlight(bendumName, "light")}
                   </button>
 
                   <div className="w-0.5 h-4 bg-brand-burgundy/40" />
@@ -401,14 +583,16 @@ export const CabinetOrgChart: React.FC = () => {
                         type: "top management",
                       })
                     }
-                    className="w-full px-3 py-2.5 rounded-xl bg-[#FDF7F2] hover:bg-gold-50 border border-gold-300 text-center cursor-pointer"
+                    className={`w-full px-3 py-2.5 rounded-xl text-center cursor-pointer transition-colors ${
+                      isLeaderAssigned(wakabendumName)
+                        ? "bg-[#FDF7F2] hover:bg-gold-50 border border-gold-400 shadow-xs"
+                        : "bg-[#FAF7F5] hover:bg-white border border-dashed border-[#D4C7C2]"
+                    }`}
                   >
                     <div className="font-serif font-bold text-xs text-wine-950">
                       Wakil Bendahara Umum
                     </div>
-                    <div className="text-[11px] text-neutral-dark">
-                      {wakabendumName}
-                    </div>
+                    {renderLeaderHighlight(wakabendumName, "light")}
                   </button>
                 </div>
 
@@ -427,7 +611,11 @@ export const CabinetOrgChart: React.FC = () => {
                         type: "top management",
                       })
                     }
-                    className="w-full px-4 py-2.5 rounded-2xl bg-white hover:bg-surface-ivory border border-gold-400/70 shadow-sm text-center cursor-pointer"
+                    className={`w-full px-4 py-2.5 rounded-2xl text-center cursor-pointer transition-colors ${
+                      isLeaderAssigned(sekumName)
+                        ? "bg-white hover:bg-surface-ivory border-2 border-gold-400 shadow-sm"
+                        : "bg-[#FAF7F5] hover:bg-white border border-dashed border-[#D4C7C2]"
+                    }`}
                   >
                     <div className="flex items-center justify-center gap-1 text-[10px] font-bold text-gold-700 uppercase">
                       <FileText className="w-3 h-3" />
@@ -436,9 +624,7 @@ export const CabinetOrgChart: React.FC = () => {
                     <div className="font-serif font-bold text-sm text-wine-950">
                       Sekretaris Umum
                     </div>
-                    <div className="text-[11px] text-neutral-dark">
-                      {sekumName}
-                    </div>
+                    {renderLeaderHighlight(sekumName, "light")}
                   </button>
 
                   <div className="w-0.5 h-4 bg-brand-burgundy/40" />
@@ -455,14 +641,16 @@ export const CabinetOrgChart: React.FC = () => {
                         type: "top management",
                       })
                     }
-                    className="w-full px-3 py-2.5 rounded-xl bg-[#FDF7F2] hover:bg-gold-50 border border-gold-300 text-center cursor-pointer"
+                    className={`w-full px-3 py-2.5 rounded-xl text-center cursor-pointer transition-colors ${
+                      isLeaderAssigned(wakasekumName)
+                        ? "bg-[#FDF7F2] hover:bg-gold-50 border border-gold-400 shadow-xs"
+                        : "bg-[#FAF7F5] hover:bg-white border border-dashed border-[#D4C7C2]"
+                    }`}
                   >
                     <div className="font-serif font-bold text-xs text-wine-950">
                       Wakil Sekretaris Umum
                     </div>
-                    <div className="text-[11px] text-neutral-dark">
-                      {wakasekumName}
-                    </div>
+                    {renderLeaderHighlight(wakasekumName, "light")}
                   </button>
                 </div>
               </div>
@@ -509,7 +697,11 @@ export const CabinetOrgChart: React.FC = () => {
                           type: "bidang",
                         })
                       }
-                      className="w-full min-h-[86px] px-3 py-3 rounded-2xl bg-white hover:bg-surface-ivory border-2 border-gold-400/70 hover:border-brand-burgundy shadow-md transition-all flex flex-col items-center justify-center text-center cursor-pointer"
+                      className={`w-full min-h-[86px] px-3 py-3 rounded-2xl shadow-md transition-all flex flex-col items-center justify-center text-center cursor-pointer ${
+                        isLeaderAssigned(bidang.leader)
+                          ? "bg-white hover:bg-surface-ivory border-2 border-gold-400 hover:border-brand-burgundy"
+                          : "bg-[#FAF7F5] hover:bg-white border-2 border-dashed border-[#D4C7C2]"
+                      }`}
                     >
                       <span className="text-[10px] font-mono font-bold text-brand-burgundy mb-0.5">
                         {bidang.code}
@@ -517,9 +709,7 @@ export const CabinetOrgChart: React.FC = () => {
                       <div className="font-serif font-bold text-xs text-wine-950 leading-snug">
                         {bidang.title}
                       </div>
-                      <div className="text-[10px] text-neutral-dark mt-1 truncate max-w-full">
-                        {bidang.leader}
-                      </div>
+                      {renderLeaderHighlight(bidang.leader, "light")}
                     </button>
 
                     {/* Stem down from Bidang to Kompartemen bus */}
@@ -565,16 +755,21 @@ export const CabinetOrgChart: React.FC = () => {
                                 setSelectedNode({
                                   title: `Ketua Kompartemen ${comp.name}`,
                                   role: "Kepala Kompartemen",
-                                  leader: `Ketua Kompartemen ${comp.name}`,
+                                  leader: comp.leader,
                                   description: comp.description,
                                   type: "kompartemen",
                                 })
                               }
-                              className="w-full min-h-[72px] p-2 rounded-xl bg-[#FDF7F2] hover:bg-gold-50 border border-gold-300 hover:border-brand-burgundy shadow-xs transition-colors flex items-center justify-center text-center cursor-pointer"
+                              className={`w-full min-h-[84px] px-1.5 py-2 rounded-xl shadow-xs transition-colors flex flex-col items-center justify-center text-center gap-1 cursor-pointer ${
+                                isLeaderAssigned(comp.leader)
+                                  ? "bg-[#FDF7F2] hover:bg-gold-50 border border-gold-400 hover:border-brand-burgundy"
+                                  : "bg-[#FAF7F5] hover:bg-white border border-dashed border-[#D4C7C2]"
+                              }`}
                             >
                               <span className="font-serif font-bold text-[10px] text-wine-950 leading-tight">
                                 Ketua Kompartemen {comp.name}
                               </span>
+                              {renderLeaderHighlight(comp.leader, "compact")}
                             </button>
 
                             <div className="w-0.5 h-4 bg-brand-burgundy/35" />

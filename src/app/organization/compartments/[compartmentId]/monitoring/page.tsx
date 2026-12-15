@@ -4,17 +4,13 @@ import { use } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
+import { PROJECT_STATUS_LABELS } from "@/lib/personal/labels";
 import {
-  Building,
   ArrowLeft,
   Users,
   FolderKanban,
-  FileText,
-  DollarSign,
   ChevronRight,
-  ShieldCheck,
   AlertTriangle,
-  ExternalLink
 } from "lucide-react";
 
 export default function CompartmentMonitoringPage({
@@ -118,46 +114,94 @@ export default function CompartmentMonitoringPage({
           </div>
         </div>
 
-        {/* Prokers Grid */}
+        {/* Prokers Table */}
         <div className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-lg space-y-4">
           <h2 className="font-serif text-lg font-bold text-wine-950 flex items-center gap-2">
             <FolderKanban className="w-5 h-5 text-brand-burgundy" />
             <span>Program Kerja Kompartemen ({compProjects.length})</span>
           </h2>
 
-          <div className="grid grid-cols-1 gap-4">
-            {compProjects.map((p) => (
-              <div
-                key={p.id}
-                className="p-5 rounded-2xl bg-surface-ivory border border-wine-950/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs"
-              >
-                <div className="space-y-1.5 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-gold-400/20 text-wine-950">
-                      {p.operational_status}
-                    </span>
-                    <strong className="text-wine-950 font-serif text-base">
-                      {p.name}
-                    </strong>
-                  </div>
-                  <p className="text-neutral-dark">{p.description}</p>
-                  <span className="text-[11px] font-mono text-neutral-light block">
-                    Venue: {p.location} • Target: {p.target_date || "2026"}
-                  </span>
-                </div>
+          {compProjects.length > 0 ? (
+            <div className="overflow-x-auto rounded-2xl border border-[#E7DDD5]">
+              <table className="w-full text-left border-collapse min-w-[760px]">
+                <thead className="bg-[#FAF6F3] border-b border-[#E2D7D0]">
+                  <tr className="text-[11px] font-mono uppercase tracking-wider text-[#5C5350] font-bold">
+                    <th className="py-3 px-4 w-12">No</th>
+                    <th className="py-3 px-4">Program Kerja</th>
+                    <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4">Pengelola &amp; Roster</th>
+                    <th className="py-3 px-4">Lokasi &amp; Target</th>
+                    <th className="py-3 px-4 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#EFE7E1] text-xs bg-white">
+                  {compProjects.map((p, idx) => {
+                    const statusInfo =
+                      PROJECT_STATUS_LABELS[p.operational_status] || PROJECT_STATUS_LABELS.ongoing;
+                    const rosterCount = store.roster.filter((r) => r.project_id === p.id).length;
+                    const activeManagers = (p.managers || []).filter((m) => m.status === "active");
+                    const managerName =
+                      activeManagers.length > 0
+                        ? store.users.find((u) => u.id === activeManagers[0].user_id)?.name ||
+                          p.lead_name ||
+                          "Belum ditunjuk"
+                        : p.lead_name || "Belum ditunjuk";
 
-                <div className="shrink-0 flex items-center gap-2">
-                  <Link
-                    href={`/workspace/${p.id}`}
-                    className="px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white font-semibold text-xs transition-colors flex items-center gap-1.5"
-                  >
-                    <span>Masuk Workspace Proker</span>
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </Link>
-                </div>
-              </div>
-            ))}
-          </div>
+                    return (
+                      <tr key={p.id} className="hover:bg-[#FAF6F3]/80 transition-colors">
+                        <td className="py-3 px-4 font-mono text-[#6B6260]">{idx + 1}</td>
+                        <td className="py-3 px-4">
+                          <strong className="text-wine-950 font-serif text-sm block">
+                            {p.name}
+                          </strong>
+                          <p className="text-[11px] text-neutral-dark line-clamp-1 max-w-xs">
+                            {p.description}
+                          </p>
+                        </td>
+                        <td className="py-3 px-4 whitespace-nowrap">
+                          <span
+                            className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${statusInfo.tone}`}
+                          >
+                            {statusInfo.label}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4">
+                          <span className="font-medium text-wine-950 block">{managerName}</span>
+                          <Link
+                            href={`/workspace/projects/${p.id}?tab=roster`}
+                            className="inline-flex items-center gap-1 text-[11px] font-mono text-brand-burgundy hover:underline mt-0.5"
+                          >
+                            <Users className="w-3 h-3" /> {rosterCount} Anggota
+                          </Link>
+                        </td>
+                        <td className="py-3 px-4">
+                          <span className="text-[11px] font-mono text-wine-950 block">
+                            {p.main_event_date || p.target_date || "-"}
+                          </span>
+                          <span className="text-[11px] text-neutral-dark truncate block max-w-[180px]">
+                            {p.location || "-"}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-right whitespace-nowrap">
+                          <Link
+                            href={`/workspace/projects/${p.id}`}
+                            className="min-h-[34px] px-4 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white font-semibold text-[11px] transition-colors inline-flex items-center gap-1"
+                          >
+                            <span>Masuk Workspace Proker</span>
+                            <ChevronRight className="w-3.5 h-3.5" />
+                          </Link>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="p-8 rounded-2xl bg-surface-ivory border border-dashed border-[#E2D7D0] text-center text-xs text-neutral-dark">
+              Belum ada program kerja di kompartemen ini.
+            </div>
+          )}
         </div>
       </div>
     </OrganizationShell>

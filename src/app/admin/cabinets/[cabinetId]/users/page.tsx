@@ -16,11 +16,6 @@ import {
   Trash2,
   UserCheck,
   CheckCircle2,
-  ChevronRight,
-  FolderKanban,
-  CalendarCheck,
-  Store,
-  Award,
   Database,
 } from "lucide-react";
 
@@ -82,22 +77,6 @@ export default function AdminUsersAndCadresPage({
     }
     return true;
   });
-
-  const getTrackRecord = (u: User) => {
-    const prokerCount = store.roster.filter(
-      (r) => r.user_id === u.id || (u.nim && r.nim === u.nim)
-    ).length;
-    const eventCount = store.tickets.filter(
-      (t) => (u.nim && t.participant_nim === u.nim) || t.participant_email === u.email
-    ).length;
-    const businessCount = store.businesses.filter((b) => b.owner_user_id === u.id).length;
-    const achievementCount = store.achievements.filter(
-      (a) =>
-        a.linked_cadre_ids.includes(u.id) ||
-        a.cadre_names.some((cn) => cn.toLowerCase().includes(u.name.toLowerCase()))
-    ).length;
-    return { prokerCount, eventCount, businessCount, achievementCount };
-  };
 
   const openEditModal = (u: User) => {
     setEditingUser(u);
@@ -262,16 +241,16 @@ export default function AdminUsersAndCadresPage({
   return (
     <div className="space-y-6 pb-14">
       {/* Header */}
-      <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_24px_rgba(61,15,22,0.05)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1">
+      <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_24px_rgba(61,15,22,0.05)] flex flex-col lg:flex-row lg:items-center justify-between gap-4 min-w-0">
+        <div className="space-y-1 min-w-0">
           <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#8C563E] font-bold">
             Sumber Data Tunggal (Global Lintas Kabinet)
           </span>
           <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
-            Manajemen Pengguna &amp; Rekam Jejak Akun
+            Manajemen Pengguna
           </h1>
           <p className="text-xs text-neutral-dark max-w-2xl">
-            Kelola seluruh akun pengguna terdaftar, koreksi NIM, status akun, verifikasi kader manual beserta e-KTA, serta pantau rekam jejak proker, kegiatan, bisnis, dan prestasi. Untuk input/impor NIM kader baru, gunakan menu <strong>Database Kader</strong>.
+            Lihat seluruh akun pengguna terdaftar beserta status akun, NIM, e-KTA, dan jabatannya, serta lakukan koreksi NIM atau aktivasi/verifikasi kader manual. Untuk input atau impor NIM kader baru, gunakan menu <strong>Database Kader</strong>.
           </p>
         </div>
 
@@ -324,7 +303,7 @@ export default function AdminUsersAndCadresPage({
         </select>
       </div>
 
-      {/* Users & Cadres Table */}
+      {/* Users List (Mobile Cards + Clean 4-Column Desktop Table) */}
       <div className="rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] overflow-hidden">
         {filteredUsers.length === 0 ? (
           <div className="p-8 text-center text-xs text-neutral-dark">
@@ -332,31 +311,120 @@ export default function AdminUsersAndCadresPage({
           </div>
         ) : (
           <>
-            <div className="md:hidden px-4 py-2 bg-[#FAF6F3] border-b border-[#E7DDD5] text-[10px] font-mono text-[#6B6260] flex items-center justify-between">
-              <span>{filteredUsers.length} akun pengguna</span>
-              <span>Geser tabel ke samping →</span>
+            {/* Mobile Cards (< md) */}
+            <div className="md:hidden divide-y divide-[#E7DDD5] text-xs">
+              {filteredUsers.map((u) => {
+                const st = CADRE_STATUS_MAP[u.cadre_status] || CADRE_STATUS_MAP.not_verified;
+                return (
+                  <div key={u.id} className="p-4 space-y-3 min-w-0">
+                    <div className="flex items-start justify-between gap-2.5 min-w-0">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <UserAvatar
+                          src={u.avatar_url}
+                          name={u.name}
+                          className="w-9 h-9 rounded-xl shrink-0"
+                          textClassName="text-xs"
+                        />
+                        <div className="min-w-0">
+                          <p className="font-serif font-bold text-sm text-wine-950 truncate">{u.name}</p>
+                          <p className="text-[11px] text-neutral-dark truncate">{u.email}</p>
+                        </div>
+                      </div>
+                      <span className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border shrink-0 ${st.tone}`}>
+                        {st.label}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 p-2.5 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] text-[11px]">
+                      <div className="min-w-0">
+                        <span className="text-[10px] font-mono uppercase text-[#6B6260] block">NIM</span>
+                        <strong className="font-mono text-wine-950 block truncate">{u.nim || "-"}</strong>
+                      </div>
+                      <div className="min-w-0">
+                        <span className="text-[10px] font-mono uppercase text-[#6B6260] block">Jabatan</span>
+                        <strong className="text-wine-950 block truncate">{formatRoleLabel(u.base_role)}</strong>
+                      </div>
+                      <div className="col-span-2 flex flex-wrap items-center gap-1.5 pt-0.5">
+                        {u.member_id ? (
+                          <span className="text-[10px] font-mono font-bold text-brand-burgundy bg-white border border-[#EBD8DD] px-2 py-0.5 rounded-md">
+                            {u.member_id}
+                          </span>
+                        ) : (
+                          <span className="text-[10px] text-[#6B6260] font-mono">Belum ada e-KTA</span>
+                        )}
+                        {u.account_status === "verification_pending" && (
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800">
+                            Email Belum Aktif
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {u.account_status === "verification_pending" && (
+                        <button
+                          type="button"
+                          onClick={() => handleQuickActivateEmail(u)}
+                          className="min-h-[36px] px-3 py-1.5 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold inline-flex items-center gap-1"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                          <span>Aktifkan Email</span>
+                        </button>
+                      )}
+                      {u.cadre_status !== "verified" && (
+                        <button
+                          type="button"
+                          onClick={() => handleQuickPromoteToCadre(u)}
+                          className="min-h-[36px] px-3 py-1.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-semibold inline-flex items-center gap-1"
+                        >
+                          <UserCheck className="w-3.5 h-3.5 shrink-0" />
+                          <span>Jadikan Kader</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(u)}
+                        className="min-h-[36px] px-3 py-1.5 rounded-full bg-[#FAF6F3] border border-[#E2D7D0] text-wine-950 text-[11px] font-semibold inline-flex items-center gap-1"
+                      >
+                        <Edit3 className="w-3 h-3 shrink-0" />
+                        <span>Edit / NIM</span>
+                      </button>
+                      {u.id !== currentUser?.id && (
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget(u)}
+                          className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full bg-rose-50 border border-rose-200 text-rose-700"
+                          title="Hapus akun"
+                          aria-label={`Hapus akun ${u.name}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse min-w-[1040px]">
+            {/* Desktop Table (md+) */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left border-collapse min-w-[780px]">
                 <thead className="bg-[#FAF6F3] border-b border-[#E2D7D0]">
                   <tr className="text-[11px] font-mono uppercase tracking-wider text-[#5C5350] font-bold">
                     <th className="py-3.5 px-4 sm:px-5 font-semibold min-w-[220px]">Akun &amp; Identitas</th>
                     <th className="py-3.5 px-4 font-semibold min-w-[180px]">NIM &amp; e-KTA</th>
-                    <th className="py-3.5 px-4 font-semibold min-w-[165px]">Status &amp; Jabatan</th>
-                    <th className="py-3.5 px-4 font-semibold min-w-[195px]">Rekam Jejak</th>
-                    <th className="py-3.5 px-4 sm:px-5 text-right font-semibold min-w-[260px]">Aksi</th>
+                    <th className="py-3.5 px-4 font-semibold min-w-[175px]">Status &amp; Jabatan</th>
+                    <th className="py-3.5 px-4 sm:px-5 text-right font-semibold min-w-[190px]">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E7DDD5] text-xs">
                   {filteredUsers.map((u) => {
                     const st = CADRE_STATUS_MAP[u.cadre_status] || CADRE_STATUS_MAP.not_verified;
-                    const tr = getTrackRecord(u);
 
                     return (
                       <tr key={u.id} className="hover:bg-[#FAF6F3]/80 transition-colors align-middle">
                         <td className="py-3.5 px-4 sm:px-5">
-                          <div className="flex items-center gap-3 min-w-[200px] max-w-[260px]">
+                          <div className="flex items-center gap-3 min-w-[200px] max-w-[280px]">
                             <UserAvatar
                               src={u.avatar_url}
                               name={u.name}
@@ -393,27 +461,6 @@ export default function AdminUsersAndCadresPage({
                             )}
                             <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-[#FAF6F3] border border-[#E7DDD5] text-wine-950">
                               {formatRoleLabel(u.base_role)}
-                            </span>
-                          </div>
-                        </td>
-
-                        <td className="py-3.5 px-4">
-                          <div className="grid grid-cols-[max-content_max-content] gap-x-4 gap-y-1.5 text-[11px] text-neutral-dark">
-                            <span className="inline-flex items-center gap-1.5 font-medium whitespace-nowrap">
-                              <FolderKanban className="w-3.5 h-3.5 text-brand-burgundy shrink-0" />
-                              <span>{tr.prokerCount} Proker</span>
-                            </span>
-                            <span className="inline-flex items-center gap-1.5 font-medium whitespace-nowrap">
-                              <CalendarCheck className="w-3.5 h-3.5 text-[#8C563E] shrink-0" />
-                              <span>{tr.eventCount} Event</span>
-                            </span>
-                            <span className="inline-flex items-center gap-1.5 font-medium whitespace-nowrap">
-                              <Store className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                              <span>{tr.businessCount} Bisnis</span>
-                            </span>
-                            <span className="inline-flex items-center gap-1.5 font-medium whitespace-nowrap">
-                              <Award className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                              <span>{tr.achievementCount} Prestasi</span>
                             </span>
                           </div>
                         </td>
@@ -461,14 +508,6 @@ export default function AdminUsersAndCadresPage({
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
                             )}
-
-                            <Link
-                              href={`/admin/cabinets/${cabinetId}/users/${u.id}`}
-                              className="min-h-[36px] px-3 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-[11px] font-semibold inline-flex items-center gap-1 shadow-xs transition-colors whitespace-nowrap"
-                            >
-                              <span>Rekam Jejak</span>
-                              <ChevronRight className="w-3.5 h-3.5 shrink-0" />
-                            </Link>
                           </div>
                         </td>
                       </tr>

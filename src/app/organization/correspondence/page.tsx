@@ -15,10 +15,10 @@ export default function CorrespondenceMultiUnitPage() {
 
   const profile = permissions?.orgRoleProfile;
   const isSekum = Boolean(permissions?.isSekum || permissions?.canReviewLetter);
-  const isUnitScoped = profile === "kakom" || profile === "kabid";
+  const isUnitScoped = profile === "kakom" || profile === "kabid" || profile === "staff";
 
   const myComp =
-    profile === "kakom" && permissions?.managedCompartmentId
+    (profile === "kakom" || profile === "staff") && permissions?.managedCompartmentId
       ? store.compartments.find((c) => c.id === permissions.managedCompartmentId)
       : null;
   const myField =
@@ -62,7 +62,9 @@ export default function CorrespondenceMultiUnitPage() {
           <p className="text-xs sm:text-sm text-neutral-dark max-w-3xl">
             {isSekum
               ? "Pantau seluruh kegiatan proker maupun kompartemen dalam satu matriks 4 dokumen (Justifikasi, Proposal, LPJ, TAK), centang kelengkapan ceklis, dan tandai revisi atau selesai."
-              : "Catat agenda kegiatan unit terlebih dahulu untuk pengingat otomatis Proposal (H-21) dan LPJ/TAK (H+5), lalu ajukan paket surat ke Sekum."}
+              : isUnitScoped
+                ? "Catat agenda kegiatan unit terlebih dahulu untuk pengingat otomatis Proposal (H-21) dan LPJ/TAK (H+5), lalu ajukan paket surat ke Sekum."
+                : "Pantau seluruh Surat Utama Kegiatan (Justifikasi, Proposal H-21, LPJ/TAK H+5) serta Surat Pendukung Internal & Eksternal dari seluruh Proker, Kompartemen, dan Bidang."}
           </p>
         </div>
 

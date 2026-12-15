@@ -9,6 +9,7 @@ import {
   LeadershipProfileEditor,
   type LeadershipRoleKey,
 } from "@/components/organization/leadership-profile-form";
+import { ProjectCardGrid } from "@/components/organization/project-card-grid";
 import {
   Building,
   Users,
@@ -314,6 +315,17 @@ export default function OrganizationStructureOverviewPage() {
           })}
         </div>
       </section>
+
+      {/* Pantau Seluruh Program Kerja & Catatan Progres */}
+      <ProjectCardGrid
+        store={store}
+        projects={projects}
+        showFieldFilter={true}
+        showCompartmentFilter={true}
+        canCreateProject={Boolean(permissions?.isKakom)}
+        title="Pantau Program Kerja & Progres Kabinet"
+        subtitle="Klik program kerja untuk membuka workspace Project 360 dan memantau catatan perkembangan, tim, persuratan, keuangan & agenda."
+      />
 
       {/* Modal Edit Profil Publik Ketum / Waketum */}
       {canEditLeadership && activeCab && (

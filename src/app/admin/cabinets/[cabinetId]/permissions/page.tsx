@@ -284,8 +284,8 @@ export default function AdminAccessPermissionsPage({
 
                 <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
                   {isSelf ? (
-                    <span className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-white border border-[#E2D7D0] text-[#5C5350] text-[11px] font-medium inline-flex items-center gap-1.5">
-                      <Lock className="w-3 h-3" />
+                    <span className="min-h-[38px] max-w-full px-3.5 py-1.5 rounded-full bg-white border border-[#E2D7D0] text-[#5C5350] text-[11px] font-medium inline-flex items-center gap-1.5">
+                      <Lock className="w-3 h-3 shrink-0" />
                       <span>Dilindungi (Tidak dapat cabut diri sendiri)</span>
                     </span>
                   ) : (

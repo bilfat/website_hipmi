@@ -37,8 +37,9 @@ export const ROSTER_ACCESS_LEVELS = ["Manager", "Member"] as const;
 export const CALENDAR_CATEGORIES = [
   "Rapat",
   "Pleno",
+  "Radiv",
   "Event Formal",
-  "Deadline",
+  "Main Event Proker",
   "Lainnya",
 ] as const;
 

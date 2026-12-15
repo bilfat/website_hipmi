@@ -203,10 +203,13 @@ export function resolveUserPermissions(user: User, store: MockStoreData): Resolv
   const ownsService = (key: SpecialServiceKey) => assignedSpecialServices.includes(key);
 
   // Operational Event & Attendance Permissions (tied to Structural Unit / Project Manager role)
+  // Ketum / Waketum / Sekjen are read-only observers across operational Events
+  // Staff Kompartemen inherits full compartment operational capability alongside Kakom
   const hasManagedProjects = managedProjectIds.length > 0;
-  const canManageEvents = isKakom || hasManagedProjects || isTopManagement;
-  const canVerifyTicketPayment = isKakom || hasManagedProjects;
-  const canScanAttendance = isKakom || hasManagedProjects || isStaff;
+  const hasCompartmentStaff = isStaff && managedCompartmentIds.length > 0;
+  const canManageEvents = isKabid || isKakom || hasCompartmentStaff || hasManagedProjects;
+  const canVerifyTicketPayment = isKabid || isKakom || hasCompartmentStaff || hasManagedProjects;
+  const canScanAttendance = isKabid || isKakom || hasCompartmentStaff || hasManagedProjects;
 
   // 7 Special Services — Pure All-in-One (System Admin also holds full CRUD across all 7 services)
   const canManageCadres = ownsService("cadres") || isSystemAdmin;

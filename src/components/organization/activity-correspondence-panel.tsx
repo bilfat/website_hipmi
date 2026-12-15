@@ -526,6 +526,8 @@ export function ActivityCorrespondencePanel({
   const [tab2FilterScope, setTab2FilterScope] = useState<"all" | "internal" | "external">(
     "all",
   );
+  const [tab2FilterFieldId, setTab2FilterFieldId] = useState<string>("all");
+  const [tab2FilterCompartmentId, setTab2FilterCompartmentId] = useState<string>("all");
   const [tab2FilterStatus, setTab2FilterStatus] = useState<
     "all" | "pending_review" | "revision" | "done"
   >("all");
@@ -697,9 +699,24 @@ export function ActivityCorrespondencePanel({
   ]);
 
   const filteredTab2Letters = useMemo(() => {
+    const projectById = new Map(store.projects.map((p) => [p.id, p]));
+    const compById = new Map(store.compartments.map((c) => [c.id, c]));
+
     return scopedTab2Letters.filter((l) => {
       if (tab2FilterScope !== "all" && l.destination_scope !== tab2FilterScope) {
         return false;
+      }
+      if (tab2FilterFieldId !== "all" || tab2FilterCompartmentId !== "all") {
+        const linkedProj = l.project_id ? projectById.get(l.project_id) : null;
+        const resolvedCompId = l.compartment_id || linkedProj?.compartment_id || null;
+        const linkedComp = resolvedCompId ? compById.get(resolvedCompId) : null;
+        const resolvedFieldId = l.field_id || linkedProj?.field_id || linkedComp?.field_id || null;
+        if (tab2FilterFieldId !== "all" && resolvedFieldId !== tab2FilterFieldId) {
+          return false;
+        }
+        if (tab2FilterCompartmentId !== "all" && resolvedCompId !== tab2FilterCompartmentId) {
+          return false;
+        }
       }
       if (tab2FilterStatus === "pending_review") {
         if (!["submitted", "in_review"].includes(l.status)) return false;
@@ -719,7 +736,16 @@ export function ActivityCorrespondencePanel({
       }
       return true;
     });
-  }, [scopedTab2Letters, tab2FilterScope, tab2FilterStatus, tab2Search]);
+  }, [
+    scopedTab2Letters,
+    store.projects,
+    store.compartments,
+    tab2FilterScope,
+    tab2FilterFieldId,
+    tab2FilterCompartmentId,
+    tab2FilterStatus,
+    tab2Search,
+  ]);
 
   // Filtered activities list
   const filteredActivities = useMemo(() => {
@@ -1860,8 +1886,8 @@ export function ActivityCorrespondencePanel({
               ))}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              <div className="relative sm:col-span-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              <div className="relative">
                 <Search className="w-3.5 h-3.5 text-wine-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
@@ -1886,6 +1912,49 @@ export function ActivityCorrespondencePanel({
                 <option value="internal">Hanya Internal</option>
                 <option value="external">Hanya Eksternal</option>
               </select>
+
+              {mode === "organization" && isMonitorGlobal && (
+                <>
+                  <select
+                    aria-label="Filter Bidang Tab 2"
+                    value={tab2FilterFieldId}
+                    onChange={(e) => {
+                      setTab2FilterFieldId(e.target.value);
+                      setTab2FilterCompartmentId("all");
+                    }}
+                    className="w-full px-3 py-2 rounded-xl border border-[#E9E1DC] text-xs bg-[#FCF8F6] focus:outline-none focus:border-brand-burgundy"
+                  >
+                    <option value="all">Semua Bidang</option>
+                    {store.fields
+                      .filter((f) => !activeCabinetId || f.cabinet_id === activeCabinetId)
+                      .map((f) => (
+                        <option key={f.id} value={f.id}>
+                          {f.name}
+                        </option>
+                      ))}
+                  </select>
+
+                  <select
+                    aria-label="Filter Kompartemen Tab 2"
+                    value={tab2FilterCompartmentId}
+                    onChange={(e) => setTab2FilterCompartmentId(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-[#E9E1DC] text-xs bg-[#FCF8F6] focus:outline-none focus:border-brand-burgundy"
+                  >
+                    <option value="all">Semua Kompartemen</option>
+                    {store.compartments
+                      .filter(
+                        (c) =>
+                          (!activeCabinetId || c.cabinet_id === activeCabinetId) &&
+                          (tab2FilterFieldId === "all" || c.field_id === tab2FilterFieldId),
+                      )
+                      .map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                  </select>
+                </>
+              )}
             </div>
           </div>
 

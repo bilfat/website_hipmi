@@ -87,7 +87,7 @@ export async function PATCH(
     const admin = createSupabaseAdminClient();
     const { data: existing } = await admin
       .from("calendar_events")
-      .select("id, cabinet_id, owner_user_id, compartment_id, start_time, end_time")
+      .select("id, cabinet_id, owner_user_id, field_id, compartment_id, project_id, start_time, end_time")
       .eq("id", id)
       .maybeSingle();
 
@@ -99,7 +99,9 @@ export async function PATCH(
       id: string;
       cabinet_id: string;
       owner_user_id: string;
+      field_id: string | null;
       compartment_id: string | null;
+      project_id: string | null;
       start_time: string;
       end_time: string;
     };
@@ -114,12 +116,13 @@ export async function PATCH(
       await assertWritableProjectScope(admin, auth.perms, row.cabinet_id, parsed.project_id);
     }
 
+    const isCabinetScopeEvent = !row.field_id && !row.compartment_id && !row.project_id;
     const canEdit =
       (auth.perms.canAccessOrganization && row.owner_user_id === auth.userId) ||
       auth.perms.isSystemAdmin ||
-      auth.perms.isTopManagement ||
+      (auth.perms.isTopManagement && isCabinetScopeEvent) ||
       auth.perms.isSekum ||
-      (auth.perms.isKakom &&
+      ((auth.perms.isKakom || auth.perms.isStaff) &&
         row.compartment_id !== null &&
         auth.perms.managedCompartmentIds.includes(row.compartment_id));
     if (!canEdit) {
@@ -157,7 +160,7 @@ export async function DELETE(
     const admin = createSupabaseAdminClient();
     const { data: existing } = await admin
       .from("calendar_events")
-      .select("id, cabinet_id, owner_user_id, compartment_id, start_time, end_time")
+      .select("id, cabinet_id, owner_user_id, field_id, compartment_id, project_id, start_time, end_time")
       .eq("id", id)
       .maybeSingle();
 
@@ -169,17 +172,20 @@ export async function DELETE(
       id: string;
       cabinet_id: string;
       owner_user_id: string;
+      field_id: string | null;
       compartment_id: string | null;
+      project_id: string | null;
     };
     await assertCabinetActive(admin, row.cabinet_id);
     assertActiveCabinetScope(auth.perms, row.cabinet_id);
 
+    const isCabinetScopeEvent = !row.field_id && !row.compartment_id && !row.project_id;
     const canDelete =
       (auth.perms.canAccessOrganization && row.owner_user_id === auth.userId) ||
       auth.perms.isSystemAdmin ||
-      auth.perms.isTopManagement ||
+      (auth.perms.isTopManagement && isCabinetScopeEvent) ||
       auth.perms.isSekum ||
-      (auth.perms.isKakom &&
+      ((auth.perms.isKakom || auth.perms.isStaff) &&
         row.compartment_id !== null &&
         auth.perms.managedCompartmentIds.includes(row.compartment_id));
     if (!canDelete) {

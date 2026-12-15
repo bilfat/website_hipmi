@@ -8,7 +8,6 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
 import { buildUnifiedTopNav, buildAdminCabinetTopNav, TopNavItem } from "@/lib/navigation/unified-nav";
-import { CommandPalette } from "@/components/layout/command-palette";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import {
   User,
@@ -20,7 +19,6 @@ import {
   Bell,
   ChevronDown,
   ExternalLink,
-  Search,
   LogOut,
   Sparkles,
   Menu,
@@ -54,7 +52,6 @@ export function DashboardTopbar({
   const { data, store, currentUser, uiPermissions: permissions, markNotificationsRead, clearAppDataCaches, refresh } = useAppData();
 
   const isAdminArea = currentArea === "admin";
-  const showGlobalSearch = permissions.canAccessOrganization || permissions.isPureProjectManager || isAdminArea;
   const navItems = buildUnifiedTopNav(permissions);
 
   const [openDropdownId, setOpenDropdownId] = useState<string | null>(null);
@@ -62,7 +59,6 @@ export function DashboardTopbar({
   const [recentMenuOpen, setRecentMenuOpen] = useState(false);
   const [notifMenuOpen, setNotifMenuOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
-  const [paletteOpen, setPaletteOpen] = useState(false);
   const [recentPages, setRecentPages] = useState<RecentEntry[]>([]);
   const [currentSearch, setCurrentSearch] = useState("");
 
@@ -206,26 +202,6 @@ export function DashboardTopbar({
     }
   }, [pathname, isAdminArea, store.projects, store.fields, store.compartments]);
 
-  // Global Command Palette Shortcut
-  useEffect(() => {
-    if (!showGlobalSearch) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
-        e.preventDefault();
-        setPaletteOpen((prev) => !prev);
-      } else if (
-        e.key === "/" &&
-        (e.target as HTMLElement)?.tagName !== "INPUT" &&
-        (e.target as HTMLElement)?.tagName !== "TEXTAREA"
-      ) {
-        e.preventDefault();
-        setPaletteOpen(true);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [showGlobalSearch]);
-
   const userNotifications = currentUser
     ? store.notifications.filter((n) => !n.user_id || n.user_id === currentUser.id)
     : [];
@@ -264,8 +240,11 @@ export function DashboardTopbar({
     if (cleanHref === "/organization/dashboard") return pathname === "/organization/dashboard";
     if (cleanHref === "/personal/dashboard") return pathname === "/personal/dashboard" || pathname === "/personal";
     if (cleanHref === "/organization/finance") {
-      // For Bendum where Buku Kas, RAB, Pendapatan, Laporan are separate topbar links
-      if (permissions.orgRoleProfile === "bendum") {
+      // For Bendum & Top Management where Buku Kas Kabinet, Kas Pengurus, Audit Event, Audit Medpart, Keuangan Unit are separate links
+      if (
+        permissions.orgRoleProfile === "bendum" ||
+        permissions.orgRoleProfile === "top_management"
+      ) {
         return pathname === "/organization/finance" || pathname.startsWith("/organization/finance/transactions");
       }
       return pathname.startsWith("/organization/finance");
@@ -364,7 +343,7 @@ export function DashboardTopbar({
               <div className="w-8 h-8 sm:w-9 sm:h-9 relative rounded-xl overflow-hidden border border-[#E8B577]/50 bg-brand-darkWine p-1 flex items-center justify-center shadow-sm shrink-0">
                 <Shield className="w-4 h-4 text-[#F5D6A8]" />
               </div>
-              <div className={`flex-col min-w-0 ${!isCabinetCenter ? "hidden xs:flex sm:flex" : "flex"}`}>
+              <div className={`flex-col min-w-0 ${!isCabinetCenter ? "hidden sm:flex" : "flex"}`}>
                 <span className="font-serif font-bold text-xs sm:text-sm text-brand-darkWine tracking-tight leading-none whitespace-nowrap">
                   HIPMI ADMIN
                 </span>
@@ -403,7 +382,7 @@ export function DashboardTopbar({
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: -6, scale: 0.98 }}
                       transition={{ duration: 0.15 }}
-                      className="absolute left-0 top-full mt-2 w-64 p-2 rounded-2xl bg-[#FFFDFB] border border-[#E9E1DC] shadow-2xl z-50 space-y-1"
+                      className="absolute left-0 top-full mt-2 w-64 max-w-[calc(100vw-2rem)] p-2 rounded-2xl bg-[#FFFDFB] border border-[#E9E1DC] shadow-2xl z-50 space-y-1"
                     >
                       <span className="px-3 py-1 text-[10px] font-mono uppercase tracking-wider text-[#AF7D66] font-bold block">
                         Pilih Kabinet
@@ -583,7 +562,7 @@ export function DashboardTopbar({
             )}
           </div>
 
-          {/* Right: Global Users Shortcut (on Cabinet Center) + Quick Search + Back to Dashboard */}
+          {/* Right: Global Users Shortcut (if Cabinet Center) + Back to Dashboard */}
           <div className="flex items-center gap-2 shrink-0">
             {isCabinetCenter && cabId && (
               <>
@@ -604,17 +583,6 @@ export function DashboardTopbar({
               </>
             )}
 
-            <button
-              type="button"
-              onClick={() => setPaletteOpen(true)}
-              className="hidden lg:inline-flex items-center justify-center gap-1.5 h-10 w-10 2xl:w-auto 2xl:px-3.5 rounded-full bg-[#FBF7F4] border border-[#E2D7D0] text-xs text-neutral-dark hover:text-brand-burgundy hover:border-brand-burgundy/40 transition-colors shrink-0"
-              title="Pencarian Cepat (⌘K)"
-              aria-label="Pencarian Cepat"
-            >
-              <Search className="w-3.5 h-3.5" />
-              <kbd className="hidden 2xl:inline text-[10px] font-mono text-[#6B6260]">⌘K</kbd>
-            </button>
-
             <Link
               href={homeDashboardHref}
               className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] sm:min-h-[40px] sm:min-w-0 px-2.5 sm:px-4 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap shrink-0"
@@ -626,8 +594,6 @@ export function DashboardTopbar({
             </Link>
           </div>
         </div>
-
-        <CommandPalette isOpen={paletteOpen} onClose={() => setPaletteOpen(false)} />
       </header>
     );
   }
@@ -794,7 +760,7 @@ export function DashboardTopbar({
           </nav>
         </div>
 
-        {/* Right: Quick Search, Admin Shortcut (if system_admin), Recent Dropdown (CeLOE), Bell, Avatar */}
+        {/* Right: Admin Shortcut (if system_admin), Recent Dropdown (CeLOE), Bell, Avatar */}
         <div className="flex items-center gap-1 sm:gap-2 shrink-0">
           {permissions.canAccessAdmin && (
             <Link
@@ -806,19 +772,6 @@ export function DashboardTopbar({
               <Shield className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Admin</span>
             </Link>
-          )}
-
-          {showGlobalSearch && (
-            <button
-              type="button"
-              onClick={() => setPaletteOpen(true)}
-              className="min-h-[42px] min-w-[42px] sm:min-h-[38px] sm:min-w-[38px] sm:px-3 rounded-full bg-[#FAF6F3] border border-[#E2D7D0] hover:border-brand-burgundy/40 text-neutral-dark hover:text-brand-burgundy transition-colors flex items-center justify-center gap-1.5"
-              title="Pencarian Cepat (⌘K)"
-              aria-label="Pencarian Cepat"
-            >
-              <Search className="w-3.5 h-3.5" />
-              <kbd className="hidden xl:inline text-[10px] font-mono text-[#6B6260]">⌘K</kbd>
-            </button>
           )}
 
           {/* CeLOE-Style "Recent" Dropdown */}
@@ -909,7 +862,7 @@ export function DashboardTopbar({
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -6, scale: 0.98 }}
                   transition={{ duration: 0.15 }}
-                  className="absolute right-0 top-full mt-2 w-[310px] sm:w-[360px] rounded-2xl bg-[#FFFDFB] border border-[#E9E1DC] shadow-[0_20px_54px_rgba(61,15,22,0.16)] overflow-hidden z-50"
+                  className="absolute right-0 top-full mt-2 w-[310px] max-w-[calc(100vw-2rem)] sm:w-[360px] rounded-2xl bg-[#FFFDFB] border border-[#E9E1DC] shadow-[0_20px_54px_rgba(61,15,22,0.16)] overflow-hidden z-50"
                 >
                   <div className="px-4 py-3 border-b border-[#E9E1DC] bg-[#FCF8F6] flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
@@ -1015,7 +968,7 @@ export function DashboardTopbar({
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -6, scale: 0.98 }}
                   transition={{ duration: 0.15 }}
-                  className="absolute right-0 top-full mt-2 w-72 p-2 rounded-2xl bg-[#FFFDFB] border border-[#E9E1DC] shadow-[0_20px_54px_rgba(61,15,22,0.16)] z-50"
+                  className="absolute right-0 top-full mt-2 w-72 max-w-[calc(100vw-2rem)] p-2 rounded-2xl bg-[#FFFDFB] border border-[#E9E1DC] shadow-[0_20px_54px_rgba(61,15,22,0.16)] z-50"
                 >
                   {/* Identity & Active Role Scope */}
                   <div className="p-3 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] mb-1.5 space-y-1.5">
@@ -1280,11 +1233,6 @@ export function DashboardTopbar({
           </div>
         </div>
       </div>
-
-      {/* Global Command Palette Modal */}
-      {showGlobalSearch && (
-        <CommandPalette isOpen={paletteOpen} onClose={() => setPaletteOpen(false)} />
-      )}
     </header>
   );
 }

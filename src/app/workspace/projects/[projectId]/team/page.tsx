@@ -1,9 +1,10 @@
 "use client";
 
-import { use, useState, useEffect, useCallback } from "react";
+import { use, useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import { sortProjectRosterByHierarchy } from "@/lib/project-roster";
 import {
   removeEntityFromSlice,
   upsertEntityInSlice,
@@ -39,11 +40,13 @@ export default function ProjectTeamRosterPage({
       const res = await apiFetch<{ roster: RosterMember[] }>(
         `/api/v1/projects/${encodeURIComponent(project.id)}/roster`,
       );
-      setRoster(res.roster);
+      setRoster(sortProjectRosterByHierarchy(res.roster));
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Gagal memuat daftar panitia.");
     }
   }, [project?.id]);
+
+  const sortedRoster = useMemo(() => sortProjectRosterByHierarchy(roster), [roster]);
 
   useEffect(() => {
     void loadRoster();
@@ -235,7 +238,7 @@ export default function ProjectTeamRosterPage({
               </tr>
             </thead>
             <tbody className="divide-y divide-[#EFE7E1]">
-              {roster.map((r) => (
+              {sortedRoster.map((r) => (
                 <tr key={r.id} className="hover:bg-[#FAF6F3] transition-colors">
                   <td className="py-2.5 px-3 font-semibold text-wine-950">{r.name}</td>
                   <td className="py-2.5 px-3 font-mono text-neutral-dark">{r.nim || "-"}</td>

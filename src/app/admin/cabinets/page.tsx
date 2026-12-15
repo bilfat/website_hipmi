@@ -164,7 +164,7 @@ export default function CabinetCenterPage() {
     <div className="space-y-7 pb-14">
       {/* Header */}
       <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_24px_rgba(61,15,22,0.05)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1">
+        <div className="space-y-1 min-w-0">
           <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#8C563E] font-bold">
             Administrasi Sistem • Pusat Kabinet
           </span>
@@ -176,7 +176,7 @@ export default function CabinetCenterPage() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 xs:grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto shrink-0">
+        <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto shrink-0">
           <Link
             href={`/admin/cabinets/${activeCabId}/users`}
             className="min-h-[42px] px-4 py-2 rounded-full bg-[#FAF6F3] border border-[#E2D7D0] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-xs transition-colors"
@@ -194,7 +194,7 @@ export default function CabinetCenterPage() {
           <button
             type="button"
             onClick={openCreateModal}
-            className="xs:col-span-2 sm:col-span-1 min-h-[42px] px-5 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm inline-flex items-center justify-center gap-1.5 transition-colors"
+            className="min-h-[42px] px-5 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm inline-flex items-center justify-center gap-1.5 transition-colors"
           >
             <Plus className="w-4 h-4" />
             <span>Buat Kabinet Baru</span>
@@ -391,7 +391,7 @@ export default function CabinetCenterPage() {
               />
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-1 min-w-0">
               <label className="font-semibold text-wine-950">Tanggal Mulai Periode</label>
               <input
                 type="date"
@@ -402,7 +402,7 @@ export default function CabinetCenterPage() {
               />
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-1 min-w-0">
               <label className="font-semibold text-wine-950">Tanggal Selesai Periode</label>
               <input
                 type="date"
@@ -414,7 +414,7 @@ export default function CabinetCenterPage() {
             </div>
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-1 min-w-0">
             <label className="font-semibold text-wine-950">Visi Kabinet</label>
             <textarea
               rows={2}
@@ -425,7 +425,7 @@ export default function CabinetCenterPage() {
             />
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-1 min-w-0">
             <label className="font-semibold text-wine-950">Filosofi Kabinet</label>
             <input
               type="text"
@@ -436,7 +436,7 @@ export default function CabinetCenterPage() {
             />
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-1 min-w-0">
             <label className="font-semibold text-wine-950">Misi Kabinet (1 baris per poin)</label>
             <textarea
               rows={3}

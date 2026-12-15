@@ -43,12 +43,23 @@ describe("Poin 1: identitas, kabinet, dan kepemilikan", () => {
     expect(canManageEvent(revoked, { ...event, lead_organizer_user_id: "actor" })).toBe(false);
   });
 
-  it("lets assigned staff scan only their compartment's event", () => {
+  it("lets assigned staff scan compartment project events and fully manage compartment-level events", () => {
     const staff = permissions({ assignments: [{ cabinet_id: "cab-current", base_role: "staff", compartment_id: "comp-1" }] });
     expect(canManageEvent(staff, event)).toBe(false);
     expect(canScanEvent(staff, event)).toBe(true);
     expect(canScanEvent(staff, { ...event, project_compartment_id: "comp-2" })).toBe(false);
     expect(canScanEvent(staff, { ...event, cabinet_id: "cab-old" })).toBe(false);
+
+    const compEvent: EventScope = {
+      id: "event-comp-1",
+      cabinet_id: "cab-current",
+      project_id: null,
+      compartment_id: "comp-1",
+      lead_organizer_user_id: "kakom-user",
+      project_compartment_id: null,
+    };
+    expect(canManageEvent(staff, compEvent)).toBe(true);
+    expect(canManageEvent(staff, { ...compEvent, compartment_id: "comp-2" })).toBe(false);
   });
 
   it("enforces the active cabinet before service-role mutations", () => {

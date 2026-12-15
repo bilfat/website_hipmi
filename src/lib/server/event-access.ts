@@ -18,7 +18,6 @@ export function canManageEvent(perms: ServerPermissions, event: EventScope): boo
   if (!perms.canManageEvents) return false;
   if (!perms.activeCabinetId || event.cabinet_id !== perms.activeCabinetId) return false;
   return (
-    perms.isTopManagement ||
     event.lead_organizer_user_id === perms.userId ||
     (event.project_id !== null && perms.managedProjectIds.includes(event.project_id)) ||
     (perms.isKakom &&
@@ -26,6 +25,10 @@ export function canManageEvent(perms: ServerPermissions, event: EventScope): boo
         perms.managedCompartmentIds.includes(event.compartment_id as string)) ||
         (event.project_compartment_id !== null &&
           perms.managedCompartmentIds.includes(event.project_compartment_id)))) ||
+    (perms.isStaff &&
+      event.project_id === null &&
+      Boolean(event.compartment_id) &&
+      perms.managedCompartmentIds.includes(event.compartment_id as string)) ||
     (perms.isKabid &&
       ((Boolean(event.field_id) &&
         perms.managedFieldIds.includes(event.field_id as string)) ||
@@ -118,7 +121,7 @@ export async function assertCanCreateEvent(
   ) {
     throw new ApiError(403, "Anda tidak berwenang membuat event di kabinet ini", "EVENT_FORBIDDEN");
   }
-  if (!projectId && (perms.isSystemAdmin || perms.isTopManagement || perms.isKakom || perms.isKabid)) return;
+  if (!projectId && (perms.isSystemAdmin || perms.isKakom || perms.isStaff || perms.isKabid)) return;
   if (!projectId) throw new ApiError(403, "Event pengelola proker harus terkait proker", "EVENT_PROJECT_REQUIRED");
 
   const { data: project, error } = await admin.from("projects")
@@ -127,7 +130,7 @@ export async function assertCanCreateEvent(
   if (error || !project || project.cabinet_id !== cabinetId || project.operational_status === "archived") {
     throw new ApiError(403, "Proker event tidak berada dalam scope aktif", "EVENT_PROJECT_FORBIDDEN");
   }
-  if (perms.isSystemAdmin || perms.isTopManagement) return;
+  if (perms.isSystemAdmin) return;
   if (
     !perms.managedProjectIds.includes(projectId) &&
     !(perms.isKakom && perms.managedCompartmentIds.includes(project.compartment_id)) &&

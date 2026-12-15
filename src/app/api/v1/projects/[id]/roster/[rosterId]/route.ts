@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { throwMappedDbError } from "@/lib/server/admin-domain";
+import { nullableTrimmed, throwMappedDbError } from "@/lib/server/admin-domain";
 import {
   ApiError,
   apiError,
@@ -18,6 +18,8 @@ export const dynamic = "force-dynamic";
 
 const updateRosterSchema = z
   .object({
+    name: z.string().trim().min(2).max(150).optional(),
+    nim: nullableTrimmed(40).optional(),
     role_title: z.string().trim().min(2).max(120).optional(),
     access_level: z.enum(ROSTER_ACCESS_LEVELS).optional(),
     status: z.enum(["active", "ended"]).optional(),
@@ -38,6 +40,28 @@ export async function PATCH(
     assertCanManageProjectOperations(auth.perms, project);
 
     const patch: Record<string, unknown> = {};
+    if (parsed.name !== undefined) patch.name = parsed.name;
+    if (parsed.nim !== undefined) {
+      const cleanNim = parsed.nim?.trim() || null;
+      if (cleanNim) {
+        const { data: dupRows } = await admin
+          .from("project_roster")
+          .select("id, nim")
+          .eq("project_id", project.id)
+          .neq("id", rosterId);
+        const dupFound = ((dupRows ?? []) as Array<{ id: string; nim: string | null }>).some(
+          (row) => row.nim && row.nim.trim().toLowerCase() === cleanNim.toLowerCase(),
+        );
+        if (dupFound) {
+          throw new ApiError(
+            409,
+            `NIM ${cleanNim} sudah terdaftar pada roster panitia proker ini`,
+            "DUPLICATE_ROSTER_NIM",
+          );
+        }
+      }
+      patch.nim = cleanNim;
+    }
     if (parsed.role_title !== undefined) patch.role_title = parsed.role_title;
     if (parsed.access_level !== undefined) patch.access_level = parsed.access_level;
     if (parsed.status !== undefined) {

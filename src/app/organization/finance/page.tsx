@@ -39,9 +39,9 @@ export default function FinanceMultiUnitPage() {
   const { store, currentUser, permissions, patchPayload } = useAppData();
 
   const profile = permissions?.orgRoleProfile;
-  const isUnitScoped = profile === "kakom" || profile === "kabid";
+  const isUnitScoped = profile === "kakom" || profile === "kabid" || profile === "staff";
   const myComp =
-    profile === "kakom" && permissions?.managedCompartmentId
+    (profile === "kakom" || profile === "staff") && permissions?.managedCompartmentId
       ? store.compartments.find((c) => c.id === permissions.managedCompartmentId)
       : null;
   const myField =

@@ -21,6 +21,7 @@ import { EditorialModal } from "@/components/ui/editorial-modal";
 import { FileUploadField } from "@/components/shared/file-upload-field";
 import { UnitActivityFinancePanel } from "@/components/organization/unit-activity-finance-panel";
 import { CadreNimLookup } from "@/components/organization/cadre-nim-lookup";
+import { ProjectRosterPanel } from "@/components/organization/project-roster-panel";
 import {
   AppEvent,
   Project,
@@ -57,8 +58,6 @@ import {
   TrendingUp,
   TrendingDown,
   History,
-  Trash2,
-  ArrowDownCircle,
 } from "lucide-react";
 
 type ProjectTab = "overview" | "roster" | "events" | "letters" | "finance" | "internal";
@@ -161,8 +160,6 @@ function Project360Content({ project }: { project: Project }) {
   // Modal triggers
   const [editInfoOpen, setEditInfoOpen] = useState(false);
   const [progressModalOpen, setProgressModalOpen] = useState(false);
-  const [rosterModalOpen, setRosterModalOpen] = useState(false);
-  const [editingRosterId, setEditingRosterId] = useState<string | null>(null);
   const [managerModalOpen, setManagerModalOpen] = useState(false);
   const [closureModalOpen, setClosureModalOpen] = useState(false);
   const [createEventOpen, setCreateEventOpen] = useState(false);
@@ -187,11 +184,6 @@ function Project360Content({ project }: { project: Project }) {
   const [progAchievements, setProgAchievements] = useState("");
   const [progObstacles, setProgObstacles] = useState("");
   const [progPlans, setProgPlans] = useState("");
-
-  // Form states: Add/Edit Roster Member
-  const [rosterName, setRosterName] = useState("");
-  const [rosterNim, setRosterNim] = useState("");
-  const [rosterRole, setRosterRole] = useState("Staff Acara");
 
   // Scoped Project Data
   const projectRoster = store.roster.filter((r) => r.project_id === project?.id);
@@ -388,98 +380,6 @@ function Project360Content({ project }: { project: Project }) {
       });
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : "Gagal menyimpan catatan progres.");
-    }
-  };
-
-  const openCreateRoster = () => {
-    setEditingRosterId(null);
-    setRosterName("");
-    setRosterNim("");
-    setRosterRole("Staff Acara");
-    setRosterModalOpen(true);
-  };
-
-  const openEditRoster = (memberId: string) => {
-    const member = projectRoster.find((r) => r.id === memberId);
-    if (!member) return;
-    setEditingRosterId(member.id);
-    setRosterName(member.name);
-    setRosterNim(member.nim || "");
-    setRosterRole(member.role_title);
-    setRosterModalOpen(true);
-  };
-
-  const handleSaveRoster = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!rosterName.trim()) return;
-
-    try {
-      const matchedUser = store.users.find(
-        (u) => rosterNim.trim() && u.nim === rosterNim.trim()
-      );
-      if (editingRosterId) {
-        const res = await apiFetch<{ member: (typeof store.roster)[number] }>(
-          `/api/v1/projects/${encodeURIComponent(project.id)}/roster/${encodeURIComponent(editingRosterId)}`,
-          {
-            method: "PATCH",
-            skipGlobalMutationEvent: true,
-            body: { role_title: rosterRole.trim() || "Anggota Tim" },
-          }
-        );
-        patchPayload((prev) => ({
-          ...prev,
-          projectRoster: upsertEntityInSlice(prev.projectRoster, res.member),
-        }));
-      } else {
-        const res = await apiFetch<{ member: (typeof store.roster)[number] }>(
-          `/api/v1/projects/${encodeURIComponent(project.id)}/roster`,
-          {
-            method: "POST",
-            skipGlobalMutationEvent: true,
-            body: {
-              user_id: matchedUser?.id || null,
-              name: rosterName.trim(),
-              nim: rosterNim.trim() || null,
-              role_title: rosterRole.trim() || "Anggota Tim",
-              access_level: "Member",
-              is_cadre: matchedUser?.cadre_status === "verified",
-            },
-          }
-        );
-        patchPayload((prev) => ({
-          ...prev,
-          projectRoster: upsertEntityInSlice(prev.projectRoster, res.member),
-        }));
-      }
-      const wasEditing = Boolean(editingRosterId);
-      setEditingRosterId(null);
-      setRosterName("");
-      setRosterNim("");
-      setRosterRole("Staff Acara");
-      setRosterModalOpen(false);
-      setFeedback(
-        wasEditing
-          ? "Data anggota roster berhasil diperbarui."
-          : "Anggota baru berhasil ditambahkan ke daftar roster panitia."
-      );
-    } catch (err) {
-      setFeedback(err instanceof Error ? err.message : "Gagal menyimpan anggota roster.");
-    }
-  };
-
-  const handleDeleteRoster = async (memberId: string, memberName: string) => {
-    try {
-      await apiFetch(
-        `/api/v1/projects/${encodeURIComponent(project.id)}/roster/${encodeURIComponent(memberId)}`,
-        { method: "DELETE", skipGlobalMutationEvent: true }
-      );
-      patchPayload((prev) => ({
-        ...prev,
-        projectRoster: removeEntityFromSlice(prev.projectRoster, memberId),
-      }));
-      setFeedback(`${memberName} dihapus dari daftar roster panitia.`);
-    } catch (err) {
-      setFeedback(err instanceof Error ? err.message : "Gagal menghapus anggota roster.");
     }
   };
 
@@ -1168,103 +1068,32 @@ function Project360Content({ project }: { project: Project }) {
         </div>
       )}
 
-      {/* TAB 2: TIM & ROSTER PANITIA */}
+      {/* TAB 2: TIM & ROSTER PANITIA (Input Manual + Excel + Duplicate Check + Table View) */}
       {activeTab === "roster" && (
-        <div className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E9E1DC]">
-            <div>
-              <h2 className="font-serif text-lg font-bold text-wine-950">
-                Tim &amp; Roster Panitia ({projectRoster.length})
-              </h2>
-              <p className="text-xs text-neutral-dark">
-                Anggota tim tidak wajib punya akun; hanya Pengelola (Manager) yang wajib kader terverifikasi.
-              </p>
-            </div>
-            {canOperate && (
-              <button
-                type="button"
-                onClick={openCreateRoster}
-                className="px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 self-start sm:self-auto shadow-sm"
-              >
-                <UserPlus className="w-3.5 h-3.5" />
-                <span>Tambah Anggota</span>
-              </button>
-            )}
-          </div>
-
-          {projectRoster.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-              {projectRoster.map((member) => (
-                <div
-                  key={member.id}
-                  className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-2.5 text-xs flex flex-col justify-between"
-                >
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={`text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-md ${
-                          member.access_level === "Manager"
-                            ? "bg-brand-burgundy text-white"
-                            : "bg-white border border-[#E9E1DC] text-neutral-dark"
-                        }`}
-                      >
-                        {member.access_level === "Manager" ? "Pengelola" : "Anggota Tim"}
-                      </span>
-                      <span className="text-[10px] font-mono text-[#5C5350]">
-                        {member.nim || "Non-Akun"}
-                      </span>
-                    </div>
-                    <strong className="font-serif text-sm text-wine-950 block">
-                      {member.name}
-                    </strong>
-                    <span className="text-[11px] text-neutral-dark block">{member.role_title}</span>
-                  </div>
-
-                  {canOperate && (
-                    <div className="flex flex-wrap items-center gap-1.5 pt-2.5 border-t border-[#E7DDD5]">
-                      <button
-                        type="button"
-                        onClick={() => openEditRoster(member.id)}
-                        className="min-h-[38px] px-3 py-1.5 rounded-full bg-white border border-[#E2D7D0] hover:border-brand-burgundy/40 text-wine-950 font-semibold text-[11px] inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" />
-                        <span>Edit</span>
-                      </button>
-
-                      {isOwnerKakom && member.access_level === "Manager" && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            handleDemoteManagerToMember(member.id, member.user_id ?? null, member.name)
-                          }
-                          className="min-h-[38px] px-3 py-1.5 rounded-full bg-amber-50 border border-amber-200 hover:bg-amber-100 text-amber-800 font-semibold text-[11px] inline-flex items-center gap-1 cursor-pointer"
-                        >
-                          <ArrowDownCircle className="w-3.5 h-3.5" />
-                          <span>Turunkan ke Member</span>
-                        </button>
-                      )}
-
-                      {member.access_level !== "Manager" && (
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteRoster(member.id, member.name)}
-                          className="min-h-[38px] px-3 py-1.5 rounded-full bg-rose-50 border border-rose-200 hover:bg-rose-100 text-rose-700 font-semibold text-[11px] inline-flex items-center gap-1 ml-auto cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          <span>Hapus</span>
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="text-xs text-neutral-dark p-6 rounded-2xl bg-[#FCF8F6] text-center">
-              Belum ada anggota roster yang tercatat untuk program kerja ini.
-            </p>
-          )}
-        </div>
+        <ProjectRosterPanel
+          projectId={project.id}
+          projectRoster={projectRoster}
+          users={store.users}
+          canOperate={canOperate}
+          isOwnerKakom={isOwnerKakom}
+          onMembersUpserted={(members) => {
+            patchPayload((prev) => {
+              let nextRoster = prev.projectRoster;
+              for (const m of members) {
+                nextRoster = upsertEntityInSlice(nextRoster, m);
+              }
+              return { ...prev, projectRoster: nextRoster };
+            });
+          }}
+          onMemberDeleted={(memberId) => {
+            patchPayload((prev) => ({
+              ...prev,
+              projectRoster: removeEntityFromSlice(prev.projectRoster, memberId),
+            }));
+          }}
+          onDemoteManager={handleDemoteManagerToMember}
+          onFeedback={(msg) => setFeedback(msg)}
+        />
       )}
 
       {/* TAB 3: EVENT PROKER (Inline Management without leaving the tab) */}
@@ -1698,77 +1527,6 @@ function Project360Content({ project }: { project: Project }) {
               onChange={(e) => setProgPlans(e.target.value)}
               placeholder="Langkah berikutnya yang akan dijalankan..."
               className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm text-wine-950 resize-none"
-            />
-          </div>
-        </form>
-      </EditorialModal>
-
-      {/* MODAL 3: Tambah / Edit Anggota Roster */}
-      <EditorialModal
-        isOpen={rosterModalOpen}
-        onClose={() => {
-          setRosterModalOpen(false);
-          setEditingRosterId(null);
-        }}
-        badge="Tim & Roster Panitia"
-        title={editingRosterId ? "Edit Anggota Panitia" : "Tambah Anggota Panitia"}
-        subtitle="Kelola identitas dan divisi kepanitiaan anggota dalam daftar roster proker ini."
-        maxWidth="sm"
-        footer={
-          <>
-            <button
-              type="button"
-              onClick={() => {
-                setRosterModalOpen(false);
-                setEditingRosterId(null);
-              }}
-              className="px-4 py-2 rounded-full border border-[#E9E1DC] bg-white text-xs font-semibold text-wine-950"
-            >
-              Batal
-            </button>
-            <button
-              type="submit"
-              form="add-roster-form"
-              className="px-5 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm"
-            >
-              {editingRosterId ? "Simpan Perubahan" : "Tambahkan"}
-            </button>
-          </>
-        }
-      >
-        <form id="add-roster-form" onSubmit={handleSaveRoster} className="space-y-3.5 text-xs">
-          <div className="space-y-1">
-            <label className="font-semibold text-wine-950">
-              Nama Lengkap <span className="text-red-500">*</span>
-            </label>
-            <input
-              type="text"
-              required
-              value={rosterName}
-              onChange={(e) => setRosterName(e.target.value)}
-              placeholder="Contoh: Naufal Ramadhan"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm text-wine-950"
-            />
-          </div>
-          <div className="space-y-1">
-            <label className="font-semibold text-wine-950">NIM (Opsional)</label>
-            <input
-              type="text"
-              value={rosterNim}
-              onChange={(e) => setRosterNim(e.target.value)}
-              placeholder="1301220xxx"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm text-wine-950 font-mono"
-            />
-          </div>
-          <div className="space-y-1">
-            <label className="font-semibold text-wine-950">Jabatan / Divisi Kepanitiaan</label>
-            <input
-              type="text"
-              required
-              value={rosterRole}
-              onChange={(e) => setRosterRole(e.target.value)}
-              placeholder="Contoh: Staff Acara / Koordinator Sponsorship"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm text-wine-950"
             />
           </div>
         </form>

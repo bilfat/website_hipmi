@@ -30,7 +30,7 @@ import {
 } from "lucide-react";
 
 export default function OrganizationEventsPage() {
-  const { store, permissions, patchPayload } = useAppData();
+  const { store, currentUser, permissions, patchPayload } = useAppData();
 
   const myCompartment = store.compartments.find(
     (c) => c.id === permissions?.managedCompartmentId,
@@ -39,14 +39,18 @@ export default function OrganizationEventsPage() {
     (f) => f.id === permissions?.managedFieldId,
   );
 
-  const isKakom = Boolean(permissions?.isKakom && !permissions?.isTopManagement && !permissions?.isSystemAdmin);
+  const isCompScoped = Boolean(
+    (permissions?.isKakom || permissions?.isStaff) &&
+      !permissions?.isTopManagement &&
+      !permissions?.isSystemAdmin,
+  );
   const isKabid = Boolean(permissions?.isKabid && !permissions?.isTopManagement && !permissions?.isSystemAdmin);
-  const isUnitScoped = isKakom || isKabid;
+  const isUnitScoped = isCompScoped || isKabid;
   const myUnitName = myCompartment?.name || myField?.name || "";
 
   const allEvents = useMemo(() => {
     return store.events.filter((evt) => {
-      if (isKakom && permissions?.managedCompartmentId) {
+      if (isCompScoped && permissions?.managedCompartmentId) {
         return (
           !evt.project_id &&
           (evt.compartment_id === permissions.managedCompartmentId ||
@@ -62,7 +66,7 @@ export default function OrganizationEventsPage() {
       }
       return true;
     });
-  }, [store.events, isKakom, isKabid, permissions, myCompartment, myField]);
+  }, [store.events, isCompScoped, isKabid, permissions, myCompartment, myField]);
 
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
@@ -157,11 +161,63 @@ export default function OrganizationEventsPage() {
     }
   };
 
+  const canManageSingleEvent = (evt: AppEvent): boolean => {
+    if (permissions?.isSystemAdmin) return true;
+    if (permissions?.isTopManagement && !permissions?.isKakom && !permissions?.isKabid && (permissions?.managedProjectIds.length ?? 0) === 0) {
+      return false;
+    }
+    const proj = evt.project_id
+      ? store.projects.find((p) => p.id === evt.project_id)
+      : null;
+    if (currentUser?.id && evt.lead_organizer_user_id === currentUser.id) return true;
+    if (evt.project_id && permissions?.managedProjectIds.includes(evt.project_id)) {
+      return true;
+    }
+    if (permissions?.isKakom) {
+      if (evt.compartment_id && permissions.managedCompartmentIds.includes(evt.compartment_id)) {
+        return true;
+      }
+      if (proj?.compartment_id && permissions.managedCompartmentIds.includes(proj.compartment_id)) {
+        return true;
+      }
+    }
+    if (
+      permissions?.isStaff &&
+      !evt.project_id &&
+      evt.compartment_id &&
+      permissions.managedCompartmentIds.includes(evt.compartment_id)
+    ) {
+      return true;
+    }
+    if (permissions?.isKabid) {
+      if (evt.field_id && permissions.managedFieldIds.includes(evt.field_id)) {
+        return true;
+      }
+      if (proj?.field_id && permissions.managedFieldIds.includes(proj.field_id)) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  const canScanSingleEvent = (evt: AppEvent): boolean => {
+    if (canManageSingleEvent(evt)) return true;
+    if (!permissions?.isStaff) return false;
+    const proj = evt.project_id
+      ? store.projects.find((p) => p.id === evt.project_id)
+      : null;
+    return Boolean(
+      (evt.compartment_id && permissions.managedCompartmentIds.includes(evt.compartment_id)) ||
+        (proj?.compartment_id && permissions.managedCompartmentIds.includes(proj.compartment_id)),
+    );
+  };
+
   const canCreate =
-    Boolean(permissions?.canManageEvents) ||
-    (permissions?.managedProjectIds.length ?? 0) > 0 ||
-    Boolean(permissions?.isKakom) ||
-    Boolean(permissions?.isKabid);
+    !permissions?.isTopManagement &&
+    (Boolean(permissions?.canManageEvents) ||
+      (permissions?.managedProjectIds.length ?? 0) > 0 ||
+      Boolean(permissions?.isKakom) ||
+      Boolean(permissions?.isKabid));
 
   return (
     <div className="space-y-6 pb-12">
@@ -171,7 +227,9 @@ export default function OrganizationEventsPage() {
           <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#AF7D66] font-bold">
             {isUnitScoped
               ? `Event ${myUnitName || "Unit"}`
-              : "Manajemen Event, Ticketing & Presensi QR"}
+              : !canCreate
+                ? "Pemantauan Event, Tiket & Kehadiran (Read-Only)"
+                : "Manajemen Event, Ticketing & Presensi QR"}
           </span>
           <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
             {isUnitScoped ? `Event ${myUnitName || "Unit"}` : "Event"}
@@ -179,7 +237,9 @@ export default function OrganizationEventsPage() {
           <p className="text-xs text-neutral-dark max-w-2xl">
             {isUnitScoped
               ? `Kelola acara unit ${myUnitName || ""} beserta jenis tiket, link private, database transaksi, walk-in kasir, dan scan kehadiran.`
-              : "Kelola event gratis/berbayar (1 event = 1 jenis tiket utama), toggle status tayang, scan kehadiran, dan database tiket."}
+              : !canCreate
+                ? "Pantau seluruh event gratis/berbayar lintas Proker dan Unit beserta kuota, status tayang, dan rekap database tiket peserta."
+                : "Kelola event gratis/berbayar (1 event = 1 jenis tiket utama), toggle status tayang, scan kehadiran, dan database tiket."}
           </p>
         </div>
 
@@ -334,6 +394,8 @@ export default function OrganizationEventsPage() {
                   const remaining = Math.max(0, totalQuota - used);
                   const isPublished = evt.status === "published";
                   const isPrivate = evt.ticket_visibility === "private";
+                  const canManageRow = canManageSingleEvent(evt);
+                  const canScanRow = canScanSingleEvent(evt);
 
                   return (
                     <tr
@@ -425,23 +487,35 @@ export default function OrganizationEventsPage() {
                       </td>
 
                       <td className="py-3.5 px-4 whitespace-nowrap">
-                        <button
-                          type="button"
-                          disabled={togglingId === evt.id}
-                          onClick={() => void handleTogglePublish(evt)}
-                          className={`min-h-[34px] px-3 py-1 rounded-full border text-[11px] font-semibold transition-colors cursor-pointer ${
-                            isPublished
-                              ? "bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100"
-                              : "bg-neutral-100 border-neutral-200 text-neutral-700 hover:bg-neutral-200"
-                          }`}
-                          title="Klik untuk ubah status Tayang / Non-Aktif Tayang"
-                        >
-                          {togglingId === evt.id
-                            ? "Menyimpan..."
-                            : isPublished
-                              ? "Tayang"
-                              : "Non-Aktif Tayang"}
-                        </button>
+                        {canManageRow ? (
+                          <button
+                            type="button"
+                            disabled={togglingId === evt.id}
+                            onClick={() => void handleTogglePublish(evt)}
+                            className={`min-h-[34px] px-3 py-1 rounded-full border text-[11px] font-semibold transition-colors cursor-pointer ${
+                              isPublished
+                                ? "bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100"
+                                : "bg-neutral-100 border-neutral-200 text-neutral-700 hover:bg-neutral-200"
+                            }`}
+                            title="Klik untuk ubah status Tayang / Non-Aktif Tayang"
+                          >
+                            {togglingId === evt.id
+                              ? "Menyimpan..."
+                              : isPublished
+                                ? "Tayang"
+                                : "Non-Aktif Tayang"}
+                          </button>
+                        ) : (
+                          <span
+                            className={`inline-block px-3 py-1 rounded-full border text-[11px] font-semibold ${
+                              isPublished
+                                ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                                : "bg-neutral-100 border-neutral-200 text-neutral-700"
+                            }`}
+                          >
+                            {isPublished ? "Tayang" : "Non-Aktif Tayang"}
+                          </span>
+                        )}
                       </td>
 
                       <td className="py-3.5 px-4 sm:px-5 text-right whitespace-nowrap">
@@ -456,26 +530,30 @@ export default function OrganizationEventsPage() {
                             <span>Lihat</span>
                           </button>
 
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingEvent(evt);
-                              setFormOpen(true);
-                            }}
-                            className="min-h-[36px] px-2.5 py-1.5 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 font-semibold inline-flex items-center gap-1 cursor-pointer"
-                            title="Edit Event"
-                          >
-                            <Edit3 className="w-3.5 h-3.5 text-neutral-dark" />
-                            <span>Edit</span>
-                          </button>
+                          {canManageRow && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingEvent(evt);
+                                setFormOpen(true);
+                              }}
+                              className="min-h-[36px] px-2.5 py-1.5 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 font-semibold inline-flex items-center gap-1 cursor-pointer"
+                              title="Edit Event"
+                            >
+                              <Edit3 className="w-3.5 h-3.5 text-neutral-dark" />
+                              <span>Edit</span>
+                            </button>
+                          )}
 
-                          <Link
-                            href={`/organization/events/${evt.id}/scanner`}
-                            className="min-h-[36px] px-3 py-1.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white font-semibold inline-flex items-center gap-1 shadow-xs"
-                          >
-                            <QrCode className="w-3.5 h-3.5" />
-                            <span>Scan Kehadiran</span>
-                          </Link>
+                          {canScanRow && (
+                            <Link
+                              href={`/organization/events/${evt.id}/scanner`}
+                              className="min-h-[36px] px-3 py-1.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white font-semibold inline-flex items-center gap-1 shadow-xs"
+                            >
+                              <QrCode className="w-3.5 h-3.5" />
+                              <span>Scan Kehadiran</span>
+                            </Link>
+                          )}
 
                           <Link
                             href={`/organization/events/${evt.id}`}
@@ -516,12 +594,14 @@ export default function OrganizationEventsPage() {
         event={previewEvent}
         ticketType={previewEvent ? getPrimaryTicketType(previewEvent.id) : null}
         onClose={() => setPreviewEvent(null)}
-        onEdit={() => {
-          if (previewEvent) {
-            setEditingEvent(previewEvent);
-            setFormOpen(true);
-          }
-        }}
+        onEdit={
+          previewEvent && canManageSingleEvent(previewEvent)
+            ? () => {
+                setEditingEvent(previewEvent);
+                setFormOpen(true);
+              }
+            : undefined
+        }
       />
     </div>
   );

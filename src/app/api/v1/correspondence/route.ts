@@ -58,7 +58,7 @@ export async function GET(request: Request) {
     let query = db
       .from("correspondence_requests")
       .select(
-        "id, cabinet_id, project_id, submitter_user_id, unit_name, title, destination_scope, destination_target, event_name, routing, description, document_external_url, document_key, status, reviewer_user_id, reviewer_notes, completed_at, ditmawa_status, created_at, updated_at, correspondence_checklists(id, item_label, is_checked, checked_by, sort_order, checked_at)",
+        "id, cabinet_id, project_id, compartment_id, field_id, submitter_user_id, unit_name, title, destination_scope, destination_target, event_name, routing, description, document_external_url, document_key, status, reviewer_user_id, reviewer_notes, completed_at, ditmawa_status, created_at, updated_at, correspondence_checklists(id, item_label, is_checked, checked_by, sort_order, checked_at)",
       )
       .order("created_at", { ascending: false });
 
@@ -80,6 +80,8 @@ export async function GET(request: Request) {
     const rows = (data ?? []) as Array<{
       submitter_user_id: string;
       project_id: string | null;
+      compartment_id?: string | null;
+      field_id?: string | null;
     }>;
 
     const allowed = canSeeAll
@@ -87,7 +89,9 @@ export async function GET(request: Request) {
       : rows.filter(
           (r) =>
             r.submitter_user_id === auth.userId ||
-            (r.project_id && auth.perms.managedProjectIds.includes(r.project_id)),
+            (r.project_id && auth.perms.managedProjectIds.includes(r.project_id)) ||
+            (r.compartment_id && auth.perms.managedCompartmentIds.includes(r.compartment_id)) ||
+            (r.field_id && auth.perms.managedFieldIds.includes(r.field_id)),
         );
 
     return apiOk({ requests: allowed });

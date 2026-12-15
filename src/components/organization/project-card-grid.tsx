@@ -15,8 +15,10 @@ import {
   Plus,
   LayoutGrid,
   List,
+  Table2,
   User as UserIcon,
   ArrowRight,
+  FileText,
 } from "lucide-react";
 
 interface ProjectCardGridProps {
@@ -26,13 +28,14 @@ interface ProjectCardGridProps {
   showCompartmentFilter?: boolean;
   canCreateProject?: boolean;
   onCreateProject?: () => void;
+  defaultViewMode?: ViewMode;
   title?: string;
   subtitle?: string;
 }
 
 type StatusTab = "all" | "ongoing" | "upcoming" | "post_event" | "archived";
 type SortMode = "name" | "date" | "status";
-type ViewMode = "grid" | "list";
+type ViewMode = "table" | "grid" | "list";
 
 // Curated Aurora Glass Editorial geometric banner palettes (HIPMI-harmonized)
 const COVER_PALETTES = [
@@ -65,6 +68,7 @@ export function ProjectCardGrid({
   showCompartmentFilter = true,
   canCreateProject = false,
   onCreateProject,
+  defaultViewMode = "grid",
   title = "Overview Program Kerja",
   subtitle = "Klik kartu program kerja untuk membuka ruang kerja Project 360.",
 }: ProjectCardGridProps) {
@@ -72,7 +76,7 @@ export function ProjectCardGrid({
   const [selectedField, setSelectedField] = useState("");
   const [selectedCompartment, setSelectedCompartment] = useState("");
   const [sortMode, setSortMode] = useState<SortMode>("name");
-  const [viewMode, setViewMode] = useState<ViewMode>("grid");
+  const [viewMode, setViewMode] = useState<ViewMode>(defaultViewMode);
   const [query, setQuery] = useState("");
 
   const relevantFieldIds = Array.from(new Set(projects.map((p) => p.field_id)));
@@ -265,8 +269,21 @@ export function ProjectCardGrid({
           )}
         </div>
 
-        {/* Grid / List View Switcher */}
+        {/* Table / Grid / List View Switcher */}
         <div className="flex items-center p-1 rounded-xl bg-white border border-[#E2D7D0] shrink-0">
+          <button
+            type="button"
+            onClick={() => setViewMode("table")}
+            className={`min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg transition-colors ${
+              viewMode === "table"
+                ? "bg-brand-burgundy text-white shadow-xs"
+                : "text-neutral-dark hover:text-wine-950"
+            }`}
+            title="Tampilan Tabel"
+            aria-label="Tampilan Tabel"
+          >
+            <Table2 className="w-4 h-4" />
+          </button>
           <button
             type="button"
             onClick={() => setViewMode("grid")}
@@ -296,9 +313,127 @@ export function ProjectCardGrid({
         </div>
       </div>
 
-      {/* Cards (4-Col Grid) or Compact List */}
+      {/* Table, Cards (4-Col Grid), or Compact List */}
       {filteredProjects.length > 0 ? (
-        viewMode === "grid" ? (
+        viewMode === "table" ? (
+          <div className="rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_20px_rgba(61,15,22,0.04)] overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse min-w-[880px]">
+                <thead className="bg-[#FAF6F3] border-b border-[#E2D7D0]">
+                  <tr className="text-[11px] font-mono uppercase tracking-wider text-[#5C5350] font-bold">
+                    <th className="py-3.5 px-4 w-12">No</th>
+                    <th className="py-3.5 px-4">Program Kerja &amp; Unit</th>
+                    <th className="py-3.5 px-4">Status</th>
+                    <th className="py-3.5 px-4">Pengelola (PIC)</th>
+                    <th className="py-3.5 px-4">Panitia &amp; Dokumen</th>
+                    <th className="py-3.5 px-4">Main Event &amp; Lokasi</th>
+                    <th className="py-3.5 px-4 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#EFE7E1] text-xs">
+                  {filteredProjects.map((project, idx) => {
+                    const comp = store.compartments.find((c) => c.id === project.compartment_id);
+                    const statusInfo =
+                      PROJECT_STATUS_LABELS[project.operational_status] || PROJECT_STATUS_LABELS.ongoing;
+                    const rosterCount = store.roster.filter((r) => r.project_id === project.id).length;
+                    const projLetters = store.correspondence.filter((c) => c.project_id === project.id);
+                    const progressNotes = project.progress_notes || [];
+                    const latestProgress = progressNotes[0];
+                    const projTxCount = (store.finance_transactions || []).filter(
+                      (t) =>
+                        t.project_id === project.id &&
+                        (t.wallet_scope ?? "cabinet") === "unit" &&
+                        t.status !== "rejected"
+                    ).length;
+                    const activeManagers = (project.managers || []).filter((m) => m.status === "active");
+                    const managerName =
+                      activeManagers.length > 0
+                        ? store.users.find((u) => u.id === activeManagers[0].user_id)?.name ||
+                          project.lead_name ||
+                          "Belum ditunjuk"
+                        : project.lead_name || "Belum ditunjuk";
+
+                    return (
+                      <tr key={project.id} className="hover:bg-[#FAF6F3]/80 transition-colors">
+                        <td className="py-3.5 px-4 font-mono text-[#6B6260]">{idx + 1}</td>
+                        <td className="py-3.5 px-4">
+                          <Link
+                            href={`/workspace/projects/${project.id}`}
+                            className="font-serif font-bold text-sm text-wine-950 hover:text-brand-burgundy block"
+                          >
+                            {project.name}
+                          </Link>
+                          <span className="text-[11px] font-mono text-[#6B6260]">
+                            {comp?.name || "Unit Kompartemen"}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          <span
+                            className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${statusInfo.tone}`}
+                          >
+                            {statusInfo.label}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <span className="font-medium text-wine-950 block">{managerName}</span>
+                          {activeManagers.length > 1 && (
+                            <span className="text-[10px] font-mono text-[#6B6260]">
+                              +{activeManagers.length - 1} pengelola lainnya
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4 whitespace-nowrap font-mono text-[11px] text-neutral-dark">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Link
+                              href={`/workspace/projects/${project.id}?tab=overview`}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold hover:underline"
+                            >
+                              <FileText className="w-3 h-3" />{" "}
+                              {latestProgress
+                                ? `${progressNotes.length} Progres (${latestProgress.stage})`
+                                : "0 Progres"}
+                            </Link>
+                            <Link
+                              href={`/workspace/projects/${project.id}?tab=roster`}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F8EFF1] text-brand-burgundy font-semibold hover:underline"
+                            >
+                              <Users className="w-3 h-3" /> {rosterCount} Anggota
+                            </Link>
+                            <span className="text-[#5C5350]">{projLetters.length} Surat</span>
+                            <span className="text-[#5C5350]">{projTxCount} Kas</span>
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <div className="font-mono text-[11px] text-wine-950">
+                            {project.main_event_date
+                              ? new Date(project.main_event_date).toLocaleDateString("id-ID", {
+                                  day: "numeric",
+                                  month: "short",
+                                  year: "numeric",
+                                })
+                              : "Belum ditentukan"}
+                          </div>
+                          <div className="text-[11px] text-neutral-dark truncate max-w-[180px]">
+                            {project.location || "-"}
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                          <Link
+                            href={`/workspace/projects/${project.id}`}
+                            className="min-h-[34px] px-3.5 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-[11px] font-semibold inline-flex items-center gap-1 shadow-xs transition-colors"
+                          >
+                            <span>Buka Proker</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </Link>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ) : viewMode === "grid" ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
             {filteredProjects.map((project, idx) => {
               const comp = store.compartments.find((c) => c.id === project.compartment_id);
@@ -308,7 +443,14 @@ export function ProjectCardGrid({
 
               const rosterCount = store.roster.filter((r) => r.project_id === project.id).length;
               const projLetters = store.correspondence.filter((c) => c.project_id === project.id);
-              const projFunds = store.fund_requests.filter((f) => f.project_id === project.id);
+              const progressNotes = project.progress_notes || [];
+              const latestProgress = progressNotes[0];
+              const projTxCount = (store.finance_transactions || []).filter(
+                (t) =>
+                  t.project_id === project.id &&
+                  (t.wallet_scope ?? "cabinet") === "unit" &&
+                  t.status !== "rejected"
+              ).length;
               const activeManagers = (project.managers || []).filter((m) => m.status === "active");
               const managerName =
                 activeManagers.length > 0
@@ -319,8 +461,7 @@ export function ProjectCardGrid({
 
               const needsAttention =
                 activeManagers.length === 0 ||
-                projLetters.some((l) => l.status === "revision_needed") ||
-                projFunds.some((f) => f.status === "revision_needed");
+                projLetters.some((l) => l.status === "revision_needed");
 
               return (
                 <Link
@@ -377,9 +518,18 @@ export function ProjectCardGrid({
                           <Mail className="w-3 h-3" /> {projLetters.length} Surat
                         </span>
                         <span className="inline-flex items-center gap-1">
-                          <Wallet className="w-3 h-3" /> {projFunds.length} RAB
+                          <Wallet className="w-3 h-3" /> {projTxCount} Kas
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
+                          <FileText className="w-3 h-3" /> {progressNotes.length} Progres
                         </span>
                       </div>
+                      {latestProgress ? (
+                        <p className="text-[11px] text-neutral-dark bg-[#FCF8F6] border border-[#EFE7E1] rounded-xl px-2.5 py-1.5 line-clamp-2">
+                          <strong className="text-wine-950">{latestProgress.stage}:</strong>{" "}
+                          {latestProgress.achievements || "Update perkembangan proker tercatat."}
+                        </p>
+                      ) : null}
                     </div>
                   </div>
 
@@ -411,7 +561,14 @@ export function ProjectCardGrid({
                 PROJECT_STATUS_LABELS[project.operational_status] || PROJECT_STATUS_LABELS.ongoing;
               const rosterCount = store.roster.filter((r) => r.project_id === project.id).length;
               const projLetters = store.correspondence.filter((c) => c.project_id === project.id);
-              const projFunds = store.fund_requests.filter((f) => f.project_id === project.id);
+              const progressNotes = project.progress_notes || [];
+              const latestProgress = progressNotes[0];
+              const projTxCount = (store.finance_transactions || []).filter(
+                (t) =>
+                  t.project_id === project.id &&
+                  (t.wallet_scope ?? "cabinet") === "unit" &&
+                  t.status !== "rejected"
+              ).length;
 
               return (
                 <Link
@@ -428,7 +585,8 @@ export function ProjectCardGrid({
                         {statusInfo.label}
                       </span>
                       <span className="text-[10px] font-mono text-[#5C5350]">
-                        {rosterCount} Tim • {projLetters.length} Surat • {projFunds.length} RAB
+                        {rosterCount} Tim • {projLetters.length} Surat • {projTxCount} Kas • {progressNotes.length} Progres
+                        {latestProgress ? ` (${latestProgress.stage})` : ""}
                       </span>
                     </div>
                     <strong className="font-serif text-base text-wine-950 group-hover:text-brand-burgundy transition-colors block truncate">

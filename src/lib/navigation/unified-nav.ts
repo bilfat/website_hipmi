@@ -72,7 +72,7 @@ export function buildAdminCabinetTopNav(cabinetId: string): TopNavItem[] {
         {
           label: "Manajemen Pengguna",
           href: `/admin/cabinets/${cabinetId}/users`,
-          description: "Kelola akun mahasiswa, NIM & rekam jejak",
+          description: "Daftar akun terdaftar, status verifikasi, NIM & e-KTA",
         },
         {
           label: "Hak Akses Admin",
@@ -209,15 +209,61 @@ export function buildUnifiedTopNav(permissions: ResolvedPermissions): TopNavItem
       { id: "dashboard", label: "Dashboard", href: "/organization/dashboard" },
       { id: "proker-unit", label: "Proker & Unit", href: "/organization/structure" },
       { id: "persuratan", label: "Persuratan", href: "/organization/correspondence" },
-      { id: "keuangan", label: "Keuangan", href: "/organization/finance" },
+      {
+        id: "keuangan",
+        label: "Keuangan",
+        children: [
+          {
+            label: "Buku Kas Kabinet",
+            href: "/organization/finance",
+            description: "Saldo kas pusat, pemasukan & mutasi unit",
+          },
+          {
+            label: "Kas Pengurus",
+            href: "/organization/finance/kas",
+            description: "Pantau iuran & termin 1–3 seluruh pengurus",
+          },
+          {
+            label: "Keuangan Proker & Unit",
+            href: "/organization/finance/units",
+            description: "Pantau kas & bukti transaksi Proker, Kompartemen & Bidang",
+          },
+          {
+            label: "Audit Tiket Event",
+            href: "/organization/finance/revenue",
+            description: "Rekap pendapatan tiket event per Proker & Unit",
+          },
+          {
+            label: "Audit Medpart Berbayar",
+            href: "/organization/finance/medpart",
+            description: "Rekap pemasukan paket berbayar Media Partner",
+          },
+        ],
+      },
       {
         id: "agenda-laporan",
         label: "Agenda & Laporan",
         children: [
-          { label: "Kalender Organisasi", href: "/organization/calendar", description: "Pleno, rapat & pengumuman 00.01 WIB" },
-          { label: "Agenda & Event", href: "/organization/events", description: "Publikasi event, tiket & presensi" },
-          { label: "Template Surat", href: "/organization/documents", description: "Template & tautan surat resmi kabinet" },
-          { label: "Statistik & Laporan", href: "/organization/reports", description: "Rekap kinerja PDF & Excel" },
+          {
+            label: "Kegiatan & Kalender",
+            href: "/organization/calendar",
+            description: "Pleno, Rasken, Radiv & agenda semua Proker/Unit",
+          },
+          {
+            label: "Pantau Event & Tiket",
+            href: "/organization/events",
+            description: "Pantau event publik/privat & data peserta",
+          },
+          {
+            label: "Template Surat",
+            href: "/organization/documents",
+            description: "Template & tautan surat resmi kabinet",
+          },
+          {
+            label: "Statistik & Laporan",
+            href: "/organization/reports",
+            description: "Rekap kinerja proker, keuangan & PDF/Excel",
+          },
         ],
       },
       {
@@ -385,62 +431,66 @@ export function buildUnifiedTopNav(permissions: ResolvedPermissions): TopNavItem
     return kakomItems;
   }
 
-  // 8. Staff Organisasi (Dynamically receives Special Service(s) assigned to their compartment by Admin!)
-  const items: TopNavItem[] = [
+  // 8. Staff Organisasi (Mirrors Kakom's clean unit separation & syncs seamlessly with compartment data)
+  const compId = permissions.managedCompartmentId;
+  const ownedServices = SPECIAL_SERVICES_CATALOG.filter((s) =>
+    permissions.assignedSpecialServices.includes(s.key)
+  );
+
+  const staffItems: TopNavItem[] = [
     { id: "dashboard", label: "Dashboard", href: "/organization/dashboard" },
+    {
+      id: "kompartemen-proker",
+      label: "Kompartemen & Proker",
+      href: compId ? `/workspace/${compId}` : "/organization/structure",
+    },
+    {
+      id: "administrasi-unit",
+      label: "Administrasi Unit",
+      children: [
+        {
+          label: "Surat & LPJ Kompartemen",
+          href: "/organization/correspondence?scope=unit",
+          description: "Ajukan & pantau persuratan kompartemen bersama Kakom",
+        },
+        {
+          label: "Keuangan Kompartemen",
+          href: "/organization/finance?scope=unit",
+          description: "Catat pemasukan, pengeluaran & kas kompartemen",
+        },
+      ],
+    },
   ];
 
-  if (permissions.managedCompartmentId) {
-    items.push({
-      id: "kompartemen",
-      label: "Kompartemen",
-      href: `/workspace/${permissions.managedCompartmentId}`,
+  if (ownedServices.length === 1) {
+    staffItems.push({
+      id: `svc-${ownedServices[0].key}`,
+      label: "Layanan Unit",
+      children: [
+        {
+          label: ownedServices[0].shortLabel,
+          href: ownedServices[0].href,
+          description: "Fitur layanan khusus kompartemen dari Admin",
+        },
+      ],
     });
-  }
-
-  items.push({ id: "kalender", label: "Kalender", href: "/organization/calendar" });
-
-  // Collect exact assigned services strictly from Admin's Pure All-in-One 7 Services assignment
-  const assignedServices: TopNavSubItem[] = [];
-  const addedHrefs = new Set<string>();
-  const pushService = (label: string, href: string, description?: string) => {
-    if (addedHrefs.has(href)) return;
-    addedHrefs.add(href);
-    assignedServices.push({ label, href, description });
-  };
-
-  SPECIAL_SERVICES_CATALOG.forEach((svc) => {
-    if (permissions.assignedSpecialServices.includes(svc.key) && svc.key !== "companies") {
-      pushService(svc.shortLabel, svc.href, "Paket layanan penuh All-in-One unit Anda");
-    }
-  });
-
-  if (permissions.managedProjectIds.length > 0) {
-    pushService("Proker Dikelola", `/workspace/projects/${permissions.managedProjectIds[0]}`, "Workspace Project 360");
-  }
-  if (permissions.canManageEvents || permissions.canVerifyTicketPayment) {
-    pushService("Agenda & Event", "/organization/events", "Pengelolaan event & tiket");
-  }
-  if (permissions.canCreateLetter) pushService("Persuratan", "/organization/correspondence", "Pengajuan & tracking surat");
-  if (permissions.canCreateFundRequest) pushService("Keuangan", "/organization/finance", "Catatan keuangan & kas unit");
-
-  if (assignedServices.length <= 2) {
-    assignedServices.forEach((svc) => {
-      items.push({ id: svc.href, label: svc.label, href: svc.href });
-    });
-  } else {
-    items.push({
+  } else if (ownedServices.length > 1) {
+    staffItems.push({
       id: "layanan-unit-staff",
-      label: `Layanan Unit (${assignedServices.length})`,
-      children: assignedServices,
+      label: `Layanan Unit (${ownedServices.length})`,
+      children: ownedServices.map((s) => ({
+        label: s.shortLabel,
+        href: s.href,
+        description: "Fitur layanan khusus kompartemen dari Admin",
+      })),
     });
   }
 
-  items.push({
-    id: "mitra",
-    label: "Sponsor & Mitra",
-    href: "/organization/directory/companies",
-  });
+  staffItems.push(
+    { id: "event-unit", label: "Event", href: "/organization/events?scope=unit" },
+    { id: "kegiatan-kalender", label: "Kegiatan & Kalender", href: "/organization/calendar" },
+    { id: "sponsor", label: "Sponsor", href: "/organization/directory/companies" }
+  );
 
-  return items;
+  return staffItems;
 }

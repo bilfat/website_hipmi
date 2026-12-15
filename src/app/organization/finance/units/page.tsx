@@ -17,7 +17,7 @@ function formatRp(amount: number) {
 }
 
 export default function MonitorUnitFinancesPage() {
-  const { store } = useAppData();
+  const { store, permissions } = useAppData();
   const [unitTab, setUnitTab] = useState<"projects" | "compartments" | "fields">("projects");
   const [searchTerm, setSearchTerm] = useState("");
 
@@ -60,7 +60,11 @@ export default function MonitorUnitFinancesPage() {
             <span>Kembali ke Buku Kas Kabinet</span>
           </Link>
           <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#AF7D66] font-bold block">
-            Pemantauan Bendahara Umum (Read-Only)
+            {permissions?.isTopManagement
+              ? "Pemantauan Pimpinan Kabinet (Read-Only)"
+              : permissions?.isSekum
+                ? "Pemantauan Sekretaris Umum (Read-Only)"
+                : "Pemantauan Bendahara Umum (Read-Only)"}
           </span>
           <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
             Pantau Keuangan Proker, Kompartemen &amp; Bidang

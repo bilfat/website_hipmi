@@ -470,9 +470,14 @@ export function computeServerPermissions(
       isBendum || isKakom || isStaff || hasManagedProjects,
     canApproveFundRequest: isBendum,
     canDisburseFund: isBendum,
-    canManageEvents: isKabid || isKakom || hasManagedProjects || isTopManagement,
-    canVerifyTicketPayment: !isBendum && (isKabid || isKakom || hasManagedProjects),
-    canScanAttendance: !isBendum && (isKabid || isKakom || hasManagedProjects || isStaff),
+    canManageEvents:
+      isKabid || isKakom || (isStaff && managedCompartmentIds.length > 0) || hasManagedProjects,
+    canVerifyTicketPayment:
+      !isBendum &&
+      (isKabid || isKakom || (isStaff && managedCompartmentIds.length > 0) || hasManagedProjects),
+    canScanAttendance:
+      !isBendum &&
+      (isKabid || isKakom || (isStaff && managedCompartmentIds.length > 0) || hasManagedProjects),
     canReviewMedpart: ownsService("medpart") || isSystemAdmin,
     canPublishMedpart: ownsService("medpart") || isSystemAdmin,
     canCreateContent:

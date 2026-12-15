@@ -116,7 +116,7 @@ export function DashboardShell({
 
   return (
     <DashboardShellContext.Provider value={true}>
-      <div className="min-h-dvh bg-[#F4EDE8] text-wine-950 flex flex-col antialiased selection:bg-brand-burgundy/20 selection:text-brand-darkWine relative">
+      <div className="min-h-dvh w-full max-w-full overflow-x-clip bg-[#F4EDE8] text-wine-950 flex flex-col antialiased selection:bg-brand-burgundy/20 selection:text-brand-darkWine relative">
         {/* Subtle Aurora Editorial Ambient Background */}
         <div
           className="pointer-events-none fixed inset-0 z-0 opacity-85"
@@ -337,7 +337,7 @@ export function DashboardShell({
         </AnimatePresence>
 
         {/* Breathable Full-Width Main Content Canvas */}
-        <main className="relative z-10 flex-1 w-full max-w-[1680px] mx-auto px-4 py-6 sm:px-6 sm:py-8 lg:px-8 xl:px-10 text-sm">
+        <main className="relative z-10 flex-1 w-full min-w-0 max-w-[1680px] mx-auto px-4 py-6 sm:px-6 sm:py-8 lg:px-8 xl:px-10 text-sm overflow-x-clip">
           {children}
         </main>
       </div>

@@ -330,16 +330,25 @@ export function DashboardSidebar({
             title: "Eksekutif & Monitoring",
             items: [
               { label: "Dashboard Eksekutif", href: "/organization/dashboard", icon: LayoutDashboard },
-              { label: "Struktur & Monitoring Unit", href: "/organization/structure", icon: Building },
-              { label: "Kalender Organisasi", href: "/organization/calendar", icon: Calendar },
-              { label: "Agenda & Event", href: "/organization/events", icon: CalendarCheck },
+              { label: "Proker & Unit", href: "/organization/structure", icon: Building },
+              { label: "Persuratan & LPJ", href: "/organization/correspondence", icon: Mail },
+              { label: "Kegiatan & Kalender", href: "/organization/calendar", icon: Calendar },
+              { label: "Pantau Event & Tiket", href: "/organization/events", icon: CalendarCheck },
             ],
           },
           {
-            title: "Pantau Operasional",
+            title: "Pantau Keuangan Kabinet",
             items: [
-              { label: "Persuratan & LPJ", href: "/organization/correspondence", icon: Mail },
-              { label: "Keuangan & Kas", href: "/organization/finance", icon: Wallet },
+              { label: "Buku Kas Kabinet", href: "/organization/finance", icon: Wallet },
+              { label: "Kas Pengurus", href: "/organization/finance/kas", icon: UserCheck },
+              { label: "Keuangan Proker & Unit", href: "/organization/finance/units", icon: Layers },
+              { label: "Audit Tiket Event", href: "/organization/finance/revenue", icon: BarChart3 },
+              { label: "Audit Medpart Berbayar", href: "/organization/finance/medpart", icon: Megaphone },
+            ],
+          },
+          {
+            title: "Arsip & Laporan",
+            items: [
               { label: "Template Surat", href: "/organization/documents", icon: FileText },
               { label: "Statistik & Laporan", href: "/organization/reports", icon: BarChart3 },
             ],
@@ -347,13 +356,13 @@ export function DashboardSidebar({
           {
             title: "Pantau 7 Layanan Khusus",
             items: [
-              { label: "Direktori Sponsor & Mitra", href: "/organization/directory/companies", icon: Handshake },
               { label: "Database Kader", href: "/organization/directory/cadres", icon: Users },
-              { label: "Pengelolaan Bisnis Kader", href: "/organization/directory/businesses", icon: Store },
               { label: "Kader Berprestasi", href: "/organization/cms/achievements", icon: Award },
               { label: "Media Partner", href: "/organization/cms/medpart", icon: Megaphone },
               { label: "Berita & Artikel", href: "/organization/cms/articles", icon: Newspaper },
               { label: "Kotak Suara", href: "/organization/cms/feedback", icon: MessageSquareHeart },
+              { label: "Bisnis Kader", href: "/organization/directory/businesses", icon: Store },
+              { label: "Sponsor & Mitra", href: "/organization/directory/companies", icon: Handshake },
             ],
           },
         ];
@@ -515,26 +524,33 @@ export function DashboardSidebar({
         return kakomSections;
       }
 
+      const cId = activeCompartment?.id || permissions.managedCompartmentId || null;
       const staffCore: NavItem[] = [
-        { label: "Dashboard Tugas", href: "/organization/dashboard", icon: LayoutDashboard },
-        { label: "Kalender Organisasi", href: "/organization/calendar", icon: Calendar },
-      ];
-      if (permissions.managedCompartmentId) {
-        staffCore.push({
-          label: "Workspace Kompartemen",
-          href: `/workspace/${permissions.managedCompartmentId}`,
-          icon: FolderKanban,
-        });
-      }
-
-      const staffServices: NavItem[] = [
+        { label: "Dashboard", href: "/organization/dashboard", icon: LayoutDashboard },
         {
-          label: "Direktori Sponsor & Mitra",
-          href: "/organization/directory/companies",
-          icon: Handshake,
+          label: "Kompartemen & Proker",
+          href: cId ? `/workspace/${cId}` : "/organization/structure",
+          icon: FolderKanban,
+        },
+        { label: "Event", href: "/organization/events?scope=unit", icon: CalendarCheck },
+        { label: "Kegiatan & Kalender", href: "/organization/calendar", icon: Calendar },
+        { label: "Sponsor", href: "/organization/directory/companies", icon: Handshake },
+      ];
+
+      const staffAdminUnit: NavItem[] = [
+        {
+          label: "Surat & LPJ Kompartemen",
+          href: "/organization/correspondence?scope=unit",
+          icon: Mail,
+        },
+        {
+          label: "Keuangan Kompartemen",
+          href: "/organization/finance?scope=unit",
+          icon: Wallet,
         },
       ];
 
+      const staffServices: NavItem[] = [];
       if (permissions.canManageCadres) {
         staffServices.push(
           { label: "Database Kader", href: "/organization/directory/cadres", icon: Users },
@@ -576,43 +592,15 @@ export function DashboardSidebar({
           icon: MessageSquareHeart,
         });
       }
-      if (permissions.canManageEvents || permissions.canVerifyTicketPayment || permissions.canScanAttendance) {
-        staffServices.push({ label: "Agenda & Event", href: "/organization/events", icon: CalendarCheck });
-        const firstEventId = data.events[0]?.id;
-        if (firstEventId) {
-          staffServices.push({
-            label: "Presensi & Scanner QR",
-            href: `/organization/events/${firstEventId}/check-in`,
-            icon: QrCode,
-          });
-        }
-      }
-      if (permissions.canCreateLetter) {
-        staffServices.push({
-          label: "Persuratan Unit",
-          href: "/organization/correspondence",
-          icon: Mail,
-        });
-      }
-      if (permissions.canCreateFundRequest) {
-        staffServices.push({
-          label: "Keuangan & RAB Unit",
-          href: "/organization/finance",
-          icon: Wallet,
-        });
-      }
-      if (permissions.canReviewLPJ) {
-        staffServices.push({
-          label: "Dokumen & Review LPJ",
-          href: "/organization/documents",
-          icon: FileText,
-        });
-      }
 
-      return [
-        { title: "Ruang Tugas", items: staffCore },
-        { title: "Layanan & Referensi", items: staffServices },
+      const staffSections: NavSection[] = [
+        { title: "Workspace Kompartemen", items: staffCore },
+        { title: "Administrasi Unit", items: staffAdminUnit },
       ];
+      if (staffServices.length > 0) {
+        staffSections.push({ title: "Layanan Khusus Unit", items: staffServices });
+      }
+      return staffSections;
     }
 
     if (currentArea === "admin") {

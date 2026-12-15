@@ -25,10 +25,6 @@ export default function UnitFinancePage({
         ? field.name
         : "Unit Organisasi";
 
-  const isBendumMonitor =
-    Boolean(permissions?.isBendum) &&
-    !permissions?.managedProjectIds.includes(unitId);
-
   const canWrite = Boolean(
     permissions?.isSystemAdmin ||
       (project && permissions?.managedProjectIds.includes(project.id)) ||
@@ -36,17 +32,25 @@ export default function UnitFinancePage({
       (field && permissions?.managedFieldIds.includes(field.id)),
   );
 
+  const isExecutiveMonitor =
+    !canWrite &&
+    Boolean(
+      permissions?.isBendum ||
+        permissions?.isTopManagement ||
+        permissions?.isSekum,
+    );
+
   return (
     <div className="space-y-6 pb-12">
       <div className="space-y-1">
         <div className="flex items-center gap-2">
           <Link
-            href={isBendumMonitor ? "/organization/finance/units" : "/organization/finance"}
+            href={isExecutiveMonitor ? "/organization/finance/units" : "/organization/finance"}
             className="text-xs font-semibold text-brand-burgundy hover:underline inline-flex items-center gap-1"
           >
             <ChevronLeft className="w-3.5 h-3.5" />
             <span>
-              {isBendumMonitor ? "Pantau Keuangan Unit" : "Keuangan Organisasi"}
+              {isExecutiveMonitor ? "Pantau Keuangan Unit" : "Keuangan Organisasi"}
             </span>
           </Link>
           <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#AF7D66] font-bold">
@@ -67,10 +71,12 @@ export default function UnitFinancePage({
         projectId={project ? project.id : null}
         compartmentId={compartment ? compartment.id : null}
         fieldId={field ? field.id : null}
-        canWrite={canWrite && !isBendumMonitor}
+        canWrite={canWrite}
         readOnlyNotice={
-          isBendumMonitor
-            ? "Mode Pemantauan Bendahara Umum — Melihat rincian pemasukan, pengeluaran kegiatan, dan bukti transaksi unit secara real-time."
+          isExecutiveMonitor
+            ? permissions?.isBendum
+              ? "Mode Pemantauan Bendahara Umum — Melihat rincian pemasukan, pengeluaran kegiatan, dan bukti transaksi unit secara real-time."
+              : "Mode Pemantauan Pimpinan Kabinet (Read-Only) — Melihat rincian pemasukan, pengeluaran kegiatan, dan bukti transaksi unit secara real-time."
             : undefined
         }
       />

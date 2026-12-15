@@ -109,6 +109,11 @@ export default function WorkspaceOverviewPage({
     (!permissions?.managedCompartmentId ||
       permissions.managedCompartmentId === compartment?.id);
 
+  const isCompartmentStaff =
+    contextType === "compartment" &&
+    Boolean(permissions?.isStaff) &&
+    Boolean(compartment && permissions?.managedCompartmentIds.includes(compartment.id));
+
   const activeCompartmentStaff = compartment
     ? (store.cabinet_assignments || []).filter(
         (a) =>
@@ -507,38 +512,55 @@ export default function WorkspaceOverviewPage({
           </div>
 
           {activeCompartmentStaff.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
-              {activeCompartmentStaff.map((asg) => {
-                const usr = store.users.find((u) => u.id === asg.user_id);
-                if (!usr) return null;
-                return (
-                  <div
-                    key={asg.id}
-                    className="p-3.5 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] flex items-center justify-between gap-2"
-                  >
-                    <div className="min-w-0">
-                      <strong className="font-serif text-sm text-wine-950 block truncate">
-                        {usr.name}
-                      </strong>
-                      <span className="text-[11px] font-mono text-neutral-dark block truncate">
-                        NIM: {usr.nim || "-"}
-                      </span>
-                    </div>
-                    {canManageCompartment && (
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => void handleRevokeStaff(asg.id, usr.name)}
-                        className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 shrink-0 disabled:opacity-40 transition-colors"
-                        title="Cabut Penugasan Staff"
-                        aria-label={`Cabut penugasan staff ${usr.name}`}
-                      >
-                        <UserMinus className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
+            <div className="overflow-x-auto rounded-2xl border border-[#E7DDD5]">
+              <table className="w-full text-left border-collapse min-w-[560px]">
+                <thead className="bg-[#FAF6F3] border-b border-[#E2D7D0]">
+                  <tr className="text-[11px] font-mono uppercase tracking-wider text-[#5C5350] font-bold">
+                    <th className="py-3 px-4 w-12">No</th>
+                    <th className="py-3 px-4">Nama Lengkap</th>
+                    <th className="py-3 px-4">NIM</th>
+                    <th className="py-3 px-4">Jabatan</th>
+                    {canManageCompartment && <th className="py-3 px-4 text-right">Aksi</th>}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#EFE7E1] text-xs bg-white">
+                  {activeCompartmentStaff.map((asg, index) => {
+                    const usr = store.users.find((u) => u.id === asg.user_id);
+                    if (!usr) return null;
+                    return (
+                      <tr key={asg.id} className="hover:bg-[#FAF6F3]/80 transition-colors">
+                        <td className="py-3 px-4 font-mono text-[#6B6260]">{index + 1}</td>
+                        <td className="py-3 px-4">
+                          <strong className="font-serif text-sm text-wine-950 block">{usr.name}</strong>
+                          <span className="text-[11px] text-neutral-dark">{usr.email}</span>
+                        </td>
+                        <td className="py-3 px-4 font-mono font-semibold text-wine-950 whitespace-nowrap">
+                          {usr.nim || "-"}
+                        </td>
+                        <td className="py-3 px-4">
+                          <span className="px-2.5 py-0.5 rounded-full bg-[#FAF6F3] border border-[#E7DDD5] text-brand-burgundy text-[11px] font-semibold">
+                            {asg.position_title || "Staff Kompartemen"}
+                          </span>
+                        </td>
+                        {canManageCompartment && (
+                          <td className="py-3 px-4 text-right whitespace-nowrap">
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => void handleRevokeStaff(asg.id, usr.name)}
+                              className="min-h-[34px] px-3 py-1 rounded-full bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[11px] font-semibold inline-flex items-center gap-1 disabled:opacity-40 transition-colors"
+                              title="Cabut Penugasan Staff"
+                            >
+                              <UserMinus className="w-3.5 h-3.5" />
+                              <span>Cabut</span>
+                            </button>
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           ) : (
             <p className="text-xs text-neutral-dark p-4 rounded-2xl bg-[#FAF6F3] border border-dashed border-[#D8CAC1] text-center">
@@ -591,6 +613,7 @@ export default function WorkspaceOverviewPage({
       <ProjectCardGrid
         store={store}
         projects={unitProjects}
+        defaultViewMode="table"
         showFieldFilter={false}
         showCompartmentFilter={contextType === "field"}
         canCreateProject={canManageCompartment}
@@ -602,8 +625,8 @@ export default function WorkspaceOverviewPage({
         }
         subtitle={
           contextType === "field"
-            ? "Gunakan filter kompartemen di atas untuk menyaring proker. Klik kartu proker untuk inspeksi Project 360."
-            : "Klik kartu program kerja untuk mengelola roster panitia, progres naratif, surat, keuangan, dan LPJ."
+            ? "Gunakan filter kompartemen di atas untuk menyaring proker. Klik proker untuk inspeksi Project 360."
+            : "Tampilan tabel program kerja di bawah naungan kompartemen. Klik Buka Proker untuk mengelola roster panitia, progres, surat, keuangan, dan LPJ."
         }
       />
 
@@ -817,7 +840,7 @@ export default function WorkspaceOverviewPage({
                   fieldId={contextType === "field" ? currentUnit.id : null}
                   canWrite={
                     contextType === "compartment"
-                      ? canManageCompartment
+                      ? canManageCompartment || isCompartmentStaff
                       : Boolean(permissions?.isKabid)
                   }
                 />

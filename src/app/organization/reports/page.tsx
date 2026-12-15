@@ -66,19 +66,33 @@ export default function OrganizationReportsPage() {
         : false)
   );
 
-  const filteredFunds = store.fund_requests.filter(
-    (f) =>
-      (cabinetId === "all" || f.cabinet_id === cabinetId) &&
-      (fieldId === "all" && compartmentId === "all"
-        ? true
-        : f.project_id
-        ? projectIds.has(f.project_id)
-        : false)
+  const filteredUnitTransactions = useMemo(
+    () =>
+      (store.finance_transactions || []).filter((t) => {
+        if ((t.wallet_scope ?? "cabinet") !== "unit" || t.status === "rejected") {
+          return false;
+        }
+        if (cabinetId !== "all" && t.cabinet_id !== cabinetId) return false;
+        if (fieldId === "all" && compartmentId === "all") return true;
+        if (t.project_id && projectIds.has(t.project_id)) return true;
+        if (compartmentId !== "all") return t.compartment_id === compartmentId;
+        if (fieldId !== "all") {
+          const comp = t.compartment_id
+            ? store.compartments.find((c) => c.id === t.compartment_id)
+            : null;
+          return t.field_id === fieldId || comp?.field_id === fieldId;
+        }
+        return false;
+      }),
+    [store.finance_transactions, store.compartments, cabinetId, fieldId, compartmentId, projectIds],
   );
 
-  const totalFundDisbursed = filteredFunds
-    .filter((f) => ["fully_disbursed", "partially_disbursed", "settled"].includes(f.status))
-    .reduce((sum, f) => sum + (f.approved_amount || f.requested_amount), 0);
+  const totalUnitExpense = filteredUnitTransactions
+    .filter((t) => t.type === "expense")
+    .reduce((sum, t) => sum + t.amount, 0);
+  const totalUnitIncome = filteredUnitTransactions
+    .filter((t) => t.type === "income")
+    .reduce((sum, t) => sum + t.amount, 0);
 
   const filteredEvents = store.events.filter((e) =>
     fieldId === "all" && compartmentId === "all"
@@ -107,16 +121,23 @@ export default function OrganizationReportsPage() {
       "Status Operasional",
       "Main Event",
       "Jumlah Surat",
-      "Total RAB (Rp)",
+      "Kas Masuk Unit (Rp)",
+      "Kas Keluar Unit (Rp)",
+      "Saldo Kas Unit (Rp)",
     ];
 
     const rows = filteredProjects.map((p) => {
       const fName = store.fields.find((f) => f.id === p.field_id)?.name || "-";
       const cName = store.compartments.find((c) => c.id === p.compartment_id)?.name || "-";
       const letterCount = store.correspondence.filter((l) => l.project_id === p.id).length;
-      const rabTotal = store.fund_requests
-        .filter((r) => r.project_id === p.id)
-        .reduce((s, r) => s + r.requested_amount, 0);
+      const projTxs = filteredUnitTransactions.filter((t) => t.project_id === p.id);
+      const projIncome = projTxs
+        .filter((t) => t.type === "income")
+        .reduce((s, t) => s + t.amount, 0);
+      const projExpense = projTxs
+        .filter((t) => t.type === "expense")
+        .reduce((s, t) => s + t.amount, 0);
+      const projBalance = projIncome - projExpense;
       return [
         `"${p.name.replace(/"/g, '""')}"`,
         `"${fName.replace(/"/g, '""')}"`,
@@ -125,7 +146,9 @@ export default function OrganizationReportsPage() {
         `"${p.operational_status}"`,
         `"${p.main_event_date || "-"}"`,
         letterCount,
-        rabTotal,
+        projIncome,
+        projExpense,
+        projBalance,
       ].join(",");
     });
 
@@ -276,13 +299,15 @@ export default function OrganizationReportsPage() {
 
         <div className="p-4 sm:p-5 rounded-2xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-1.5">
           <div className="flex items-center justify-between text-neutral-light">
-            <span className="text-[10px] font-mono uppercase font-bold">Dana Dicairkan</span>
+            <span className="text-[10px] font-mono uppercase font-bold">Realisasi Kas Unit</span>
             <Wallet className="w-4 h-4 text-emerald-700" />
           </div>
           <strong className="font-mono text-lg sm:text-xl font-bold text-emerald-700 block truncate">
-            Rp {totalFundDisbursed.toLocaleString("id-ID")}
+            Rp {totalUnitExpense.toLocaleString("id-ID")}
           </strong>
-          <span className="text-[11px] text-neutral-dark">{filteredFunds.length} pengajuan RAB</span>
+          <span className="text-[11px] text-neutral-dark">
+            Masuk: Rp {totalUnitIncome.toLocaleString("id-ID")} ({filteredUnitTransactions.length} catatan)
+          </span>
         </div>
 
         <div className="p-4 sm:p-5 rounded-2xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-1.5">
@@ -326,7 +351,7 @@ export default function OrganizationReportsPage() {
                 <th className="py-3 px-4 font-semibold">Bidang / Kompartemen</th>
                 <th className="py-3 px-4 font-semibold">Status</th>
                 <th className="py-3 px-4 font-semibold">Surat</th>
-                <th className="py-3 px-4 font-semibold text-right">Pengajuan RAB</th>
+                <th className="py-3 px-4 font-semibold text-right">Saldo Kas Unit</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E9E1DC]/60">
@@ -343,9 +368,11 @@ export default function OrganizationReportsPage() {
                   const st =
                     PROJECT_STATUS_LABELS[p.operational_status] || PROJECT_STATUS_LABELS.ongoing;
                   const lCount = store.correspondence.filter((l) => l.project_id === p.id).length;
-                  const rab = store.fund_requests
-                    .filter((r) => r.project_id === p.id)
-                    .reduce((s, r) => s + r.requested_amount, 0);
+                  const projTxs = filteredUnitTransactions.filter((t) => t.project_id === p.id);
+                  const unitBal = projTxs.reduce(
+                    (s, t) => (t.type === "income" ? s + t.amount : s - t.amount),
+                    0,
+                  );
                   return (
                     <tr key={p.id} className="hover:bg-[#FCF8F6]/70">
                       <td className="py-3.5 px-4">
@@ -365,7 +392,7 @@ export default function OrganizationReportsPage() {
                       </td>
                       <td className="py-3.5 px-4 font-mono text-wine-950">{lCount} surat</td>
                       <td className="py-3.5 px-4 text-right font-mono font-bold text-brand-burgundy">
-                        Rp {rab.toLocaleString("id-ID")}
+                        Rp {unitBal.toLocaleString("id-ID")}
                       </td>
                     </tr>
                   );

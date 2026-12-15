@@ -33,7 +33,7 @@ interface TimelineEntry {
   id: string;
   dateKey: string; // YYYY-MM-DD
   timeLabel: string;
-  type: "letter" | "fund" | "lpj" | "calendar";
+  type: "letter" | "fund" | "lpj" | "progress";
   title: string;
   subtitle: string;
   badge?: string;
@@ -42,7 +42,6 @@ interface TimelineEntry {
   href?: string;
   letterRef?: CorrespondenceRequest;
   fundRef?: FundRequest;
-  calendarRef?: CalendarEvent;
 }
 
 export default function OrganizationDashboardPage() {
@@ -120,9 +119,9 @@ export default function OrganizationDashboardPage() {
     ? todayCalendarEvents
     : upcomingCalendarEvents.slice(0, 2);
 
-  const isUnitRole = profile === "kakom" || profile === "kabid";
+  const isUnitRole = profile === "kakom" || profile === "kabid" || profile === "staff";
   const myComp =
-    profile === "kakom" && permissions?.managedCompartmentId
+    (profile === "kakom" || profile === "staff") && permissions?.managedCompartmentId
       ? store.compartments.find((c) => c.id === permissions.managedCompartmentId)
       : null;
   const myField =
@@ -147,17 +146,6 @@ export default function OrganizationDashboardPage() {
         (unitKeyword && c.unit_name.toLowerCase().includes(unitKeyword)))
     );
   });
-  const pendingFunds = store.fund_requests.filter((f) => {
-    const isPending =
-      f.status === "submitted" || f.status === "in_review" || f.status === "approved";
-    if (!isPending) return false;
-    if (!isUnitRole) return true;
-    return (
-      !f.project_id &&
-      (f.submitter_user_id === currentUser?.id ||
-        (unitKeyword && f.unit_name.toLowerCase().includes(unitKeyword)))
-    );
-  });
   const cashBalance = (store.finance_transactions || [])
     .filter((t) => (t.wallet_scope ?? "cabinet") === "cabinet" && t.status === "posted")
     .reduce((acc, t) => {
@@ -173,6 +161,12 @@ export default function OrganizationDashboardPage() {
     .reduce((acc, m) => acc + Number(m.amount || 0), 0);
   const activeProjectsCount = scopedProjects.filter(
     (p) => p.operational_status === "ongoing"
+  ).length;
+  const projectsWithProgressCount = scopedProjects.filter(
+    (p) => (p.progress_notes || []).length > 0
+  ).length;
+  const revisionLettersCount = store.correspondence.filter(
+    (c) => c.status === "revision_needed"
   ).length;
 
   const correspondenceActivities = store.correspondence_activities || [];
@@ -298,6 +292,39 @@ export default function OrganizationDashboardPage() {
       ];
     }
 
+    if (profile === "top_management") {
+      return [
+        {
+          label: "Proker & Progres",
+          value: activeProjectsCount,
+          sub: `${scopedProjects.length} total · ${projectsWithProgressCount} isi catatan progres`,
+          href: "/organization/structure",
+          icon: FolderKanban,
+        },
+        {
+          label: "Persuratan & LPJ",
+          value: pendingLetters.length,
+          sub: `${correspondenceActivities.length} agenda · ${revisionLettersCount} butuh revisi`,
+          href: "/organization/correspondence",
+          icon: Mail,
+        },
+        {
+          label: "Saldo Kas Kabinet",
+          value: `Rp ${(cashBalance / 1_000_000).toFixed(1)} jt`,
+          sub: `Kas pusat • Unit: Rp ${(unitWalletBalance / 1_000_000).toFixed(1)} jt`,
+          href: "/organization/finance",
+          icon: Wallet,
+        },
+        {
+          label: "Kader Terverifikasi",
+          value: store.users.filter((u) => u.cadre_status === "verified").length,
+          sub: `${store.compartments.length} kompartemen • ${store.events.length} event`,
+          href: "/organization/directory/cadres",
+          icon: Users,
+        },
+      ];
+    }
+
     return [
       {
         label: "Proker Berjalan",
@@ -314,11 +341,11 @@ export default function OrganizationDashboardPage() {
         icon: Mail,
       },
       {
-        label: "Pengajuan RAB",
-        value: pendingFunds.length,
-        sub: "Dana menunggu proses",
-        href: "/organization/finance",
-        icon: Wallet,
+        label: "Kegiatan & Kalender",
+        value: calendarEvents.length,
+        sub: "Agenda internal & kalender unit",
+        href: "/organization/calendar",
+        icon: Calendar,
       },
       {
         label: "Kader Terverifikasi",
@@ -334,30 +361,39 @@ export default function OrganizationDashboardPage() {
     ];
   }, [
     profile,
+    isUnitRole,
     pendingLetters.length,
-    pendingFunds.length,
+    revisionLettersCount,
     cashBalance,
+    unitWalletBalance,
+    medpartPaidAccTotal,
     activeProjectsCount,
+    projectsWithProgressCount,
     scopedProjects.length,
     store.correspondence,
+    store.events.length,
     correspondenceActivities.length,
-    store.finance_transactions.length,
+    store.finance_transactions,
     store.users,
     store.compartments.length,
     calendarEvents.length,
-    (permissions?.managedCompartmentId ? `/workspace/${permissions?.managedCompartmentId}` : permissions?.managedFieldId ? `/workspace/${permissions?.managedFieldId}` : null),
+    permissions?.managedCompartmentId,
+    permissions?.managedFieldId,
+    permissions?.canManageCadres,
   ]);
 
   // ==================== BLOK 3: TIMELINE TINDAKAN & JADWAL (CeLOE TIMELINE STYLE) ====================
   const timelineEntries = useMemo(() => {
     const items: TimelineEntry[] = [];
 
-    // 1. Letters requiring action or scoped to user's projects
+    // 1. Letters requiring action or scoped to user's unit / projects
     store.correspondence.forEach((l) => {
       const inScope =
         profile === "top_management" ||
         profile === "sekum" ||
         (l.project_id && scopedProjectIds.has(l.project_id)) ||
+        (l.compartment_id && permissions?.managedCompartmentIds?.includes(l.compartment_id)) ||
+        (l.field_id && permissions?.managedFieldIds?.includes(l.field_id)) ||
         l.submitter_user_id === currentUser?.id;
       if (!inScope) return;
       if (!["submitted", "in_review", "revision_needed"].includes(l.status)) return;
@@ -436,20 +472,23 @@ export default function OrganizationDashboardPage() {
       });
     });
 
-    // 4. Calendar Pleno / Scheduled Activities
-    calendarEvents.forEach((ev) => {
-      const dt = ev.start_time || new Date().toISOString();
+    // 4. Latest Project Progress Notes (gives Executive, Kabid & Kakom direct visibility without duplicate calendar noise)
+    scopedProjects.forEach((proj) => {
+      const notes = proj.progress_notes || [];
+      if (notes.length === 0) return;
+      const latest = notes[0];
+      const dt = latest.created_at || proj.start_date || new Date().toISOString();
       items.push({
-        id: `tl-cal-${ev.id}`,
+        id: `tl-prog-${proj.id}-${latest.id}`,
         dateKey: dt.slice(0, 10),
         timeLabel: new Date(dt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }),
-        type: "calendar",
-        title: ev.title,
-        subtitle: `${ev.category} • ${ev.location || "Lokasi menyesuaikan"}`,
-        badge: ev.category,
-        badgeTone: "bg-[#FCF8F6] text-wine-950 border-[#E9E1DC]",
-        actionLabel: "Detail Jadwal",
-        calendarRef: ev,
+        type: "progress",
+        title: `Progres Proker: ${proj.name}`,
+        subtitle: `${latest.stage} • ${latest.achievements || "Catatan perkembangan tercatat"}`,
+        badge: latest.stage,
+        badgeTone: "bg-[#F8EFF1] text-brand-burgundy border-[#EBD8DD]",
+        actionLabel: "Buka Progres",
+        href: `/workspace/projects/${proj.id}?tab=overview`,
       });
     });
 
@@ -483,15 +522,17 @@ export default function OrganizationDashboardPage() {
     return filtered;
   }, [
     store.correspondence,
-    store.fund_requests,
+    store.finance_transactions,
     store.lpjs,
-    calendarEvents,
+    scopedProjects,
     profile,
     scopedProjectIds,
     currentUser?.id,
     permissions?.canReviewLetter,
     permissions?.isBendum,
     permissions?.canReviewLPJ,
+    permissions?.managedCompartmentIds,
+    permissions?.managedFieldIds,
     timelineRange,
     timelineSort,
     timelineSearch,
@@ -605,6 +646,55 @@ export default function OrganizationDashboardPage() {
         })}
       </div>
 
+      {/* Executive Financial & Operations Monitoring Strip (Ketum, Waketum & Sekjen) */}
+      {profile === "top_management" && (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+          {[
+            {
+              label: "Kas Pengurus",
+              desc: "Pantau termin 1–3 pengurus",
+              href: "/organization/finance/kas",
+            },
+            {
+              label: "Keuangan Unit",
+              desc: `Saldo: Rp ${(unitWalletBalance / 1_000_000).toFixed(1)} jt`,
+              href: "/organization/finance/units",
+            },
+            {
+              label: "Audit Tiket Event",
+              desc: `${store.events.length} event tercatat`,
+              href: "/organization/finance/revenue",
+            },
+            {
+              label: "Audit Medpart",
+              desc: `Rp ${medpartPaidAccTotal.toLocaleString("id-ID")}`,
+              href: "/organization/finance/medpart",
+            },
+            {
+              label: "Statistik & Laporan",
+              desc: "Rekap kinerja & PDF/CSV",
+              href: "/organization/reports",
+            },
+          ].map((quick) => (
+            <Link
+              key={quick.href}
+              href={quick.href}
+              className="group p-3.5 rounded-2xl bg-white border border-[#E2D7D0] hover:border-brand-burgundy/45 shadow-2xs flex items-center justify-between gap-2 transition-colors"
+            >
+              <div className="min-w-0">
+                <strong className="text-xs font-bold text-wine-950 group-hover:text-brand-burgundy block truncate">
+                  {quick.label}
+                </strong>
+                <span className="text-[11px] text-neutral-dark block truncate">
+                  {quick.desc}
+                </span>
+              </div>
+              <ArrowRight className="w-3.5 h-3.5 text-[#8C563E] group-hover:text-brand-burgundy shrink-0" />
+            </Link>
+          ))}
+        </div>
+      )}
+
       {/* Widescreen 2-Column Layout: Main Proker & Timeline (Left 8 cols) + Pengumuman Sticky Rail (Right 4 cols) */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 xl:gap-8 items-start">
         <div className="xl:col-span-8 min-w-0 space-y-8">
@@ -617,7 +707,7 @@ export default function OrganizationDashboardPage() {
             canCreateProject={permissions?.isKakom}
             onCreateProject={() => setCreateProjOpen(true)}
             title={
-              profile === "kakom"
+              profile === "kakom" || profile === "staff"
                 ? "Program Kerja Kompartemen Saya"
                 : profile === "kabid"
                 ? "Program Kerja Bidang Saya"
@@ -631,10 +721,10 @@ export default function OrganizationDashboardPage() {
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
               <div>
                 <h2 className="font-serif text-xl sm:text-2xl font-bold text-wine-950 tracking-tight">
-                  Timeline Tindakan &amp; Jadwal
+                  Timeline Tindak Lanjut &amp; Progres
                 </h2>
                 <p className="text-sm text-neutral-dark">
-                  Antrean persuratan, pengajuan RAB, LPJ, serta jadwal rapat dikelompokkan berdasarkan tanggal.
+                  Antrean persuratan, mutasi kas unit, LPJ, dan laporan progres proker terbaru dikelompokkan berdasarkan tanggal.
                 </p>
               </div>
             </div>
@@ -666,7 +756,7 @@ export default function OrganizationDashboardPage() {
                   type="text"
                   value={timelineSearch}
                   onChange={(e) => setTimelineSearch(e.target.value)}
-                  placeholder="Cari surat, RAB, LPJ, atau rapat..."
+                  placeholder="Cari surat, mutasi unit, LPJ, atau progres proker..."
                   className="w-full min-h-[42px] pl-10 pr-3.5 py-2 rounded-xl bg-white border border-[#E2D7D0] text-sm text-wine-950"
                 />
               </div>
@@ -698,7 +788,7 @@ export default function OrganizationDashboardPage() {
                               ? Wallet
                               : entry.type === "lpj"
                               ? FileText
-                              : Calendar;
+                              : FolderKanban;
 
                           const iconTone =
                             entry.type === "letter"
@@ -707,12 +797,11 @@ export default function OrganizationDashboardPage() {
                               ? "bg-emerald-50 text-emerald-700"
                               : entry.type === "lpj"
                               ? "bg-purple-50 text-purple-700"
-                              : "bg-amber-50 text-amber-700";
+                              : "bg-[#F8EFF1] text-brand-burgundy";
 
                           const handleClick = () => {
                             if (entry.letterRef) setSelectedLetter(entry.letterRef);
                             else if (entry.fundRef) setSelectedFund(entry.fundRef);
-                            else if (entry.calendarRef) setSelectedAnnouncement(entry.calendarRef);
                             else if (entry.href) router.push(entry.href);
                           };
 
