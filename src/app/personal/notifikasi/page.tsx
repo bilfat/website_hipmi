@@ -54,15 +54,15 @@ export default function MyNotificationsPage() {
       </div>
 
       {/* Header */}
-      <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_24px_rgba(61,15,22,0.05)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#EDE4DF]">
         <div className="space-y-1">
           <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#8C563E] font-bold">
             Pusat Pemberitahuan
           </span>
-          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
+          <h1 className="font-serif text-lg sm:text-2xl font-bold text-wine-950 tracking-tight">
             Notifikasi Saya
           </h1>
-          <p className="text-xs text-neutral-dark">
+          <p className="text-xs text-[#5E524E]">
             Pembaruan terkait tiket, agenda kegiatan, status keanggotaan, dan aktivitas akun Anda.
           </p>
         </div>
@@ -71,7 +71,7 @@ export default function MyNotificationsPage() {
           <button
             type="button"
             onClick={handleMarkAllAsRead}
-            className="min-h-[42px] px-4 py-2 rounded-full bg-[#FAF6F3] border border-[#E2D7D0] text-xs font-semibold text-wine-950 hover:border-brand-burgundy/40 transition-colors inline-flex items-center gap-1.5 shadow-xs self-start sm:self-auto"
+            className="min-h-[40px] px-4 py-2 rounded-full bg-white border border-[#E6DCD6] text-xs font-semibold text-wine-950 hover:border-brand-burgundy/40 transition-colors inline-flex items-center gap-1.5 self-start sm:self-auto"
           >
             <MailCheck className="w-3.5 h-3.5 text-brand-burgundy" />
             <span>Tandai Semua Dibaca</span>
@@ -84,10 +84,10 @@ export default function MyNotificationsPage() {
         <button
           type="button"
           onClick={() => setActiveFilter("all")}
-          className={`min-h-[40px] px-4 py-1.5 rounded-full font-semibold border transition-colors ${
+          className={`min-h-[38px] px-3.5 py-1.5 rounded-full font-semibold border transition-colors ${
             activeFilter === "all"
-              ? "bg-brand-burgundy text-white border-brand-burgundy shadow-sm"
-              : "bg-white text-neutral-dark border-[#E2D7D0] hover:border-brand-burgundy/40"
+              ? "bg-brand-burgundy text-white border-brand-burgundy"
+              : "bg-white text-[#5E524E] border-[#E6DCD6] hover:border-brand-burgundy/40"
           }`}
         >
           Semua ({userNotifications.length})
@@ -96,10 +96,10 @@ export default function MyNotificationsPage() {
         <button
           type="button"
           onClick={() => setActiveFilter("unread")}
-          className={`min-h-[40px] px-4 py-1.5 rounded-full font-semibold border transition-colors ${
+          className={`min-h-[38px] px-3.5 py-1.5 rounded-full font-semibold border transition-colors ${
             activeFilter === "unread"
-              ? "bg-brand-burgundy text-white border-brand-burgundy shadow-sm"
-              : "bg-white text-neutral-dark border-[#E2D7D0] hover:border-brand-burgundy/40"
+              ? "bg-brand-burgundy text-white border-brand-burgundy"
+              : "bg-white text-[#5E524E] border-[#E6DCD6] hover:border-brand-burgundy/40"
           }`}
         >
           Belum Dibaca ({unreadCount})
@@ -107,49 +107,49 @@ export default function MyNotificationsPage() {
       </div>
 
       {/* Notifications List */}
-      <div className="space-y-3">
+      <div className="rounded-xl bg-white border border-[#E6DCD6] divide-y divide-[#EDE4DF] overflow-hidden">
         {filtered.length > 0 ? (
           filtered.map((item) => (
             <div
               key={item.id}
               onClick={() => handleMarkSingleAsRead(item.id)}
-              className={`p-5 rounded-3xl border transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+              className={`p-3.5 sm:p-4 transition-colors cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
                 !item.read
-                  ? "bg-white border-brand-burgundy/35 shadow-[0_6px_22px_rgba(90,23,34,0.08)]"
-                  : "bg-white/75 border-[#E9E1DC] hover:border-[#D4C7C2]"
+                  ? "bg-[#FBF2F4]/55"
+                  : "bg-white hover:bg-[#FCF8F6]"
               }`}
             >
-              <div className="flex items-start gap-3.5 flex-1 min-w-0">
+              <div className="flex items-start gap-3 flex-1 min-w-0">
                 <div
-                  className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 mt-0.5 ${
+                  className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
                     !item.read
-                      ? "bg-brand-burgundy text-white shadow-sm"
-                      : "bg-[#FAF6F3] text-[#6B6260] border border-[#E7DDD5]"
+                      ? "bg-brand-burgundy text-white"
+                      : "bg-[#FAF6F3] text-[#5E524E] border border-[#E6DCD6]"
                   }`}
                 >
-                  <Bell className="w-4 h-4" />
+                  <Bell className="w-3.5 h-3.5" />
                 </div>
 
                 <div className="space-y-1 min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-md bg-brand-burgundy/10 text-brand-burgundy">
+                    <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-xs bg-brand-burgundy/10 text-brand-burgundy">
                       {item.category}
                     </span>
                     {!item.read && (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-brand-burgundy">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-burgundy">
                         <span className="w-1.5 h-1.5 rounded-full bg-brand-burgundy" />
                         Baru
                       </span>
                     )}
                   </div>
 
-                  <strong className="font-serif text-base text-wine-950 block leading-snug">
+                  <strong className="font-serif text-sm sm:text-base text-wine-950 block leading-snug">
                     {item.title}
                   </strong>
 
-                  <p className="text-xs text-neutral-dark leading-relaxed">{item.message}</p>
+                  <p className="text-xs text-[#4A4240] leading-relaxed">{item.message}</p>
 
-                  <span className="text-[10px] font-mono text-[#6B6260] block pt-1">
+                  <span className="text-[11px] font-mono text-[#5E524E] block pt-0.5">
                     {new Date(item.created_at).toLocaleString("id-ID", {
                       day: "numeric",
                       month: "short",
@@ -176,7 +176,7 @@ export default function MyNotificationsPage() {
             </div>
           ))
         ) : (
-          <div className="p-12 rounded-3xl bg-white/95 border border-dashed border-[#E9E1DC] text-center space-y-3">
+          <div className="p-8 rounded-xl bg-white border border-dashed border-[#E6DCD6] text-center space-y-2.5">
             <Inbox className="w-10 h-10 text-neutral-300 mx-auto" />
             <p className="text-xs text-neutral-dark">
               {activeFilter === "unread"

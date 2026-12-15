@@ -237,43 +237,43 @@ export default function FinanceMultiUnitPage() {
     <div className="space-y-6 pb-12">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div className="space-y-1">
-          <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#AF7D66] font-bold">
+        <div className="space-y-0.5">
+          <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#8C563E] font-bold">
             Kebendaharaan Kabinet • Kas Pusat &amp; Arus Transfer Unit
           </span>
-          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
+          <h1 className="font-serif text-lg sm:text-2xl font-bold text-wine-950 tracking-tight">
             Buku Kas Kabinet
           </h1>
-          <p className="text-xs text-neutral-dark max-w-2xl">
+          <p className="text-xs text-[#5E524E] max-w-2xl">
             Kelola kas pusat kabinet, kirim dana langsung ke Proker / Kompartemen / Bidang tanpa RAB, dan pantau mutasi transfer dari unit.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           <Link
             href="/organization/finance/kas"
-            className="px-4 py-2.5 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5"
+            className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-white border border-[#E6DCD6] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5"
           >
             <Wallet className="w-3.5 h-3.5 text-brand-burgundy" />
             <span>Kas Pengurus</span>
           </Link>
           <Link
             href="/organization/finance/units"
-            className="px-4 py-2.5 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5"
+            className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-white border border-[#E6DCD6] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5"
           >
             <Building2 className="w-3.5 h-3.5 text-brand-burgundy" />
             <span>Pantau Keuangan Unit</span>
           </Link>
           <Link
             href="/organization/finance/revenue"
-            className="px-4 py-2.5 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5"
+            className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-white border border-[#E6DCD6] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5"
           >
             <Ticket className="w-3.5 h-3.5 text-brand-burgundy" />
             <span>Audit Event</span>
           </Link>
           <Link
             href="/organization/finance/medpart"
-            className="px-4 py-2.5 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5"
+            className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-white border border-[#E6DCD6] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5"
           >
             <Megaphone className="w-3.5 h-3.5 text-[#8A5A2B]" />
             <span>Audit Medpart</span>
@@ -282,7 +282,7 @@ export default function FinanceMultiUnitPage() {
             <button
               type="button"
               onClick={() => setTxModalOpen(true)}
-              className="px-4 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm inline-flex items-center gap-1.5"
+              className="min-h-[38px] px-4 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Banknote className="w-3.5 h-3.5" />
               <span>Catat Transaksi / Kirim Dana</span>
@@ -318,79 +318,79 @@ export default function FinanceMultiUnitPage() {
       )}
 
       {/* 4 KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-5 rounded-2xl bg-[#26090E] text-white border border-[#E8B577]/40 shadow-sm space-y-1">
-          <span className="text-[11px] font-semibold text-[#E8B577] flex items-center justify-between">
-            <span>Saldo Kas Kabinet</span>
-            <Wallet className="w-4 h-4" />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+        <div className="p-3 sm:p-4 rounded-xl bg-[#26090E] text-white border border-[#E8B577]/40 space-y-1">
+          <span className="text-[11px] font-semibold text-[#E8B577] flex items-center justify-between gap-1">
+            <span className="truncate">Saldo Kas Kabinet</span>
+            <Wallet className="w-4 h-4 shrink-0" />
           </span>
-          <strong className="font-serif text-2xl font-bold block">
+          <strong className="font-serif text-base sm:text-xl font-bold block tabular-nums truncate">
             {formatRp(cabinetBalance)}
           </strong>
-          <span className="text-[11px] text-white/75 block">
+          <span className="text-[11px] text-white/75 block truncate">
             Pemasukan dikurangi pengeluaran pusat
           </span>
         </div>
 
-        <div className="p-5 rounded-2xl bg-white border border-[#E9E1DC] shadow-sm space-y-1">
-          <span className="text-[11px] font-semibold text-neutral-dark flex items-center justify-between">
-            <span>Pemasukan Kas Pusat</span>
-            <TrendingUp className="w-4 h-4 text-emerald-600" />
+        <div className="p-3 sm:p-4 rounded-xl bg-white border border-[#E6DCD6] space-y-1">
+          <span className="text-[11px] font-semibold text-[#5E524E] flex items-center justify-between gap-1">
+            <span className="truncate">Pemasukan Kas Pusat</span>
+            <TrendingUp className="w-4 h-4 text-emerald-600 shrink-0" />
           </span>
-          <strong className="font-serif text-2xl font-bold text-emerald-700 block">
+          <strong className="font-serif text-base sm:text-xl font-bold text-emerald-700 block tabular-nums truncate">
             +{formatRp(cabinetIncome)}
           </strong>
-          <span className="text-[11px] text-neutral-light block">
+          <span className="text-[11px] text-[#5E524E] block truncate">
             Setoran event, medpart, dan unit
           </span>
         </div>
 
-        <div className="p-5 rounded-2xl bg-white border border-[#E9E1DC] shadow-sm space-y-1">
-          <span className="text-[11px] font-semibold text-neutral-dark flex items-center justify-between">
-            <span>Pengeluaran &amp; Kirim ke Unit</span>
-            <TrendingDown className="w-4 h-4 text-rose-600" />
+        <div className="p-3 sm:p-4 rounded-xl bg-white border border-[#E6DCD6] space-y-1">
+          <span className="text-[11px] font-semibold text-[#5E524E] flex items-center justify-between gap-1">
+            <span className="truncate">Pengeluaran &amp; Kirim Unit</span>
+            <TrendingDown className="w-4 h-4 text-rose-600 shrink-0" />
           </span>
-          <strong className="font-serif text-2xl font-bold text-rose-700 block">
+          <strong className="font-serif text-base sm:text-xl font-bold text-rose-700 block tabular-nums truncate">
             -{formatRp(cabinetExpense)}
           </strong>
-          <span className="text-[11px] text-neutral-light block">
-            {unitTransferPendingReviewCount} mutasi transfer unit tercatat
+          <span className="text-[11px] text-[#5E524E] block truncate">
+            {unitTransferPendingReviewCount} mutasi transfer unit
           </span>
         </div>
 
         <Link
           href="/organization/finance/revenue"
-          className="p-5 rounded-2xl bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 shadow-sm space-y-1 transition-all"
+          className="p-3 sm:p-4 rounded-xl bg-white border border-[#E6DCD6] hover:border-brand-burgundy/40 space-y-1 transition-colors"
         >
-          <span className="text-[11px] font-semibold text-neutral-dark flex items-center justify-between">
-            <span>Audit Tiket Event</span>
-            <Layers className="w-4 h-4 text-[#8A5A2B]" />
+          <span className="text-[11px] font-semibold text-[#5E524E] flex items-center justify-between gap-1">
+            <span className="truncate">Audit Tiket Event</span>
+            <Layers className="w-4 h-4 text-[#8A5A2B] shrink-0" />
           </span>
-          <strong className="font-serif text-2xl font-bold text-wine-950 block">
+          <strong className="font-serif text-base sm:text-xl font-bold text-wine-950 block tabular-nums truncate">
             {formatRp(eventTicketRevenue)}
           </strong>
-          <span className="text-[11px] text-brand-burgundy font-semibold block">
-            Buka rekap per Proker &amp; Unit →
+          <span className="text-[11px] text-brand-burgundy font-semibold block truncate">
+            Rekap per Proker &amp; Unit →
           </span>
         </Link>
       </div>
 
       {/* Filter Bar */}
-      <div className="p-4 rounded-2xl bg-white border border-[#E9E1DC] shadow-sm flex flex-col sm:flex-row gap-3">
+      <div className="p-3 rounded-xl bg-white border border-[#E6DCD6] flex flex-col sm:flex-row gap-2.5">
         <div className="relative flex-1">
-          <Search className="w-3.5 h-3.5 text-neutral-light absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-3.5 h-3.5 text-[#5E524E] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Cari keterangan, tujuan, sumber, atau nama unit/proker..."
-            className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] text-xs text-wine-950"
+            className="w-full min-h-[38px] pl-8 pr-3 py-1.5 rounded-lg bg-[#FAF6F3] border border-[#E6DCD6] text-xs text-wine-950"
           />
         </div>
         <select
           value={filterMode}
           onChange={(e) => setFilterMode(e.target.value as typeof filterMode)}
-          className="px-3.5 py-2 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] text-xs text-wine-950"
+          className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[#FAF6F3] border border-[#E6DCD6] text-xs text-wine-950"
         >
           <option value="all">Semua Mutasi Kas ({cabinetTransactions.length})</option>
           <option value="income">Pemasukan Kas Pusat</option>
@@ -401,7 +401,7 @@ export default function FinanceMultiUnitPage() {
       </div>
 
       {/* Cabinet Cashbook Table */}
-      <div className="rounded-3xl bg-white border border-[#E9E1DC] shadow-sm overflow-x-auto">
+      <div className="rounded-xl bg-white border border-[#E6DCD6] overflow-x-auto">
         <table className="w-full text-left border-collapse min-w-[780px]">
           <thead>
             <tr className="bg-[#FAF4F0] border-b border-[#E2D7D0] text-[11px] font-mono uppercase tracking-wider text-neutral-dark">

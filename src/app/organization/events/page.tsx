@@ -231,10 +231,10 @@ export default function OrganizationEventsPage() {
                 ? "Pemantauan Event, Tiket & Kehadiran (Read-Only)"
                 : "Manajemen Event, Ticketing & Presensi QR"}
           </span>
-          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
+          <h1 className="font-serif text-lg sm:text-2xl font-bold text-wine-950 tracking-tight">
             {isUnitScoped ? `Event ${myUnitName || "Unit"}` : "Event"}
           </h1>
-          <p className="text-xs text-neutral-dark max-w-2xl">
+          <p className="text-xs text-[#5E524E] max-w-2xl">
             {isUnitScoped
               ? `Kelola acara unit ${myUnitName || ""} beserta jenis tiket, link private, database transaksi, walk-in kasir, dan scan kehadiran.`
               : !canCreate
@@ -250,7 +250,7 @@ export default function OrganizationEventsPage() {
               setEditingEvent(null);
               setFormOpen(true);
             }}
-            className="min-h-[42px] px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm inline-flex items-center gap-1.5 self-start sm:self-auto shrink-0 transition-colors cursor-pointer"
+            className="min-h-[38px] px-4 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 self-start sm:self-auto shrink-0 transition-colors cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Tambah Event</span>
@@ -310,23 +310,23 @@ export default function OrganizationEventsPage() {
           return (
             <div
               key={k.label}
-              className="p-4 sm:p-5 rounded-2xl bg-white/95 border border-[#E9E1DC] shadow-sm flex flex-col justify-between"
+              className="p-3 sm:p-4 rounded-xl bg-white border border-[#E6DCD6] flex flex-col justify-between"
             >
-              <div className="flex items-start justify-between gap-2 pb-2">
-                <span className="text-[11px] font-semibold text-neutral-dark">
+              <div className="flex items-start justify-between gap-2 pb-1.5">
+                <span className="text-[11px] font-semibold text-[#5E524E]">
                   {k.label}
                 </span>
                 <div
-                  className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${k.tone}`}
+                  className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center shrink-0 ${k.tone}`}
                 >
-                  <Icon className="w-4 h-4" />
+                  <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 </div>
               </div>
               <div>
-                <strong className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 leading-none block">
+                <strong className="font-serif text-xl sm:text-2xl font-bold text-wine-950 leading-none block tabular-nums">
                   {k.val}
                 </strong>
-                <span className="text-[11px] text-neutral-light mt-1 block">
+                <span className="text-[11px] text-[#5E524E] mt-1 block">
                   {k.sub}
                 </span>
               </div>
@@ -368,22 +368,22 @@ export default function OrganizationEventsPage() {
       </div>
 
       {/* Events Table */}
-      <div className="rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm overflow-hidden">
+      <div className="rounded-xl bg-white border border-[#E6DCD6] overflow-hidden">
         {filteredEvents.length === 0 ? (
-          <div className="p-10 text-center text-xs text-neutral-dark">
+          <div className="p-8 text-center text-xs text-[#5E524E]">
             Belum ada event yang terdaftar. Klik <strong>Tambah Event</strong> untuk membuat event baru.
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[940px]">
-              <thead className="bg-[#FCF8F6] border-b border-[#E9E1DC]">
-                <tr className="text-[11px] font-mono uppercase tracking-wider text-neutral-dark">
-                  <th className="py-3.5 px-4 sm:px-5 font-semibold">Nama Event</th>
-                  <th className="py-3.5 px-4 font-semibold">Jenis Tiket</th>
-                  <th className="py-3.5 px-4 font-semibold">Kuota</th>
-                  <th className="py-3.5 px-4 font-semibold">Sisa Kuota</th>
-                  <th className="py-3.5 px-4 font-semibold">Status Tayang</th>
-                  <th className="py-3.5 px-4 sm:px-5 text-right font-semibold">Aksi</th>
+            <table className="w-full text-left border-collapse min-w-[900px]">
+              <thead className="bg-[#FAF6F3] border-b border-[#EDE4DF]">
+                <tr className="text-[11px] font-mono uppercase tracking-wider text-[#5E524E]">
+                  <th className="py-2.5 px-3 font-semibold">Nama Event</th>
+                  <th className="py-2.5 px-3 font-semibold">Jenis Tiket</th>
+                  <th className="py-2.5 px-3 font-semibold">Kuota</th>
+                  <th className="py-2.5 px-3 font-semibold">Sisa Kuota</th>
+                  <th className="py-2.5 px-3 font-semibold">Status Tayang</th>
+                  <th className="py-2.5 px-3 text-right font-semibold">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E9E1DC]/70 text-xs">

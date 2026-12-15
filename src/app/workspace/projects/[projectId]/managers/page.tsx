@@ -192,23 +192,23 @@ export default function ProjectManagersPage({
         </div>
       )}
 
-      <section className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-4">
-        <h2 className="font-serif text-lg font-bold text-wine-950 flex items-center gap-2">
+      <section className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5">
+        <h2 className="font-serif text-base sm:text-lg font-bold text-wine-950 flex items-center gap-2">
           <ShieldCheck className="w-4 h-4 text-brand-burgundy" />
           <span>Pengelola Proker Aktif ({activeManagers.length})</span>
         </h2>
 
         {activeManagers.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
+          <div className="divide-y divide-[#EDE4DF] text-xs">
             {activeManagers.map((m) => {
               const u = store.users.find((usr) => usr.id === m.user_id);
               return (
                 <div
                   key={m.id}
-                  className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] flex items-center justify-between gap-3"
+                  className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-brand-burgundy text-[#F5D6A8] font-bold flex items-center justify-center shrink-0">
+                    <div className="w-9 h-9 rounded-lg bg-brand-burgundy text-[#F5D6A8] text-xs font-bold flex items-center justify-center shrink-0">
                       {(u?.name || "M").charAt(0)}
                     </div>
                     <div className="min-w-0">
@@ -218,7 +218,7 @@ export default function ProjectManagersPage({
                       <span className="text-[11px] font-mono text-brand-burgundy font-semibold block">
                         NIM: {u?.nim || "-"}
                       </span>
-                      <span className="text-[10px] text-neutral-dark block truncate">
+                      <span className="text-[11px] text-[#5E524E] block truncate">
                         {u?.email || "-"}
                       </span>
                     </div>
@@ -228,7 +228,7 @@ export default function ProjectManagersPage({
                       type="button"
                       disabled={isBusy}
                       onClick={() => void handleRevokeManager(m.id)}
-                      className="px-3 py-1.5 rounded-full border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-[11px] inline-flex items-center gap-1 shrink-0 disabled:opacity-40"
+                      className="min-h-[36px] px-3 py-1 rounded-full border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-[11px] inline-flex items-center gap-1 shrink-0 disabled:opacity-40 cursor-pointer"
                     >
                       <UserMinus className="w-3.5 h-3.5" />
                       <span>Cabut</span>
@@ -239,14 +239,14 @@ export default function ProjectManagersPage({
             })}
           </div>
         ) : (
-          <p className="text-xs text-neutral-dark p-5 rounded-2xl bg-[#FCF8F6] text-center">
+          <p className="text-xs text-[#5E524E] p-4 rounded-lg bg-[#FAF6F3] text-center">
             Belum ada Pengelola Proker aktif pada program kerja ini.
           </p>
         )}
       </section>
 
       {isOwnerKakom && (
-        <section className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-4">
+        <section className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5">
           <div>
             <h2 className="font-serif text-lg font-bold text-wine-950">
               Cari &amp; Tunjuk Kader Terverifikasi berdasarkan NIM

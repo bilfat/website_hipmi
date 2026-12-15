@@ -44,11 +44,11 @@ export default function AdminCabinetDashboardPage({
   return (
     <div className="space-y-6 sm:space-y-7 pb-14">
       {/* Header */}
-      <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_24px_rgba(61,15,22,0.05)] flex flex-col sm:flex-row sm:items-center justify-between gap-4 min-w-0">
-        <div className="space-y-1.5 min-w-0">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#EDE4DF] min-w-0">
+        <div className="space-y-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span
-              className={`text-[10px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full border ${
+              className={`text-[11px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full border ${
                 cabinet.status === "active"
                   ? "bg-emerald-50 text-emerald-800 border-emerald-200"
                   : "bg-stone-100 text-stone-700 border-stone-200"
@@ -56,14 +56,14 @@ export default function AdminCabinetDashboardPage({
             >
               {cabinet.status === "active" ? "Kabinet Aktif" : "Kabinet Arsip"}
             </span>
-            <span className="text-[11px] font-mono font-semibold text-[#6B6260]">
+            <span className="text-[11px] font-mono font-semibold text-[#5E524E]">
               Periode {cabinet.period || `${cabinet.period_start.slice(0, 4)}/${cabinet.period_end.slice(0, 4)}`}
             </span>
           </div>
-          <h1 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-bold text-wine-950 tracking-tight break-words">
+          <h1 className="font-serif text-lg sm:text-2xl font-bold text-wine-950 tracking-tight break-words">
             Administrasi {cabinet.name}
           </h1>
-          <p className="text-sm text-neutral-dark max-w-3xl leading-relaxed">
+          <p className="text-xs sm:text-sm text-[#5E524E] max-w-3xl leading-relaxed">
             Ringkasan struktur kabinet, status distribusi 7 paket layanan khusus ke kompartemen, serta rekam jejak audit sistem.
           </p>
         </div>
@@ -99,17 +99,17 @@ export default function AdminCabinetDashboardPage({
 
         <Link
           href={`/admin/cabinets/${cabinet.id}/cadres`}
-          className="group p-4 sm:p-5 rounded-2xl bg-[#F2F9F5] border border-[#C6E2D3] border-t-[3px] border-t-[#2F7A59] hover:border-[#2F7A59] shadow-[0_4px_16px_rgba(47,122,89,0.06)] hover:-translate-y-0.5 transition-all space-y-2"
+          className="group p-3 sm:p-4 rounded-xl bg-white border border-[#E6DCD6] hover:border-brand-burgundy/45 transition-colors space-y-1.5"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-mono uppercase tracking-wider font-bold text-[#225E44]">
+            <span className="text-[11px] font-mono uppercase tracking-wider font-bold text-[#225E44]">
               Kader Terverifikasi
             </span>
-            <div className="w-8 h-8 rounded-xl bg-[#DCF0E4] text-[#225E44] flex items-center justify-center shrink-0">
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#DCF0E4] text-[#225E44] flex items-center justify-center shrink-0">
               <Users className="w-4 h-4" />
             </div>
           </div>
-          <strong className="font-serif text-2xl sm:text-3xl font-bold text-[#153B2A] block">
+          <strong className="font-serif text-xl sm:text-2xl font-bold text-[#153B2A] block tabular-nums">
             {verifiedCadres.length}
           </strong>
           <span className="text-[11px] text-[#35634E] block">
@@ -119,17 +119,17 @@ export default function AdminCabinetDashboardPage({
 
         <Link
           href={`/admin/cabinets/${cabinet.id}/archive`}
-          className="group p-4 sm:p-5 rounded-2xl bg-[#FDF7EE] border border-[#EAD5B7] border-t-[3px] border-t-[#B8734E] hover:border-[#B8734E] shadow-[0_4px_16px_rgba(184,115,78,0.07)] hover:-translate-y-0.5 transition-all space-y-2"
+          className="group p-3 sm:p-4 rounded-xl bg-white border border-[#E6DCD6] hover:border-brand-burgundy/45 transition-colors space-y-1.5"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-mono uppercase tracking-wider font-bold text-[#7E4725]">
+            <span className="text-[11px] font-mono uppercase tracking-wider font-bold text-[#7E4725]">
               Program Kerja
             </span>
-            <div className="w-8 h-8 rounded-xl bg-[#F6E4CC] text-[#8C4D27] flex items-center justify-center shrink-0">
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#F6E4CC] text-[#8C4D27] flex items-center justify-center shrink-0">
               <FolderKanban className="w-4 h-4" />
             </div>
           </div>
-          <strong className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 block">
+          <strong className="font-serif text-xl sm:text-2xl font-bold text-wine-950 block tabular-nums">
             {projects.length}
           </strong>
           <span className="text-[11px] text-[#6E4932] block">
@@ -139,17 +139,17 @@ export default function AdminCabinetDashboardPage({
 
         <Link
           href={`/admin/cabinets/${cabinet.id}/modules`}
-          className="group p-4 sm:p-5 rounded-2xl bg-[#FBF2F4] border border-[#E6CCD3] border-t-[3px] border-t-[#5A1722] hover:border-brand-burgundy shadow-[0_4px_16px_rgba(90,23,34,0.06)] hover:-translate-y-0.5 transition-all space-y-2"
+          className="group p-3 sm:p-4 rounded-xl bg-white border border-[#E6DCD6] hover:border-brand-burgundy/45 transition-colors space-y-1.5"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-mono uppercase tracking-wider font-bold text-brand-burgundy">
+            <span className="text-[11px] font-mono uppercase tracking-wider font-bold text-brand-burgundy">
               Layanan Terdistribusi
             </span>
-            <div className="w-8 h-8 rounded-xl bg-[#F2DCE1] text-brand-burgundy flex items-center justify-center shrink-0">
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#F2DCE1] text-brand-burgundy flex items-center justify-center shrink-0">
               <Layers className="w-4 h-4" />
             </div>
           </div>
-          <strong className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 block">
+          <strong className="font-serif text-xl sm:text-2xl font-bold text-wine-950 block tabular-nums">
             {assignedServicesCount} / 7
           </strong>
           <span className="text-[11px] text-[#693D45] block">
@@ -204,7 +204,7 @@ export default function AdminCabinetDashboardPage({
             <Link
               key={card.title}
               href={card.href}
-              className={`${card.span} group p-5 rounded-3xl bg-white border border-[#E2D7D0] hover:border-brand-burgundy/50 shadow-[0_4px_18px_rgba(61,15,22,0.04)] hover:shadow-[0_8px_24px_rgba(61,15,22,0.08)] transition-all flex flex-col justify-between gap-4`}
+              className={`${card.span} group p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] hover:border-brand-burgundy/50 transition-colors flex flex-col justify-between gap-3`}
             >
               <div className="space-y-2">
                 <div className="w-10 h-10 rounded-xl bg-[#F8EFF1] border border-[#EBD8DD] text-brand-burgundy flex items-center justify-center">
@@ -226,7 +226,7 @@ export default function AdminCabinetDashboardPage({
 
       {/* Live 7 Special Services Assignment Overview + Recent Audit */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 min-w-0">
-        <section className="lg:col-span-7 min-w-0 p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] space-y-4">
+        <section className="lg:col-span-7 min-w-0 p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E9E1DC]">
             <div className="min-w-0">
               <h2 className="font-serif text-lg sm:text-xl font-bold text-wine-950">
@@ -280,7 +280,7 @@ export default function AdminCabinetDashboardPage({
           </div>
         </section>
 
-        <section className="lg:col-span-5 min-w-0 p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] space-y-4">
+        <section className="lg:col-span-5 min-w-0 p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5">
           <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E9E1DC]">
             <h2 className="font-serif text-lg font-bold text-wine-950 flex items-center gap-2 min-w-0">
               <History className="w-4 h-4 text-brand-burgundy shrink-0" />

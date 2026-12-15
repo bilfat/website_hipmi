@@ -541,24 +541,24 @@ export default function CompaniesAndSponsorsPage() {
       </div>
 
       {/* 7-Column Sponsor Table */}
-      <div className="rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm overflow-hidden">
+      <div className="rounded-xl bg-white border border-[#E6DCD6] overflow-hidden">
         {companies.length === 0 ? (
-          <div className="p-10 text-center text-xs text-neutral-dark">
+          <div className="p-8 text-center text-xs text-[#5E524E]">
             Belum ada data sponsor atau mitra yang sesuai dengan pencarian/filter.
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[1040px]">
-              <thead className="bg-[#FCF8F6] border-b border-[#E9E1DC]">
-                <tr className="text-[11px] font-mono uppercase tracking-wider text-neutral-dark">
-                  <th className="py-3.5 px-4 font-semibold">Kategori</th>
-                  <th className="py-3.5 px-4 font-semibold">Nama Perusahaan</th>
-                  <th className="py-3.5 px-4 font-semibold">Link Sosial Media</th>
-                  <th className="py-3.5 px-4 font-semibold">Email</th>
-                  <th className="py-3.5 px-4 font-semibold">Nomor WA</th>
-                  <th className="py-3.5 px-4 font-semibold">Alamat</th>
-                  <th className="py-3.5 px-4 font-semibold">Nama PIC</th>
-                  <th className="py-3.5 px-4 text-right font-semibold">Aksi</th>
+            <table className="w-full text-left border-collapse min-w-[1000px]">
+              <thead className="bg-[#FAF6F3] border-b border-[#EDE4DF]">
+                <tr className="text-[11px] font-mono uppercase tracking-wider text-[#5E524E]">
+                  <th className="py-2.5 px-3 font-semibold">Kategori</th>
+                  <th className="py-2.5 px-3 font-semibold">Nama Perusahaan</th>
+                  <th className="py-2.5 px-3 font-semibold">Link Sosial Media</th>
+                  <th className="py-2.5 px-3 font-semibold">Email</th>
+                  <th className="py-2.5 px-3 font-semibold">Nomor WA</th>
+                  <th className="py-2.5 px-3 font-semibold">Alamat</th>
+                  <th className="py-2.5 px-3 font-semibold">Nama PIC</th>
+                  <th className="py-2.5 px-3 text-right font-semibold">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E9E1DC]/70 text-xs">

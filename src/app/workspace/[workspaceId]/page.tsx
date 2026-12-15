@@ -270,18 +270,18 @@ export default function WorkspaceOverviewPage({
         </div>
       )}
 
-      <div className="flex flex-col lg:flex-row gap-6 xl:gap-8 items-start">
-        {/* Desktop Sticky Left Sidebar Menu (CeLOE LMS Style) */}
+      <div className="flex flex-col lg:flex-row gap-5 xl:gap-7 items-start">
+        {/* Desktop Sticky Left Sidebar Menu */}
         <aside className="hidden lg:block lg:w-[270px] xl:w-[295px] shrink-0 sticky top-24 self-start">
-          <div className="p-4 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_8px_28px_rgba(61,15,22,0.05)] space-y-3">
-            <div className="px-2 pb-3 border-b border-[#E9E1DC]">
+          <div className="p-3.5 rounded-xl bg-white border border-[#E6DCD6] space-y-3">
+            <div className="px-2 pb-2.5 border-b border-[#EDE4DF]">
               <span className="text-[11px] font-mono uppercase tracking-wider text-[#AF7D66] font-bold block">
                 Pengelolaan Proker
               </span>
               <strong className="font-serif text-base text-wine-950 block truncate mt-0.5">
                 {currentUnit.name}
               </strong>
-              <span className="text-xs text-[#6B6260]">
+              <span className="text-xs text-[#5E524E]">
                 {unitProjects.length} Program Kerja
               </span>
             </div>
@@ -295,7 +295,7 @@ export default function WorkspaceOverviewPage({
                     key={tab.id}
                     type="button"
                     onClick={() => setActiveTab(tab.id)}
-                    className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-2xl text-sm font-semibold flex items-center justify-between gap-2 transition-all cursor-pointer ${
+                    className={`w-full min-h-[42px] px-3 py-2 rounded-lg text-sm font-semibold flex items-center justify-between gap-2 transition-all cursor-pointer ${
                       isActive
                         ? "bg-brand-burgundy text-white shadow-sm"
                         : "text-neutral-dark hover:text-wine-950 hover:bg-[#FCF8F6]"
@@ -324,32 +324,32 @@ export default function WorkspaceOverviewPage({
         </aside>
 
         {/* Main Column */}
-        <div className="w-full flex-1 min-w-0 space-y-6">
-          <section className="p-5 sm:p-7 xl:p-8 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_24px_rgba(61,15,22,0.05)] space-y-5">
-        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[10px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full bg-[#F8EFF1] border border-[#EBD8DD] text-brand-burgundy">
+        <div className="w-full flex-1 min-w-0 space-y-4 sm:space-y-5">
+          <section className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-3">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full bg-[#F8EFF1] border border-[#EBD8DD] text-brand-burgundy">
                 {contextType === "field" ? "Workspace Bidang" : "Workspace Kompartemen"}
               </span>
               {parentField && (
-                <span className="text-[10px] font-medium px-2.5 py-0.5 rounded-full bg-[#FAF6F3] border border-[#E7DDD5] text-neutral-dark">
+                <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-[#FAF6F3] border border-[#EDE4DF] text-[#5E524E]">
                   {parentField.name}
                 </span>
               )}
               {contextType === "field" && (
-                <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-900 border border-amber-200 inline-flex items-center gap-1">
+                <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-900 border border-amber-200 inline-flex items-center gap-1">
                   <Eye className="w-3 h-3" />
                   Mode Pemantauan Kepala Bidang
                 </span>
               )}
             </div>
 
-            <h1 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-bold text-wine-950 tracking-tight">
+            <h1 className="font-serif text-lg sm:text-2xl font-bold text-wine-950 tracking-tight">
               {currentUnit.name}
             </h1>
 
-            <p className="text-sm text-neutral-dark max-w-3xl leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#5E524E] max-w-3xl leading-relaxed">
               {currentUnit.description ||
                 "Ruang kerja terpadu untuk memantau kompartemen, program kerja, jadwal pleno, dan pengajuan operasional unit."}
             </p>
@@ -364,7 +364,7 @@ export default function WorkspaceOverviewPage({
                     setSelectedStaffCandidate(null);
                     setStaffModalOpen(true);
                   }}
-                  className="min-h-[42px] px-4 py-2 rounded-full bg-[#FAF6F3] border border-[#E2D7D0] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                  className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-[#FAF6F3] border border-[#E6DCD6] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <UserPlus className="w-3.5 h-3.5 text-brand-burgundy" />
                   <span>Kelola Staff ({activeCompartmentStaff.length})</span>
@@ -372,7 +372,7 @@ export default function WorkspaceOverviewPage({
                 <button
                   type="button"
                   onClick={() => setCreateProjOpen(true)}
-                  className="min-h-[42px] px-5 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm inline-flex items-center gap-1.5 transition-colors"
+                  className="min-h-[38px] px-4 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Buat Proker Baru</span>
@@ -383,7 +383,7 @@ export default function WorkspaceOverviewPage({
             {contextType === "compartment" && (
               <Link
                 href={`/workspace/${workspaceId}/pleno`}
-                className="min-h-[42px] px-4 py-2 rounded-full bg-[#FAF6F3] border border-[#E2D7D0] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-[#FAF6F3] border border-[#E6DCD6] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
               >
                 <ClipboardList className="w-3.5 h-3.5 text-brand-burgundy" />
                 <span>Pleno &amp; Aktivitas Unit</span>
@@ -392,7 +392,7 @@ export default function WorkspaceOverviewPage({
 
             <Link
               href={`/workspace/${workspaceId}/calendar`}
-              className="min-h-[42px] px-4 py-2 rounded-full bg-[#FAF6F3] border border-[#E2D7D0] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+              className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-[#FAF6F3] border border-[#E6DCD6] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
             >
               <Calendar className="w-3.5 h-3.5 text-[#8C563E]" />
               <span>Kalender Unit</span>
@@ -400,9 +400,9 @@ export default function WorkspaceOverviewPage({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-4 border-t border-[#E7DDD5]">
-          <div className="p-3.5 sm:p-4 rounded-2xl bg-[#FBF2F4] border border-[#E6CCD3] border-t-[3px] border-t-[#5A1722]">
-            <span className="text-[10px] font-mono uppercase font-bold text-brand-burgundy flex items-center gap-1.5">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 pt-3 border-t border-[#EDE4DF]">
+          <div className="p-2.5 sm:p-3.5 rounded-xl bg-white border border-[#E6DCD6]">
+            <span className="text-[11px] font-mono uppercase font-bold text-brand-burgundy flex items-center gap-1.5">
               {contextType === "field" ? (
                 <Layers className="w-3.5 h-3.5" />
               ) : (
@@ -410,37 +410,37 @@ export default function WorkspaceOverviewPage({
               )}
               <span>{contextType === "field" ? "Kompartemen" : "Pemimpin Unit"}</span>
             </span>
-            <strong className="font-serif text-lg sm:text-xl font-bold text-wine-950 block mt-1 truncate">
+            <strong className="font-serif text-base sm:text-lg font-bold text-wine-950 block mt-0.5 truncate">
               {contextType === "field" ? fieldComps.length : currentUnit.leader_name || "-"}
             </strong>
           </div>
 
-          <div className="p-3.5 sm:p-4 rounded-2xl bg-[#FDF7EE] border border-[#EAD5B7] border-t-[3px] border-t-[#B8734E]">
-            <span className="text-[10px] font-mono uppercase font-bold text-[#7E4725] flex items-center gap-1.5">
+          <div className="p-2.5 sm:p-3.5 rounded-xl bg-white border border-[#E6DCD6]">
+            <span className="text-[11px] font-mono uppercase font-bold text-[#7E4725] flex items-center gap-1.5">
               <FolderKanban className="w-3.5 h-3.5" />
               <span>Program Kerja</span>
             </span>
-            <strong className="font-serif text-lg sm:text-xl font-bold text-wine-950 block mt-1">
+            <strong className="font-serif text-base sm:text-lg font-bold text-wine-950 block mt-0.5 tabular-nums">
               {unitProjects.length}
             </strong>
           </div>
 
-          <div className="p-3.5 sm:p-4 rounded-2xl bg-[#FAF6F3] border border-[#DFD2C8] border-t-[3px] border-t-[#3D0F16]">
-            <span className="text-[10px] font-mono uppercase font-bold text-[#5C5350] flex items-center gap-1.5">
+          <div className="p-2.5 sm:p-3.5 rounded-xl bg-white border border-[#E6DCD6]">
+            <span className="text-[11px] font-mono uppercase font-bold text-[#5E524E] flex items-center gap-1.5">
               <Mail className="w-3.5 h-3.5 text-sky-700" />
               <span>Persuratan Terkait</span>
             </span>
-            <strong className="font-serif text-lg sm:text-xl font-bold text-wine-950 block mt-1">
+            <strong className="font-serif text-base sm:text-lg font-bold text-wine-950 block mt-0.5 tabular-nums">
               {unitLettersCount}
             </strong>
           </div>
 
-          <div className="p-3.5 sm:p-4 rounded-2xl bg-[#F2F9F5] border border-[#C6E2D3] border-t-[3px] border-t-[#2F7A59]">
-            <span className="text-[10px] font-mono uppercase font-bold text-[#225E44] flex items-center gap-1.5">
+          <div className="p-2.5 sm:p-3.5 rounded-xl bg-white border border-[#E6DCD6]">
+            <span className="text-[11px] font-mono uppercase font-bold text-[#225E44] flex items-center gap-1.5">
               <Wallet className="w-3.5 h-3.5" />
               <span>Transaksi Unit</span>
             </span>
-            <strong className="font-serif text-lg sm:text-xl font-bold text-[#153B2A] block mt-1">
+            <strong className="font-serif text-base sm:text-lg font-bold text-[#153B2A] block mt-0.5 tabular-nums">
               {unitFinanceCount}
             </strong>
           </div>
@@ -448,8 +448,8 @@ export default function WorkspaceOverviewPage({
       </section>
 
       {/* Mobile-only Sticky Horizontal Tabs Bar */}
-      <div className="lg:hidden sticky top-[68px] z-20 -mx-4 px-4 py-2 bg-[#F4EDE8]/95 backdrop-blur-md border-b border-[#E2D7D0]/80">
-        <div className="p-1 rounded-2xl bg-white border border-[#E2D7D0] shadow-xs flex items-center gap-1 overflow-x-auto no-scrollbar w-full">
+      <div className="lg:hidden sticky top-14 z-20 -mx-3 px-3 py-1.5 bg-[#F4EDE8] border-b border-[#E6DCD6]">
+        <div className="p-1 rounded-xl bg-white border border-[#E6DCD6] flex items-center gap-1 overflow-x-auto no-scrollbar w-full">
           {unitTabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
@@ -458,7 +458,7 @@ export default function WorkspaceOverviewPage({
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-semibold transition-all inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                   isActive
                     ? "bg-brand-burgundy text-white shadow-sm"
                     : "text-neutral-dark hover:text-wine-950 hover:bg-[#FAF6F3]"
@@ -485,7 +485,7 @@ export default function WorkspaceOverviewPage({
             <>
 
       {contextType === "compartment" && compartment && (
-        <section className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] space-y-4">
+        <section className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 className="font-serif text-lg font-bold text-wine-950 flex items-center gap-2">
@@ -583,7 +583,7 @@ export default function WorkspaceOverviewPage({
                 <Link
                   key={c.id}
                   href={`/workspace/${c.id}`}
-                  className="p-5 rounded-3xl bg-white border border-[#E2D7D0] border-t-[3px] border-t-[#5A1722] shadow-[0_6px_22px_rgba(61,15,22,0.05)] hover:border-brand-burgundy/45 hover:shadow-md transition-all group space-y-2.5"
+                  className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] hover:border-brand-burgundy/45 transition-colors group space-y-2"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-md bg-[#F8EFF1] border border-[#EBD8DD] text-brand-burgundy">
@@ -630,7 +630,7 @@ export default function WorkspaceOverviewPage({
         }
       />
 
-      <section className="p-4 sm:p-5 rounded-3xl bg-white/90 border border-[#E9E1DC] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <section className="p-3.5 sm:p-4 rounded-xl bg-white border border-[#E6DCD6] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-2xl bg-emerald-500/10 text-emerald-700 flex items-center justify-center shrink-0">
             <Handshake className="w-5 h-5" />
@@ -657,22 +657,22 @@ export default function WorkspaceOverviewPage({
 
           {/* TAB 2: LAPORAN PROGRES SELURUH PROKER UNIT */}
           {activeTab === "progress" && (
-            <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-sm space-y-4">
-              <div className="pb-3 border-b border-[#E9E1DC]">
-                <h2 className="font-serif text-lg font-bold text-wine-950">
+            <div className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5">
+              <div className="pb-2.5 border-b border-[#EDE4DF]">
+                <h2 className="font-serif text-base sm:text-lg font-bold text-wine-950">
                   Pantauan Laporan Progres Proker ({unitProgressCount})
                 </h2>
-                <p className="text-xs text-neutral-dark">
+                <p className="text-xs text-[#5E524E]">
                   Ringkasan catatan perkembangan naratif dari seluruh program kerja di {currentUnit.name}.
                 </p>
               </div>
               {unitProjects.some((p) => (p.progress_notes?.length || 0) > 0) ? (
-                <div className="space-y-3">
+                <div className="divide-y divide-[#EDE4DF]">
                   {unitProjects.flatMap((p) =>
                     (p.progress_notes || []).map((note) => (
                       <div
                         key={note.id}
-                        className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-2 text-xs"
+                        className="py-2.5 first:pt-0 last:pb-0 space-y-1.5 text-xs"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <Link
@@ -681,14 +681,14 @@ export default function WorkspaceOverviewPage({
                           >
                             {p.name}
                           </Link>
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white border border-[#E9E1DC] text-wine-950">
+                          <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[#FAF6F3] border border-[#EDE4DF] text-wine-950">
                             {note.stage}
                           </span>
                         </div>
                         <p className="text-wine-950">
                           <strong>Capaian:</strong> {note.achievements}
                         </p>
-                        <p className="text-neutral-dark">
+                        <p className="text-[#5E524E]">
                           <strong>Kendala:</strong> {note.obstacles}
                         </p>
                       </div>
@@ -696,7 +696,7 @@ export default function WorkspaceOverviewPage({
                   )}
                 </div>
               ) : (
-                <p className="text-xs text-neutral-dark p-6 rounded-2xl bg-[#FCF8F6] text-center">
+                <p className="text-xs text-[#5E524E] p-4 rounded-lg bg-[#FAF6F3] text-center">
                   Belum ada catatan progres naratif dari proker di unit ini.
                 </p>
               )}
@@ -705,38 +705,38 @@ export default function WorkspaceOverviewPage({
 
           {/* TAB 3: TIM & ROSTER PROKER UNIT */}
           {activeTab === "roster" && (
-            <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-sm space-y-4">
-              <div className="pb-3 border-b border-[#E9E1DC]">
-                <h2 className="font-serif text-lg font-bold text-wine-950">
+            <div className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5">
+              <div className="pb-2.5 border-b border-[#EDE4DF]">
+                <h2 className="font-serif text-base sm:text-lg font-bold text-wine-950">
                   Tim &amp; Roster Proker Unit ({unitRoster.length})
                 </h2>
-                <p className="text-xs text-neutral-dark">
+                <p className="text-xs text-[#5E524E]">
                   Daftar pengelola proker dan panitia yang aktif di {currentUnit.name}.
                 </p>
               </div>
               {unitRoster.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div className="divide-y divide-[#EDE4DF] text-xs">
                   {unitRoster.map((m) => {
                     const p = unitProjects.find((pr) => pr.id === m.project_id);
                     return (
                       <Link
                         key={m.id}
                         href={p ? `/workspace/projects/${p.id}?tab=roster` : "#"}
-                        className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 transition-colors flex items-center justify-between gap-2"
+                        className="py-2.5 first:pt-0 last:pb-0 hover:text-brand-burgundy transition-colors flex items-center justify-between gap-2"
                       >
                         <div className="min-w-0">
                           <strong className="font-serif text-sm text-wine-950 block truncate">
                             {m.name}
                           </strong>
-                          <span className="text-[11px] text-neutral-dark block truncate">
+                          <span className="text-[11px] text-[#5E524E] block truncate">
                             {m.role_title} • {p?.name || "Proker"}
                           </span>
                         </div>
                         <span
-                          className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-md shrink-0 ${
+                          className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded shrink-0 ${
                             m.access_level === "Manager"
                               ? "bg-brand-burgundy text-white"
-                              : "bg-white border border-[#E9E1DC] text-neutral-dark"
+                              : "bg-[#FAF6F3] border border-[#EDE4DF] text-[#5E524E]"
                           }`}
                         >
                           {m.access_level === "Manager" ? "Pengelola" : "Anggota"}
@@ -746,7 +746,7 @@ export default function WorkspaceOverviewPage({
                   })}
                 </div>
               ) : (
-                <p className="text-xs text-neutral-dark p-6 rounded-2xl bg-[#FCF8F6] text-center">
+                <p className="text-xs text-[#5E524E] p-4 rounded-lg bg-[#FAF6F3] text-center">
                   Belum ada roster panitia terdaftar pada proker unit ini.
                 </p>
               )}
@@ -755,33 +755,33 @@ export default function WorkspaceOverviewPage({
 
           {/* TAB 4: PERSURATAN & LPJ PROKER UNIT */}
           {activeTab === "letters" && (
-            <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-sm space-y-5">
-              <div className="pb-3 border-b border-[#E9E1DC]">
-                <h2 className="font-serif text-lg font-bold text-wine-950">
+            <div className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5">
+              <div className="pb-2.5 border-b border-[#EDE4DF]">
+                <h2 className="font-serif text-base sm:text-lg font-bold text-wine-950">
                   Persuratan &amp; LPJ Proker Unit ({unitLetters.length + unitLpjs.length})
                 </h2>
-                <p className="text-xs text-neutral-dark">
+                <p className="text-xs text-[#5E524E]">
                   Pantauan surat pengajuan dan LPJ seluruh program kerja di bawah {currentUnit.name}.
                 </p>
               </div>
               {unitLetters.length > 0 || unitLpjs.length > 0 ? (
-                <div className="space-y-3 text-xs">
+                <div className="divide-y divide-[#EDE4DF] text-xs">
                   {unitLetters.map((l) => {
                     const p = unitProjects.find((pr) => pr.id === l.project_id);
                     return (
                       <Link
                         key={l.id}
                         href={p ? `/workspace/projects/${p.id}?tab=letters` : "#"}
-                        className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 flex items-center justify-between gap-3"
+                        className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 hover:text-brand-burgundy"
                       >
                         <div className="min-w-0">
-                          <span className="text-[10px] font-mono font-bold uppercase text-brand-burgundy">
+                          <span className="text-[11px] font-mono font-bold uppercase text-brand-burgundy">
                             SURAT • {l.status}
                           </span>
                           <strong className="font-serif text-sm text-wine-950 block truncate">
                             {l.title}
                           </strong>
-                          <span className="text-[11px] text-neutral-dark">
+                          <span className="text-[11px] text-[#5E524E]">
                             {p?.name || l.unit_name}
                           </span>
                         </div>
@@ -795,16 +795,16 @@ export default function WorkspaceOverviewPage({
                       <Link
                         key={lpj.id}
                         href={`/organization/lpj/${lpj.id}`}
-                        className="p-4 rounded-2xl bg-[#FDF7F2] border border-[#E8B577]/60 hover:border-brand-burgundy/40 flex items-center justify-between gap-3"
+                        className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 hover:text-brand-burgundy"
                       >
                         <div className="min-w-0">
-                          <span className="text-[10px] font-mono font-bold uppercase text-[#8C563E]">
+                          <span className="text-[11px] font-mono font-bold uppercase text-[#8C563E]">
                             LPJ PROKER • {lpj.status}
                           </span>
                           <strong className="font-serif text-sm text-wine-950 block truncate">
                             {lpj.title}
                           </strong>
-                          <span className="text-[11px] text-neutral-dark">
+                          <span className="text-[11px] text-[#5E524E]">
                             {p?.name || "Program Kerja"}
                           </span>
                         </div>
@@ -814,7 +814,7 @@ export default function WorkspaceOverviewPage({
                   })}
                 </div>
               ) : (
-                <p className="text-xs text-neutral-dark p-6 rounded-2xl bg-[#FCF8F6] text-center">
+                <p className="text-xs text-[#5E524E] p-4 rounded-lg bg-[#FAF6F3] text-center">
                   Belum ada pengajuan surat atau LPJ dari proker unit ini.
                 </p>
               )}
@@ -823,13 +823,13 @@ export default function WorkspaceOverviewPage({
 
           {/* TAB 5: KEUANGAN UNIT & PROKER */}
           {activeTab === "finance" && (
-            <div className="space-y-6">
-              <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-sm space-y-4">
-                <div className="pb-3 border-b border-[#E9E1DC]">
-                  <h2 className="font-serif text-lg font-bold text-wine-950">
+            <div className="space-y-4">
+              <div className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5">
+                <div className="pb-2.5 border-b border-[#EDE4DF]">
+                  <h2 className="font-serif text-base sm:text-lg font-bold text-wine-950">
                     Catatan Keuangan {currentUnit.name}
                   </h2>
-                  <p className="text-xs text-neutral-dark">
+                  <p className="text-xs text-[#5E524E]">
                     Catat pemasukan &amp; pengeluaran kas unit per kegiatan, impor via Excel dengan Link Bukti, atau transfer ke/dari Bendum.
                   </p>
                 </div>
@@ -846,17 +846,17 @@ export default function WorkspaceOverviewPage({
                 />
               </div>
 
-              <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-sm space-y-4">
-                <div className="pb-3 border-b border-[#E9E1DC]">
-                  <h2 className="font-serif text-lg font-bold text-wine-950">
+              <div className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5">
+                <div className="pb-2.5 border-b border-[#EDE4DF]">
+                  <h2 className="font-serif text-base sm:text-lg font-bold text-wine-950">
                     Ringkasan Saldo Program Kerja di {currentUnit.name} ({unitProjects.length})
                   </h2>
-                  <p className="text-xs text-neutral-dark">
+                  <p className="text-xs text-[#5E524E]">
                     Klik program kerja untuk memantau detail catatan kegiatan keuangan proker tersebut.
                   </p>
                 </div>
                 {unitProjects.length > 0 ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div className="divide-y divide-[#EDE4DF] text-xs">
                     {unitProjects.map((p) => {
                       const pTx = (store.finance_transactions || []).filter(
                         (t) =>
@@ -875,17 +875,17 @@ export default function WorkspaceOverviewPage({
                         <Link
                           key={p.id}
                           href={`/workspace/projects/${p.id}?tab=finance`}
-                          className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 flex items-center justify-between gap-3"
+                          className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 hover:text-brand-burgundy"
                         >
                           <div className="min-w-0">
                             <strong className="font-serif text-sm text-wine-950 block truncate">
                               {p.name}
                             </strong>
-                            <span className="text-[11px] text-neutral-dark">
+                            <span className="text-[11px] text-[#5E524E]">
                               {pTx.length} transaksi • Masuk Rp {pInc.toLocaleString("id-ID")} • Keluar Rp {pExp.toLocaleString("id-ID")}
                             </span>
                           </div>
-                          <strong className="font-mono text-sm text-brand-burgundy shrink-0">
+                          <strong className="font-mono text-sm text-brand-burgundy shrink-0 tabular-nums">
                             Rp {pBal.toLocaleString("id-ID")}
                           </strong>
                         </Link>
@@ -893,7 +893,7 @@ export default function WorkspaceOverviewPage({
                     })}
                   </div>
                 ) : (
-                  <p className="text-xs text-neutral-dark p-6 rounded-2xl bg-[#FCF8F6] text-center">
+                  <p className="text-xs text-[#5E524E] p-4 rounded-lg bg-[#FAF6F3] text-center">
                     Belum ada program kerja di unit ini.
                   </p>
                 )}
@@ -903,32 +903,32 @@ export default function WorkspaceOverviewPage({
 
           {/* TAB 6: EVENT PROKER UNIT */}
           {activeTab === "events" && (
-            <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-sm space-y-4">
-              <div className="pb-3 border-b border-[#E9E1DC]">
-                <h2 className="font-serif text-lg font-bold text-wine-950">
+            <div className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5">
+              <div className="pb-2.5 border-b border-[#EDE4DF]">
+                <h2 className="font-serif text-base sm:text-lg font-bold text-wine-950">
                   Event Proker Unit ({unitEvents.length})
                 </h2>
-                <p className="text-xs text-neutral-dark">
+                <p className="text-xs text-[#5E524E]">
                   Event yang diselenggarakan oleh program kerja di bawah {currentUnit.name}.
                 </p>
               </div>
               {unitEvents.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                <div className="divide-y divide-[#EDE4DF] text-xs">
                   {unitEvents.map((ev) => {
                     const p = unitProjects.find((pr) => pr.id === ev.project_id);
                     return (
                       <Link
                         key={ev.id}
                         href={p ? `/workspace/projects/${p.id}?tab=events` : `/organization/events/${ev.id}`}
-                        className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 space-y-1.5"
+                        className="py-2.5 first:pt-0 last:pb-0 block space-y-1 hover:text-brand-burgundy"
                       >
-                        <span className="text-[10px] font-mono font-bold uppercase text-brand-burgundy">
+                        <span className="text-[11px] font-mono font-bold uppercase text-brand-burgundy">
                           {ev.category}
                         </span>
                         <strong className="font-serif text-sm text-wine-950 block">
                           {ev.title}
                         </strong>
-                        <p className="text-[11px] text-neutral-dark">
+                        <p className="text-[11px] text-[#5E524E]">
                           {p?.name || ev.organizer_unit} • {ev.location}
                         </p>
                       </Link>
@@ -936,7 +936,7 @@ export default function WorkspaceOverviewPage({
                   })}
                 </div>
               ) : (
-                <p className="text-xs text-neutral-dark p-6 rounded-2xl bg-[#FCF8F6] text-center">
+                <p className="text-xs text-[#5E524E] p-4 rounded-lg bg-[#FAF6F3] text-center">
                   Belum ada event proker pada unit ini.
                 </p>
               )}
@@ -945,7 +945,7 @@ export default function WorkspaceOverviewPage({
 
           {/* TAB 7: KEGIATAN & KALENDER UNIT */}
           {activeTab === "internal" && (
-            <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-sm">
+            <div className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6]">
               <ActivityCalendarPanel scopedWorkspaceId={workspaceId} compact />
             </div>
           )}

@@ -192,7 +192,7 @@ export default function WorkspacePlenoNotesPage({
 
   return (
     <div className="space-y-6 pb-12">
-      <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_24px_rgba(61,15,22,0.05)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#EDE4DF]">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <Link
@@ -202,14 +202,14 @@ export default function WorkspacePlenoNotesPage({
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Workspace {unit?.name || "Unit"}</span>
             </Link>
-            <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#8C563E] font-bold">
+            <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#8C563E] font-bold">
               • Pleno &amp; Aktivitas Unit
             </span>
           </div>
-          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
+          <h1 className="font-serif text-lg sm:text-2xl font-bold text-wine-950 tracking-tight">
             Pleno &amp; Notulensi: {unit?.name || "Unit"}
           </h1>
-          <p className="text-xs text-neutral-dark max-w-2xl">
+          <p className="text-xs text-[#5E524E] max-w-2xl">
             Dokumentasi rapat pleno, keputusan strategis, tindak lanjut, serta tautan jadwal pleno dari Kalender Organisasi tanpa duplikasi jadwal.
           </p>
         </div>
@@ -218,7 +218,7 @@ export default function WorkspacePlenoNotesPage({
           <button
             type="button"
             onClick={handleOpenCreate}
-            className="min-h-[42px] px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm inline-flex items-center justify-center gap-1.5 w-full sm:w-auto shrink-0"
+            className="min-h-[38px] px-4 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 w-full sm:w-auto shrink-0 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Tambah Notulensi Pleno</span>
@@ -249,7 +249,7 @@ export default function WorkspacePlenoNotesPage({
         </div>
       )}
 
-      <section className="p-5 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] space-y-3">
+      <section className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-serif text-base font-bold text-wine-950 flex items-center gap-2">
@@ -304,21 +304,22 @@ export default function WorkspacePlenoNotesPage({
         )}
       </section>
 
-      <div className="space-y-4">
+      <div className="space-y-3">
         {loading ? (
-          <div className="p-8 rounded-3xl bg-white border border-[#E9E1DC] text-center text-xs text-neutral-dark">
+          <div className="p-6 rounded-xl bg-white border border-[#E6DCD6] text-center text-xs text-[#5E524E]">
             Memuat notulensi rapat pleno...
           </div>
         ) : notes.length === 0 ? (
-          <div className="p-8 rounded-3xl bg-white border border-dashed border-[#E9E1DC] text-center text-xs text-neutral-dark">
+          <div className="p-6 rounded-xl bg-white border border-dashed border-[#E6DCD6] text-center text-xs text-[#5E524E]">
             Belum ada notulensi rapat pleno yang tercatat untuk unit ini.
           </div>
         ) : (
-          notes.map((note) => (
-            <article
-              key={note.id}
-              className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] border-l-4 border-l-[#5A1722] shadow-[0_6px_22px_rgba(61,15,22,0.05)] space-y-4 text-xs"
-            >
+          <div className="rounded-xl bg-white border border-[#E6DCD6] divide-y divide-[#EDE4DF]">
+            {notes.map((note) => (
+              <article
+                key={note.id}
+                className="p-3.5 sm:p-5 space-y-3 text-xs"
+              >
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-3 border-b border-[#E7DDD5]">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -389,7 +390,8 @@ export default function WorkspacePlenoNotesPage({
                 )}
               </div>
             </article>
-          ))
+          ))}
+          </div>
         )}
       </div>
 

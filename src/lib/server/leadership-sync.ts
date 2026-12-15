@@ -292,13 +292,17 @@ export async function syncProfileFromLeadershipUpdate(
   if (input.facultyName.trim()) {
     const { data: facultiesData } = await admin
       .from("faculties")
-      .select("id, name");
+      .select("id, code, name");
     const targetLower = input.facultyName.trim().toLowerCase();
     const matched = (
       Array.isArray(facultiesData)
-        ? (facultiesData as Array<{ id: string; name: string }>)
+        ? (facultiesData as Array<{ id: string; code?: string | null; name: string }>)
         : []
-    ).find((f) => f.name.trim().toLowerCase() === targetLower);
+    ).find(
+      (f) =>
+        f.name.trim().toLowerCase() === targetLower ||
+        (typeof f.code === "string" && f.code.trim().toLowerCase() === targetLower),
+    );
     if (matched) {
       updates.faculty_id = matched.id;
     }

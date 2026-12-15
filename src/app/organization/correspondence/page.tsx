@@ -129,7 +129,7 @@ export default function CorrespondenceMultiUnitPage() {
       </div>
 
       {/* Main 2-Tab Panel */}
-      <div className="p-4 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm">
+      <div className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6]">
         <ActivityCorrespondencePanel mode="organization" />
       </div>
     </div>

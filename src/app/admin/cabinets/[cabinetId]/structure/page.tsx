@@ -566,17 +566,17 @@ export default function AdminStructurePage({
   ).length;
 
   return (
-    <div className="space-y-6 pb-14">
+    <div className="space-y-4 sm:space-y-6 pb-8">
       {/* Header */}
-      <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_24px_rgba(61,15,22,0.05)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#8C563E] font-bold">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-[#EDE4DF]">
+        <div className="space-y-0.5">
+          <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#8C563E] font-bold">
             Administrasi {cabinet.name}
           </span>
-          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
+          <h1 className="font-serif text-lg sm:text-2xl font-bold text-wine-950 tracking-tight">
             Struktur Organisasi, Jabatan &amp; Penempatan
           </h1>
-          <p className="text-xs text-neutral-dark max-w-2xl">
+          <p className="text-xs text-[#5E524E] max-w-2xl">
             Tambah/edit/hapus Bidang dan Kompartemen, atur Master Jabatan, tempatkan kader terverifikasi ke posisi struktural, dan kelola profil publik Ketum &amp; Waketum.
           </p>
         </div>
@@ -714,7 +714,7 @@ export default function AdminStructurePage({
       {activeTab === "units" && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {fields.length === 0 ? (
-            <div className="md:col-span-2 p-8 rounded-3xl bg-white border border-dashed border-[#E9E1DC] text-center text-xs text-neutral-dark">
+            <div className="md:col-span-2 p-6 rounded-xl bg-white border border-dashed border-[#E6DCD6] text-center text-xs text-[#5E524E]">
               Belum ada bidang pada kabinet ini. Klik <strong>Tambah Bidang</strong> untuk mulai menyusun struktur.
             </div>
           ) : (
@@ -725,7 +725,7 @@ export default function AdminStructurePage({
               return (
                 <div
                   key={f.id}
-                  className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] border-t-[3px] border-t-[#5A1722] shadow-[0_6px_22px_rgba(61,15,22,0.05)] space-y-4 text-xs"
+                  className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3 text-xs"
                 >
                   <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#E9E1DC]">
                     <div className="flex items-start gap-3 min-w-0">
@@ -858,20 +858,12 @@ export default function AdminStructurePage({
 
       {/* TAB 2: MASTER JABATAN */}
       {activeTab === "positions" && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
           {positions.map((pos) => {
-            const levelTones: Record<string, string> = {
-              BPH: "border-t-[#5A1722] bg-[#FBF2F4]/65",
-              Bidang: "border-t-[#B8734E] bg-[#FDF7EE]/65",
-              Kompartemen: "border-t-[#2F7A59] bg-[#F2F9F5]/65",
-              Staff: "border-t-[#6B6260] bg-white",
-            };
-            const levelTone = levelTones[pos.level] || "border-t-[#6B6260] bg-white";
-
             return (
               <div
                 key={pos.id}
-                className={`p-5 rounded-3xl border border-[#E2D7D0] border-t-[3px] shadow-[0_4px_18px_rgba(61,15,22,0.04)] space-y-2 flex flex-col justify-between ${levelTone}`}
+                className="p-3.5 sm:p-4 rounded-xl border border-[#E6DCD6] bg-white space-y-2 flex flex-col justify-between"
               >
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
@@ -913,110 +905,24 @@ export default function AdminStructurePage({
             </span>
           </div>
 
-          <div className="rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] overflow-hidden">
+          <div className="rounded-xl bg-white border border-[#E6DCD6] overflow-hidden">
             {leadershipAssignments.length === 0 ? (
-              <div className="p-8 text-center text-xs text-neutral-dark">
+              <div className="p-8 text-center text-xs text-[#5E524E]">
                 Belum ada penempatan jabatan pimpinan &amp; kepala unit aktif pada kabinet ini.
               </div>
             ) : (
               <>
-                {/* Mobile Card View (< md) */}
-                <div className="md:hidden divide-y divide-[#E7DDD5]">
-                  {leadershipAssignments.map((asg) => {
-                    const u = store.users.find((usr) => usr.id === asg.user_id);
-                    if (!u) return null;
-                    const ledField = fields.find((f) => f.id === asg.field_id);
-                    const ledComp = compartments.find((c) => c.id === asg.compartment_id);
-                    return (
-                      <div key={asg.id} className="p-4 space-y-3 text-xs">
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex items-center gap-3 min-w-0">
-                            <UserAvatar
-                              src={u.avatar_url}
-                              name={u.name}
-                              className="w-10 h-10 rounded-xl shrink-0"
-                              textClassName="text-xs"
-                            />
-                            <div className="min-w-0">
-                              <p className="font-serif font-bold text-sm text-wine-950 truncate">{u.name}</p>
-                              <p className="text-[11px] text-neutral-dark truncate">{u.email}</p>
-                            </div>
-                          </div>
-                          <span className="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-[#F8EFF1] border border-[#EBD8DD] text-brand-burgundy shrink-0">
-                            {asg.position_title || formatRoleLabel(asg.base_role)}
-                          </span>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-2 p-3 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] text-[11px]">
-                          <div>
-                            <span className="text-[10px] font-mono uppercase text-[#6B6260] block">NIM</span>
-                            <strong className="font-mono text-wine-950">{u.nim || "-"}</strong>
-                          </div>
-                          <div>
-                            <span className="text-[10px] font-mono uppercase text-[#6B6260] block">No. SK</span>
-                            <strong className="font-mono text-wine-950">{asg.sk_number || "-"}</strong>
-                          </div>
-                          <div className="col-span-2">
-                            <span className="text-[10px] font-mono uppercase text-[#6B6260] block">Unit / Lingkup</span>
-                            <strong className="text-wine-950">
-                              {ledComp ? ledComp.name : ledField ? ledField.name : "Tingkat Kabinet / Top Management"}
-                            </strong>
-                          </div>
-                        </div>
-
-                        {!isArchived && (
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setErrorMsg(null);
-                                setSelectedCandidate(u);
-                                setEditingAssignmentId(asg.id);
-                                setAssignRole(asg.base_role);
-                                setAssignMasterPositionId(
-                                  asg.master_position_id ||
-                                    assignablePositions.find(
-                                      (p) =>
-                                        p.base_role === asg.base_role &&
-                                        p.title === asg.position_title,
-                                    )?.id ||
-                                    "",
-                                );
-                                setAssignSkNumber(asg.sk_number || "");
-                                if (asg.field_id) setAssignFieldId(asg.field_id);
-                                if (asg.compartment_id) setAssignCompId(asg.compartment_id);
-                                setPlacementModalOpen(true);
-                              }}
-                              className="flex-1 min-h-[42px] px-3.5 py-2 rounded-full bg-[#FAF6F3] border border-[#E2D7D0] hover:border-brand-burgundy/40 text-wine-950 font-semibold transition-colors"
-                            >
-                              Ubah / Lepas
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isSubmitting}
-                              onClick={() => void handleEndAssignment(asg.id, u.name)}
-                              className="min-h-[42px] px-4 py-2 rounded-full bg-rose-50 border border-rose-200 text-rose-700 font-semibold hover:bg-rose-100 disabled:opacity-40 transition-colors"
-                            >
-                              Akhiri
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Desktop Table View (md+) */}
-                <div className="hidden md:block overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
-                    <thead className="bg-[#FAF6F3] border-b border-[#E2D7D0]">
-                      <tr className="text-[11px] font-mono uppercase tracking-wider text-neutral-dark">
-                        <th className="py-3.5 px-4 sm:px-5 font-semibold">Pengurus</th>
-                        <th className="py-3.5 px-4 font-semibold">NIM</th>
-                        <th className="py-3.5 px-4 font-semibold">Jabatan</th>
-                        <th className="py-3.5 px-4 font-semibold">Unit / Lingkup</th>
-                        <th className="py-3.5 px-4 font-semibold">No. SK</th>
-                        {!isArchived && <th className="py-3.5 px-4 sm:px-5 text-right font-semibold">Aksi</th>}
+                {/* Unified Responsive Table View (Mobile & Desktop) */}
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse min-w-[780px]">
+                    <thead className="bg-[#FAF6F3] border-b border-[#EDE4DF]">
+                      <tr className="text-[11px] font-mono uppercase tracking-wider text-[#5E524E]">
+                        <th className="py-2.5 px-3 font-semibold">Pengurus</th>
+                        <th className="py-2.5 px-3 font-semibold">NIM</th>
+                        <th className="py-2.5 px-3 font-semibold">Jabatan</th>
+                        <th className="py-2.5 px-3 font-semibold">Unit / Lingkup</th>
+                        <th className="py-2.5 px-3 font-semibold">No. SK</th>
+                        {!isArchived && <th className="py-2.5 px-3 text-right font-semibold">Aksi</th>}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#E7DDD5] text-xs">

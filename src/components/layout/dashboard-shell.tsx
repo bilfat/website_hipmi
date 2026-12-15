@@ -153,7 +153,7 @@ export function DashboardShell({
                 transition={{ type: "spring", stiffness: 380, damping: 36 }}
                 className="relative w-80 max-w-[85vw] h-full bg-gradient-to-b from-[#3D0F16] via-[#340C12] to-[#26080D] text-white shadow-2xl flex flex-col z-10 overflow-hidden"
               >
-                <div className="px-4 py-4 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
+                <div className="px-4 h-14 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
                   <div className="flex items-center gap-2.5">
                     {isAdminArea ? (
                       <div className="w-8 h-8 rounded-xl bg-white/10 border border-[#E8B577]/45 flex items-center justify-center">
@@ -262,7 +262,7 @@ export function DashboardShell({
                                           setMobileDrawerOpen(false);
                                         }}
                                         aria-current={active ? "page" : undefined}
-                                        className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs transition-colors border ${
+                                        className={`flex items-center justify-between gap-2 min-h-[42px] px-3 py-2 rounded-lg text-xs transition-colors border ${
                                           active
                                             ? "bg-[#E8B577]/20 border-[#E8B577]/45 text-[#FFF6E8] font-semibold"
                                             : "text-white/80 hover:bg-white/10 hover:text-white border-transparent"
@@ -305,7 +305,7 @@ export function DashboardShell({
                           setMobileDrawerOpen(false);
                         }}
                         aria-current={active ? "page" : undefined}
-                        className={`flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs transition-colors border ${
+                        className={`flex items-center justify-between gap-2 min-h-[42px] px-3.5 py-2.5 rounded-lg text-xs transition-colors border ${
                           active
                             ? "bg-[#E8B577]/20 border-[#E8B577]/45 text-[#FFF6E8] font-semibold"
                             : "text-white/85 hover:bg-white/10 hover:text-white font-medium border-transparent"
@@ -337,7 +337,7 @@ export function DashboardShell({
         </AnimatePresence>
 
         {/* Breathable Full-Width Main Content Canvas */}
-        <main className="relative z-10 flex-1 w-full min-w-0 max-w-[1680px] mx-auto px-4 py-6 sm:px-6 sm:py-8 lg:px-8 xl:px-10 text-sm overflow-x-clip">
+        <main className="relative z-10 flex-1 w-full min-w-0 max-w-[1680px] mx-auto px-3 py-3.5 sm:px-6 sm:py-6 lg:px-8 xl:px-10 text-xs sm:text-sm overflow-x-clip">
           {children}
         </main>
       </div>

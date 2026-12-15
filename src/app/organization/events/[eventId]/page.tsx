@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useMemo, useState } from "react";
+import { use, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
@@ -118,13 +118,32 @@ export default function EventDatabaseDetailPage({
   // Walk-in Kasir state
   const defaultFaculty = store.faculties[0]?.name || "Fakultas Ilmu Terapan";
   const defaultProdi =
-    store.faculties[0]?.study_programs?.[0]?.name || "S1 Administrasi Bisnis";
+    store.faculties[0]?.study_programs?.[0]?.name || "D3 Sistem Informasi";
   const [wiName, setWiName] = useState("");
   const [wiNim, setWiNim] = useState("");
   const [wiEmail, setWiEmail] = useState("");
   const [wiPhone, setWiPhone] = useState("");
   const [wiFaculty, setWiFaculty] = useState(defaultFaculty);
   const [wiProdi, setWiProdi] = useState(defaultProdi);
+
+  useEffect(() => {
+    if (store.faculties.length === 0) return;
+    if (wiFaculty === "Umum / Eksternal") return;
+    const matchedFac = store.faculties.find((f) => f.name === wiFaculty);
+    if (!matchedFac) {
+      const firstFac = store.faculties[0];
+      setWiFaculty(firstFac.name);
+      if (firstFac.study_programs?.[0]) {
+        setWiProdi(firstFac.study_programs[0].name);
+      }
+    } else if (
+      matchedFac.study_programs &&
+      matchedFac.study_programs.length > 0 &&
+      !matchedFac.study_programs.some((sp) => sp.name === wiProdi)
+    ) {
+      setWiProdi(matchedFac.study_programs[0].name);
+    }
+  }, [store.faculties, wiFaculty, wiProdi]);
   const [wiMethod, setWiMethod] = useState<"qris" | "cash" | "free">(
     event?.category === "gratis" ? "free" : "qris",
   );
@@ -788,49 +807,49 @@ export default function EventDatabaseDetailPage({
       )}
 
       {/* 3 Event Stats Cards: Pendapatan, Tiket Terjual, Kehadiran */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="p-5 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-1">
-          <div className="flex items-center justify-between text-neutral-dark">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3.5">
+        <div className="col-span-2 sm:col-span-1 p-3 sm:p-4 rounded-xl bg-white border border-[#E6DCD6] space-y-0.5">
+          <div className="flex items-center justify-between text-[#5E524E]">
             <span className="text-[11px] font-semibold uppercase tracking-wider font-mono">
               Total Pendapatan
             </span>
             <Wallet className="w-4 h-4 text-brand-burgundy" />
           </div>
-          <strong className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 block">
+          <strong className="font-serif text-lg sm:text-2xl font-bold text-wine-950 block tabular-nums">
             Rp {totalRevenue.toLocaleString("id-ID")}
           </strong>
-          <span className="text-[11px] text-neutral-light block">
+          <span className="text-[11px] text-[#5E524E] block">
             Dari {approvedRows.length} order terbayar (Online + Walk-In)
           </span>
         </div>
 
-        <div className="p-5 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-1">
-          <div className="flex items-center justify-between text-neutral-dark">
+        <div className="p-3 sm:p-4 rounded-xl bg-white border border-[#E6DCD6] space-y-0.5">
+          <div className="flex items-center justify-between text-[#5E524E]">
             <span className="text-[11px] font-semibold uppercase tracking-wider font-mono">
               Tiket Terjual
             </span>
             <Ticket className="w-4 h-4 text-[#8A5A2B]" />
           </div>
-          <strong className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 block">
+          <strong className="font-serif text-lg sm:text-2xl font-bold text-wine-950 block tabular-nums">
             {totalSold} / {totalQuota}
           </strong>
-          <span className="text-[11px] text-neutral-light block">
-            Sisa {Math.max(0, totalQuota - totalSold - (primaryTicketType?.quota_reserved ?? 0))} kuota • Hold 5 menit:{" "}
+          <span className="text-[11px] text-[#5E524E] block">
+            Sisa {Math.max(0, totalQuota - totalSold - (primaryTicketType?.quota_reserved ?? 0))} kuota • Hold 5m:{" "}
             {primaryTicketType?.quota_reserved ?? 0}
           </span>
         </div>
 
-        <div className="p-5 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-1">
-          <div className="flex items-center justify-between text-neutral-dark">
+        <div className="p-3 sm:p-4 rounded-xl bg-white border border-[#E6DCD6] space-y-0.5">
+          <div className="flex items-center justify-between text-[#5E524E]">
             <span className="text-[11px] font-semibold uppercase tracking-wider font-mono">
-              Kehadiran Peserta
+              Kehadiran
             </span>
             <Users className="w-4 h-4 text-emerald-700" />
           </div>
-          <strong className="font-serif text-2xl sm:text-3xl font-bold text-emerald-700 block">
+          <strong className="font-serif text-lg sm:text-2xl font-bold text-emerald-700 block tabular-nums">
             {checkedInCount} / {tickets.length}
           </strong>
-          <span className="text-[11px] text-neutral-light block">
+          <span className="text-[11px] text-[#5E524E] block">
             {tickets.length > 0
               ? `${Math.round((checkedInCount / tickets.length) * 100)}% sudah scan check-in`
               : "Belum ada peserta terbit"}
@@ -839,9 +858,9 @@ export default function EventDatabaseDetailPage({
       </div>
 
       {/* 3 Status Tabs + Search Bar */}
-      <div className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="p-1.5 rounded-2xl bg-white/95 border border-[#E9E1DC] shadow-sm inline-flex items-center gap-1.5 overflow-x-auto max-w-full">
+      <div className="space-y-3.5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="p-1 rounded-xl bg-white border border-[#E6DCD6] inline-flex items-center gap-1 overflow-x-auto max-w-full">
             {tabs.map((tab) => {
               const isActive = activeTab === tab.id;
               return (
@@ -883,9 +902,9 @@ export default function EventDatabaseDetailPage({
         </div>
 
         {/* Orders Table */}
-        <div className="rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm overflow-hidden">
+        <div className="rounded-xl bg-white border border-[#E6DCD6] overflow-hidden">
           {currentRows.length === 0 ? (
-            <div className="p-10 text-center text-xs text-neutral-dark">
+            <div className="p-8 text-center text-xs text-[#5E524E]">
               {activeTab === "verifikasi" &&
                 "Tidak ada bukti pembayaran yang menunggu verifikasi."}
               {activeTab === "approve" &&
@@ -896,16 +915,16 @@ export default function EventDatabaseDetailPage({
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse min-w-[920px]">
-                <thead className="bg-[#FCF8F6] border-b border-[#E9E1DC]">
-                  <tr className="text-[11px] font-mono uppercase tracking-wider text-neutral-dark">
-                    <th className="py-3.5 px-4 font-semibold">ID Order Unik</th>
-                    <th className="py-3.5 px-4 font-semibold">Pembeli</th>
-                    <th className="py-3.5 px-4 font-semibold">NIM &amp; Akademik</th>
-                    <th className="py-3.5 px-4 font-semibold">Nominal</th>
-                    <th className="py-3.5 px-4 font-semibold">
+                <thead className="bg-[#FAF6F3] border-b border-[#EDE4DF]">
+                  <tr className="text-[11px] font-mono uppercase tracking-wider text-[#5E524E]">
+                    <th className="py-2.5 px-3 font-semibold">ID Order Unik</th>
+                    <th className="py-2.5 px-3 font-semibold">Pembeli</th>
+                    <th className="py-2.5 px-3 font-semibold">NIM &amp; Akademik</th>
+                    <th className="py-2.5 px-3 font-semibold">Nominal</th>
+                    <th className="py-2.5 px-3 font-semibold">
                       {activeTab === "approve" ? "E-Tiket & Kehadiran" : "Status"}
                     </th>
-                    <th className="py-3.5 px-4 text-right font-semibold">Aksi</th>
+                    <th className="py-2.5 px-3 text-right font-semibold">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E9E1DC]/70 text-xs">
@@ -1498,12 +1517,32 @@ export default function EventDatabaseDetailPage({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
               <label className="font-semibold text-wine-950">Fakultas</label>
-              <input
-                type="text"
+              <select
                 value={editFaculty}
-                onChange={(e) => setEditFaculty(e.target.value)}
+                onChange={(e) => {
+                  const nextFac = e.target.value;
+                  setEditFaculty(nextFac);
+                  const found = store.faculties.find((f) => f.name === nextFac);
+                  if (found?.study_programs?.[0]) {
+                    setEditProdi(found.study_programs[0].name);
+                  } else if (nextFac === "Umum / Eksternal" && !editProdi.trim()) {
+                    setEditProdi("Umum / Eksternal Universitas Telkom");
+                  }
+                }}
                 className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950"
-              />
+              >
+                {store.faculties.map((f) => (
+                  <option key={f.id} value={f.name}>
+                    {f.name}
+                  </option>
+                ))}
+                <option value="Umum / Eksternal">Umum / Eksternal</option>
+                {editFaculty &&
+                  editFaculty !== "Umum / Eksternal" &&
+                  !store.faculties.some((f) => f.name === editFaculty) && (
+                    <option value={editFaculty}>{editFaculty}</option>
+                  )}
+              </select>
             </div>
             <div className="space-y-1">
               <label className="font-semibold text-wine-950">Program Studi</label>

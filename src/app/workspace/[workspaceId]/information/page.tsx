@@ -117,14 +117,14 @@ export default function WorkspaceInformationPage({
         <span>Kembali ke Overview Workspace</span>
       </Link>
 
-      <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_24px_rgba(61,15,22,0.05)] space-y-1.5">
-        <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-[#F8EFF1] border border-[#EBD8DD] text-brand-burgundy inline-block">
+      <div className="space-y-1 pb-3 border-b border-[#EDE4DF]">
+        <span className="text-[11px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-[#F8EFF1] border border-[#EBD8DD] text-brand-burgundy inline-block">
           Informasi Workspace
         </span>
-        <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950">
+        <h1 className="font-serif text-lg sm:text-2xl font-bold text-wine-950">
           Profil Ruang Kerja: {unit.name}
         </h1>
-        <p className="text-xs text-neutral-dark">
+        <p className="text-xs text-[#5E524E]">
           Tipe Ruang Kerja: <strong className="text-wine-950">{contextType}</strong> • Tata kelola operasional
         </p>
       </div>
@@ -143,7 +143,7 @@ export default function WorkspaceInformationPage({
         </div>
       )}
 
-      <div className="p-6 sm:p-8 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] space-y-6">
+      <div className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-4">
         <form onSubmit={handleSave} className="space-y-4">
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-wine-950 flex items-center gap-1.5">

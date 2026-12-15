@@ -188,17 +188,17 @@ export default function ProjectTaskBoardPage({
         <span>Kembali ke Overview {project.name}</span>
       </Link>
 
-      <section className="p-6 sm:p-7 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_8px_28px_rgba(61,15,22,0.04)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-1.5">
+      <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#EDE4DF]">
+        <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-[#F8EFF1] border border-[#E8CFD4] text-brand-burgundy">
+            <span className="text-[11px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-[#F8EFF1] border border-[#E8CFD4] text-brand-burgundy">
               4-Column Board
             </span>
           </div>
-          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950">
+          <h1 className="font-serif text-lg sm:text-2xl font-bold text-wine-950">
             Task Board &amp; Progres Proker: {project.name}
           </h1>
-          <p className="text-xs text-neutral-dark leading-relaxed">
+          <p className="text-xs text-[#5E524E] leading-relaxed">
             Papan kerja kolaboratif tim tanpa individual PIC (akuntabilitas tim bersama).
           </p>
         </div>
@@ -206,7 +206,7 @@ export default function ProjectTaskBoardPage({
         <button
           type="button"
           onClick={() => setIsAdding(!isAdding)}
-          className="min-h-[42px] px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-md transition-all flex items-center gap-1.5 shrink-0 self-start sm:self-center cursor-pointer"
+          className="min-h-[38px] px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold transition-all flex items-center gap-1.5 shrink-0 self-start sm:self-center cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           <span>Tambah Tugas Baru</span>
@@ -214,13 +214,13 @@ export default function ProjectTaskBoardPage({
       </section>
 
       {errorMsg && (
-        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex items-center gap-2">
+        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex items-center gap-2">
           <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
           <span>{errorMsg}</span>
         </div>
       )}
 
-      <div className="p-5 rounded-2xl bg-white border border-[#E2D7D0] border-t-[3px] border-t-[#5A1722] shadow-sm space-y-2">
+      <div className="p-3.5 sm:p-4 rounded-xl bg-white border border-[#E6DCD6] space-y-2">
         <div className="flex items-center justify-between text-xs">
           <span className="font-semibold text-wine-950">
             Tingkat Penyelesaian Tugas Tim:{" "}
@@ -241,7 +241,7 @@ export default function ProjectTaskBoardPage({
       {isAdding && (
         <form
           onSubmit={handleCreateTask}
-          className="p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-xl space-y-4 text-xs"
+          className="p-4 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5 text-xs"
         >
           <h3 className="font-serif text-base font-bold text-wine-950">
             Buat Tugas Baru untuk Tim
@@ -295,7 +295,7 @@ export default function ProjectTaskBoardPage({
           return (
             <div
               key={col.key}
-              className={`p-4 rounded-3xl border flex flex-col space-y-3 ${col.color} min-h-[420px]`}
+              className={`p-3.5 rounded-xl border flex flex-col space-y-2.5 ${col.color} min-h-[280px] sm:min-h-[380px]`}
             >
               <div className="flex items-center justify-between pb-2 border-b border-wine-950/10">
                 <span className={`text-[10px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full ${col.badge}`}>

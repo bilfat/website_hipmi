@@ -151,17 +151,17 @@ export default function CabinetArchivePage({
   };
 
   return (
-    <div className="space-y-6 pb-16">
+    <div className="space-y-4 sm:space-y-6 pb-8">
       {/* Header */}
-      <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_24px_rgba(61,15,22,0.05)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#8C563E] font-bold">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-[#EDE4DF]">
+        <div className="space-y-0.5">
+          <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#8C563E] font-bold">
             Siklus Kepengurusan • {cab.name}
           </span>
-          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
+          <h1 className="font-serif text-lg sm:text-2xl font-bold text-wine-950 tracking-tight">
             Arsip &amp; Penutupan Kabinet
           </h1>
-          <p className="text-xs text-neutral-dark max-w-2xl">
+          <p className="text-xs text-[#5E524E] max-w-2xl">
             Validasi kesiapan operasional sebelum menutup masa bakti kabinet agar tidak ada proker, LPJ, surat, atau kas yang tertinggal.
           </p>
         </div>
@@ -198,18 +198,18 @@ export default function CabinetArchivePage({
       )}
 
       {/* Cabinet Identity & Status Banner */}
-      <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex items-center gap-4 min-w-0">
-          <div className="w-14 h-14 rounded-2xl bg-brand-darkWine text-[#F5D6A8] font-serif text-2xl font-bold flex items-center justify-center shrink-0">
+      <div className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-brand-darkWine text-[#F5D6A8] font-serif text-xl font-bold flex items-center justify-center shrink-0">
             {cab.name.charAt(0)}
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="font-serif text-xl font-bold text-wine-950">
+              <h2 className="font-serif text-lg sm:text-xl font-bold text-wine-950">
                 Kabinet {cab.name}
               </h2>
               <span
-                className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${
+                className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
                   cab.status === "active"
                     ? "bg-emerald-50 text-emerald-800 border-emerald-200"
                     : "bg-stone-100 text-stone-700 border-stone-200"
@@ -218,37 +218,37 @@ export default function CabinetArchivePage({
                 {cab.status === "active" ? "Periode Aktif" : "Diarsipkan (Read-Only)"}
               </span>
             </div>
-            <p className="text-xs text-neutral-dark font-mono mt-0.5 truncate">
+            <p className="text-xs text-[#5E524E] font-mono mt-0.5 truncate">
               Masa Bakti: {cab.period_start} — {cab.period_end}
             </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-3 w-full lg:w-auto gap-2.5 text-xs shrink-0">
-          <div className="px-3 sm:px-4 py-2.5 rounded-2xl bg-[#FAF6F3] border border-[#E2D7D0] border-t-[3px] border-t-[#5A1722] text-center">
-            <span className="text-[10px] font-mono font-bold uppercase text-[#5C5350] block">
+        <div className="grid grid-cols-3 w-full lg:w-auto gap-2 text-xs shrink-0">
+          <div className="px-3 py-2 rounded-lg bg-[#FAF6F3] border border-[#EDE4DF] text-center">
+            <span className="text-[11px] font-mono font-bold uppercase text-[#5E524E] block">
               Proker
             </span>
-            <strong className="font-serif text-lg sm:text-xl text-wine-950">{projects.length}</strong>
+            <strong className="font-serif text-base sm:text-lg text-wine-950 tabular-nums">{projects.length}</strong>
           </div>
-          <div className="px-3 sm:px-4 py-2.5 rounded-2xl bg-[#FBF2F4] border border-[#E6CCD3] border-t-[3px] border-t-[#3D0F16] text-center">
-            <span className="text-[10px] font-mono font-bold uppercase text-brand-burgundy block">
+          <div className="px-3 py-2 rounded-lg bg-[#FAF6F3] border border-[#EDE4DF] text-center">
+            <span className="text-[11px] font-mono font-bold uppercase text-brand-burgundy block">
               LPJ
             </span>
-            <strong className="font-serif text-lg sm:text-xl text-wine-950">{cabinetLpjs.length}</strong>
+            <strong className="font-serif text-base sm:text-lg text-wine-950 tabular-nums">{cabinetLpjs.length}</strong>
           </div>
           <div
-            className={`px-3 sm:px-4 py-2.5 rounded-2xl border border-t-[3px] text-center ${
+            className={`px-3 py-2 rounded-lg border text-center ${
               totalPendingCount > 0
-                ? "bg-[#FFF9EE] border-[#EAD5B7] border-t-[#A96C16]"
-                : "bg-[#F2F9F5] border-[#C6E2D3] border-t-[#2F7A59]"
+                ? "bg-[#FFF9EE] border-[#EAD5B7]"
+                : "bg-[#F2F9F5] border-[#C6E2D3]"
             }`}
           >
-            <span className="text-[10px] font-mono font-bold uppercase text-[#5C5350] block">
+            <span className="text-[11px] font-mono font-bold uppercase text-[#5E524E] block">
               Tanggungan
             </span>
             <strong
-              className={`font-serif text-lg sm:text-xl ${
+              className={`font-serif text-base sm:text-lg tabular-nums ${
                 totalPendingCount > 0 ? "text-amber-800" : "text-emerald-800"
               }`}
             >
@@ -259,7 +259,7 @@ export default function CabinetArchivePage({
       </div>
 
       {/* Live Readiness Validation Checklist */}
-      <section className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] space-y-4">
+      <section className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5">
         <div
           className={`p-4 rounded-2xl border text-xs flex items-start gap-3 ${
             totalPendingCount > 0

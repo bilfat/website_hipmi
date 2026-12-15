@@ -202,7 +202,7 @@ export default function FinanceTransactionsPage() {
               <div
                 key={t.id}
                 onClick={() => setSelectedTx(t)}
-                className="p-4 sm:p-5 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm hover:border-brand-burgundy/40 transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                className="p-3.5 sm:p-4 rounded-xl bg-white border border-[#E6DCD6] hover:border-brand-burgundy/40 transition-colors cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
                 <div className="flex items-start gap-3.5 min-w-0">
                   <div
@@ -264,7 +264,7 @@ export default function FinanceTransactionsPage() {
             );
           })
         ) : (
-          <div className="p-10 rounded-3xl bg-white/95 border border-dashed border-[#E9E1DC] text-center text-xs text-neutral-dark">
+          <div className="p-8 rounded-xl bg-white border border-dashed border-[#E6DCD6] text-center text-xs text-[#5E524E]">
             Tidak ada transaksi yang cocok dengan filter ini.
           </div>
         )}

@@ -589,7 +589,7 @@ export default function BendumDuesManagementPage() {
             <ChevronLeft className="w-3.5 h-3.5" />
             <span>Kembali ke Buku Kas Kabinet</span>
           </Link>
-          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
+          <h1 className="font-serif text-lg sm:text-2xl font-bold text-wine-950 tracking-tight">
             Kas Pengurus Kabinet
           </h1>
           <p className="text-xs sm:text-sm text-[#5E524E] max-w-2xl leading-relaxed">
@@ -663,48 +663,48 @@ export default function BendumDuesManagementPage() {
       )}
 
       {/* 3 KPI Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="p-5 rounded-2xl bg-[#26090E] text-white border border-[#E8B577]/40 space-y-1.5">
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-3.5">
+        <div className="col-span-2 md:col-span-1 p-3.5 sm:p-4 rounded-xl bg-[#26090E] text-white border border-[#E8B577]/40 space-y-1">
           <div className="flex items-center justify-between text-[#E8B577]">
-            <span className="text-xs font-semibold">Total Kas Pengurus (ACC)</span>
-            <Wallet className="w-4 h-4" />
+            <span className="text-[11px] font-semibold">Total Kas Pengurus (ACC)</span>
+            <Wallet className="w-4 h-4 shrink-0" />
           </div>
-          <strong className="font-serif text-2xl font-bold tabular-nums block">
+          <strong className="font-serif text-lg sm:text-2xl font-bold tabular-nums block">
             {formatRp(totalCollectedAllTerms)}
           </strong>
-          <span className="text-xs text-white/80 block">
+          <span className="text-[11px] text-white/80 block">
             Otomatis masuk Buku Kas Kabinet saat ACC
           </span>
         </div>
 
-        <div className="p-5 rounded-2xl bg-white border border-[#E9E1DC] space-y-1.5">
+        <div className="p-3 sm:p-4 rounded-xl bg-white border border-[#E6DCD6] space-y-1">
           <div className="flex items-center justify-between text-[#5E524E]">
-            <span className="text-xs font-semibold">
+            <span className="text-[11px] font-semibold truncate">
               {activeTerm ? `Status ${activeTerm.title}` : "Pengurus Terdaftar"}
             </span>
-            <Users className="w-4 h-4 text-brand-burgundy" />
+            <Users className="w-4 h-4 text-brand-burgundy shrink-0" />
           </div>
-          <strong className="font-serif text-2xl font-bold text-wine-950 tabular-nums block">
+          <strong className="font-serif text-base sm:text-xl font-bold text-wine-950 tabular-nums block">
             {activeTerm
               ? `${activeTermStats.approved} / ${activeRows.length} Lunas`
               : `${duesData?.officers.length ?? 0} Pengurus`}
           </strong>
-          <span className="text-xs text-[#5E524E] tabular-nums block">
+          <span className="text-[11px] text-[#5E524E] tabular-nums block truncate">
             {activeTerm
               ? `Terkumpul ${formatRp(activeTermStats.collected)} dari ${formatRp(activeTermStats.target)}`
               : "Belum ada termin dibuat"}
           </span>
         </div>
 
-        <div className="p-5 rounded-2xl bg-white border border-[#E9E1DC] space-y-1.5">
+        <div className="p-3 sm:p-4 rounded-xl bg-white border border-[#E6DCD6] space-y-1">
           <div className="flex items-center justify-between text-[#5E524E]">
-            <span className="text-xs font-semibold">Antrean Review &amp; QRIS</span>
-            <QrCode className="w-4 h-4 text-[#7A4B18]" />
+            <span className="text-[11px] font-semibold truncate">Antrean Review &amp; QRIS</span>
+            <QrCode className="w-4 h-4 text-[#7A4B18] shrink-0" />
           </div>
-          <strong className="font-serif text-2xl font-bold text-wine-950 tabular-nums block">
+          <strong className="font-serif text-base sm:text-xl font-bold text-wine-950 tabular-nums block">
             {totalPendingAllTerms} Menunggu Review
           </strong>
-          <span className="text-xs text-[#5E524E] block">
+          <span className="text-[11px] text-[#5E524E] block truncate">
             QRIS Bendum:{" "}
             <strong className={duesData?.config?.qris_image_url ? "text-emerald-800" : "text-amber-800"}>
               {duesData?.config?.qris_image_url ? "Sudah Terpasang" : "Belum Diatur"}
@@ -736,7 +736,7 @@ export default function BendumDuesManagementPage() {
       ) : (
         <>
           {/* Sticky Term Navigation & Filters */}
-          <div className="sticky top-[68px] z-20 p-3.5 rounded-2xl bg-[#FFFDFB]/95 backdrop-blur-md border border-[#E9E1DC] space-y-3">
+          <div className="sticky top-14 lg:top-[68px] z-20 p-3 rounded-xl bg-[#FFFDFB] border border-[#E6DCD6] space-y-2.5">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-1.5">
                 {terms.map((t) => {

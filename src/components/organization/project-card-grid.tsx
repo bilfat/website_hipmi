@@ -316,18 +316,18 @@ export function ProjectCardGrid({
       {/* Table, Cards (4-Col Grid), or Compact List */}
       {filteredProjects.length > 0 ? (
         viewMode === "table" ? (
-          <div className="rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_20px_rgba(61,15,22,0.04)] overflow-hidden">
+          <div className="rounded-xl bg-white border border-[#E6DCD6] overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse min-w-[880px]">
-                <thead className="bg-[#FAF6F3] border-b border-[#E2D7D0]">
-                  <tr className="text-[11px] font-mono uppercase tracking-wider text-[#5C5350] font-bold">
-                    <th className="py-3.5 px-4 w-12">No</th>
-                    <th className="py-3.5 px-4">Program Kerja &amp; Unit</th>
-                    <th className="py-3.5 px-4">Status</th>
-                    <th className="py-3.5 px-4">Pengelola (PIC)</th>
-                    <th className="py-3.5 px-4">Panitia &amp; Dokumen</th>
-                    <th className="py-3.5 px-4">Main Event &amp; Lokasi</th>
-                    <th className="py-3.5 px-4 text-right">Aksi</th>
+                <thead className="bg-[#FAF6F3] border-b border-[#EDE4DF]">
+                  <tr className="text-[11px] font-mono uppercase tracking-wider text-[#5E524E] font-bold">
+                    <th className="py-2.5 px-3 w-10">No</th>
+                    <th className="py-2.5 px-3">Program Kerja &amp; Unit</th>
+                    <th className="py-2.5 px-3">Status</th>
+                    <th className="py-2.5 px-3">Pengelola (PIC)</th>
+                    <th className="py-2.5 px-3">Panitia &amp; Dokumen</th>
+                    <th className="py-2.5 px-3">Main Event &amp; Lokasi</th>
+                    <th className="py-2.5 px-3 text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#EFE7E1] text-xs">
@@ -608,7 +608,7 @@ export function ProjectCardGrid({
           </div>
         )
       ) : (
-        <div className="p-10 rounded-3xl bg-white/95 border border-dashed border-[#E9E1DC] text-center space-y-2">
+        <div className="p-6 sm:p-8 rounded-xl bg-white border border-dashed border-[#E6DCD6] text-center space-y-2">
           <FolderKanban className="w-9 h-9 text-neutral-300 mx-auto" />
           <p className="text-xs text-neutral-dark">
             Belum ada program kerja yang cocok dengan tab atau pencarian ini.

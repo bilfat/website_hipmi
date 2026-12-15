@@ -136,7 +136,7 @@ export default function MonitorUnitFinancesPage() {
                 <Link
                   key={proj.id}
                   href={`/organization/finance/units/${proj.id}`}
-                  className="p-5 rounded-3xl bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 shadow-sm space-y-3 transition-all"
+                  className="p-3.5 sm:p-4 rounded-xl bg-white border border-[#E6DCD6] hover:border-brand-burgundy/40 space-y-2.5 transition-colors"
                 >
                   <div className="flex items-center justify-between gap-2 text-[10px] font-mono">
                     <span className="px-2 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy font-bold uppercase">
@@ -183,7 +183,7 @@ export default function MonitorUnitFinancesPage() {
                 <Link
                   key={comp.id}
                   href={`/organization/finance/units/${comp.id}`}
-                  className="p-5 rounded-3xl bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 shadow-sm space-y-3 transition-all"
+                  className="p-3.5 sm:p-4 rounded-xl bg-white border border-[#E6DCD6] hover:border-brand-burgundy/40 space-y-2.5 transition-colors"
                 >
                   <div className="flex items-center justify-between gap-2 text-[10px] font-mono">
                     <span className="px-2 py-0.5 rounded-full bg-gold-100 text-gold-900 font-bold uppercase">
@@ -231,7 +231,7 @@ export default function MonitorUnitFinancesPage() {
                 <Link
                   key={field.id}
                   href={`/organization/finance/units/${field.id}`}
-                  className="p-5 rounded-3xl bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 shadow-sm space-y-3 transition-all"
+                  className="p-3.5 sm:p-4 rounded-xl bg-white border border-[#E6DCD6] hover:border-brand-burgundy/40 space-y-2.5 transition-colors"
                 >
                   <div className="flex items-center justify-between gap-2 text-[10px] font-mono">
                     <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 font-bold uppercase">

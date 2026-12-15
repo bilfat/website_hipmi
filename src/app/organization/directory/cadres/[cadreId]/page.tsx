@@ -202,9 +202,9 @@ export default function CadreDetailPage({
       </div>
 
       {/* Tab Content */}
-      <section className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm text-xs space-y-4">
+      <section className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] text-xs space-y-3.5">
         {activeTab === "identitas" && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 border border-[#EDE4DF] rounded-lg overflow-hidden">
             {[
               { label: "Nama Lengkap", value: user.name || user.full_name || "-" },
               { label: "NIM Telkom University", value: user.nim || "-" },
@@ -213,11 +213,11 @@ export default function CadreDetailPage({
               { label: "Angkatan", value: user.batch_year || "-" },
               { label: "Status Akun", value: user.account_status },
             ].map((item) => (
-              <div key={item.label} className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC]">
-                <span className="text-[10px] font-mono uppercase text-neutral-light block">
+              <div key={item.label} className="p-3 bg-[#FAF6F3]/40 sm:border-b border-[#EDE4DF]">
+                <span className="text-[11px] font-mono uppercase text-[#5E524E] block">
                   {item.label}
                 </span>
-                <strong className="text-sm text-wine-950 mt-0.5 block">{item.value}</strong>
+                <strong className="text-xs sm:text-sm text-wine-950 mt-0.5 block break-words">{item.value}</strong>
               </div>
             ))}
           </div>

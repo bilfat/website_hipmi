@@ -132,37 +132,37 @@ export default function ProjectTeamRosterPage({
         <span>Kembali ke Overview {project.name}</span>
       </Link>
 
-      <section className="p-6 sm:p-7 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_8px_28px_rgba(61,15,22,0.04)] space-y-2">
+      <section className="space-y-1 pb-3 border-b border-[#EDE4DF]">
         <div className="flex items-center gap-2">
-          <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-[#F8EFF1] border border-[#E8CFD4] text-brand-burgundy">
+          <span className="text-[11px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-[#F8EFF1] border border-[#E8CFD4] text-brand-burgundy">
             Tim Pelaksana
           </span>
         </div>
-        <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950">
+        <h1 className="font-serif text-lg sm:text-2xl font-bold text-wine-950">
           Roster Tim Pelaksana: {project.name}
         </h1>
-        <p className="text-xs text-neutral-dark leading-relaxed">
+        <p className="text-xs text-[#5E524E] leading-relaxed">
           Pengelolaan susunan kepanitiaan, hierarki wewenang, dan delegasi tugas anggota.
         </p>
       </section>
 
       {errorMsg && (
-        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex items-center gap-2">
+        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex items-center gap-2">
           <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
           <span>{errorMsg}</span>
         </div>
       )}
 
       {feedback && (
-        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center gap-2">
+        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
           <span>{feedback}</span>
         </div>
       )}
 
       {canManageRoster && currentUser && (
-        <div className="p-6 sm:p-8 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_8px_28px_rgba(61,15,22,0.04)] space-y-4">
-          <h2 className="font-serif text-lg font-bold text-wine-950 flex items-center gap-2">
+        <div className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5">
+          <h2 className="font-serif text-base sm:text-lg font-bold text-wine-950 flex items-center gap-2">
             <UserPlus className="w-5 h-5 text-brand-burgundy" />
             <span>Tambah Anggota ke Tim</span>
           </h2>
@@ -220,8 +220,8 @@ export default function ProjectTeamRosterPage({
         </div>
       )}
 
-      <div className="p-6 sm:p-8 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_8px_28px_rgba(61,15,22,0.04)] space-y-4">
-        <h2 className="font-serif text-lg font-bold text-wine-950">
+      <div className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5">
+        <h2 className="font-serif text-base sm:text-lg font-bold text-wine-950">
           Daftar Anggota Tim ({roster.length})
         </h2>
 

@@ -82,40 +82,40 @@ export default function CompartmentMonitoringPage({
         </div>
 
         {/* Metrics Row */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-          <div className="p-4 rounded-2xl bg-surface-card border border-wine-950/10 shadow-sm space-y-1">
-            <span className="text-neutral-light block uppercase font-mono text-[10px]">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3.5 text-xs">
+          <div className="p-3 sm:p-4 rounded-xl bg-white border border-[#E6DCD6] space-y-0.5">
+            <span className="text-[#5E524E] block uppercase font-mono text-[11px]">
               Total Program Kerja
             </span>
-            <strong className="text-wine-950 font-serif text-2xl block">
+            <strong className="text-wine-950 font-serif text-lg sm:text-xl block">
               {compProjects.length} Proker
             </strong>
-            <span className="text-[11px] text-neutral-dark">Dikelola oleh kompartemen ini</span>
+            <span className="text-[11px] text-[#5E524E]">Dikelola oleh kompartemen ini</span>
           </div>
 
-          <div className="p-4 rounded-2xl bg-surface-card border border-wine-950/10 shadow-sm space-y-1">
-            <span className="text-neutral-light block uppercase font-mono text-[10px]">
+          <div className="p-3 sm:p-4 rounded-xl bg-white border border-[#E6DCD6] space-y-0.5">
+            <span className="text-[#5E524E] block uppercase font-mono text-[11px]">
               Bidang Koordinasi
             </span>
-            <strong className="text-brand-burgundy font-serif text-lg block truncate">
+            <strong className="text-brand-burgundy font-serif text-base sm:text-lg block truncate">
               {field?.name || "Bidang"}
             </strong>
-            <span className="text-[11px] text-neutral-dark">Struktur Pelaporan</span>
+            <span className="text-[11px] text-[#5E524E]">Struktur Pelaporan</span>
           </div>
 
-          <div className="p-4 rounded-2xl bg-surface-card border border-wine-950/10 shadow-sm space-y-1">
-            <span className="text-neutral-light block uppercase font-mono text-[10px]">
+          <div className="col-span-2 sm:col-span-1 p-3 sm:p-4 rounded-xl bg-white border border-[#E6DCD6] space-y-0.5">
+            <span className="text-[#5E524E] block uppercase font-mono text-[11px]">
               Status Operasional
             </span>
-            <strong className="text-emerald-700 font-serif text-2xl block">
+            <strong className="text-emerald-700 font-serif text-lg sm:text-xl block">
               Aktif
             </strong>
-            <span className="text-[11px] text-neutral-dark">Periode Arthakarsa</span>
+            <span className="text-[11px] text-[#5E524E]">Periode Arthakarsa</span>
           </div>
         </div>
 
         {/* Prokers Table */}
-        <div className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-lg space-y-4">
+        <div className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5">
           <h2 className="font-serif text-lg font-bold text-wine-950 flex items-center gap-2">
             <FolderKanban className="w-5 h-5 text-brand-burgundy" />
             <span>Program Kerja Kompartemen ({compProjects.length})</span>

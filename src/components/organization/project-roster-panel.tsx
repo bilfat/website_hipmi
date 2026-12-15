@@ -345,7 +345,7 @@ export function ProjectRosterPanel({
     <div className="space-y-5">
       {/* Input Panel (Manual + Excel + Template) */}
       {canOperate && (
-        <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] space-y-4">
+        <div className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#EFE7E2] pb-3.5">
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -502,7 +502,7 @@ export function ProjectRosterPanel({
 
       {/* INLINE DUPLICATE CHECKER & REPAIR PANEL ABOVE TABLE */}
       {stagingValidation && stagingRows.length > 0 && (
-        <div className="p-5 sm:p-6 rounded-3xl bg-amber-50/90 border-2 border-amber-300 shadow-sm space-y-4">
+        <div className="p-3.5 sm:p-5 rounded-xl bg-amber-50/90 border border-amber-300 space-y-3.5">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-amber-200 pb-3.5">
             <div className="space-y-1">
               <div className="flex items-center gap-2 text-amber-950 font-bold text-sm">
@@ -623,8 +623,8 @@ export function ProjectRosterPanel({
       )}
 
       {/* ROSTER TABLE VIEW (Sorted from Highest Position) */}
-      <div className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E9E1DC]">
+      <div className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-[#EDE4DF]">
           <div>
             <h2 className="font-serif text-lg font-bold text-wine-950 flex items-center gap-2">
               <Users className="w-4 h-4 text-brand-burgundy" />

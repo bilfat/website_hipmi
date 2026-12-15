@@ -38,24 +38,24 @@ export default function WorkspaceProjectsListPage({
         <span>Kembali ke Overview {unit?.name || "Workspace"}</span>
       </Link>
 
-      <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_24px_rgba(61,15,22,0.05)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#EDE4DF]">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-[#F8EFF1] border border-[#EBD8DD] text-brand-burgundy">
+            <span className="text-[11px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-[#F8EFF1] border border-[#EBD8DD] text-brand-burgundy">
               Daftar Proker
             </span>
           </div>
-          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950">
+          <h1 className="font-serif text-lg sm:text-2xl font-bold text-wine-950">
             Program Kerja {unit?.name || "Unit"}
           </h1>
-          <p className="text-xs text-neutral-dark">
+          <p className="text-xs text-[#5E524E]">
             Seluruh inisiatif dan agenda kerja yang dikelola dalam naungan ruang kerja ini.
           </p>
         </div>
 
         <Link
           href={`/workspace/${workspaceId}/projects/form?mode=create`}
-          className="min-h-[42px] px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm transition-all flex items-center justify-center gap-2 self-start sm:self-center shrink-0"
+          className="min-h-[38px] px-4 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold transition-all flex items-center justify-center gap-2 self-start sm:self-center shrink-0"
         >
           <Plus className="w-4 h-4" />
           <span>Buat Program Kerja Baru</span>
@@ -64,17 +64,17 @@ export default function WorkspaceProjectsListPage({
 
       <div className="space-y-4">
         {projects.length > 0 ? (
-          <div className="rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] overflow-hidden">
+          <div className="rounded-xl bg-white border border-[#E6DCD6] overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse min-w-[820px]">
-                <thead className="bg-[#FAF6F3] border-b border-[#E2D7D0]">
-                  <tr className="text-[11px] font-mono uppercase tracking-wider text-[#5C5350] font-bold">
-                    <th className="py-3.5 px-4 w-12">No</th>
-                    <th className="py-3.5 px-4">Program Kerja</th>
-                    <th className="py-3.5 px-4">Status &amp; Publikasi</th>
-                    <th className="py-3.5 px-4">Pengelola &amp; Tim</th>
-                    <th className="py-3.5 px-4">Target &amp; Lokasi</th>
-                    <th className="py-3.5 px-4 text-right">Aksi</th>
+              <table className="w-full text-left border-collapse min-w-[780px]">
+                <thead className="bg-[#FAF6F3] border-b border-[#EDE4DF]">
+                  <tr className="text-[11px] font-mono uppercase tracking-wider text-[#5E524E] font-bold">
+                    <th className="py-2.5 px-3 w-10">No</th>
+                    <th className="py-2.5 px-3">Program Kerja</th>
+                    <th className="py-2.5 px-3">Status &amp; Publikasi</th>
+                    <th className="py-2.5 px-3">Pengelola &amp; Tim</th>
+                    <th className="py-2.5 px-3">Target &amp; Lokasi</th>
+                    <th className="py-2.5 px-3 text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#EFE7E1] text-xs">
@@ -156,7 +156,7 @@ export default function WorkspaceProjectsListPage({
             </div>
           </div>
         ) : (
-          <div className="p-12 rounded-3xl bg-white border border-dashed border-[#D8CAC1] text-center space-y-3">
+          <div className="p-8 rounded-xl bg-white border border-dashed border-[#D8CAC1] text-center space-y-2.5">
             <FolderKanban className="w-10 h-10 text-neutral-300 mx-auto" />
             <p className="text-xs text-neutral-dark">
               Belum ada program kerja yang dibuat dalam ruang kerja ini.

@@ -161,14 +161,14 @@ export default function CabinetCenterPage() {
   };
 
   return (
-    <div className="space-y-7 pb-14">
+    <div className="space-y-4 sm:space-y-6 pb-8">
       {/* Header */}
-      <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_24px_rgba(61,15,22,0.05)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1 min-w-0">
-          <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#8C563E] font-bold">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-[#EDE4DF]">
+        <div className="space-y-0.5 min-w-0">
+          <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#8C563E] font-bold">
             Administrasi Sistem • Pusat Kabinet
           </span>
-          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
+          <h1 className="font-serif text-lg sm:text-2xl font-bold text-wine-950 tracking-tight">
             Pilih Kabinet Kepengurusan
           </h1>
           <p className="text-xs text-neutral-dark max-w-2xl">
@@ -264,7 +264,7 @@ export default function CabinetCenterPage() {
           return (
             <div
               key={cab.id}
-              className="rounded-3xl bg-white border border-[#E9E1DC] shadow-[0_6px_24px_rgba(61,15,22,0.05)] hover:border-brand-burgundy/45 transition-all overflow-hidden flex flex-col justify-between"
+              className="rounded-xl bg-white border border-[#E6DCD6] hover:border-brand-burgundy/45 transition-colors overflow-hidden flex flex-col justify-between"
             >
               <div>
                 {/* Editorial Cover Header */}

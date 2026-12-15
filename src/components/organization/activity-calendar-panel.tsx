@@ -688,7 +688,7 @@ export const ActivityCalendarPanel: React.FC<ActivityCalendarPanelProps> = ({
             transition={{ duration: shouldReduceMotion ? 0 : 0.22 }}
           >
             {scopedListEvents.length === 0 ? (
-              <div className="p-8 rounded-3xl bg-white/95 border border-dashed border-[#D8CAC1] text-center space-y-2 text-xs text-neutral-dark">
+              <div className="p-6 rounded-xl bg-white border border-dashed border-[#D8CAC1] text-center space-y-2 text-xs text-[#5E524E]">
                 <CalendarIcon className="w-7 h-7 text-brand-burgundy/60 mx-auto" />
                 <p className="font-serif font-bold text-sm text-wine-950">
                   Belum Ada Kegiatan Internal Tercatat
@@ -763,15 +763,15 @@ export const ActivityCalendarPanel: React.FC<ActivityCalendarPanelProps> = ({
                 })}
               </div>
             ) : (
-              <div className="rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-[#FCF8F6] border-b border-[#E9E1DC] text-[10px] font-mono uppercase text-[#6B6260]">
+              <div className="rounded-xl bg-white border border-[#E6DCD6] overflow-x-auto">
+                <table className="w-full text-left text-xs min-w-[680px]">
+                  <thead className="bg-[#FCF8F6] border-b border-[#EDE4DF] text-[11px] font-mono uppercase text-[#5E524E]">
                     <tr>
-                      <th className="py-3 px-4">Tanggal &amp; Waktu</th>
-                      <th className="py-3 px-4">Kegiatan</th>
-                      <th className="py-3 px-4">Kategori</th>
-                      <th className="py-3 px-4">Penyelenggara</th>
-                      <th className="py-3 px-4">Lokasi</th>
+                      <th className="py-2.5 px-3">Tanggal &amp; Waktu</th>
+                      <th className="py-2.5 px-3">Kegiatan</th>
+                      <th className="py-2.5 px-3">Kategori</th>
+                      <th className="py-2.5 px-3">Penyelenggara</th>
+                      <th className="py-2.5 px-3">Lokasi</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E9E1DC]">
@@ -838,7 +838,7 @@ export const ActivityCalendarPanel: React.FC<ActivityCalendarPanelProps> = ({
             animate={{ opacity: 1, y: 0 }}
             exit={shouldReduceMotion ? undefined : { opacity: 0, y: -8 }}
             transition={{ duration: shouldReduceMotion ? 0 : 0.22 }}
-            className="p-4 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-4"
+            className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5"
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>

@@ -82,10 +82,10 @@ export function EditorialModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 10 }}
             transition={{ type: "spring", stiffness: 420, damping: 32 }}
-            className={`relative z-10 w-full ${WIDTH_CLASSES[maxWidth]} max-h-[90dvh] flex flex-col rounded-3xl bg-[#FFFDFB] border border-[#E8B577]/40 shadow-[0_24px_64px_rgba(61,15,22,0.22)] overflow-hidden`}
+            className={`relative z-10 w-full ${WIDTH_CLASSES[maxWidth]} max-h-[90dvh] flex flex-col rounded-xl sm:rounded-2xl bg-[#FFFDFB] border border-[#E6DCD6] shadow-[0_20px_50px_rgba(61,15,22,0.18)] overflow-hidden`}
           >
             {/* Header */}
-            <div className="px-5 sm:px-7 py-4 sm:py-5 border-b border-[#E9E1DC] bg-[#FCF8F6]/80 flex items-start justify-between gap-4 shrink-0">
+            <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[#E9E1DC] bg-[#FCF8F6]/80 flex items-start justify-between gap-3 shrink-0">
               <div className="space-y-1 min-w-0">
                 {badge && (
                   <span className="inline-block text-[10px] font-mono font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy">
@@ -94,7 +94,7 @@ export function EditorialModal({
                 )}
                 <h2
                   id="editorial-modal-title"
-                  className="font-serif text-lg sm:text-xl font-bold text-wine-950 leading-snug"
+                  className="font-serif text-base sm:text-xl font-bold text-wine-950 leading-snug"
                 >
                   {title}
                 </h2>
@@ -108,7 +108,7 @@ export function EditorialModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="min-w-[44px] min-h-[44px] rounded-full bg-white border border-[#E9E1DC] text-neutral-dark hover:text-brand-burgundy hover:border-brand-burgundy/30 flex items-center justify-center shrink-0 transition-colors active:scale-95 cursor-pointer"
+                className="min-w-[40px] min-h-[40px] sm:min-w-[44px] sm:min-h-[44px] rounded-full bg-white border border-[#E9E1DC] text-neutral-dark hover:text-brand-burgundy hover:border-brand-burgundy/30 flex items-center justify-center shrink-0 transition-colors active:scale-95 cursor-pointer"
                 aria-label="Tutup modal"
               >
                 <X className="w-4 h-4" />
@@ -116,13 +116,13 @@ export function EditorialModal({
             </div>
 
             {/* Scrollable Body */}
-            <div className="px-5 sm:px-7 py-5 overflow-y-auto flex-1 min-h-0">
+            <div className="px-4 sm:px-6 py-4 sm:py-5 overflow-y-auto flex-1 min-h-0">
               {children}
             </div>
 
             {/* Optional Footer */}
             {footer && (
-              <div className="px-5 sm:px-7 py-4 border-t border-[#E9E1DC] bg-[#FCF8F6]/80 flex flex-wrap items-center justify-end gap-2.5 shrink-0">
+              <div className="px-4 sm:px-6 py-3 sm:py-4 border-t border-[#E9E1DC] bg-[#FCF8F6]/80 flex flex-wrap items-center justify-end gap-2 shrink-0">
                 {footer}
               </div>
             )}

@@ -171,17 +171,17 @@ export default function AdminAccessPermissionsPage({
   };
 
   return (
-    <div className="space-y-6 pb-16">
+    <div className="space-y-4 sm:space-y-6 pb-8">
       {/* Header */}
-      <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_24px_rgba(61,15,22,0.05)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#8C563E] font-bold">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-[#EDE4DF]">
+        <div className="space-y-0.5">
+          <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#8C563E] font-bold">
             Keamanan &amp; Tata Kelola • {cab?.name}
           </span>
-          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
+          <h1 className="font-serif text-lg sm:text-2xl font-bold text-wine-950 tracking-tight">
             Hak Akses Admin Sistem
           </h1>
-          <p className="text-xs text-neutral-dark max-w-2xl">
+          <p className="text-xs text-[#5E524E] max-w-2xl">
             Kelola akun yang memiliki izin masuk ke Panel Admin untuk mengelola kabinet, struktur, database kader, dan distribusi 7 paket layanan khusus.
           </p>
         </div>
@@ -192,7 +192,7 @@ export default function AdminAccessPermissionsPage({
             setSelectedUser(null);
             setGrantModalOpen(true);
           }}
-          className="min-h-[42px] px-4 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm inline-flex items-center justify-center gap-1.5 w-full sm:w-auto shrink-0 transition-colors"
+          className="min-h-[38px] px-4 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 w-full sm:w-auto shrink-0 transition-colors cursor-pointer"
         >
           <UserPlus className="w-3.5 h-3.5" />
           <span>Tambah Admin Sistem</span>
@@ -229,7 +229,7 @@ export default function AdminAccessPermissionsPage({
       )}
 
       {/* Active System Admins List */}
-      <section className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] space-y-4">
+      <section className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5">
         <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#E7DDD5]">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-[#F8EFF1] border border-[#EBD8DD] text-brand-burgundy flex items-center justify-center shrink-0">
@@ -306,62 +306,32 @@ export default function AdminAccessPermissionsPage({
       </section>
 
       {/* Governance Separation Matrix */}
-      <section className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] space-y-4">
+      <section className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-[#FAF6F3] border border-[#E7DDD5] text-wine-950 flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-[#FAF6F3] border border-[#EDE4DF] text-wine-950 flex items-center justify-center shrink-0">
             <Shield className="w-4 h-4 text-brand-burgundy" />
           </div>
           <div>
-            <h2 className="font-serif text-lg font-bold text-wine-950">
+            <h2 className="font-serif text-base sm:text-lg font-bold text-wine-950">
               Peta Batas Wewenang Organisasi
             </h2>
-            <p className="text-[11px] text-neutral-dark">
+            <p className="text-[11px] text-[#5E524E]">
               Ringkasan otoritas baku HIPMI PT Telkom University agar tidak terjadi tumpang tindih kewenangan.
             </p>
           </div>
         </div>
 
-        {/* Mobile Capability Cards (< md) */}
-        <div className="md:hidden space-y-2.5 text-xs">
-          {GOVERNANCE_MATRIX.map((row) => {
-            const roles = [
-              { label: "Admin Sistem", ok: row.admin },
-              { label: "Top Mgmt", ok: row.topMgmt },
-              { label: "Sekum", ok: row.sekum },
-              { label: "Bendum", ok: row.bendum },
-              { label: "Kakom", ok: row.kakom },
-            ].filter((r) => r.ok);
-
-            return (
-              <div key={row.capability} className="p-3.5 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] space-y-2">
-                <p className="font-semibold text-wine-950 leading-snug">{row.capability}</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {roles.map((r) => (
-                    <span
-                      key={r.label}
-                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-semibold"
-                    >
-                      <Check className="w-3 h-3" />
-                      <span>{r.label}</span>
-                    </span>
-                  ))}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Desktop Matrix Table (md+) */}
-        <div className="hidden md:block overflow-x-auto">
-          <table className="w-full text-xs text-left">
+        {/* Unified Matrix Table (Mobile & Desktop) */}
+        <div className="overflow-x-auto rounded-lg border border-[#EDE4DF]">
+          <table className="w-full text-xs text-left min-w-[600px]">
             <thead>
-              <tr className="bg-[#FAF6F3] border-b border-[#E2D7D0] text-[10px] font-mono uppercase text-[#5C5350] font-bold">
-                <th className="py-3 px-3 min-w-[260px]">Kewenangan / Aksi</th>
-                <th className="py-3 px-2 text-center">Admin Sistem</th>
-                <th className="py-3 px-2 text-center">Top Mgmt</th>
-                <th className="py-3 px-2 text-center">Sekum</th>
-                <th className="py-3 px-2 text-center">Bendum</th>
-                <th className="py-3 px-2 text-center">Kakom</th>
+              <tr className="bg-[#FAF6F3] border-b border-[#EDE4DF] text-[11px] font-mono uppercase text-[#5E524E] font-bold">
+                <th className="py-2.5 px-3 min-w-[220px]">Kewenangan / Aksi</th>
+                <th className="py-2.5 px-2 text-center">Admin Sistem</th>
+                <th className="py-2.5 px-2 text-center">Top Mgmt</th>
+                <th className="py-2.5 px-2 text-center">Sekum</th>
+                <th className="py-2.5 px-2 text-center">Bendum</th>
+                <th className="py-2.5 px-2 text-center">Kakom</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E7DDD5]">

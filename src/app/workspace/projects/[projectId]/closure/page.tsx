@@ -129,16 +129,16 @@ export default function ProjectClosurePage({
         <span>Kembali ke Overview {project.name}</span>
       </Link>
 
-      <section className="p-6 sm:p-7 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_8px_28px_rgba(61,15,22,0.04)] space-y-2">
+      <section className="space-y-1 pb-3 border-b border-[#EDE4DF]">
         <div className="flex items-center gap-2">
-          <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-[#F8EFF1] border border-[#E8CFD4] text-brand-burgundy">
+          <span className="text-[11px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-[#F8EFF1] border border-[#E8CFD4] text-brand-burgundy">
             Checklist Penutupan Kanonik
           </span>
         </div>
-        <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950">
+        <h1 className="font-serif text-lg sm:text-2xl font-bold text-wine-950">
           Penutupan &amp; Arsip Proker: {project.name}
         </h1>
-        <p className="text-xs text-neutral-dark leading-relaxed">
+        <p className="text-xs text-[#5E524E] leading-relaxed">
           Validasi 3 syarat wajib (LPJ Approved, Surat Tuntas, Dana Settled) oleh Kepala Kompartemen sebelum Proker dikunci ke status Arsip (archived).
         </p>
       </section>
@@ -168,27 +168,27 @@ export default function ProjectClosurePage({
       )}
 
       <div
-        className={`p-6 rounded-3xl border shadow-[0_8px_28px_rgba(61,15,22,0.04)] flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+        className={`p-3.5 sm:p-5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
           isArchived
-            ? "bg-[#F4FAF6] border-[#C8E0D4] border-t-[3px] border-t-[#2F7A59] text-emerald-950"
-            : "bg-white border-[#E2D7D0] border-t-[3px] border-t-[#5A1722] text-wine-950"
+            ? "bg-[#F4FAF6] border-[#C8E0D4] text-emerald-950"
+            : "bg-white border-[#E6DCD6] text-wine-950"
         }`}
       >
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3">
           <div
-            className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${
+            className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${
               isArchived
                 ? "bg-emerald-200 text-emerald-800"
                 : "bg-brand-burgundy/10 text-brand-burgundy"
             }`}
           >
-            {isArchived ? <Lock className="w-6 h-6" /> : <Clock className="w-6 h-6" />}
+            {isArchived ? <Lock className="w-5 h-5" /> : <Clock className="w-5 h-5" />}
           </div>
           <div>
-            <span className="text-[10px] font-mono font-bold uppercase block text-[#5C5350]">
+            <span className="text-[11px] font-mono font-bold uppercase block text-[#5E524E]">
               Status Operasional Proker
             </span>
-            <strong className="font-serif text-xl block">
+            <strong className="font-serif text-base sm:text-lg block">
               {statusInfo.label} ({project.operational_status})
             </strong>
           </div>
@@ -199,7 +199,7 @@ export default function ProjectClosurePage({
             type="button"
             disabled={!canCloseProject || isClosing}
             onClick={() => void handleCloseProject()}
-            className="min-h-[42px] px-6 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-md transition-all flex items-center gap-2 cursor-pointer"
+            className="min-h-[38px] px-5 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer"
           >
             <Archive className="w-4 h-4" />
             <span>{isClosing ? "Mengarsipkan..." : "Tutup & Arsipkan Proker"}</span>
@@ -207,13 +207,13 @@ export default function ProjectClosurePage({
         )}
       </div>
 
-      <div className="p-6 sm:p-8 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_8px_28px_rgba(61,15,22,0.04)] space-y-6">
-        <h2 className="font-serif text-lg font-bold text-wine-950">
+      <div className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-4">
+        <h2 className="font-serif text-base sm:text-lg font-bold text-wine-950">
           3 Syarat Wajib Penutupan Program Kerja (Hard Blocker)
         </h2>
 
-        <div className="space-y-3.5 text-xs">
-          <div className="p-4 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] flex items-start gap-3.5">
+        <div className="divide-y divide-[#EDE4DF] text-xs">
+          <div className="py-3 first:pt-0 last:pb-0 flex items-start gap-3">
             {isLpjApproved ? (
               <CheckSquare className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
             ) : (
@@ -223,7 +223,7 @@ export default function ProjectClosurePage({
               <strong className="text-wine-950 font-serif text-sm block">
                 1. LPJ 7-Bab Berstatus Approved
               </strong>
-              <p className="text-neutral-dark">
+              <p className="text-[#5E524E]">
                 {isLpjApproved
                   ? "Dokumen LPJ proker telah resmi disetujui oleh Reviewer LPJ."
                   : `Syarat belum terpenuhi (Status LPJ saat ini: ${readiness?.summary.lpj_status || "Belum dibuat"}).`}
@@ -231,7 +231,7 @@ export default function ProjectClosurePage({
             </div>
           </div>
 
-          <div className="p-4 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] flex items-start gap-3.5">
+          <div className="py-3 first:pt-0 last:pb-0 flex items-start gap-3">
             {allLettersDone ? (
               <CheckSquare className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
             ) : (
@@ -241,7 +241,7 @@ export default function ProjectClosurePage({
               <strong className="text-wine-950 font-serif text-sm block">
                 2. Seluruh Pengajuan Surat Proker Tuntas (completed / rejected)
               </strong>
-              <p className="text-neutral-dark">
+              <p className="text-[#5E524E]">
                 {allLettersDone
                   ? `Seluruh ${readiness?.summary.total_letters ?? 0} surat proker telah tuntas.`
                   : `${readiness?.summary.blocking_letters_count} pengajuan surat belum selesai diproses Sekum.`}
@@ -249,7 +249,7 @@ export default function ProjectClosurePage({
             </div>
           </div>
 
-          <div className="p-4 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] flex items-start gap-3.5">
+          <div className="py-3 first:pt-0 last:pb-0 flex items-start gap-3">
             {allFundsSettled ? (
               <CheckSquare className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
             ) : (

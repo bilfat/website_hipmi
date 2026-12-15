@@ -77,7 +77,7 @@ export default function DetailedReportViewerPage({
         </div>
 
         {/* Printable Report Document Card */}
-        <div className="p-8 sm:p-12 rounded-3xl bg-white border border-wine-100 shadow-sm space-y-8 max-w-4xl mx-auto">
+        <div className="p-4 sm:p-8 rounded-xl bg-white border border-wine-100 space-y-6 max-w-4xl mx-auto">
           <div className="border-b-2 border-wine-950 pb-6 text-center space-y-1">
             <h2 className="text-lg font-bold uppercase tracking-wider text-wine-950">
               HIPMI PERGURUAN TINGGI TELKOM UNIVERSITY

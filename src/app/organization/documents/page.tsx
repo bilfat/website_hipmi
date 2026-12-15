@@ -161,14 +161,14 @@ export default function CorrespondenceTemplatesPage() {
     <div className="space-y-6 pb-12">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div className="space-y-1">
-          <span className="text-[11px] font-mono uppercase tracking-[0.18em] text-[#AF7D66] font-bold">
+        <div className="space-y-0.5">
+          <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#8C563E] font-bold">
             Standar Format Persuratan · Kesekretariatan
           </span>
-          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
+          <h1 className="font-serif text-lg sm:text-2xl font-bold text-wine-950 tracking-tight">
             Template Surat
           </h1>
-          <p className="text-xs sm:text-sm text-neutral-dark max-w-2xl">
+          <p className="text-xs text-[#5E524E] max-w-2xl">
             Kelola tautan template resmi (Justifikasi, Proposal, LPJ, TAK, dan format lainnya). Seluruh template ini tampil otomatis di pop-up <strong>Lihat Template Surat</strong> pada menu Persuratan Proker, Kakom, dan Kabid.
           </p>
         </div>
@@ -177,7 +177,7 @@ export default function CorrespondenceTemplatesPage() {
           <button
             type="button"
             onClick={openCreateModal}
-            className="min-h-[44px] px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs sm:text-sm font-semibold shadow-sm inline-flex items-center gap-2 self-start sm:self-auto shrink-0 cursor-pointer"
+            className="min-h-[38px] px-4 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 self-start sm:self-auto shrink-0 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Tambah Template Surat</span>
@@ -218,7 +218,7 @@ export default function CorrespondenceTemplatesPage() {
 
       {/* Templates Grid */}
       {templates.length === 0 ? (
-        <div className="p-10 rounded-3xl bg-white border border-dashed border-[#E9E1DC] text-center space-y-3">
+        <div className="p-8 rounded-xl bg-white border border-dashed border-[#E6DCD6] text-center space-y-2.5">
           <FileText className="w-10 h-10 text-wine-300 mx-auto" />
           <div className="space-y-1">
             <p className="font-serif text-base font-bold text-wine-950">
@@ -234,7 +234,7 @@ export default function CorrespondenceTemplatesPage() {
           {templates.map((tpl) => (
             <div
               key={tpl.id}
-              className="p-5 rounded-3xl bg-white border border-[#E9E1DC] shadow-sm flex flex-col justify-between gap-4 hover:border-brand-burgundy/40 transition-colors"
+              className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] flex flex-col justify-between gap-3 hover:border-brand-burgundy/40 transition-colors"
             >
               <div className="space-y-2">
                 <div className="flex items-start justify-between gap-2">

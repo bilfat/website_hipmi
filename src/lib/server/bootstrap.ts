@@ -793,8 +793,8 @@ export async function buildPublicBootstrapPayload(): Promise<BootstrapPayload> {
     medpartPackagesRes,
     cmsRes,
   ] = await Promise.all([
-    admin.from("faculties").select("id, code, name"),
-    admin.from("study_programs").select("id, faculty_id, code, name"),
+    admin.from("faculties").select("id, code, name").order("id", { ascending: true }),
+    admin.from("study_programs").select("id, faculty_id, code, name").order("id", { ascending: true }),
     admin
       .from("cabinets")
       .select(
@@ -1430,8 +1430,8 @@ export async function buildAuthenticatedBootstrapPayload(
     auditLogsRes,
     cadreRegistryRes,
   ] = await Promise.all([
-    admin.from("faculties").select("id, code, name"),
-    admin.from("study_programs").select("id, faculty_id, code, name"),
+    admin.from("faculties").select("id, code, name").order("id", { ascending: true }),
+    admin.from("study_programs").select("id, faculty_id, code, name").order("id", { ascending: true }),
     admin
       .from("cabinets")
       .select(

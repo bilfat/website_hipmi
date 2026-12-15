@@ -565,34 +565,34 @@ export function CadreRegistryWorkspace({
       </div>
 
       {/* 3 Hierarchical KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-        <div className="p-4 sm:p-5 rounded-2xl border border-[#3D0F16] bg-gradient-to-br from-[#5A1722] via-[#47111A] to-[#2E0A10] text-white flex items-center gap-3.5 shadow-[0_8px_24px_rgba(61,15,22,0.16)]">
-          <div className="w-11 h-11 rounded-xl bg-white/15 border border-[#E8B577]/30 text-[#E8B577] flex items-center justify-center shrink-0">
-            <Users className="w-5 h-5" />
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3.5">
+        <div className="col-span-2 sm:col-span-1 p-3.5 sm:p-4 rounded-xl border border-[#3D0F16] bg-gradient-to-br from-[#5A1722] via-[#47111A] to-[#2E0A10] text-white flex items-center gap-3">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-white/15 border border-[#E8B577]/30 text-[#E8B577] flex items-center justify-center shrink-0">
+            <Users className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
-          <div>
-            <span className="text-[11px] font-medium text-[#F5D6A8] block">Total NIM di Database Kader</span>
-            <strong className="font-serif text-2xl sm:text-3xl text-white">{totalCount}</strong>
-          </div>
-        </div>
-
-        <div className="p-4 sm:p-5 rounded-2xl bg-[#F2F9F5] border border-[#C6E2D3] border-t-[3px] border-t-[#2F7A59] flex items-center gap-3.5 shadow-[0_4px_16px_rgba(47,122,89,0.06)]">
-          <div className="w-11 h-11 rounded-xl bg-[#DCF0E4] text-[#225E44] flex items-center justify-center shrink-0">
-            <ShieldCheck className="w-5 h-5" />
-          </div>
-          <div>
-            <span className="text-[11px] font-medium text-[#225E44] block">Terhubung &amp; Kader Aktif (e-KTA)</span>
-            <strong className="font-serif text-2xl sm:text-3xl text-[#153B2A]">{verifiedCount}</strong>
+          <div className="min-w-0">
+            <span className="text-[11px] font-medium text-[#F5D6A8] block truncate">Total NIM Kader</span>
+            <strong className="font-serif text-xl sm:text-2xl text-white tabular-nums">{totalCount}</strong>
           </div>
         </div>
 
-        <div className="p-4 sm:p-5 rounded-2xl bg-[#FDF7EE] border border-[#EAD5B7] border-t-[3px] border-t-[#B8734E] flex items-center gap-3.5 shadow-[0_4px_16px_rgba(184,115,78,0.06)]">
-          <div className="w-11 h-11 rounded-xl bg-[#F6E4CC] text-[#8C4D27] flex items-center justify-center shrink-0">
-            <Clock className="w-5 h-5" />
+        <div className="p-3 sm:p-4 rounded-xl bg-white border border-[#E6DCD6] flex items-center gap-3">
+          <div className="w-9 h-9 rounded-lg bg-[#DCF0E4] text-[#225E44] flex items-center justify-center shrink-0">
+            <ShieldCheck className="w-4 h-4" />
           </div>
-          <div>
-            <span className="text-[11px] font-medium text-[#7E4725] block">Menunggu Registrasi Akun</span>
-            <strong className="font-serif text-2xl sm:text-3xl text-wine-950">{waitingCount}</strong>
+          <div className="min-w-0">
+            <span className="text-[11px] font-medium text-[#225E44] block truncate">Kader Aktif (e-KTA)</span>
+            <strong className="font-serif text-lg sm:text-2xl text-[#153B2A] tabular-nums">{verifiedCount}</strong>
+          </div>
+        </div>
+
+        <div className="p-3 sm:p-4 rounded-xl bg-white border border-[#E6DCD6] flex items-center gap-3">
+          <div className="w-9 h-9 rounded-lg bg-[#F6E4CC] text-[#8C4D27] flex items-center justify-center shrink-0">
+            <Clock className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <span className="text-[11px] font-medium text-[#7E4725] block truncate">Menunggu Akun</span>
+            <strong className="font-serif text-lg sm:text-2xl text-wine-950 tabular-nums">{waitingCount}</strong>
           </div>
         </div>
       </div>
@@ -626,7 +626,7 @@ export function CadreRegistryWorkspace({
 
       {/* FAST INPUT PANEL ABOVE TABLE (Manual NIM or Excel Import + Download Template) */}
       {canManage && (
-        <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E9E1DC] shadow-xs space-y-4">
+        <div className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#EFE7E2] pb-3.5">
             <div className="flex items-center gap-2">
               <button
@@ -732,7 +732,7 @@ export function CadreRegistryWorkspace({
 
       {/* INLINE DUPLICATE CHECKER & REPAIR PANEL ABOVE MAIN TABLE */}
       {stagingValidation && stagingRows.length > 0 && (
-        <div className="p-5 sm:p-6 rounded-3xl bg-amber-50/90 border-2 border-amber-300 shadow-sm space-y-4">
+        <div className="p-3.5 sm:p-5 rounded-xl bg-amber-50/90 border border-amber-300 space-y-3.5">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-amber-200 pb-3.5">
             <div className="space-y-1">
               <div className="flex items-center gap-2 text-amber-950 font-bold text-sm">
@@ -844,17 +844,17 @@ export function CadreRegistryWorkspace({
       )}
 
       {/* MAIN TABLE: DATABASE KADER LINKED TO PROFILES */}
-      <div className="rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] overflow-hidden">
+      <div className="rounded-xl bg-white border border-[#E6DCD6] overflow-hidden">
         {/* Table Toolbar */}
-        <div className="p-4 sm:p-5 border-b border-[#E7DDD5] flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="p-3.5 sm:p-4 border-b border-[#EDE4DF] flex flex-col md:flex-row md:items-center justify-between gap-2.5">
           <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 text-[#6B6260] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-[#5E524E] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Cari NIM, nama kader, program studi, angkatan, atau e-KTA..."
-              className="w-full min-h-[42px] pl-10 pr-4 py-2 rounded-full bg-[#FAF6F3] border border-[#E2D7D0] text-xs text-wine-950 focus:outline-none focus:border-brand-burgundy"
+              className="w-full min-h-[38px] pl-9 pr-3.5 py-1.5 rounded-full bg-[#FAF6F3] border border-[#E6DCD6] text-xs text-wine-950 focus:outline-none focus:border-brand-burgundy"
             />
           </div>
 
@@ -870,10 +870,10 @@ export function CadreRegistryWorkspace({
                 key={tab.key}
                 type="button"
                 onClick={() => setStatusFilter(tab.key)}
-                className={`min-h-[38px] px-3.5 py-1.5 rounded-full font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                className={`min-h-[36px] px-3 py-1 rounded-full font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   statusFilter === tab.key
-                    ? "bg-brand-burgundy text-white shadow-xs"
-                    : "bg-[#FAF6F3] text-wine-950 border border-[#E2D7D0] hover:bg-gold-50"
+                    ? "bg-brand-burgundy text-white"
+                    : "bg-[#FAF6F3] text-wine-950 border border-[#E6DCD6] hover:bg-gold-50"
                 }`}
               >
                 {tab.label}
@@ -882,190 +882,19 @@ export function CadreRegistryWorkspace({
           </div>
         </div>
 
-        {/* Mobile Card View (< md) */}
-        <div className="md:hidden divide-y divide-[#E7DDD5] text-xs">
-          {loading ? (
-            <div className="py-12 text-center text-neutral-dark">
-              Memuat Database Kader...
-            </div>
-          ) : filteredEntries.length === 0 ? (
-            <div className="p-8 text-center space-y-1 text-neutral-dark">
-              <p className="font-semibold text-wine-950">
-                {entries.length === 0
-                  ? "Belum ada NIM kader yang dimasukkan."
-                  : "Tidak ada data kader yang sesuai dengan pencarian."}
-              </p>
-              {entries.length === 0 && (
-                <p className="text-[11px]">
-                  Gunakan formulir Input NIM Manual atau Import Excel di atas untuk menambahkan daftar NIM kader resmi.
-                </p>
-              )}
-            </div>
-          ) : (
-            filteredEntries.map((entry) => {
-              const isEditing = editingRowId === entry.id;
-              const isVerified = entry.cadre_status === "verified";
-              const isWaitingEmail =
-                entry.account_linked && entry.account_status === "verification_pending";
-              const canQuickVerify =
-                canManage &&
-                entry.account_linked &&
-                Boolean(entry.matched_profile_id) &&
-                !isVerified &&
-                entry.account_status === "active";
-
-              return (
-                <div key={entry.id} className="p-4 space-y-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 space-y-0.5">
-                      {isEditing ? (
-                        <div className="flex items-center gap-1.5">
-                          <input
-                            type="text"
-                            value={editingNimValue}
-                            onChange={(e) => setEditingNimValue(e.target.value)}
-                            className="px-2.5 py-1.5 rounded-lg border border-brand-burgundy bg-white text-xs font-mono w-36 focus:outline-none"
-                            autoFocus
-                          />
-                          <button
-                            type="button"
-                            disabled={isSavingInline}
-                            onClick={() => void handleSaveInlineNim(entry.id)}
-                            className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white"
-                            title="Simpan NIM"
-                          >
-                            <Check className="w-4 h-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setEditingRowId(null)}
-                            className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-dark"
-                            title="Batal"
-                          >
-                            <X className="w-4 h-4" />
-                          </button>
-                        </div>
-                      ) : (
-                        <span className="font-mono font-bold text-sm text-wine-950 block">
-                          NIM: {entry.nim}
-                        </span>
-                      )}
-
-                      {entry.account_linked ? (
-                        <p className="font-semibold text-wine-950 truncate">{entry.name || "-"}</p>
-                      ) : (
-                        <p className="italic text-[#6B6260]">Belum mendaftar akun</p>
-                      )}
-                    </div>
-
-                    {isVerified ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-semibold shrink-0">
-                        <CheckCircle2 className="w-3 h-3" />
-                        Terverifikasi
-                      </span>
-                    ) : isWaitingEmail ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-semibold shrink-0">
-                        <Clock className="w-3 h-3" />
-                        Menunggu Email
-                      </span>
-                    ) : entry.account_linked ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-800 text-[10px] font-semibold shrink-0">
-                        Terhubung
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-stone-100 border border-stone-200 text-stone-700 text-[10px] font-medium shrink-0">
-                        Belum Daftar
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2 p-3 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] text-[11px]">
-                    <div>
-                      <span className="text-[10px] font-mono uppercase text-[#6B6260] block">Program Studi</span>
-                      <strong className="text-wine-950 font-medium">{entry.study_program || "-"}</strong>
-                    </div>
-                    <div>
-                      <span className="text-[10px] font-mono uppercase text-[#6B6260] block">Angkatan</span>
-                      <strong className="font-mono text-wine-950">{entry.batch_year || "-"}</strong>
-                    </div>
-                    <div>
-                      <span className="text-[10px] font-mono uppercase text-[#6B6260] block">No. e-KTA</span>
-                      <strong className="font-mono text-brand-burgundy">
-                        {entry.member_id || "Otomatis saat akun aktif"}
-                      </strong>
-                    </div>
-                    <div>
-                      <span className="text-[10px] font-mono uppercase text-[#6B6260] block">Prestasi</span>
-                      <strong className="inline-flex items-center gap-1 text-wine-950 font-semibold">
-                        <Trophy className="w-3 h-3 text-amber-600" />
-                        <span>{getEntryAchievementCount(entry)} Prestasi</span>
-                      </strong>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    {canQuickVerify && (
-                      <button
-                        type="button"
-                        disabled={isChecking}
-                        onClick={() => void handleQuickVerifyLinked(entry)}
-                        className="min-h-[42px] px-3.5 py-2 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1.5"
-                      >
-                        <UserCheck className="w-3.5 h-3.5" />
-                        <span>Verifikasi</span>
-                      </button>
-                    )}
-                    {entry.matched_profile_id && (
-                      <Link
-                        href={profileHref(entry.matched_profile_id)}
-                        className="flex-1 min-h-[42px] px-3.5 py-2 rounded-full bg-[#FAF6F3] hover:bg-gold-50 border border-[#E2D7D0] text-brand-burgundy text-xs font-semibold inline-flex items-center justify-center gap-1.5"
-                      >
-                        <span>Lihat Profil</span>
-                        <ExternalLink className="w-3.5 h-3.5" />
-                      </Link>
-                    )}
-                    {canManage && !isEditing && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => startInlineEdit(entry)}
-                          className="min-h-[42px] min-w-[42px] px-3 rounded-full bg-white hover:bg-gold-50 border border-[#E2D7D0] text-wine-950 inline-flex items-center justify-center gap-1.5 text-xs font-semibold"
-                          title="Edit NIM"
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                          <span>Edit NIM</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeleteTarget(entry)}
-                          className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-full bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700"
-                          title="Hapus NIM"
-                          aria-label={`Hapus NIM ${entry.nim}`}
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
-
-        {/* Desktop Responsive Table (md+) */}
-        <div className="hidden md:block overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+        {/* Unified Responsive Table (Mobile & Desktop) */}
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse min-w-[820px]">
             <thead>
-              <tr className="bg-[#FAF6F3] border-b border-[#E2D7D0] text-[11px] font-mono uppercase tracking-wider text-neutral-dark">
-                <th className="py-3.5 px-4">NIM</th>
-                <th className="py-3.5 px-4">Nama Lengkap</th>
-                <th className="py-3.5 px-4">Program Studi</th>
-                <th className="py-3.5 px-4">Angkatan</th>
-                <th className="py-3.5 px-4">Status</th>
-                <th className="py-3.5 px-4">No. e-KTA (Otomatis)</th>
-                <th className="py-3.5 px-4">Prestasi</th>
-                <th className="py-3.5 px-4 text-right">Aksi</th>
+              <tr className="bg-[#FAF6F3] border-b border-[#EDE4DF] text-[11px] font-mono uppercase tracking-wider text-[#5E524E]">
+                <th className="py-2.5 px-3">NIM</th>
+                <th className="py-2.5 px-3">Nama Lengkap</th>
+                <th className="py-2.5 px-3">Program Studi</th>
+                <th className="py-2.5 px-3">Angkatan</th>
+                <th className="py-2.5 px-3">Status</th>
+                <th className="py-2.5 px-3">No. e-KTA</th>
+                <th className="py-2.5 px-3">Prestasi</th>
+                <th className="py-2.5 px-3 text-right">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E7DDD5] text-xs">

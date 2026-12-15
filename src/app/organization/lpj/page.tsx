@@ -186,7 +186,7 @@ export default function LPJManagementPage() {
       </div>
 
       {/* LPJ Table */}
-      <div className="rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm overflow-hidden">
+      <div className="rounded-xl bg-white border border-[#E6DCD6] overflow-hidden">
         {lpjs.length > 0 ? (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse min-w-[700px]">

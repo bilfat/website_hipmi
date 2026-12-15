@@ -193,17 +193,17 @@ export default function FeedbackInboxPage() {
       </div>
 
       {/* Feedback Table */}
-      <div className="rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm overflow-hidden">
+      <div className="rounded-xl bg-white border border-[#E6DCD6] overflow-hidden">
         {feedbacks.length > 0 ? (
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[780px]">
-              <thead className="bg-[#FCF8F6] border-b border-[#E9E1DC]">
-                <tr className="text-[11px] font-mono uppercase tracking-wider text-neutral-dark">
-                  <th className="py-3.5 px-4 sm:px-5 font-semibold">Kode</th>
-                  <th className="py-3.5 px-4 font-semibold">Judul &amp; Isi Masukan</th>
-                  <th className="py-3.5 px-4 font-semibold">Kategori</th>
-                  <th className="py-3.5 px-4 font-semibold">Status</th>
-                  <th className="py-3.5 px-4 sm:px-5 text-right font-semibold">Aksi</th>
+            <table className="w-full text-left border-collapse min-w-[740px]">
+              <thead className="bg-[#FAF6F3] border-b border-[#EDE4DF]">
+                <tr className="text-[11px] font-mono uppercase tracking-wider text-[#5E524E]">
+                  <th className="py-2.5 px-3 font-semibold">Kode</th>
+                  <th className="py-2.5 px-3 font-semibold">Judul &amp; Isi Masukan</th>
+                  <th className="py-2.5 px-3 font-semibold">Kategori</th>
+                  <th className="py-2.5 px-3 font-semibold">Status</th>
+                  <th className="py-2.5 px-3 text-right font-semibold">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E9E1DC]/70 text-xs">

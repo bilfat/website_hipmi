@@ -302,7 +302,7 @@ export default function FinanceEventAuditPage() {
             <ChevronLeft className="w-3.5 h-3.5" />
             <span>Kembali ke Buku Kas Kabinet</span>
           </Link>
-          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
+          <h1 className="font-serif text-lg sm:text-2xl font-bold text-wine-950 tracking-tight">
             Audit Tiket Event
           </h1>
           <p className="text-xs sm:text-sm text-[#5E524E] max-w-2xl leading-relaxed">
@@ -338,54 +338,54 @@ export default function FinanceEventAuditPage() {
       </div>
 
       {/* 3 Pure-Event KPI Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="p-5 rounded-2xl bg-[#26090E] text-white border border-[#E8B577]/40 space-y-1.5">
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-3.5">
+        <div className="col-span-2 md:col-span-1 p-3.5 sm:p-4 rounded-xl bg-[#26090E] text-white border border-[#E8B577]/40 space-y-1">
           <div className="flex items-center justify-between text-[#E8B577]">
-            <span className="text-xs font-semibold">Total Pendapatan Event</span>
-            <TrendingUp className="w-4 h-4" />
+            <span className="text-[11px] font-semibold">Total Pendapatan Event</span>
+            <TrendingUp className="w-4 h-4 shrink-0" />
           </div>
-          <strong className="font-serif text-2xl font-bold tabular-nums block">
+          <strong className="font-serif text-lg sm:text-2xl font-bold tabular-nums block">
             Rp {(serverRevenue?.grand_total_revenue ?? filteredGrandRevenue).toLocaleString("id-ID")}
           </strong>
-          <span className="text-xs text-white/80 block">
+          <span className="text-[11px] text-white/80 block">
             Akumulasi {rawGroups.reduce((s, g) => s + g.events.length, 0)} event di {rawGroups.length} unit
           </span>
         </div>
 
-        <div className="p-5 rounded-2xl bg-white border border-[#E9E1DC] space-y-1.5">
+        <div className="p-3 sm:p-4 rounded-xl bg-white border border-[#E6DCD6] space-y-1">
           <div className="flex items-center justify-between text-[#5E524E]">
-            <span className="text-xs font-semibold">Total Tiket Terjual</span>
-            <Ticket className="w-4 h-4 text-brand-burgundy" />
+            <span className="text-[11px] font-semibold truncate">Total Tiket Terjual</span>
+            <Ticket className="w-4 h-4 text-brand-burgundy shrink-0" />
           </div>
-          <strong className="font-serif text-2xl font-bold text-wine-950 tabular-nums block">
+          <strong className="font-serif text-base sm:text-xl font-bold text-wine-950 tabular-nums block">
             {(serverRevenue?.grand_total_sold ?? filteredGrandSold).toLocaleString("id-ID")} Tiket
           </strong>
-          <span className="text-xs text-[#5E524E] tabular-nums block">
-            Online {totalOnlineSold.toLocaleString("id-ID")} • Walk-In / OTS {totalWalkinSold.toLocaleString("id-ID")}
+          <span className="text-[11px] text-[#5E524E] tabular-nums block">
+            Online {totalOnlineSold.toLocaleString("id-ID")} • OTS {totalWalkinSold.toLocaleString("id-ID")}
           </span>
         </div>
 
-        <div className="p-5 rounded-2xl bg-white border border-[#E9E1DC] space-y-2">
+        <div className="p-3 sm:p-4 rounded-xl bg-white border border-[#E6DCD6] space-y-1.5">
           <div className="flex items-center justify-between text-[#5E524E]">
-            <span className="text-xs font-semibold">Total per Kelompok Unit</span>
-            <Layers className="w-4 h-4 text-[#7A4B18]" />
+            <span className="text-[11px] font-semibold truncate">Per Kelompok Unit</span>
+            <Layers className="w-4 h-4 text-[#7A4B18] shrink-0" />
           </div>
-          <div className="space-y-1 text-xs tabular-nums">
-            <div className="flex items-center justify-between">
-              <span className="text-[#5E524E]">Proker ({levelTotals.proker.units})</span>
-              <strong className="font-mono text-wine-950">
+          <div className="space-y-0.5 text-[11px] tabular-nums">
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[#5E524E] truncate">Proker ({levelTotals.proker.units})</span>
+              <strong className="font-mono text-wine-950 shrink-0">
                 Rp {levelTotals.proker.revenue.toLocaleString("id-ID")}
               </strong>
             </div>
-            <div className="flex items-center justify-between">
-              <span className="text-[#5E524E]">Kompartemen ({levelTotals.kompartemen.units})</span>
-              <strong className="font-mono text-wine-950">
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[#5E524E] truncate">Komp. ({levelTotals.kompartemen.units})</span>
+              <strong className="font-mono text-wine-950 shrink-0">
                 Rp {levelTotals.kompartemen.revenue.toLocaleString("id-ID")}
               </strong>
             </div>
-            <div className="flex items-center justify-between">
-              <span className="text-[#5E524E]">Bidang ({levelTotals.bidang.units})</span>
-              <strong className="font-mono text-wine-950">
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[#5E524E] truncate">Bidang ({levelTotals.bidang.units})</span>
+              <strong className="font-mono text-wine-950 shrink-0">
                 Rp {levelTotals.bidang.revenue.toLocaleString("id-ID")}
               </strong>
             </div>

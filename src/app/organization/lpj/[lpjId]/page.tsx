@@ -271,7 +271,7 @@ export default function LPJDetailEditorPage({
       </div>
 
       {/* Active Section Editor */}
-      <section className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-4 text-xs">
+      <section className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5 text-xs">
         <div className="pb-3 border-b border-[#E9E1DC]">
           <h2 className="font-serif text-lg font-bold text-wine-950">{currentSectionObj.title}</h2>
           <p className="text-neutral-dark mt-0.5">{currentSectionObj.desc}</p>
@@ -308,7 +308,7 @@ export default function LPJDetailEditorPage({
       </section>
 
       {/* Reviewer Panel */}
-      <section className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E8B577]/50 shadow-sm space-y-4 text-xs">
+      <section className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E8B577]/50 space-y-3.5 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E9E1DC]">
           <div>
             <h2 className="font-serif text-base font-bold text-wine-950 flex items-center gap-2">

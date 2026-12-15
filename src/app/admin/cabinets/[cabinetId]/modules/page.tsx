@@ -112,16 +112,16 @@ export default function AdminSpecialServicesDistributionPage({
   };
 
   return (
-    <div className="space-y-6 pb-14">
+    <div className="space-y-4 sm:space-y-6 pb-8">
       {/* Header */}
-      <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_24px_rgba(61,15,22,0.05)] space-y-1">
-        <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#8C563E] font-bold">
+      <div className="space-y-0.5 pb-3 border-b border-[#EDE4DF]">
+        <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#8C563E] font-bold">
           Bundling Paket All-in-One • {cabinet.name}
         </span>
-        <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
+        <h1 className="font-serif text-lg sm:text-2xl font-bold text-wine-950 tracking-tight">
           Distribusi 7 Paket Layanan Khusus
         </h1>
-        <p className="text-xs text-neutral-dark max-w-3xl">
+        <p className="text-xs text-[#5E524E] max-w-3xl">
           Tentukan 1 Kompartemen Pengelola untuk masing-masing dari 7 layanan khusus. Setiap paket bersifat <strong>All-in-One (penuh)</strong> — kompartemen penerima langsung mendapatkan seluruh aksi (Tambah, Edit, Hapus, Verifikasi/Publish) dan menunya otomatis muncul di Topbar mereka.
         </p>
       </div>
@@ -159,10 +159,10 @@ export default function AdminSpecialServicesDistributionPage({
           return (
             <div
               key={svc.key}
-              className={`p-5 sm:p-6 rounded-3xl border border-t-[3px] shadow-[0_6px_22px_rgba(61,15,22,0.05)] flex flex-col justify-between space-y-4 text-xs ${
+              className={`p-3.5 sm:p-5 rounded-xl border flex flex-col justify-between space-y-3 text-xs ${
                 assignedComp
-                  ? "bg-white border-[#E2D7D0] border-t-[#2F7A59]"
-                  : "bg-[#FFFBF2] border-amber-300 border-t-amber-600"
+                  ? "bg-white border-[#E6DCD6]"
+                  : "bg-[#FFFBF2] border-amber-300"
               }`}
             >
               <div className="space-y-3">
@@ -244,7 +244,7 @@ export default function AdminSpecialServicesDistributionPage({
         })}
 
         {/* Card #8: Penunjukan Reviewer LPJ Organisasi */}
-        <div className="p-5 sm:p-6 rounded-3xl bg-gradient-to-br from-[#FDF8F0] to-[#FBF3E8] border border-[#E2C296] border-t-[3px] border-t-[#B8734E] shadow-[0_6px_22px_rgba(184,115,78,0.08)] flex flex-col justify-between space-y-4 text-xs">
+        <div className="p-3.5 sm:p-5 rounded-xl bg-gradient-to-br from-[#FDF8F0] to-[#FBF3E8] border border-[#E2C296] flex flex-col justify-between space-y-3 text-xs">
           <div className="space-y-3">
             <div className="flex items-start justify-between gap-2">
               <div className="space-y-1">

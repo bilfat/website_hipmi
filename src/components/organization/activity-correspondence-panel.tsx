@@ -1525,7 +1525,7 @@ export function ActivityCorrespondencePanel({
 
           {/* Activity List (Expandable Cards + Sekum 4-Column Matrix Strip) */}
           {filteredActivities.length === 0 ? (
-            <div className="p-8 sm:p-10 rounded-3xl bg-white border border-dashed border-[#E9E1DC] text-center space-y-3">
+            <div className="p-6 sm:p-8 rounded-xl bg-white border border-dashed border-[#E6DCD6] text-center space-y-2.5">
               <FileText className="w-9 h-9 text-wine-300 mx-auto" />
               <div className="space-y-1">
                 <p className="font-serif text-base font-bold text-wine-950">
@@ -1960,7 +1960,7 @@ export function ActivityCorrespondencePanel({
 
           {/* Tabel Pengajuan Surat Lainnya */}
           {filteredTab2Letters.length === 0 ? (
-            <div className="p-8 sm:p-10 rounded-3xl bg-white border border-dashed border-[#E9E1DC] text-center space-y-3">
+            <div className="p-6 sm:p-8 rounded-xl bg-white border border-dashed border-[#E6DCD6] text-center space-y-2.5">
               <FileText className="w-9 h-9 text-wine-300 mx-auto" />
               <div className="space-y-1">
                 <p className="font-serif text-base font-bold text-wine-950">
@@ -1972,17 +1972,17 @@ export function ActivityCorrespondencePanel({
               </div>
             </div>
           ) : (
-            <div className="rounded-2xl bg-white border border-[#E9E1DC] shadow-sm overflow-hidden">
+            <div className="rounded-xl bg-white border border-[#E6DCD6] overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                <table className="w-full text-left border-collapse text-xs min-w-[780px]">
                   <thead>
-                    <tr className="bg-[#FCF8F6] border-b border-[#E9E1DC] text-[11px] font-mono uppercase tracking-wider text-wine-700">
-                      <th className="py-3.5 px-4 w-12">No</th>
-                      <th className="py-3.5 px-4">Tipe</th>
-                      <th className="py-3.5 px-4">Jenis Surat</th>
-                      <th className="py-3.5 px-4">Nama Surat</th>
-                      <th className="py-3.5 px-4">Pengaju</th>
-                      <th className="py-3.5 px-4">Progres &amp; Status</th>
+                    <tr className="bg-[#FCF8F6] border-b border-[#EDE4DF] text-[11px] font-mono uppercase tracking-wider text-wine-700">
+                      <th className="py-2.5 px-3 w-10">No</th>
+                      <th className="py-2.5 px-3">Tipe</th>
+                      <th className="py-2.5 px-3">Jenis Surat</th>
+                      <th className="py-2.5 px-3">Nama Surat</th>
+                      <th className="py-2.5 px-3">Pengaju</th>
+                      <th className="py-2.5 px-3">Progres &amp; Status</th>
                       <th className="py-3.5 px-4 text-right">Aksi</th>
                     </tr>
                   </thead>

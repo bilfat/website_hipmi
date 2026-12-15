@@ -532,7 +532,7 @@ export function UnitActivityFinancePanel({
 
       {/* Activity-Grouped Collapsible Ledgers */}
       {groupedActivities.length === 0 ? (
-        <div className="p-10 rounded-3xl bg-white border border-[#E9E1DC] text-center space-y-2 text-xs text-neutral-dark">
+        <div className="p-6 sm:p-8 rounded-xl bg-white border border-[#E6DCD6] text-center space-y-2 text-xs text-[#5E524E]">
           <p className="font-serif text-base font-bold text-wine-950">
             Belum ada catatan kegiatan &amp; transaksi keuangan.
           </p>
@@ -547,7 +547,7 @@ export function UnitActivityFinancePanel({
             return (
               <div
                 key={group.name}
-                className="rounded-3xl bg-white border border-[#E9E1DC] shadow-sm overflow-hidden"
+                className="rounded-xl bg-white border border-[#E6DCD6] overflow-hidden"
               >
                 {/* Group Header */}
                 <div className="px-5 py-3.5 bg-[#FAF4F0] border-b border-[#EFE7E2] flex flex-wrap items-center justify-between gap-2">

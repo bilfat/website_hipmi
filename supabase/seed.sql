@@ -14,7 +14,7 @@ VALUES
   ('10000000-0000-4000-8000-000000000003', 'FTE', 'Fakultas Teknik Elektro'),
   ('10000000-0000-4000-8000-000000000004', 'FIF', 'Fakultas Informatika'),
   ('10000000-0000-4000-8000-000000000005', 'FEB', 'Fakultas Ekonomi dan Bisnis'),
-  ('10000000-0000-4000-8000-000000000006', 'FKB', 'Fakultas Komunikasi dan Bisnis'),
+  ('10000000-0000-4000-8000-000000000006', 'FKS', 'Fakultas Komunikasi dan Ilmu Sosial'),
   ('10000000-0000-4000-8000-000000000007', 'FIK', 'Fakultas Industri Kreatif')
 ON CONFLICT DO NOTHING;
 
@@ -38,7 +38,7 @@ VALUES
   -- FEB
   ('11000000-0000-4000-8000-000000000012', '10000000-0000-4000-8000-000000000005', 'S1-MBTI', 'S1 Manajemen Bisnis Telekomunikasi & Informatika'),
   ('11000000-0000-4000-8000-000000000013', '10000000-0000-4000-8000-000000000005', 'S1-AK', 'S1 Akuntansi'),
-  -- FKB
+  -- FKS
   ('11000000-0000-4000-8000-000000000014', '10000000-0000-4000-8000-000000000006', 'S1-IK', 'S1 Ilmu Komunikasi'),
   ('11000000-0000-4000-8000-000000000015', '10000000-0000-4000-8000-000000000006', 'S1-AB', 'S1 Administrasi Bisnis'),
   -- FIK
@@ -469,7 +469,7 @@ VALUES
     'Wakil Ketua Umum',
     'Pengarah Operasional Internal & Sinergi Bidang',
     'WAKIL KETUA UMUM',
-    'Fakultas Komunikasi dan Bisnis',
+    'Fakultas Ekonomi dan Bisnis',
     'S1 Administrasi Bisnis (Adbis)',
     '/assets/riksa.png',
     false,

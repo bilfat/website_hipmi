@@ -77,14 +77,14 @@ describe("leadership-sync (Opsi 1 2-way single source of truth)", () => {
             id: "user-waketum",
             name: "Muhammad Riksa",
             email: "riksa@student.telkomuniversity.ac.id",
-            faculty_id: "fac-fkb",
+            faculty_id: "fac-fks",
             study_program_id: null,
             study_program: "S1 Administrasi Bisnis",
             avatar_key: null,
           };
         }
         if (table === "faculties") {
-          return { name: "Fakultas Komunikasi dan Bisnis" };
+          return { name: "Fakultas Komunikasi dan Ilmu Sosial" };
         }
         if (table === "cabinet_leadership_profiles") {
           return {
@@ -96,7 +96,7 @@ describe("leadership-sync (Opsi 1 2-way single source of truth)", () => {
             role_title: "Wakil Ketua Umum",
             sub_role: "Pengarah Operasional",
             tag: "WAKIL KETUA UMUM",
-            faculty_name: "FKB",
+            faculty_name: "FKS",
             study_program_name: "Adbis",
             photo_key: "leadership/cab-1-waketum/waketum-riksa.webp",
             is_full_body_photo: false,
@@ -137,7 +137,7 @@ describe("leadership-sync (Opsi 1 2-way single source of truth)", () => {
     expect(leadershipUpserts[0]).toMatchObject({
       profile_id: "user-waketum",
       display_name: "Muhammad Riksa",
-      faculty_name: "Fakultas Komunikasi dan Bisnis",
+      faculty_name: "Fakultas Komunikasi dan Ilmu Sosial",
       study_program_name: "S1 Administrasi Bisnis",
       official_email: "riksa@student.telkomuniversity.ac.id",
       photo_key: "leadership/cab-1-waketum/waketum-riksa.webp",
@@ -198,7 +198,7 @@ describe("leadership-sync (Opsi 1 2-way single source of truth)", () => {
         if (table === "faculties") {
           return [
             { id: "fac-fit", name: "Fakultas Ilmu Terapan" },
-            { id: "fac-fkb", name: "Fakultas Komunikasi dan Bisnis" },
+            { id: "fac-fks", name: "Fakultas Komunikasi dan Ilmu Sosial" },
           ];
         }
         return null;

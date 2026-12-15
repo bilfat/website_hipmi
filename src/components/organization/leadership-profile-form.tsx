@@ -407,13 +407,25 @@ export function LeadershipProfileEditor({
             </div>
             <div className="space-y-1">
               <label className="font-semibold text-wine-950">Fakultas</label>
-              <input
-                type="text"
+              <select
                 disabled={!canEditSelectedRole || saving}
                 value={activeForm.faculty_name}
                 onChange={(e) => setActiveForm({ faculty_name: e.target.value })}
                 className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs disabled:opacity-60"
-              />
+              >
+                <option value="">-- Pilih Fakultas --</option>
+                {store.faculties.map((f) => (
+                  <option key={f.id} value={f.name}>
+                    {f.name}
+                  </option>
+                ))}
+                {activeForm.faculty_name &&
+                  !store.faculties.some((f) => f.name === activeForm.faculty_name) && (
+                    <option value={activeForm.faculty_name}>
+                      {activeForm.faculty_name}
+                    </option>
+                  )}
+              </select>
             </div>
             <div className="space-y-1">
               <label className="font-semibold text-wine-950">Program Studi</label>

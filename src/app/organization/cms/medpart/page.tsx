@@ -644,7 +644,7 @@ export default function MedpartManagementPage() {
           {mainTab === "packages" && (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               {packages.length === 0 ? (
-                <div className="md:col-span-3 p-10 rounded-3xl bg-white border border-[#E9E1DC] text-center space-y-2 text-xs text-neutral-dark">
+                <div className="md:col-span-3 p-6 sm:p-8 rounded-xl bg-white border border-[#E6DCD6] text-center space-y-2 text-xs text-[#5E524E]">
                   <p className="font-serif text-base font-bold text-wine-950">
                     Belum ada paket media partner.
                   </p>
@@ -670,7 +670,7 @@ export default function MedpartManagementPage() {
                   return (
                     <div
                       key={pkg.id}
-                      className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E9E1DC] shadow-sm flex flex-col justify-between gap-4 hover:border-brand-burgundy/35 transition-all"
+                      className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] flex flex-col justify-between gap-3 hover:border-brand-burgundy/35 transition-colors"
                     >
                       <div className="space-y-3">
                         <div className="flex items-center justify-between gap-2">
@@ -811,15 +811,15 @@ export default function MedpartManagementPage() {
                 </span>
               </div>
 
-              <div className="rounded-3xl bg-white border border-[#E9E1DC] shadow-sm overflow-x-auto">
-                <table className="w-full text-left border-collapse">
+              <div className="rounded-xl bg-white border border-[#E6DCD6] overflow-x-auto">
+                <table className="w-full text-left border-collapse min-w-[740px]">
                   <thead>
-                    <tr className="bg-[#FAF6F3] border-b border-[#E2D7D0] text-[11px] font-mono uppercase tracking-wider text-neutral-dark">
-                      <th className="py-3.5 px-4">Tanggal Event</th>
-                      <th className="py-3.5 px-4">Kegiatan &amp; Paket</th>
-                      <th className="py-3.5 px-4">Penanggung Jawab</th>
-                      <th className="py-3.5 px-4">Materi</th>
-                      <th className="py-3.5 px-4 text-right">Status &amp; Aksi</th>
+                    <tr className="bg-[#FAF6F3] border-b border-[#EDE4DF] text-[11px] font-mono uppercase tracking-wider text-[#5E524E]">
+                      <th className="py-2.5 px-3">Tanggal Event</th>
+                      <th className="py-2.5 px-3">Kegiatan &amp; Paket</th>
+                      <th className="py-2.5 px-3">Penanggung Jawab</th>
+                      <th className="py-2.5 px-3">Materi</th>
+                      <th className="py-2.5 px-3 text-right">Status &amp; Aksi</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#EFE7E2] text-xs">
@@ -1017,15 +1017,15 @@ export default function MedpartManagementPage() {
           </div>
 
           {/* Applicants Table */}
-          <div className="rounded-3xl bg-white border border-[#E9E1DC] shadow-sm overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+          <div className="rounded-xl bg-white border border-[#E6DCD6] overflow-x-auto">
+            <table className="w-full text-left border-collapse min-w-[720px]">
               <thead>
-                <tr className="bg-[#FAF6F3] border-b border-[#E2D7D0] text-[11px] font-mono uppercase tracking-wider text-neutral-dark">
-                  <th className="py-3.5 px-4">ID &amp; Kegiatan</th>
-                  <th className="py-3.5 px-4">Penanggung Jawab</th>
-                  <th className="py-3.5 px-4">Tanggal Event</th>
-                  <th className="py-3.5 px-4">Status 2-Gate</th>
-                  <th className="py-3.5 px-4 text-right">Aksi</th>
+                <tr className="bg-[#FAF6F3] border-b border-[#EDE4DF] text-[11px] font-mono uppercase tracking-wider text-[#5E524E]">
+                  <th className="py-2.5 px-3">ID &amp; Kegiatan</th>
+                  <th className="py-2.5 px-3">Penanggung Jawab</th>
+                  <th className="py-2.5 px-3">Tanggal Event</th>
+                  <th className="py-2.5 px-3">Status 2-Gate</th>
+                  <th className="py-2.5 px-3 text-right">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EFE7E2] text-xs">

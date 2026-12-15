@@ -323,7 +323,7 @@ export default function AchievementsManagementPage() {
             return (
               <div
                 key={ach.id}
-                className="p-4 sm:p-5 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm hover:border-brand-burgundy/35 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs"
+                className="p-3.5 sm:p-4 rounded-xl bg-white border border-[#E6DCD6] hover:border-brand-burgundy/35 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
               >
                 <div className="space-y-1.5 min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -396,7 +396,7 @@ export default function AchievementsManagementPage() {
             );
           })
         ) : (
-          <div className="p-10 rounded-3xl bg-white/95 border border-dashed border-[#E9E1DC] text-center text-xs text-neutral-dark">
+          <div className="p-8 rounded-xl bg-white border border-dashed border-[#E6DCD6] text-center text-xs text-[#5E524E]">
             Belum ada prestasi kader yang sesuai dengan filter.
           </div>
         )}

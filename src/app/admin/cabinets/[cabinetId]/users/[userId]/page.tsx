@@ -157,7 +157,7 @@ export default function AdminUserTrackRecordPage({
 
   return (
     <div className="space-y-6 pb-14">
-      <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_24px_rgba(61,15,22,0.05)] space-y-1.5">
+      <div className="space-y-1 pb-3 border-b border-[#EDE4DF]">
         <Link
           href={`/admin/cabinets/${cabinetId}/users`}
           className="text-xs font-semibold text-brand-burgundy hover:underline inline-flex items-center gap-1"
@@ -165,10 +165,10 @@ export default function AdminUserTrackRecordPage({
           <ChevronLeft className="w-3.5 h-3.5" />
           <span>Pengguna &amp; Database Kader</span>
         </Link>
-        <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
+        <h1 className="font-serif text-lg sm:text-2xl font-bold text-wine-950 tracking-tight">
           Rekam Jejak: {user.name}
         </h1>
-        <p className="text-xs text-neutral-dark">
+        <p className="text-xs text-[#5E524E]">
           NIM: <strong className="font-mono text-wine-950">{user.nim || "-"}</strong> •{" "}
           {formatRoleLabel(user.base_role)} •{" "}
           {user.member_id ? `e-KTA: ${user.member_id}` : "Belum memiliki e-KTA"}
@@ -176,22 +176,22 @@ export default function AdminUserTrackRecordPage({
       </div>
 
       {/* 4 Summary Counters */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-        <div className="p-4 rounded-2xl bg-[#FBF2F4] border border-[#E6CCD3] border-t-[3px] border-t-[#5A1722] shadow-[0_4px_14px_rgba(90,23,34,0.05)]">
-          <span className="text-[10px] font-mono uppercase font-bold text-brand-burgundy block">Proker Diikuti</span>
-          <strong className="font-serif text-2xl text-wine-950 mt-0.5 block">{userRoster.length}</strong>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 text-xs">
+        <div className="p-3 sm:p-4 rounded-xl bg-white border border-[#E6DCD6]">
+          <span className="text-[11px] font-mono uppercase font-bold text-brand-burgundy block">Proker Diikuti</span>
+          <strong className="font-serif text-xl sm:text-2xl text-wine-950 mt-0.5 block tabular-nums">{userRoster.length}</strong>
         </div>
-        <div className="p-4 rounded-2xl bg-[#FAF6F3] border border-[#E2D7D0] border-t-[3px] border-t-[#3D0F16] shadow-[0_4px_14px_rgba(61,15,22,0.04)]">
-          <span className="text-[10px] font-mono uppercase font-bold text-[#5C5350] block">Kegiatan / Event</span>
-          <strong className="font-serif text-2xl text-wine-950 mt-0.5 block">{userTickets.length}</strong>
+        <div className="p-3 sm:p-4 rounded-xl bg-white border border-[#E6DCD6]">
+          <span className="text-[11px] font-mono uppercase font-bold text-[#5E524E] block">Kegiatan / Event</span>
+          <strong className="font-serif text-xl sm:text-2xl text-wine-950 mt-0.5 block tabular-nums">{userTickets.length}</strong>
         </div>
-        <div className="p-4 rounded-2xl bg-[#F2F9F5] border border-[#C6E2D3] border-t-[3px] border-t-[#2F7A59] shadow-[0_4px_14px_rgba(47,122,89,0.05)]">
-          <span className="text-[10px] font-mono uppercase font-bold text-[#225E44] block">Bisnis Kader</span>
-          <strong className="font-serif text-2xl text-[#153B2A] mt-0.5 block">{userBusinesses.length}</strong>
+        <div className="p-3 sm:p-4 rounded-xl bg-white border border-[#E6DCD6]">
+          <span className="text-[11px] font-mono uppercase font-bold text-[#225E44] block">Bisnis Kader</span>
+          <strong className="font-serif text-xl sm:text-2xl text-[#153B2A] mt-0.5 block tabular-nums">{userBusinesses.length}</strong>
         </div>
-        <div className="p-4 rounded-2xl bg-[#FDF7EE] border border-[#EAD5B7] border-t-[3px] border-t-[#B8734E] shadow-[0_4px_14px_rgba(184,115,78,0.05)]">
-          <span className="text-[10px] font-mono uppercase font-bold text-[#7E4725] block">Prestasi</span>
-          <strong className="font-serif text-2xl text-wine-950 mt-0.5 block">{userAchievements.length}</strong>
+        <div className="p-3 sm:p-4 rounded-xl bg-white border border-[#E6DCD6]">
+          <span className="text-[11px] font-mono uppercase font-bold text-[#7E4725] block">Prestasi</span>
+          <strong className="font-serif text-xl sm:text-2xl text-wine-950 mt-0.5 block tabular-nums">{userAchievements.length}</strong>
         </div>
       </div>
 
@@ -231,20 +231,21 @@ export default function AdminUserTrackRecordPage({
       </div>
 
       {/* Tab Content */}
-      <section className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E9E1DC] shadow-sm text-xs space-y-4">
+      <section className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] text-xs space-y-3.5">
         {activeTab === "identitas" && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 border border-[#EDE4DF] rounded-lg overflow-hidden">
             {[
               { label: "Nama Lengkap", value: user.name },
               { label: "NIM", value: user.nim || "-" },
               { label: "Email", value: user.email },
+              { label: "Fakultas", value: store.faculties.find((f) => f.id === user.faculty_id)?.name || "-" },
               { label: "Program Studi", value: user.study_program || "-" },
               { label: "Status Akun", value: user.account_status },
               { label: "Jabatan Saat Ini", value: formatRoleLabel(user.base_role) },
             ].map((item) => (
-              <div key={item.label} className="p-4 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5]">
-                <span className="text-[10px] font-mono uppercase font-semibold text-[#6B6260] block">{item.label}</span>
-                <strong className="text-sm text-wine-950 mt-0.5 block">{item.value}</strong>
+              <div key={item.label} className="p-3 bg-[#FAF6F3]/40 sm:border-b border-[#EDE4DF]">
+                <span className="text-[11px] font-mono uppercase font-semibold text-[#5E524E] block">{item.label}</span>
+                <strong className="text-xs sm:text-sm text-wine-950 mt-0.5 block break-words">{item.value}</strong>
               </div>
             ))}
           </div>

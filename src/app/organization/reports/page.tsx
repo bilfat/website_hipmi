@@ -175,10 +175,10 @@ export default function OrganizationReportsPage() {
           <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#AF7D66] font-bold print:hidden">
             Statistik &amp; Laporan Eksekutif
           </span>
-          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
+          <h1 className="font-serif text-lg sm:text-2xl font-bold text-wine-950 tracking-tight">
             Laporan Kinerja &amp; Statistik Organisasi
           </h1>
-          <p className="text-xs text-neutral-dark max-w-2xl">
+          <p className="text-xs text-[#5E524E] max-w-2xl">
             Rekapitulasi pelaksanaan program kerja, persuratan, realisasi keuangan, dan kehadiran event {selectedCabinet?.name || "Kabinet Aktif"}.
           </p>
         </div>
@@ -187,7 +187,7 @@ export default function OrganizationReportsPage() {
           <button
             type="button"
             onClick={handleExportCsv}
-            className="px-4 py-2.5 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm"
+            className="min-h-[38px] px-4 py-1.5 rounded-full bg-white border border-[#E6DCD6] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5 text-emerald-700" />
             <span>Export Excel (CSV)</span>
@@ -195,7 +195,7 @@ export default function OrganizationReportsPage() {
           <button
             type="button"
             onClick={handlePrintPdf}
-            className="px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm"
+            className="min-h-[38px] px-4 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5" />
             <span>Cetak / PDF</span>
@@ -204,9 +204,9 @@ export default function OrganizationReportsPage() {
       </div>
 
       {/* Filters (Kabinet, Bidang, Kompartemen, Periode) */}
-      <div className="p-4 rounded-2xl bg-white/95 border border-[#E9E1DC] shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 print:hidden">
+      <div className="p-3.5 rounded-xl bg-white border border-[#E6DCD6] grid grid-cols-2 lg:grid-cols-4 gap-2.5 print:hidden">
         <div className="space-y-1">
-          <label className="text-[10px] font-mono uppercase font-bold text-neutral-light flex items-center gap-1">
+          <label className="text-[11px] font-mono uppercase font-bold text-[#5E524E] flex items-center gap-1">
             <Filter className="w-3 h-3" /> Kabinet
           </label>
           <select
@@ -338,7 +338,7 @@ export default function OrganizationReportsPage() {
       </div>
 
       {/* Detailed Performance Table */}
-      <section className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-4">
+      <section className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5">
         <h2 className="font-serif text-lg font-bold text-wine-950">
           Rekapitulasi Program Kerja ({filteredProjects.length})
         </h2>

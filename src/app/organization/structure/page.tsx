@@ -157,28 +157,28 @@ export default function OrganizationStructureOverviewPage() {
       )}
 
       {/* BPH Grid (Dynamic from store.users: Ketum, Waketum, Sekjen, Sekum, Bendum) */}
-      <section className="p-5 sm:p-7 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-4">
-        <div className="pb-3 border-b border-[#E9E1DC] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <section className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5">
+        <div className="pb-2.5 border-b border-[#EDE4DF] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h2 className="font-serif text-lg font-bold text-wine-950">
+            <h2 className="font-serif text-base sm:text-lg font-bold text-wine-950">
               Top Management Kabinet (BPH)
             </h2>
-            <p className="text-xs text-neutral-dark">
+            <p className="text-xs text-[#5E524E]">
               Jajaran Top Management Kabinet: Ketua Umum, Wakil Ketua Umum, Sekretaris Jenderal, Bendahara Umum, dan Sekretaris Umum.
             </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 text-xs">
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-3 text-xs">
           {bphMembers.map(({ roleKey, roleLabel, user }) => {
             const isTopman = ["ketum", "waketum", "sekjen", "bendum", "sekum"].includes(roleKey);
             return (
               <div
                 key={roleKey}
-                className={`p-4 rounded-2xl border space-y-2 ${
+                className={`p-3 sm:p-3.5 rounded-xl border space-y-1.5 ${
                   roleKey === "ketum"
-                    ? "bg-gradient-to-br from-[#3D0F16] to-[#5A1722] text-white border-[#E8B577]/40 shadow-md"
-                    : "bg-[#FCF8F6] border-[#E9E1DC] text-wine-950"
+                    ? "col-span-2 sm:col-span-1 bg-gradient-to-br from-[#3D0F16] to-[#5A1722] text-white border-[#E8B577]/40"
+                    : "bg-[#FAF6F3] border-[#EDE4DF] text-wine-950"
                 }`}
               >
                 <span
@@ -251,7 +251,7 @@ export default function OrganizationStructureOverviewPage() {
             return (
               <div
                 key={f.id}
-                className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm flex flex-col justify-between space-y-4"
+                className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] flex flex-col justify-between space-y-3"
               >
                 <div className="space-y-3.5">
                   <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#E9E1DC]">

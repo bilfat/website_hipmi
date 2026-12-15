@@ -665,18 +665,18 @@ function Project360Content({ project }: { project: Project }) {
       )}
 
       {/* CeLOE LMS-Style Responsive Workspace Grid: Left Side Menu (Desktop) + Main Content */}
-      <div className="flex flex-col lg:flex-row gap-6 xl:gap-8 items-start">
-        {/* Desktop Sticky Left Menu Panel (Fills left space cleanly like CeLOE Course Menu) */}
+      <div className="flex flex-col lg:flex-row gap-5 xl:gap-7 items-start">
+        {/* Desktop Sticky Left Menu Panel */}
         <aside className="hidden lg:block lg:w-[270px] xl:w-[295px] shrink-0 sticky top-24 self-start">
-          <div className="p-4 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_8px_28px_rgba(61,15,22,0.05)] space-y-3">
-            <div className="px-2 pb-3 border-b border-[#E9E1DC]">
+          <div className="p-3.5 rounded-xl bg-white border border-[#E6DCD6] space-y-3">
+            <div className="px-2 pb-2.5 border-b border-[#EDE4DF]">
               <span className="text-[11px] font-mono uppercase tracking-wider text-[#AF7D66] font-bold block">
                 Menu Proker
               </span>
               <strong className="font-serif text-base text-wine-950 block truncate mt-0.5">
                 {project.name}
               </strong>
-              <span className="text-xs text-[#6B6260]">
+              <span className="text-xs text-[#5E524E]">
                 {activeManagers.length} Pengelola Aktif
               </span>
             </div>
@@ -690,7 +690,7 @@ function Project360Content({ project }: { project: Project }) {
                     key={tab.id}
                     type="button"
                     onClick={() => handleSelectTab(tab.id)}
-                    className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-2xl text-sm font-semibold flex items-center justify-between gap-2 transition-all cursor-pointer ${
+                    className={`w-full min-h-[42px] px-3 py-2 rounded-lg text-sm font-semibold flex items-center justify-between gap-2 transition-all cursor-pointer ${
                       isActive
                         ? "bg-brand-burgundy text-white shadow-sm"
                         : "text-neutral-dark hover:text-wine-950 hover:bg-[#FCF8F6]"
@@ -719,34 +719,34 @@ function Project360Content({ project }: { project: Project }) {
         </aside>
 
         {/* Main Column */}
-        <div className="w-full flex-1 min-w-0 space-y-6">
+        <div className="w-full flex-1 min-w-0 space-y-4 sm:space-y-5">
           {/* Project 360 Hero Header */}
-          <section className="p-5 sm:p-7 xl:p-8 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_10px_32px_rgba(61,15,22,0.05)] space-y-5">
-        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-5">
-          <div className="space-y-2 min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
+          <section className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-3">
+          <div className="space-y-1.5 min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5">
               <span
-                className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${statusInfo.tone}`}
+                className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${statusInfo.tone}`}
               >
                 {statusInfo.label}
               </span>
-              <span className="text-[10px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full bg-[#FAF6F3] border border-[#E7DDD5] text-neutral-dark">
+              <span className="text-[11px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full bg-[#FAF6F3] border border-[#EDE4DF] text-[#5E524E]">
                 Publikasi: {project.publication_status === "published" ? "Tayang Publik" : "Internal"}
               </span>
-              <span className="text-[10px] font-medium px-2.5 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy">
+              <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy">
                 {cabinet?.name || "Kabinet Arthakarsa"}
               </span>
             </div>
 
-            <h1 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-bold text-wine-950 tracking-tight leading-snug">
+            <h1 className="font-serif text-lg sm:text-2xl font-bold text-wine-950 tracking-tight leading-snug">
               {project.name}
             </h1>
 
-            <p className="text-sm text-neutral-dark max-w-3xl leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#5E524E] max-w-3xl leading-relaxed">
               {project.purpose || project.description}
             </p>
 
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs sm:text-sm text-neutral-dark pt-1">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#5E524E] pt-0.5">
               <span className="inline-flex items-center gap-1.5 font-mono text-[11px]">
                 <Calendar className="w-3.5 h-3.5 text-brand-burgundy" />
                 Main Event:{" "}
@@ -773,7 +773,7 @@ function Project360Content({ project }: { project: Project }) {
               <button
                 type="button"
                 onClick={openEditInfo}
-                className="min-h-[42px] px-4 py-2 rounded-full bg-[#FAF6F3] border border-[#E2D7D0] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-[#FAF6F3] border border-[#E6DCD6] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Edit3 className="w-3.5 h-3.5 text-brand-burgundy" />
                 <span>Edit Info &amp; Logo</span>
@@ -785,7 +785,7 @@ function Project360Content({ project }: { project: Project }) {
                 <button
                   type="button"
                   onClick={() => setManagerModalOpen(true)}
-                  className="min-h-[42px] px-4 py-2 rounded-full bg-[#FAF6F3] border border-[#E2D7D0] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-[#FAF6F3] border border-[#E6DCD6] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <Briefcase className="w-3.5 h-3.5 text-[#8C563E]" />
                   <span>Atur Manager</span>
@@ -793,7 +793,7 @@ function Project360Content({ project }: { project: Project }) {
                 <button
                   type="button"
                   onClick={() => setClosureModalOpen(true)}
-                  className="min-h-[42px] px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+                  className="min-h-[38px] px-4 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <Archive className="w-3.5 h-3.5" />
                   <span>Tutup Proker</span>
@@ -804,88 +804,88 @@ function Project360Content({ project }: { project: Project }) {
         </div>
 
         {/* Project 360 KPI Summary Strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-4 border-t border-[#E7DDD5]">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 pt-3 border-t border-[#EDE4DF]">
           <button
             type="button"
             onClick={() => handleSelectTab("roster")}
-            className="text-left p-3.5 rounded-2xl bg-[#FFF8F9] border border-[#E8CFD4] border-t-[3px] border-t-[#5A1722] shadow-sm hover:shadow-md transition-all cursor-pointer group"
+            className="text-left p-2.5 sm:p-3.5 rounded-xl bg-white border border-[#E6DCD6] hover:border-brand-burgundy/40 transition-colors cursor-pointer group"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] font-mono uppercase tracking-wider font-semibold text-[#5A1722]">
+              <span className="text-[11px] font-mono uppercase tracking-wider font-semibold text-[#5A1722]">
                 Tim &amp; Roster
               </span>
-              <Users className="w-4 h-4 text-[#5A1722]" />
+              <Users className="w-3.5 h-3.5 text-[#5A1722]" />
             </div>
-            <div className="mt-1.5 flex items-baseline gap-1.5">
-              <span className="font-serif text-xl sm:text-2xl font-bold text-wine-950 tabular-nums">
+            <div className="mt-1 flex items-baseline gap-1.5">
+              <span className="font-serif text-lg sm:text-xl font-bold text-wine-950 tabular-nums">
                 {projectRoster.length}
               </span>
-              <span className="text-[11px] text-[#5C5350]">Personel</span>
+              <span className="text-[11px] text-[#5E524E]">Personel</span>
             </div>
           </button>
 
           <button
             type="button"
             onClick={() => handleSelectTab("events")}
-            className="text-left p-3.5 rounded-2xl bg-[#FFF9F2] border border-[#E9D7C0] border-t-[3px] border-t-[#B8734E] shadow-sm hover:shadow-md transition-all cursor-pointer group"
+            className="text-left p-2.5 sm:p-3.5 rounded-xl bg-white border border-[#E6DCD6] hover:border-brand-burgundy/40 transition-colors cursor-pointer group"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] font-mono uppercase tracking-wider font-semibold text-[#8C563E]">
+              <span className="text-[11px] font-mono uppercase tracking-wider font-semibold text-[#8C563E]">
                 Event
               </span>
-              <CalendarCheck className="w-4 h-4 text-[#B8734E]" />
+              <CalendarCheck className="w-3.5 h-3.5 text-[#B8734E]" />
             </div>
-            <div className="mt-1.5 flex items-baseline gap-1.5">
-              <span className="font-serif text-xl sm:text-2xl font-bold text-wine-950 tabular-nums">
+            <div className="mt-1 flex items-baseline gap-1.5">
+              <span className="font-serif text-lg sm:text-xl font-bold text-wine-950 tabular-nums">
                 {projectEvents.length}
               </span>
-              <span className="text-[11px] text-[#5C5350]">Terdaftar</span>
+              <span className="text-[11px] text-[#5E524E]">Terdaftar</span>
             </div>
           </button>
 
           <button
             type="button"
             onClick={() => handleSelectTab("letters")}
-            className="text-left p-3.5 rounded-2xl bg-[#FAF7F5] border border-[#DDD3CE] border-t-[3px] border-t-[#3D0F16] shadow-sm hover:shadow-md transition-all cursor-pointer group"
+            className="text-left p-2.5 sm:p-3.5 rounded-xl bg-white border border-[#E6DCD6] hover:border-brand-burgundy/40 transition-colors cursor-pointer group"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] font-mono uppercase tracking-wider font-semibold text-[#3D0F16]">
+              <span className="text-[11px] font-mono uppercase tracking-wider font-semibold text-[#3D0F16]">
                 Persuratan &amp; LPJ
               </span>
-              <Mail className="w-4 h-4 text-[#3D0F16]" />
+              <Mail className="w-3.5 h-3.5 text-[#3D0F16]" />
             </div>
-            <div className="mt-1.5 flex items-baseline gap-1.5">
-              <span className="font-serif text-xl sm:text-2xl font-bold text-wine-950 tabular-nums">
+            <div className="mt-1 flex items-baseline gap-1.5">
+              <span className="font-serif text-lg sm:text-xl font-bold text-wine-950 tabular-nums">
                 {projectCorrActivities.length || projectLetters.length}
               </span>
-              <span className="text-[11px] text-[#5C5350]">Agenda Surat</span>
+              <span className="text-[11px] text-[#5E524E]">Agenda Surat</span>
             </div>
           </button>
 
           <button
             type="button"
             onClick={() => handleSelectTab("finance")}
-            className="text-left p-3.5 rounded-2xl bg-[#F4FAF6] border border-[#C8E0D4] border-t-[3px] border-t-[#2F7A59] shadow-sm hover:shadow-md transition-all cursor-pointer group"
+            className="text-left p-2.5 sm:p-3.5 rounded-xl bg-white border border-[#E6DCD6] hover:border-brand-burgundy/40 transition-colors cursor-pointer group"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] font-mono uppercase tracking-wider font-semibold text-[#236B4B]">
-                Pengajuan RAB
+              <span className="text-[11px] font-mono uppercase tracking-wider font-semibold text-[#236B4B]">
+                Catatan Keuangan
               </span>
-              <Wallet className="w-4 h-4 text-[#2F7A59]" />
+              <Wallet className="w-3.5 h-3.5 text-[#2F7A59]" />
             </div>
-            <div className="mt-1.5 flex items-baseline gap-1.5">
-              <span className="font-serif text-xl sm:text-2xl font-bold text-wine-950 tabular-nums">
+            <div className="mt-1 flex items-baseline gap-1.5">
+              <span className="font-serif text-lg sm:text-xl font-bold text-wine-950 tabular-nums">
                 {projectFunds.length}
               </span>
-              <span className="text-[11px] text-[#5C5350]">Dokumen Dana</span>
+              <span className="text-[11px] text-[#5E524E]">Dokumen Dana</span>
             </div>
           </button>
         </div>
       </section>
 
       {/* Mobile-only Sticky Horizontal Tabs Bar (Only tabs stick on scroll; banner/KPI scroll away) */}
-      <div className="lg:hidden sticky top-[68px] z-20 -mx-4 px-4 py-2 bg-[#F4EDE8]/95 backdrop-blur-md border-b border-[#E2D7D0]/80">
-        <div className="p-1 rounded-2xl bg-white border border-[#E2D7D0] shadow-xs flex items-center gap-1 overflow-x-auto no-scrollbar w-full">
+      <div className="lg:hidden sticky top-14 z-20 -mx-3 px-3 py-1.5 bg-[#F4EDE8] border-b border-[#E6DCD6]">
+        <div className="p-1 rounded-xl bg-white border border-[#E6DCD6] flex items-center gap-1 overflow-x-auto no-scrollbar w-full">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
@@ -894,7 +894,7 @@ function Project360Content({ project }: { project: Project }) {
                 key={tab.id}
                 type="button"
                 onClick={() => handleSelectTab(tab.id)}
-                className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-semibold transition-all inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                   isActive
                     ? "bg-brand-burgundy text-white shadow-sm"
                     : "text-neutral-dark hover:text-wine-950 hover:bg-[#FAF6F3]"
@@ -931,14 +931,14 @@ function Project360Content({ project }: { project: Project }) {
 
       {/* TAB 1: RINGKASAN & PROGRES NARATIF (No progress bar/percentage per WRK-08!) */}
       {activeTab === "overview" && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-8 p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-5">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E9E1DC]">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+          <div className="lg:col-span-8 p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#EDE4DF]">
               <div>
-                <h2 className="font-serif text-lg sm:text-xl font-bold text-wine-950">
+                <h2 className="font-serif text-base sm:text-lg font-bold text-wine-950">
                   Catatan Perkembangan Proker (Naratif)
                 </h2>
-                <p className="text-xs sm:text-sm text-neutral-dark">
+                <p className="text-xs text-[#5E524E]">
                   Rekaman tahapan capaian, kendala, dan rencana tindak lanjut tanpa angka persentase.
                 </p>
               </div>
@@ -946,7 +946,7 @@ function Project360Content({ project }: { project: Project }) {
                 <button
                   type="button"
                   onClick={() => setProgressModalOpen(true)}
-                  className="px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 shadow-sm"
+                  className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Catat Progres</span>
@@ -955,17 +955,17 @@ function Project360Content({ project }: { project: Project }) {
             </div>
 
             {progressNotes.length > 0 ? (
-              <div className="space-y-4">
+              <div className="divide-y divide-[#EDE4DF]">
                 {progressNotes.map((note) => (
                   <div
                     key={note.id}
-                    className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-2.5 text-xs"
+                    className="py-3 first:pt-0 last:pb-0 space-y-2 text-xs"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy">
+                      <span className="font-mono text-[11px] font-bold uppercase px-2 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy">
                         {note.stage}
                       </span>
-                      <span className="text-[10px] font-mono text-[#6B6260]">
+                      <span className="text-[11px] font-mono text-[#5E524E]">
                         {new Date(note.created_at).toLocaleDateString("id-ID", {
                           day: "numeric",
                           month: "short",
@@ -973,21 +973,21 @@ function Project360Content({ project }: { project: Project }) {
                         })}
                       </span>
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-                      <div className="p-3 rounded-xl bg-white border border-[#E9E1DC] space-y-1">
-                        <span className="text-[10px] font-bold uppercase text-emerald-700 block">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-0.5">
+                      <div className="p-2.5 rounded-lg bg-[#FAF6F3] border border-[#EDE4DF] space-y-0.5">
+                        <span className="text-[11px] font-bold uppercase text-emerald-700 block">
                           Capaian
                         </span>
                         <p className="text-wine-950 leading-relaxed">{note.achievements}</p>
                       </div>
-                      <div className="p-3 rounded-xl bg-white border border-[#E9E1DC] space-y-1">
-                        <span className="text-[10px] font-bold uppercase text-amber-700 block">
+                      <div className="p-2.5 rounded-lg bg-[#FAF6F3] border border-[#EDE4DF] space-y-0.5">
+                        <span className="text-[11px] font-bold uppercase text-amber-700 block">
                           Kendala
                         </span>
                         <p className="text-wine-950 leading-relaxed">{note.obstacles}</p>
                       </div>
-                      <div className="p-3 rounded-xl bg-white border border-[#E9E1DC] space-y-1">
-                        <span className="text-[10px] font-bold uppercase text-brand-burgundy block">
+                      <div className="p-2.5 rounded-lg bg-[#FAF6F3] border border-[#EDE4DF] space-y-0.5">
+                        <span className="text-[11px] font-bold uppercase text-brand-burgundy block">
                           Rencana Selanjutnya
                         </span>
                         <p className="text-wine-950 leading-relaxed">{note.plans}</p>
@@ -997,34 +997,34 @@ function Project360Content({ project }: { project: Project }) {
                 ))}
               </div>
             ) : (
-              <div className="p-8 rounded-2xl bg-[#FCF8F6] border border-dashed border-[#E9E1DC] text-center text-sm text-neutral-dark">
+              <div className="p-5 rounded-lg bg-[#FAF6F3] border border-dashed border-[#E6DCD6] text-center text-xs text-[#5E524E]">
                 Belum ada catatan perkembangan naratif. Klik <strong>Catat Progres</strong> untuk menambahkan laporan capaian &amp; kendala terbaru.
               </div>
             )}
           </div>
 
-          <div className="lg:col-span-4 space-y-4">
-            <div className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-3 text-sm">
-              <h3 className="font-serif text-base sm:text-lg font-bold text-wine-950 pb-2 border-b border-[#E9E1DC]">
+          <div className="lg:col-span-4 space-y-3.5">
+            <div className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3 text-xs sm:text-sm">
+              <h3 className="font-serif text-base font-bold text-wine-950 pb-2 border-b border-[#EDE4DF]">
                 Pengelola Proker Aktif
               </h3>
               {activeManagers.length > 0 ? (
-                <div className="space-y-2">
+                <div className="divide-y divide-[#EDE4DF]">
                   {activeManagers.map((m) => {
                     const mgrUser = store.users.find((u) => u.id === m.user_id);
                     return (
                       <div
                         key={m.user_id}
-                        className="p-3 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] flex items-center gap-3"
+                        className="py-2 first:pt-0 last:pb-0 flex items-center gap-2.5"
                       >
-                        <div className="w-8 h-8 rounded-xl bg-brand-burgundy text-[#F5D6A8] font-bold flex items-center justify-center shrink-0">
+                        <div className="w-8 h-8 rounded-lg bg-brand-burgundy text-[#F5D6A8] text-xs font-bold flex items-center justify-center shrink-0">
                           {(mgrUser?.name || "M").charAt(0)}
                         </div>
                         <div className="min-w-0">
-                          <strong className="text-wine-950 block truncate">
+                          <strong className="text-wine-950 block truncate text-xs sm:text-sm">
                             {mgrUser?.name || "Pengelola"}
                           </strong>
-                          <span className="text-[10px] font-mono text-[#5C5350]">
+                          <span className="text-[11px] font-mono text-[#5E524E]">
                             NIM: {mgrUser?.nim || "-"}
                           </span>
                         </div>
@@ -1033,17 +1033,17 @@ function Project360Content({ project }: { project: Project }) {
                   })}
                 </div>
               ) : (
-                <p className="text-neutral-dark">
+                <p className="text-xs text-[#5E524E]">
                   Belum ada Manager ditunjuk oleh Kepala Kompartemen.
                 </p>
               )}
             </div>
 
-            <div className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-3 text-sm">
-              <h3 className="font-serif text-base sm:text-lg font-bold text-wine-950 pb-2 border-b border-[#E9E1DC]">
+            <div className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-2.5 text-xs">
+              <h3 className="font-serif text-base font-bold text-wine-950 pb-2 border-b border-[#EDE4DF]">
                 Kesiapan Penutupan Proker
               </h3>
-              <ul className="space-y-2">
+              <ul className="space-y-1.5">
                 {[
                   { label: "LPJ Proker Approved", ok: isLpjApproved },
                   { label: "Seluruh Surat Selesai", ok: allLettersDone },
@@ -1098,13 +1098,13 @@ function Project360Content({ project }: { project: Project }) {
 
       {/* TAB 3: EVENT PROKER (Inline Management without leaving the tab) */}
       {activeTab === "events" && (
-        <div className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E9E1DC]">
+        <div className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-[#EDE4DF]">
             <div>
-              <h2 className="font-serif text-lg font-bold text-wine-950">
+              <h2 className="font-serif text-base sm:text-lg font-bold text-wine-950">
                 Event Program Kerja ({projectEvents.length})
               </h2>
-              <p className="text-xs text-neutral-dark">
+              <p className="text-xs text-[#5E524E]">
                 Buat dan kelola event proker, tiket, peserta, dan presensi QR langsung di halaman ini.
               </p>
             </div>
@@ -1112,7 +1112,7 @@ function Project360Content({ project }: { project: Project }) {
               <button
                 type="button"
                 onClick={() => setCreateEventOpen(true)}
-                className="min-h-[40px] px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 self-start sm:self-auto shadow-sm cursor-pointer"
+                className="min-h-[38px] px-4 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Buat Event Proker</span>
@@ -1121,7 +1121,7 @@ function Project360Content({ project }: { project: Project }) {
           </div>
 
           {projectEvents.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="divide-y divide-[#EDE4DF]">
               {projectEvents.map((evt) => {
                 const evtTickets = store.tickets.filter((t) => t.event_id === evt.id);
                 const checkedIn = evtTickets.filter((t) => t.is_checked_in).length;
@@ -1137,7 +1137,7 @@ function Project360Content({ project }: { project: Project }) {
                 return (
                   <div
                     key={evt.id}
-                    className="p-4 sm:p-5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-3 text-xs"
+                    className="py-3 first:pt-0 last:pb-0 space-y-2.5 text-xs"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -1224,8 +1224,8 @@ function Project360Content({ project }: { project: Project }) {
 
       {/* TAB 4: PERSURATAN & LPJ PROKER (2-Tab Surat Utama Kegiatan + Tab 2) */}
       {activeTab === "letters" && (
-        <div className="space-y-6">
-          <div className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm">
+        <div className="space-y-4">
+          <div className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6]">
             <ActivityCorrespondencePanel
               mode="project"
               lockedProject={project}
@@ -1234,20 +1234,20 @@ function Project360Content({ project }: { project: Project }) {
           </div>
 
           {(projectLpj || projectDocs.length > 0) && (
-            <div className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E9E1DC]">
+            <div className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-[#EDE4DF]">
                 <div>
                   <h2 className="font-serif text-base font-bold text-wine-950">
                     Arsip LPJ 7-Bagian &amp; Dokumen Terkait
                   </h2>
-                  <p className="text-xs text-neutral-dark">
+                  <p className="text-xs text-[#5E524E]">
                     Catatan arsip LPJ atau dokumen historis program kerja ini.
                   </p>
                 </div>
                 {projectLpj && (
                   <Link
                     href={`/organization/lpj/${projectLpj.id}`}
-                    className="px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 self-start sm:self-auto shadow-sm"
+                    className="min-h-[38px] px-4 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 self-start sm:self-auto"
                   >
                     <FileText className="w-3.5 h-3.5" />
                     <span>Buka LPJ 7-Bagian</span>
@@ -1256,15 +1256,15 @@ function Project360Content({ project }: { project: Project }) {
               </div>
 
               {projectDocs.length > 0 && (
-                <div className="space-y-2.5">
+                <div className="divide-y divide-[#EDE4DF]">
                   {projectDocs.map((doc) => (
                     <div
                       key={doc.id}
-                      className="p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] flex items-center justify-between gap-3 text-xs"
+                      className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-xs"
                     >
                       <div className="min-w-0">
                         <strong className="text-wine-950 block truncate">{doc.title}</strong>
-                        <span className="text-[10px] font-mono text-[#5C5350]">
+                        <span className="text-[11px] font-mono text-[#5E524E]">
                           {doc.category} • Versi {doc.version}
                         </span>
                       </div>
@@ -1302,7 +1302,7 @@ function Project360Content({ project }: { project: Project }) {
 
       {/* TAB 6: KEGIATAN & KALENDER PROKER */}
       {activeTab === "internal" && (
-        <div className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm">
+        <div className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6]">
           <ActivityCalendarPanel scopedProjectId={project.id} compact />
         </div>
       )}

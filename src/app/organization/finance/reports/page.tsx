@@ -104,7 +104,7 @@ export default function CentralFinanceReportPage() {
       </div>
 
       {/* Printable Report Sheet */}
-      <div className="p-6 sm:p-10 rounded-3xl bg-white border border-[#E9E1DC] shadow-sm space-y-6 max-w-4xl mx-auto">
+      <div className="p-4 sm:p-8 rounded-xl bg-white border border-[#E6DCD6] space-y-5 max-w-4xl mx-auto">
         <div className="border-b-2 border-wine-950 pb-5 text-center space-y-1">
           <h2 className="text-base font-bold uppercase tracking-wider text-wine-950">
             HIPMI PERGURUAN TINGGI UNIVERSITAS TELKOM

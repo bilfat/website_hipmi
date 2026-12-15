@@ -59,23 +59,23 @@ export default function AdminAuditLogPage({
   };
 
   return (
-    <div className="space-y-6 pb-16">
+    <div className="space-y-4 sm:space-y-6 pb-8">
       {/* Header */}
-      <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_24px_rgba(61,15,22,0.05)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#8C563E] font-bold">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-[#EDE4DF]">
+        <div className="space-y-0.5">
+          <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#8C563E] font-bold">
             Rekam Jejak Keamanan • {cab?.name}
           </span>
-          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
+          <h1 className="font-serif text-lg sm:text-2xl font-bold text-wine-950 tracking-tight">
             Log Audit Sistem
           </h1>
-          <p className="text-xs text-neutral-dark max-w-2xl">
+          <p className="text-xs text-[#5E524E] max-w-2xl">
             Catatan kronologis permanen untuk setiap perubahan struktur kabinet, verifikasi kader, koreksi NIM, distribusi 7 layanan, hak akses admin, serta transaksi organisasi.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto shrink-0">
-          <span className="min-h-[42px] px-3.5 py-2 rounded-full bg-[#FAF6F3] border border-[#E2D7D0] text-[11px] font-semibold text-neutral-dark inline-flex items-center gap-1.5">
+          <span className="min-h-[38px] px-3 py-1.5 rounded-full bg-white border border-[#E6DCD6] text-[11px] font-semibold text-[#5E524E] inline-flex items-center gap-1.5">
             <Lock className="w-3.5 h-3.5 text-brand-burgundy" />
             <span>Permanen • Read-Only</span>
           </span>
@@ -125,68 +125,20 @@ export default function AdminAuditLogPage({
         </div>
       </div>
 
-      {/* Audit Log List (Mobile Cards + Desktop Table) */}
-      <div className="rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] overflow-hidden">
+      {/* Audit Log List (Unified Table Mobile & Desktop) */}
+      <div className="rounded-xl bg-white border border-[#E6DCD6] overflow-hidden">
         {filteredLogs.length > 0 ? (
           <>
-            {/* Mobile Timeline Cards (< md) */}
-            <div className="md:hidden divide-y divide-[#E7DDD5] text-xs">
-              {filteredLogs.map((log) => (
-                <div key={log.id} className="p-4 space-y-2.5">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#F8EFF1] border border-[#EBD8DD] text-brand-burgundy font-mono text-[10px] font-bold max-w-full break-all">
-                      <ShieldCheck className="w-3 h-3 shrink-0" />
-                      <span className="break-all">{log.action}</span>
-                    </span>
-                    <span className="font-mono text-[10px] text-[#6B6260] inline-flex items-center gap-1 shrink-0">
-                      <Clock className="w-3 h-3 text-[#8C563E]" />
-                      {new Date(log.timestamp).toLocaleString("id-ID", {
-                        day: "2-digit",
-                        month: "short",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 text-[11px]">
-                    <span className="font-semibold text-wine-950">{log.actor_name}</span>
-                    <span className="font-mono text-[#5C5350]">
-                      {log.resource_type} #{log.resource_id.slice(-8)}
-                    </span>
-                  </div>
-
-                  {(log.before_state || log.after_state) && (
-                    <div className="p-2.5 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] flex flex-wrap items-center gap-1.5 font-mono text-[11px] min-w-0">
-                      {log.before_state && (
-                        <span className="px-2 py-0.5 rounded-md bg-white border border-[#E2D7D0] text-neutral-dark max-w-full break-words [overflow-wrap:anywhere]">
-                          {log.before_state}
-                        </span>
-                      )}
-                      {log.before_state && log.after_state && (
-                        <ArrowRight className="w-3 h-3 text-[#6B6260] shrink-0" />
-                      )}
-                      {log.after_state && (
-                        <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold max-w-full break-words [overflow-wrap:anywhere]">
-                          {log.after_state}
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-
-            {/* Desktop Table (md+) */}
-            <div className="hidden md:block overflow-x-auto">
-              <table className="w-full text-xs text-left">
+            {/* Unified Responsive Table (Mobile & Desktop) */}
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left min-w-[740px]">
                 <thead>
-                  <tr className="bg-[#FAF6F3] border-b border-[#E2D7D0] text-[#5C5350] font-mono uppercase text-[10px] font-bold">
-                    <th className="py-3.5 px-4 whitespace-nowrap">Waktu Kejadian</th>
-                    <th className="py-3.5 px-4 whitespace-nowrap">Aktor Pelaksana</th>
-                    <th className="py-3.5 px-4 whitespace-nowrap">Tindakan</th>
-                    <th className="py-3.5 px-4 whitespace-nowrap">Entitas</th>
-                    <th className="py-3.5 px-4 min-w-[240px]">Ringkasan Perubahan</th>
+                  <tr className="bg-[#FAF6F3] border-b border-[#EDE4DF] text-[#5E524E] font-mono uppercase text-[11px] font-bold">
+                    <th className="py-2.5 px-3 whitespace-nowrap">Waktu Kejadian</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">Aktor Pelaksana</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">Tindakan</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">Entitas</th>
+                    <th className="py-2.5 px-3 min-w-[220px]">Ringkasan Perubahan</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E7DDD5]">

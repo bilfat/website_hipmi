@@ -235,11 +235,11 @@ export default function PersonalDuesPage() {
   const terms = duesData.terms || [];
 
   return (
-    <div className="space-y-6 pb-12 max-w-6xl mx-auto">
+    <div className="space-y-4 sm:space-y-6 pb-8 max-w-6xl mx-auto">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div className="space-y-1.5">
-          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-3 border-b border-[#EDE4DF]">
+        <div className="space-y-1">
+          <h1 className="font-serif text-lg sm:text-2xl font-bold text-wine-950 tracking-tight">
             Uang Kas Pengurus
           </h1>
           <div className="flex flex-wrap items-center gap-2 text-xs text-[#5E524E]">
@@ -255,7 +255,7 @@ export default function PersonalDuesPage() {
         <button
           type="button"
           onClick={() => setRateModalOpen(true)}
-          className="min-h-[40px] px-4 py-2 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
+          className="min-h-[38px] px-4 py-1.5 rounded-full bg-white border border-[#E6DCD6] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
         >
           <Info className="w-3.5 h-3.5 text-brand-burgundy" />
           <span>Informasi Tarif Tahunan / Role</span>
@@ -295,20 +295,20 @@ export default function PersonalDuesPage() {
       )}
 
       {/* Top Grid: Summary Progress + QRIS "Bayar Disini" */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-stretch">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 sm:gap-4 items-stretch">
         {/* Progress Summary */}
-        <section className="lg:col-span-2 p-6 rounded-2xl bg-[#26090E] text-white flex flex-col justify-between gap-5">
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+        <section className="lg:col-span-2 p-4 sm:p-5 rounded-xl bg-[#26090E] text-white flex flex-col justify-between gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
             <div className="space-y-1">
               <span className="text-xs font-semibold text-[#E8B577] flex items-center gap-1.5">
                 <Wallet className="w-4 h-4" />
                 <span>Total Terbayar / Kewajiban Kas 1 Tahun</span>
               </span>
-              <div className="flex flex-wrap items-baseline gap-2 pt-1">
-                <strong className="font-serif text-3xl font-bold text-white tabular-nums">
+              <div className="flex flex-wrap items-baseline gap-2 pt-0.5">
+                <strong className="font-serif text-xl sm:text-2xl font-bold text-white tabular-nums">
                   {formatRp(paidTotal)}
                 </strong>
-                <span className="text-sm font-mono text-[#E8B577] tabular-nums">
+                <span className="text-xs sm:text-sm font-mono text-[#E8B577] tabular-nums">
                   / {formatRp(annualTarget)}
                 </span>
               </div>
@@ -319,16 +319,16 @@ export default function PersonalDuesPage() {
               </p>
             </div>
 
-            <div className="px-3.5 py-2 rounded-xl bg-white/10 border border-white/15 text-right shrink-0">
+            <div className="px-3 py-1.5 rounded-lg bg-white/10 border border-white/15 text-right shrink-0 self-start">
               <span className="text-[11px] text-[#E8B577] block">Capaian</span>
-              <strong className="font-mono text-xl font-bold tabular-nums">
+              <strong className="font-mono text-lg sm:text-xl font-bold tabular-nums">
                 {progressPct}%
               </strong>
             </div>
           </div>
 
-          <div className="space-y-2">
-            <div className="h-2.5 rounded-full bg-white/15 overflow-hidden">
+          <div className="space-y-1.5">
+            <div className="h-2 rounded-full bg-white/15 overflow-hidden">
               <div
                 className="h-full rounded-full bg-[#E8B577] transition-all"
                 style={{ width: `${progressPct}%` }}
@@ -347,9 +347,9 @@ export default function PersonalDuesPage() {
         </section>
 
         {/* QRIS "Bayar Disini" */}
-        <section className="p-5 rounded-2xl bg-white border border-[#E9E1DC] flex flex-col justify-between gap-3">
+        <section className="p-4 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] flex flex-col justify-between gap-3">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="font-serif text-lg font-bold text-wine-950 flex items-center gap-2">
+            <h2 className="font-serif text-base sm:text-lg font-bold text-wine-950 flex items-center gap-2">
               <QrCode className="w-4 h-4 text-brand-burgundy" />
               <span>Bayar Disini</span>
             </h2>
@@ -434,13 +434,13 @@ export default function PersonalDuesPage() {
               return (
                 <article
                   key={term.id}
-                  className="p-5 rounded-2xl bg-white border border-[#E9E1DC] flex flex-col justify-between gap-4"
+                  className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] flex flex-col justify-between gap-3"
                 >
-                  <div className="space-y-3">
+                  <div className="space-y-2.5">
                     {/* Card Header */}
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
-                        <h3 className="font-serif text-lg font-bold text-wine-950">
+                        <h3 className="font-serif text-base sm:text-lg font-bold text-wine-950">
                           {term.title}
                         </h3>
                         <p className="text-xs text-[#5E524E] inline-flex items-center gap-1.5 mt-0.5">
@@ -453,7 +453,7 @@ export default function PersonalDuesPage() {
                         <span className="text-[11px] text-[#5E524E] block">
                           Nominal Anda
                         </span>
-                        <strong className="font-mono text-base font-bold text-wine-950 tabular-nums">
+                        <strong className="font-mono text-sm sm:text-base font-bold text-wine-950 tabular-nums">
                           {formatRp(expectedAmount)}
                         </strong>
                       </div>

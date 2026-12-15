@@ -336,7 +336,7 @@ export default function FullscreenEventScannerPage({
 
         {/* TAB 1: CAMERA SCANNER */}
         {activeTab === "camera" && (
-          <section className="p-5 sm:p-6 rounded-3xl bg-white/5 border border-white/15 space-y-5">
+          <section className="p-4 sm:p-5 rounded-xl bg-white/5 border border-white/15 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="font-serif text-lg font-bold text-white">
@@ -391,8 +391,8 @@ export default function FullscreenEventScannerPage({
 
         {/* TAB 2: MANUAL CHECK-IN BY NIM (PLUS TOKEN FALLBACK) */}
         {activeTab === "manual" && (
-          <div className="space-y-5">
-            <section className="p-5 sm:p-6 rounded-3xl bg-white/5 border border-white/15 space-y-4">
+          <div className="space-y-4">
+            <section className="p-4 sm:p-5 rounded-xl bg-white/5 border border-white/15 space-y-3.5">
               <div>
                 <h2 className="font-serif text-lg font-bold text-white">
                   Cari Peserta Berdasarkan NIM

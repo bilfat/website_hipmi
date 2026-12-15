@@ -550,22 +550,22 @@ export default function OrganizationDashboardPage() {
   }, [timelineEntries]);
 
   return (
-    <div className="space-y-8 pb-14">
+    <div className="space-y-4 sm:space-y-6 pb-8">
       {/* Compact Welcome Header + Cabinet Identity */}
-      <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_24px_rgba(61,15,22,0.05)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="space-y-1">
-          <span className="text-xs font-mono uppercase tracking-[0.16em] text-[#8C563E] font-bold">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#EDE4DF]">
+        <div className="space-y-0.5">
+          <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#8C563E] font-bold">
             {activeCab?.name || "Kabinet Arthakarsa"} ({activeCab?.period || "2026/2027"}) •{" "}
             {(permissions?.orgRoleProfile || "Organisasi")}
           </span>
-          <h1 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-bold text-wine-950 tracking-tight">
+          <h1 className="font-serif text-lg sm:text-2xl font-bold text-wine-950 tracking-tight">
             Selamat Datang, {(currentUser?.name || "").split(" ")[0]}
           </h1>
         </div>
 
         <Link
           href="/organization/calendar"
-          className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#FAF6F3] border border-[#E2D7D0] hover:border-brand-burgundy/40 text-sm font-semibold text-wine-950 hover:text-brand-burgundy shadow-xs self-start sm:self-auto transition-colors"
+          className="min-h-[38px] inline-flex items-center justify-center gap-2 px-4 py-1.5 rounded-full bg-white border border-[#E6DCD6] hover:border-brand-burgundy/40 text-xs sm:text-sm font-semibold text-wine-950 hover:text-brand-burgundy self-start sm:self-auto transition-colors"
         >
           <Calendar className="w-4 h-4 text-brand-burgundy" />
           <span>Kegiatan &amp; Kalender</span>
@@ -589,58 +589,52 @@ export default function OrganizationDashboardPage() {
       )}
 
       {/* 4 Hierarchical Role KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
         {kpiCards.map((card, idx) => {
           const Icon = card.icon;
-          const kpiTones = [
-            {
-              card: "border-[#3D0F16] bg-gradient-to-br from-[#5A1722] via-[#47111A] to-[#2E0A10] text-white shadow-[0_8px_24px_rgba(61,15,22,0.16)]",
-              label: "text-[#F5D6A8]",
-              iconBox: "bg-white/15 border border-[#E8B577]/30 text-[#E8B577]",
-              value: "text-white",
-              sub: "text-white/80",
-            },
-            {
-              card: "bg-[#FBF2F4] border border-[#E6CCD3] border-t-[3px] border-t-[#5A1722] shadow-[0_4px_16px_rgba(90,23,34,0.06)] hover:border-brand-burgundy",
-              label: "text-brand-burgundy",
-              iconBox: "bg-[#F2DCE1] text-brand-burgundy",
-              value: "text-wine-950",
-              sub: "text-[#693D45]",
-            },
-            {
-              card: "bg-[#FDF7EE] border border-[#EAD5B7] border-t-[3px] border-t-[#B8734E] shadow-[0_4px_16px_rgba(184,115,78,0.06)] hover:border-[#B8734E]",
-              label: "text-[#7E4725]",
-              iconBox: "bg-[#F6E4CC] text-[#8C4D27]",
-              value: "text-wine-950",
-              sub: "text-[#6E4932]",
-            },
-            {
-              card: "bg-[#F2F9F5] border border-[#C6E2D3] border-t-[3px] border-t-[#2F7A59] shadow-[0_4px_16px_rgba(47,122,89,0.06)] hover:border-[#2F7A59]",
-              label: "text-[#225E44]",
-              iconBox: "bg-[#DCF0E4] text-[#225E44]",
-              value: "text-[#153B2A]",
-              sub: "text-[#35634E]",
-            },
-          ];
-          const tone = kpiTones[idx % kpiTones.length];
+          const isPrimary = idx === 0;
           return (
             <Link
               key={card.label}
               href={card.href}
-              className={`group p-4 sm:p-5 rounded-2xl hover:-translate-y-0.5 transition-all space-y-2 ${tone.card}`}
+              className={`group p-3 sm:p-4 rounded-xl transition-colors space-y-1.5 ${
+                isPrimary
+                  ? "border border-[#3D0F16] bg-gradient-to-br from-[#5A1722] via-[#47111A] to-[#2E0A10] text-white"
+                  : "bg-white border border-[#E6DCD6] hover:border-brand-burgundy/45"
+              }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className={`text-xs font-mono uppercase tracking-wider font-bold ${tone.label}`}>
+                <span
+                  className={`text-[11px] font-mono uppercase tracking-wider font-bold ${
+                    isPrimary ? "text-[#F5D6A8]" : "text-brand-burgundy"
+                  }`}
+                >
                   {card.label}
                 </span>
-                <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform ${tone.iconBox}`}>
+                <div
+                  className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                    isPrimary
+                      ? "bg-white/15 border border-[#E8B577]/30 text-[#E8B577]"
+                      : "bg-[#F8EFF1] text-brand-burgundy"
+                  }`}
+                >
                   <Icon className="w-4 h-4" />
                 </div>
               </div>
-              <strong className={`font-serif text-2xl sm:text-3xl font-bold block truncate ${tone.value}`}>
+              <strong
+                className={`font-serif text-lg sm:text-2xl font-bold block truncate tabular-nums ${
+                  isPrimary ? "text-white" : "text-wine-950"
+                }`}
+              >
                 {card.value}
               </strong>
-              <span className={`text-xs block truncate ${tone.sub}`}>{card.sub}</span>
+              <span
+                className={`text-[11px] block truncate ${
+                  isPrimary ? "text-white/80" : "text-[#5E524E]"
+                }`}
+              >
+                {card.sub}
+              </span>
             </Link>
           );
         })}
@@ -763,7 +757,7 @@ export default function OrganizationDashboardPage() {
             </div>
 
             {/* Grouped Timeline Card */}
-            <div className="rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] divide-y divide-[#E7DDD5]">
+            <div className="rounded-xl bg-white border border-[#E6DCD6] divide-y divide-[#EDE4DF]">
               {groupedTimeline.length > 0 ? (
                 groupedTimeline.map(([dateKey, entries]) => {
                   const formattedDate = new Date(dateKey + "T00:00:00").toLocaleDateString("id-ID", {
@@ -774,12 +768,12 @@ export default function OrganizationDashboardPage() {
                   });
 
                   return (
-                    <div key={dateKey} className="p-5 sm:p-6 space-y-4">
-                      <h3 className="font-serif text-base sm:text-lg font-bold text-wine-950">
+                    <div key={dateKey} className="p-3.5 sm:p-5 space-y-3">
+                      <h3 className="font-serif text-sm sm:text-base font-bold text-wine-950">
                         {formattedDate}
                       </h3>
 
-                      <div className="space-y-3">
+                      <div className="divide-y divide-[#EDE4DF]">
                         {entries.map((entry) => {
                           const Icon =
                             entry.type === "letter"
@@ -808,34 +802,34 @@ export default function OrganizationDashboardPage() {
                           return (
                             <div
                               key={entry.id}
-                              className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-[#FAF6F3] hover:bg-[#F5EFEA] border border-[#E7DDD5] transition-all text-sm"
+                              className="py-2.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs sm:text-sm"
                             >
-                              <div className="flex items-start gap-3.5 min-w-0">
+                              <div className="flex items-start gap-3 min-w-0">
                                 <div
-                                  className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${iconTone}`}
+                                  className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${iconTone}`}
                                 >
                                   <Icon className="w-4 h-4" />
                                 </div>
                                 <div className="min-w-0 space-y-0.5">
-                                  <div className="flex flex-wrap items-center gap-2">
-                                    <strong className="text-wine-950 font-semibold leading-snug">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <strong className="text-wine-950 font-semibold leading-snug text-xs sm:text-sm">
                                       {entry.title}
                                     </strong>
                                     {entry.badge && (
                                       <span
-                                        className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${
+                                        className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
                                           entry.badgeTone ||
-                                          "bg-white text-wine-950 border-[#E2D7D0]"
+                                          "bg-[#FAF6F3] text-wine-950 border-[#E6DCD6]"
                                         }`}
                                       >
                                         {entry.badge}
                                       </span>
                                     )}
                                   </div>
-                                  <p className="text-xs text-neutral-dark truncate">
+                                  <p className="text-xs text-[#5E524E] truncate">
                                     {entry.subtitle}
                                   </p>
-                                  <span className="text-xs font-mono text-[#6B6260] block">
+                                  <span className="text-[11px] font-mono text-[#5E524E] block">
                                     {entry.timeLabel} WIB
                                   </span>
                                 </div>
@@ -844,7 +838,7 @@ export default function OrganizationDashboardPage() {
                               <button
                                 type="button"
                                 onClick={handleClick}
-                                className="min-h-[40px] px-4 py-1.5 rounded-full border border-brand-burgundy/35 bg-white text-brand-burgundy hover:bg-brand-burgundy hover:text-white text-xs sm:text-sm font-semibold transition-colors shrink-0 self-start sm:self-center cursor-pointer"
+                                className="min-h-[38px] px-3.5 py-1.5 rounded-full border border-brand-burgundy/35 bg-white text-brand-burgundy hover:bg-brand-burgundy hover:text-white text-xs font-semibold transition-colors shrink-0 self-start sm:self-center cursor-pointer"
                               >
                                 {entry.actionLabel}
                               </button>
@@ -856,7 +850,7 @@ export default function OrganizationDashboardPage() {
                   );
                 })
               ) : (
-                <div className="p-10 text-center text-sm text-neutral-dark">
+                <div className="p-8 text-center text-xs sm:text-sm text-[#5E524E]">
                   Tidak ada tindakan atau jadwal yang sesuai filter timeline saat ini.
                 </div>
               )}
@@ -866,14 +860,14 @@ export default function OrganizationDashboardPage() {
 
         {/* Right Sticky Column (4 cols on xl): Pengumuman Kegiatan Hari Ini */}
         <aside className="xl:col-span-4 xl:sticky xl:top-24 space-y-4">
-          <section className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] space-y-4">
-            <div className="flex items-start justify-between gap-2 pb-3 border-b border-[#E7DDD5]">
+          <section className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5">
+            <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-[#EDE4DF]">
               <div className="space-y-1">
-                <h2 className="font-serif text-lg sm:text-xl font-bold text-wine-950 flex items-center gap-2">
+                <h2 className="font-serif text-base sm:text-lg font-bold text-wine-950 flex items-center gap-2">
                   <Bell className="w-4 h-4 text-brand-burgundy" />
                   <span>Pengumuman Kegiatan</span>
                 </h2>
-                <span className="inline-block text-[11px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy">
+                <span className="inline-block text-[11px] font-mono font-bold uppercase px-2 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy">
                   {isShowingToday
                     ? "Aktif 00.01 WIB • Kalender"
                     : "Jadwal Terdekat • Kalender"}
@@ -889,7 +883,7 @@ export default function OrganizationDashboardPage() {
             </div>
 
             {announcementItems.length > 0 ? (
-              <div className="space-y-3">
+              <div className="divide-y divide-[#EDE4DF]">
                 {announcementItems.map((ev) => {
                   const dt = new Date(ev.start_time);
                   const dayNum = dt.toLocaleDateString("id-ID", { day: "numeric" });
@@ -904,11 +898,11 @@ export default function OrganizationDashboardPage() {
                   return (
                     <div
                       key={ev.id}
-                      className="p-4 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] hover:border-brand-burgundy/40 transition-all space-y-3"
+                      className="py-3 first:pt-0 last:pb-0 space-y-2.5"
                     >
                       <div className="flex items-start gap-3">
-                        <div className="w-14 text-center py-2 px-1.5 rounded-xl bg-white border border-[#E7DDD5] shrink-0">
-                          <strong className="font-serif text-xl font-bold text-wine-950 leading-none block">
+                        <div className="w-12 text-center py-1.5 px-1 rounded-lg bg-[#FAF6F3] border border-[#EDE4DF] shrink-0">
+                          <strong className="font-serif text-lg font-bold text-wine-950 leading-none block">
                             {dayNum}
                           </strong>
                           <span className="text-[11px] font-semibold text-brand-burgundy uppercase block mt-0.5">
@@ -916,19 +910,19 @@ export default function OrganizationDashboardPage() {
                           </span>
                         </div>
 
-                        <div className="min-w-0 flex-1 space-y-1">
+                        <div className="min-w-0 flex-1 space-y-0.5">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="text-[11px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-[#F8EFF1] border border-[#EBD8DD] text-brand-burgundy">
                               {ev.category}
                             </span>
-                            <span className="text-xs font-mono text-[#5C5350]">
+                            <span className="text-xs font-mono text-[#5E524E]">
                               {timeStr} WIB
                             </span>
                           </div>
-                          <h3 className="font-serif text-base font-bold text-wine-950 leading-snug">
+                          <h3 className="font-serif text-sm sm:text-base font-bold text-wine-950 leading-snug">
                             {ev.title}
                           </h3>
-                          <p className="text-xs text-neutral-dark inline-flex items-center gap-1">
+                          <p className="text-xs text-[#5E524E] inline-flex items-center gap-1">
                             <MapPin className="w-3.5 h-3.5 text-[#8C563E] shrink-0" />
                             <span className="truncate">{ev.location || "Lokasi menyusul"}</span>
                           </p>
@@ -947,7 +941,7 @@ export default function OrganizationDashboardPage() {
                 })}
               </div>
             ) : (
-              <div className="p-6 rounded-2xl bg-[#FAF6F3] border border-dashed border-[#E9E1DC] text-sm text-neutral-dark text-center">
+              <div className="p-5 rounded-lg bg-[#FAF6F3] border border-dashed border-[#E6DCD6] text-xs sm:text-sm text-[#5E524E] text-center">
                 Belum ada kegiatan yang dijadwalkan pada Kalender.
               </div>
             )}

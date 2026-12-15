@@ -324,8 +324,8 @@ export function DashboardTopbar({
     };
 
     return (
-      <header className="bg-[#FFFDFB]/95 border-b border-[#E9E1DC] sticky top-0 z-30 backdrop-blur-xl shadow-[0_2px_20px_rgba(61,15,22,0.05)]">
-        <div className="w-full px-4 sm:px-6 lg:px-8 xl:px-10 h-[68px] flex items-center justify-between gap-3">
+      <header className="bg-[#FFFDFB] lg:bg-[#FFFDFB]/95 border-b border-[#E9E1DC] sticky top-0 z-30 lg:backdrop-blur-xl shadow-[0_2px_16px_rgba(61,15,22,0.04)]">
+        <div className="w-full px-3 sm:px-6 lg:px-8 xl:px-10 h-14 lg:h-[68px] flex items-center justify-between gap-2.5">
           {/* Left: Hamburger (Mobile) + Brand/Cabinet Switcher + Compact Dropdown Admin Nav */}
           <div className="flex items-center gap-2 sm:gap-3 xl:gap-4 min-w-0 flex-1">
             {!isCabinetCenter && (
@@ -600,8 +600,8 @@ export function DashboardTopbar({
 
   // ==================== UNIFIED CeLOE LMS x HIPMI EDITORIAL TOPBAR (OPSI A) ====================
   return (
-    <header className="bg-[#FFFDFB]/95 border-b border-[#E9E1DC] sticky top-0 z-30 backdrop-blur-xl shadow-[0_2px_20px_rgba(61,15,22,0.04)]">
-      <div className="w-full px-4 sm:px-6 lg:px-8 xl:px-10 h-[68px] flex items-center justify-between gap-2 sm:gap-4">
+    <header className="bg-[#FFFDFB] lg:bg-[#FFFDFB]/95 border-b border-[#E9E1DC] sticky top-0 z-30 lg:backdrop-blur-xl shadow-[0_2px_16px_rgba(61,15,22,0.04)]">
+      <div className="w-full px-3 sm:px-6 lg:px-8 xl:px-10 h-14 lg:h-[68px] flex items-center justify-between gap-2 sm:gap-4">
         {/* Left: Hamburger (Mobile) + Brand Logo + Direct Explicit Topbar Nav */}
         <div className="flex items-center gap-2 sm:gap-3 lg:gap-6 min-w-0 flex-1">
           <button

@@ -132,7 +132,7 @@ function ProjectFormContent({
             {mode === "edit" ? "Edit Proker" : "Proker Baru"}
           </span>
         </div>
-        <h1 className="font-serif text-3xl font-bold text-wine-950">
+        <h1 className="font-serif text-lg sm:text-2xl font-bold text-wine-950">
           {mode === "edit"
             ? `Ubah Proker: ${existingProject?.name}`
             : "Formulir Program Kerja Baru"}
@@ -150,7 +150,7 @@ function ProjectFormContent({
       )}
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        <div className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-lg space-y-5">
+        <div className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
             <div className="space-y-1.5 sm:col-span-2">
               <label className="text-xs font-semibold text-wine-950">

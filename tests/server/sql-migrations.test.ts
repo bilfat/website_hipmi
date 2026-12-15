@@ -603,7 +603,7 @@ describe("supabase/seed.sql initial idempotent seed", () => {
 
   it("seeds 7 Telkom University faculties, study programs, Kabinet ARTHAKARSA 2026/2027, 4 fields, and 8 compartments", () => {
     const sql = seedSql();
-    for (const code of ["FIT", "FRI", "FTE", "FIF", "FEB", "FKB", "FIK"]) {
+    for (const code of ["FIT", "FRI", "FTE", "FIF", "FEB", "FKS", "FIK"]) {
       expect(sql).toMatch(new RegExp(`'${code}'`));
     }
     expect(sql).toMatch(/INSERT\s+INTO\s+public\.study_programs/i);
