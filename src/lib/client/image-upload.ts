@@ -21,6 +21,8 @@ export const CLIENT_UPLOAD_CATEGORIES = [
   "finance_proposal",
   "finance_disbursement_proof",
   "finance_tx_proof",
+  "dues_qris",
+  "dues_payment_proof",
   "document_file",
   "lpj_attachment",
 ] as const;
@@ -72,6 +74,8 @@ export const CLIENT_CATEGORY_ALLOWED_MIMES: Record<
   finance_proposal: ["application/pdf", XLSX_MIME],
   finance_disbursement_proof: HYBRID_PROOF_MIMES,
   finance_tx_proof: HYBRID_PROOF_MIMES,
+  dues_qris: PUBLIC_IMAGE_MIMES,
+  dues_payment_proof: HYBRID_PROOF_MIMES,
   document_file: ["application/pdf", DOCX_MIME, XLSX_MIME, "application/zip"],
   lpj_attachment: ["application/pdf", "application/zip"],
 };
@@ -83,6 +87,7 @@ const PRIVATE_CATEGORIES: ReadonlySet<ClientUploadCategory> = new Set([
   "finance_proposal",
   "finance_disbursement_proof",
   "finance_tx_proof",
+  "dues_payment_proof",
   "document_file",
   "lpj_attachment",
 ]);

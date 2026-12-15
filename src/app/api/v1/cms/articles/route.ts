@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { nullableTrimmed, throwMappedDbError } from "@/lib/server/admin-domain";
+import { nullableTrimmed, safeHttpUrlSchema, throwMappedDbError } from "@/lib/server/admin-domain";
 import { ApiError, apiError, apiOk, parseJsonBody, requireAuth } from "@/lib/server/http";
 import { resolvePublicAssetUrl } from "@/lib/server/r2";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
@@ -17,6 +17,7 @@ const createArticleSchema = z
     category: z.string().trim().min(2).max(80).optional().default("Berita"),
     read_time_label: z.string().trim().max(60).optional().default("3 menit baca"),
     cover_key: nullableTrimmed(300).optional(),
+    source_url: safeHttpUrlSchema.optional(),
     status: z.enum(["draft", "published", "archived"]).optional(),
     publication_status: z.enum(["draft", "review", "published", "archived"]).optional(),
   })
@@ -57,6 +58,7 @@ export async function GET(request: Request) {
         read_time_label: a.read_time_label,
         author_name: a.author_name,
         cover_url: coverUrl,
+        source_url: typeof a.source_url === "string" ? a.source_url : undefined,
         status: a.status,
         published_at: a.published_at,
         created_at: a.created_at,
@@ -99,6 +101,7 @@ export async function POST(request: Request) {
         category: parsed.category,
         read_time_label: parsed.read_time_label,
         cover_key: parsed.cover_key ?? null,
+        source_url: parsed.source_url ?? null,
         status: dbStatus,
         author_user_id: auth.userId,
         author_name: authorName,

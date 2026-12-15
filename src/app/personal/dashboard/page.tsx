@@ -133,11 +133,11 @@ export default function PersonalDashboardPage() {
                 </span>
               </div>
 
-              <h1 className="font-serif text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight leading-snug">
+              <h1 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight leading-snug">
                 Selamat Datang, {currentUser.name}
               </h1>
 
-              <p className="text-xs text-white/75 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <p className="text-sm text-white/80 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                 <span>
                   NIM: <strong className="font-mono text-white/95">{currentUser.nim || "-"}</strong>
                 </span>
@@ -150,7 +150,7 @@ export default function PersonalDashboardPage() {
           <div className="flex flex-wrap items-center gap-2.5">
             <Link
               href="/personal/profil"
-              className="min-h-[42px] px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/25 text-xs font-semibold text-white inline-flex items-center transition-colors"
+              className="min-h-[44px] px-5 py-2.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/25 text-sm font-semibold text-white inline-flex items-center transition-colors"
             >
               Profil Saya
             </Link>
@@ -159,17 +159,17 @@ export default function PersonalDashboardPage() {
               <button
                 type="button"
                 onClick={() => setKtaOpen(true)}
-                className="min-h-[42px] px-4 py-2 rounded-full bg-[#E8B577] hover:bg-[#D4A76A] text-[#3D0F16] text-xs font-bold transition-colors flex items-center gap-1.5 shadow-md"
+                className="min-h-[44px] px-5 py-2.5 rounded-full bg-[#E8B577] hover:bg-[#D4A76A] text-[#3D0F16] text-sm font-bold transition-colors flex items-center gap-2 shadow-md cursor-pointer"
               >
-                <Award className="w-3.5 h-3.5" />
+                <Award className="w-4 h-4" />
                 <span>Tampilkan e-KTA</span>
               </button>
             ) : (
               <Link
                 href="/aktivitas/agenda"
-                className="min-h-[42px] px-4 py-2 rounded-full bg-[#E8B577] hover:bg-[#D4A76A] text-[#3D0F16] text-xs font-bold transition-colors flex items-center gap-1.5 shadow-md"
+                className="min-h-[44px] px-5 py-2.5 rounded-full bg-[#E8B577] hover:bg-[#D4A76A] text-[#3D0F16] text-sm font-bold transition-colors flex items-center gap-2 shadow-md"
               >
-                <Compass className="w-3.5 h-3.5" />
+                <Compass className="w-4 h-4" />
                 <span>Jelajahi Agenda</span>
               </Link>
             )}
@@ -321,32 +321,32 @@ export default function PersonalDashboardPage() {
       </section>
 
       {/* Main Two-Column Responsive Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Column (7 cols) */}
-        <div className="lg:col-span-7 space-y-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 xl:gap-8">
+        {/* Left Column (8 cols on xl) */}
+        <div className="lg:col-span-7 xl:col-span-8 space-y-6">
           {/* Role-Accurate Feed: Cadre Internal Info vs Public Upcoming Events */}
           {isCadre ? (
             <div className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-[#E7DDD5]">
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-[#8C563E]" />
-                  <h2 className="font-serif text-base sm:text-lg font-bold text-wine-950">
+                  <h2 className="font-serif text-lg sm:text-xl font-bold text-wine-950">
                     Informasi Internal Kader
                   </h2>
                 </div>
-                <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-[#F8EFF1] border border-[#EBD8DD] text-brand-burgundy font-bold">
+                <span className="text-xs font-mono px-2.5 py-0.5 rounded-full bg-[#F8EFF1] border border-[#EBD8DD] text-brand-burgundy font-bold">
                   Kabinet Arthakarsa
                 </span>
               </div>
 
-              <div className="p-4 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] space-y-2">
-                <strong className="text-sm text-wine-950 block font-serif leading-snug">
+              <div className="p-4 sm:p-5 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] space-y-2.5">
+                <strong className="text-base text-wine-950 block font-serif leading-snug">
                   Pemutakhiran Data Kader &amp; Kurasi Katalog Bisnis Semester Ganjil 2026/2027
                 </strong>
-                <p className="text-xs text-neutral-dark leading-relaxed">
+                <p className="text-sm text-neutral-dark leading-relaxed">
                   Seluruh kader resmi HIPMI PT Universitas Telkom dipersilakan melengkapi data profil akademik dan mendaftarkan profil usaha melalui menu Keanggotaan agar masuk dalam katalog resmi direktori bisnis kampus.
                 </p>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#5C5350] pt-1 font-mono">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#5C5350] pt-1 font-mono">
                   <span>Tingkatan Anda: Kader Tk. {cadreLevel.level}</span>
                   <span>•</span>
                   <Link

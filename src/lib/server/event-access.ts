@@ -5,8 +5,11 @@ export interface EventScope {
   id: string;
   cabinet_id: string;
   project_id: string | null;
+  field_id?: string | null;
+  compartment_id?: string | null;
   lead_organizer_user_id: string;
   project_compartment_id: string | null;
+  project_field_id?: string | null;
 }
 
 export function canManageEvent(perms: ServerPermissions, event: EventScope): boolean {
@@ -19,8 +22,15 @@ export function canManageEvent(perms: ServerPermissions, event: EventScope): boo
     event.lead_organizer_user_id === perms.userId ||
     (event.project_id !== null && perms.managedProjectIds.includes(event.project_id)) ||
     (perms.isKakom &&
-      event.project_compartment_id !== null &&
-      perms.managedCompartmentIds.includes(event.project_compartment_id))
+      ((Boolean(event.compartment_id) &&
+        perms.managedCompartmentIds.includes(event.compartment_id as string)) ||
+        (event.project_compartment_id !== null &&
+          perms.managedCompartmentIds.includes(event.project_compartment_id)))) ||
+    (perms.isKabid &&
+      ((Boolean(event.field_id) &&
+        perms.managedFieldIds.includes(event.field_id as string)) ||
+        (Boolean(event.project_field_id) &&
+          perms.managedFieldIds.includes(event.project_field_id as string))))
   );
 }
 
@@ -30,8 +40,10 @@ export function canScanEvent(perms: ServerPermissions, event: EventScope): boole
   return (
     canManageEvent(perms, event) ||
     (perms.isStaff &&
-      event.project_compartment_id !== null &&
-      perms.managedCompartmentIds.includes(event.project_compartment_id))
+      ((Boolean(event.compartment_id) &&
+        perms.managedCompartmentIds.includes(event.compartment_id as string)) ||
+        (event.project_compartment_id !== null &&
+          perms.managedCompartmentIds.includes(event.project_compartment_id))))
   );
 }
 
@@ -53,7 +65,7 @@ export async function fetchEventScope(
 ): Promise<EventScope> {
   const { data: event, error } = await admin
     .from("events")
-    .select("id, cabinet_id, project_id, lead_organizer_user_id")
+    .select("id, cabinet_id, project_id, field_id, compartment_id, lead_organizer_user_id")
     .eq("id", eventId)
     .maybeSingle();
 
@@ -67,24 +79,29 @@ export async function fetchEventScope(
   }
 
   let projectCompartmentId: string | null = null;
+  let projectFieldId: string | null = null;
   if (event.project_id) {
     const { data: project, error: projectError } = await admin
       .from("projects")
-      .select("id, cabinet_id, compartment_id, operational_status")
+      .select("id, cabinet_id, field_id, compartment_id, operational_status")
       .eq("id", event.project_id)
       .maybeSingle();
     if (projectError || !project || project.cabinet_id !== event.cabinet_id || project.operational_status === "archived") {
       throw new ApiError(409, "Relasi proker event tidak valid", "INVALID_EVENT_PROJECT");
     }
     projectCompartmentId = project.compartment_id;
+    projectFieldId = project.field_id;
   }
 
   return {
     id: event.id,
     cabinet_id: event.cabinet_id,
     project_id: event.project_id,
+    field_id: (event as { field_id?: string | null }).field_id ?? projectFieldId,
+    compartment_id: (event as { compartment_id?: string | null }).compartment_id ?? projectCompartmentId,
     lead_organizer_user_id: event.lead_organizer_user_id,
     project_compartment_id: projectCompartmentId,
+    project_field_id: projectFieldId,
   };
 }
 
@@ -101,11 +118,11 @@ export async function assertCanCreateEvent(
   ) {
     throw new ApiError(403, "Anda tidak berwenang membuat event di kabinet ini", "EVENT_FORBIDDEN");
   }
-  if (!projectId && (perms.isSystemAdmin || perms.isTopManagement || perms.isKakom)) return;
+  if (!projectId && (perms.isSystemAdmin || perms.isTopManagement || perms.isKakom || perms.isKabid)) return;
   if (!projectId) throw new ApiError(403, "Event pengelola proker harus terkait proker", "EVENT_PROJECT_REQUIRED");
 
   const { data: project, error } = await admin.from("projects")
-    .select("id, cabinet_id, compartment_id, operational_status")
+    .select("id, cabinet_id, field_id, compartment_id, operational_status")
     .eq("id", projectId).maybeSingle();
   if (error || !project || project.cabinet_id !== cabinetId || project.operational_status === "archived") {
     throw new ApiError(403, "Proker event tidak berada dalam scope aktif", "EVENT_PROJECT_FORBIDDEN");
@@ -113,7 +130,8 @@ export async function assertCanCreateEvent(
   if (perms.isSystemAdmin || perms.isTopManagement) return;
   if (
     !perms.managedProjectIds.includes(projectId) &&
-    !(perms.isKakom && perms.managedCompartmentIds.includes(project.compartment_id))
+    !(perms.isKakom && perms.managedCompartmentIds.includes(project.compartment_id)) &&
+    !(perms.isKabid && perms.managedFieldIds.includes(project.field_id))
   ) {
     throw new ApiError(403, "Anda tidak mengelola proker event ini", "EVENT_PROJECT_FORBIDDEN");
   }

@@ -18,6 +18,7 @@ import {
 
 interface ApiReservationStatus {
   id: string;
+  order_code?: string | null;
   event_id: string;
   ticket_type_id: string;
   participant_name: string;
@@ -244,7 +245,7 @@ export default function RegistrationStatusPage({
                     Menunggu Pembayaran QRIS
                   </h2>
                   <p className="text-xs text-neutral-dark">
-                    Selesaikan transfer via QRIS dalam batas waktu 180 detik.
+                    Selesaikan transfer via QRIS dalam batas waktu 5 menit.
                   </p>
                 </div>
               </div>
@@ -263,7 +264,7 @@ export default function RegistrationStatusPage({
               Reservasi Kadaluarsa
             </h2>
             <p className="text-xs text-neutral-dark max-w-md mx-auto">
-              Waktu pembayaran 180 detik telah berakhir. Kuota telah dikembalikan secara otomatis.
+              Waktu pembayaran 5 menit telah berakhir. Kuota telah dikembalikan secara otomatis.
             </p>
             <Link
               href={`/aktivitas/agenda/${reservation.event_id}/tiket`}
@@ -297,6 +298,29 @@ export default function RegistrationStatusPage({
                 Unggah Ulang Bukti
               </Link>
             </div>
+          </div>
+        )}
+
+        {/* Unique Order Code Highlight */}
+        {reservation.order_code && (
+          <div className="p-5 rounded-3xl bg-[#FCF8F6] border border-[#D8AA65] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <span className="text-[10px] font-mono uppercase tracking-wider text-brand-burgundy font-bold block">
+                ID Order Unik Anda
+              </span>
+              <strong className="font-mono text-2xl font-bold text-wine-950 tracking-wider">
+                {reservation.order_code}
+              </strong>
+              <span className="text-[11px] text-neutral-dark block">
+                Simpan ID Order ini untuk melacak status pembayaran atau mengunduh E-Ticket kapan saja di menu Cek Tiket tanpa OTP.
+              </span>
+            </div>
+            <Link
+              href={`/aktivitas/agenda/cek-tiket?order=${encodeURIComponent(reservation.order_code)}`}
+              className="px-4 py-2 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy text-xs font-semibold text-brand-burgundy shrink-0 self-start sm:self-center"
+            >
+              Lacak Pesanan Ini →
+            </Link>
           </div>
         )}
 

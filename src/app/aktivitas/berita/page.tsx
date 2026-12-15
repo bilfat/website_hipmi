@@ -10,6 +10,7 @@ import {
   Calendar,
   User,
   ArrowRight,
+  ExternalLink,
   Search,
   Sparkles,
   X,
@@ -157,13 +158,26 @@ export default function PublicArticlesPage() {
                     <span className="truncate">{featuredArticle.author_name}</span>
                   </div>
 
-                  <Link
-                    href={`/aktivitas/berita/${featuredArticle.id}`}
-                    className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow transition-all shrink-0"
-                  >
-                    <span>Baca Warta</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {featuredArticle.source_url && (
+                      <a
+                        href={featuredArticle.source_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-surface-card hover:bg-gold-50 text-wine-950 border border-wine-950/15 text-xs font-semibold transition-all"
+                      >
+                        <span>Buka Sumber</span>
+                        <ExternalLink className="w-3.5 h-3.5 text-brand-burgundy" />
+                      </a>
+                    )}
+                    <Link
+                      href={`/aktivitas/berita/${featuredArticle.id}`}
+                      className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow transition-all shrink-0"
+                    >
+                      <span>Baca Warta</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
                 </div>
               </div>
 
@@ -303,13 +317,26 @@ export default function PublicArticlesPage() {
                         <span className="text-[11px] sm:text-xs truncate">{art.author_name}</span>
                       </div>
 
-                      <Link
-                        href={`/aktivitas/berita/${art.id}`}
-                        className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-brand-burgundy hover:text-brand-darkWine group/btn shrink-0 py-1 px-1.5"
-                      >
-                        <span>Baca</span>
-                        <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 group-hover/btn:translate-x-1 transition-transform" />
-                      </Link>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {art.source_url && (
+                          <a
+                            href={art.source_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-wine-800 hover:text-brand-burgundy px-2 py-1 rounded-full border border-wine-950/15 bg-white"
+                          >
+                            <span>Buka Sumber</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        )}
+                        <Link
+                          href={`/aktivitas/berita/${art.id}`}
+                          className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-brand-burgundy hover:text-brand-darkWine group/btn shrink-0 py-1 px-1.5"
+                        >
+                          <span>Baca</span>
+                          <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 group-hover/btn:translate-x-1 transition-transform" />
+                        </Link>
+                      </div>
                     </div>
 
                   </div>

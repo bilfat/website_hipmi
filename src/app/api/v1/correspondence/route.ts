@@ -4,6 +4,7 @@ import {
   idParamSchema,
   nullableTrimmed,
   optionalNullableId,
+  safeHttpUrlSchema,
   throwMappedDbError,
 } from "@/lib/server/admin-domain";
 import {
@@ -13,7 +14,7 @@ import {
   parseJsonBody,
   requireAuth,
 } from "@/lib/server/http";
-import { recordActivityLog, recordAuditLog } from "@/lib/server/logging";
+import { createUserNotification, recordActivityLog, recordAuditLog } from "@/lib/server/logging";
 import { assertWritableProjectScope } from "@/lib/server/scope-access";
 import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/server/supabase";
 import { resolveActorName } from "@/lib/server/workspace-domain";
@@ -24,6 +25,8 @@ const createCorrespondenceSchema = z
   .object({
     cabinet_id: idParamSchema.optional(),
     project_id: optionalNullableId,
+    compartment_id: optionalNullableId,
+    field_id: optionalNullableId,
     unit_name: z.string().trim().min(2).max(200),
     title: z.string().trim().min(2).max(250),
     destination_scope: z.enum(["internal", "external"]),
@@ -31,7 +34,7 @@ const createCorrespondenceSchema = z
     event_name: z.string().trim().min(1).max(200),
     routing: z.enum(["Surat Umum", "Untuk Ditmawa"]).optional().default("Surat Umum"),
     description: z.string().trim().max(4000).optional().default(""),
-    document_external_url: nullableTrimmed(500).optional(),
+    document_external_url: safeHttpUrlSchema.optional(),
     document_key: nullableTrimmed(300).optional(),
     status: z.enum(["draft", "submitted"]).optional().default("submitted"),
     checklists: z.array(z.string().trim().min(1).max(300)).optional().default([]),
@@ -110,11 +113,38 @@ export async function POST(request: Request) {
     const cabinet = await assertCabinetActive(admin, cabinetId);
     await assertWritableProjectScope(admin, auth.perms, cabinet.id, parsed.project_id);
 
+    let resolvedCompartmentId =
+      parsed.compartment_id ?? auth.perms.managedCompartmentId ?? null;
+    let resolvedFieldId = parsed.field_id ?? auth.perms.managedFieldId ?? null;
+
+    if (parsed.project_id) {
+      const { data: proj } = await admin
+        .from("projects")
+        .select("compartment_id, field_id")
+        .eq("id", parsed.project_id)
+        .maybeSingle();
+      if (proj) {
+        resolvedCompartmentId = resolvedCompartmentId ?? proj.compartment_id;
+        resolvedFieldId = resolvedFieldId ?? proj.field_id;
+      }
+    } else if (resolvedCompartmentId && !resolvedFieldId) {
+      const { data: comp } = await admin
+        .from("compartments")
+        .select("field_id")
+        .eq("id", resolvedCompartmentId)
+        .maybeSingle();
+      if (comp) {
+        resolvedFieldId = comp.field_id;
+      }
+    }
+
     const { data: created, error: createErr } = await admin
       .from("correspondence_requests")
       .insert({
         cabinet_id: cabinet.id,
         project_id: parsed.project_id ?? null,
+        compartment_id: resolvedCompartmentId,
+        field_id: resolvedFieldId,
         submitter_user_id: auth.userId,
         unit_name: parsed.unit_name,
         title: parsed.title,
@@ -137,37 +167,69 @@ export async function POST(request: Request) {
     }
 
     const letterId = (created as { id: string }).id;
+    let checklistRows: Record<string, unknown>[] = [];
     if (parsed.checklists.length > 0) {
-      await admin.from("correspondence_checklists").insert(
-        parsed.checklists.map((label, idx) => ({
-          correspondence_id: letterId,
-          item_label: label,
-          is_checked: false,
-          sort_order: idx,
-        })),
-      );
+      const { data: clData } = await admin
+        .from("correspondence_checklists")
+        .insert(
+          parsed.checklists.map((label, idx) => ({
+            correspondence_id: letterId,
+            item_label: label,
+            is_checked: false,
+            sort_order: idx,
+          })),
+        )
+        .select("*");
+      checklistRows = (clData ?? []) as Record<string, unknown>[];
     }
 
     const actorName = await resolveActorName(admin, auth.userId, auth.email);
-    await recordAuditLog({
-      actorId: auth.userId,
-      actorName,
-      action: "CREATE_CORRESPONDENCE_REQUEST",
-      resourceType: "CorrespondenceRequest",
-      resourceId: letterId,
-      beforeState: null,
-      afterState: created,
-    });
+    const { data: sekumUsers } = await admin
+      .from("cabinet_assignments")
+      .select("user_id")
+      .eq("cabinet_id", cabinet.id)
+      .eq("base_role", "sekum")
+      .eq("status", "active");
 
-    await recordActivityLog({
-      actorUserId: auth.userId,
-      actorName,
-      action: "mengajukan surat baru ke Sekretaris Umum",
-      target: `${parsed.title} (${parsed.destination_scope})`,
-      module: "Persuratan",
-    });
+    await Promise.all([
+      ...((sekumUsers ?? []) as Array<{ user_id: string }>).map((s) =>
+        createUserNotification({
+          userId: s.user_id,
+          category: "correspondence",
+          title: `Pengajuan Surat Baru: ${parsed.title}`,
+          message: `${parsed.unit_name} (${actorName}) mengajukan ${parsed.destination_target}.`,
+          sourceRoute: "/organization/correspondence",
+        }),
+      ),
+      recordAuditLog({
+        actorId: auth.userId,
+        actorName,
+        action: "CREATE_CORRESPONDENCE_REQUEST",
+        resourceType: "CorrespondenceRequest",
+        resourceId: letterId,
+        beforeState: null,
+        afterState: created,
+      }),
+      recordActivityLog({
+        actorUserId: auth.userId,
+        actorName,
+        action: "mengajukan surat baru ke Sekretaris Umum",
+        target: `${parsed.title} (${parsed.destination_scope})`,
+        module: "Persuratan",
+        projectId: parsed.project_id ?? null,
+      }),
+    ]);
 
-    return apiOk({ request: created }, 201);
+    return apiOk(
+      {
+        request: {
+          ...created,
+          submitter_name: actorName,
+          correspondence_checklists: checklistRows,
+        },
+      },
+      201,
+    );
   } catch (error) {
     return apiError(error);
   }

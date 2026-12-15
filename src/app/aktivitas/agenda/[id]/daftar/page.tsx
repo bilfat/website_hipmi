@@ -48,10 +48,14 @@ function TicketRegistrationContent({
   const { id } = use(params);
   const searchParams = useSearchParams();
   const ticketTypeId = searchParams.get("ticket_type_id");
+  const inviteToken = searchParams.get("invite");
   const router = useRouter();
   const { store, currentUser, permissions } = useAppData();
 
-  const { event: evt, loading: eventLoading, error: eventError } = useTicketEventDetail(id);
+  const { event: evt, loading: eventLoading, error: eventError } = useTicketEventDetail(
+    id,
+    inviteToken,
+  );
   const ticketTypes = evt?.event_ticket_types ?? [];
   const selectedTicket =
     ticketTypes.find((tt) => tt.id === ticketTypeId) || ticketTypes[0];
@@ -106,6 +110,10 @@ function TicketRegistrationContent({
     const fObj = store.faculties.find((f) => f.name === newFaculty);
     if (fObj && fObj.study_programs && fObj.study_programs.length > 0) {
       setStudyProgram(fObj.study_programs[0].name);
+    } else if (newFaculty === "Umum / Eksternal") {
+      setStudyProgram("Umum / Eksternal Universitas Telkom");
+    } else {
+      setStudyProgram("");
     }
   };
 
@@ -164,6 +172,7 @@ function TicketRegistrationContent({
           participant_phone: phone.trim(),
           participant_faculty: faculty,
           participant_study_program: studyProgram,
+          ...(inviteToken ? { invite_token: inviteToken } : {}),
         },
       });
       const reservationId = res.reservation.reservation_id || res.reservation.id || "";
@@ -347,25 +356,39 @@ function TicketRegistrationContent({
                       {f.name}
                     </option>
                   ))}
+                  <option value="Umum / Eksternal">Umum / Eksternal</option>
                 </select>
               </div>
 
               {/* Field 6: Program Studi */}
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-wine-950">
-                  6. Program Studi <span className="text-red-500">*</span>
+                  6. Program Studi / Instansi <span className="text-red-500">*</span>
                 </label>
-                <select
-                  value={studyProgram}
-                  onChange={(e) => setStudyProgram(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl bg-white border border-wine-950/15 focus:outline-none focus:ring-2 focus:ring-brand-burgundy/30 text-sm text-wine-950"
-                >
-                  {currentFacultyObj?.study_programs?.map((sp: { id: string; name: string }) => (
-                    <option key={sp.id} value={sp.name}>
-                      {sp.name}
-                    </option>
-                  ))}
-                </select>
+                {faculty !== "Umum / Eksternal" &&
+                currentFacultyObj?.study_programs &&
+                currentFacultyObj.study_programs.length > 0 ? (
+                  <select
+                    value={studyProgram}
+                    onChange={(e) => setStudyProgram(e.target.value)}
+                    className="w-full px-4 py-2.5 rounded-xl bg-white border border-wine-950/15 focus:outline-none focus:ring-2 focus:ring-brand-burgundy/30 text-sm text-wine-950"
+                  >
+                    {currentFacultyObj.study_programs.map((sp: { id: string; name: string }) => (
+                      <option key={sp.id} value={sp.name}>
+                        {sp.name}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    required
+                    value={studyProgram}
+                    onChange={(e) => setStudyProgram(e.target.value)}
+                    placeholder="Contoh: Umum / S1 Manajemen / Nama Instansi"
+                    className="w-full px-4 py-2.5 rounded-xl bg-white border border-wine-950/15 focus:outline-none focus:ring-2 focus:ring-brand-burgundy/30 text-sm text-wine-950"
+                  />
+                )}
               </div>
             </div>
 
@@ -403,7 +426,7 @@ function TicketRegistrationContent({
                 <span>Memproses Data...</span>
               ) : selectedTicket?.price > 0 ? (
                 <>
-                  <span>Lanjut ke Pembayaran QRIS (180s)</span>
+                  <span>Lanjut ke Pembayaran QRIS (5 Menit)</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
               ) : (

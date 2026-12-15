@@ -3,32 +3,29 @@
 import { use, useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
 import {
+  normalizeEventFromApi,
   normalizeProjectFromApi,
   removeEntityFromSlice,
   upsertEntityInSlice,
 } from "@/lib/client/app-data-patchers";
+import { ActivityCalendarPanel } from "@/components/organization/activity-calendar-panel";
+import { ActivityCorrespondencePanel } from "@/components/organization/activity-correspondence-panel";
+import { EventFormModal } from "@/components/organization/event-form-modal";
+import { EventPreviewModal } from "@/components/organization/event-preview-modal";
 import { PROJECT_STATUS_LABELS } from "@/lib/personal/labels";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { FileUploadField } from "@/components/shared/file-upload-field";
-import {
-  CreateLetterModal,
-  LetterDetailModal,
-} from "@/components/organization/letter-modals";
-import {
-  CreateFundRequestModal,
-  RecordTransactionModal,
-  FundRequestDetailModal,
-} from "@/components/organization/finance-modals";
+import { UnitActivityFinancePanel } from "@/components/organization/unit-activity-finance-panel";
 import { CadreNimLookup } from "@/components/organization/cadre-nim-lookup";
 import {
+  AppEvent,
   Project,
   ProjectOperationalStatus,
   CorrespondenceRequest,
-  FundRequest,
   User,
 } from "@/types/domain";
 import {
@@ -64,7 +61,7 @@ import {
   ArrowDownCircle,
 } from "lucide-react";
 
-type ProjectTab = "overview" | "roster" | "events" | "letters" | "finance" | "lpj" | "history";
+type ProjectTab = "overview" | "roster" | "events" | "letters" | "finance" | "internal";
 
 const VALID_TABS: ProjectTab[] = [
   "overview",
@@ -72,8 +69,7 @@ const VALID_TABS: ProjectTab[] = [
   "events",
   "letters",
   "finance",
-  "lpj",
-  "history",
+  "internal",
 ];
 
 export default function Project360Page({
@@ -105,6 +101,7 @@ export default function Project360Page({
 
 function Project360Content({ project }: { project: Project }) {
   const router = useRouter();
+  const shouldReduceMotion = useReducedMotion();
   const { store, currentUser, permissions, patchPayload, runOptimisticMutation, refreshMeOnly } = useAppData();
   const compartment = store.compartments.find((c) => c.id === project?.compartment_id);
   const field = store.fields.find((f) => f.id === project?.field_id);
@@ -128,15 +125,17 @@ function Project360Content({ project }: { project: Project }) {
   useEffect(() => {
     const syncFromUrl = () => {
       if (typeof window === "undefined") return;
-      const tabParam = new URLSearchParams(window.location.search).get("tab") as ProjectTab | null;
-      if (tabParam && VALID_TABS.includes(tabParam)) {
-        setActiveTab(tabParam);
+      const rawTab = new URLSearchParams(window.location.search).get("tab");
+      const mapped = rawTab === "lpj" ? "letters" : rawTab === "history" ? "overview" : rawTab;
+      if (mapped && VALID_TABS.includes(mapped as ProjectTab)) {
+        setActiveTab(mapped as ProjectTab);
       }
     };
     const handleSidebarTab = (e: Event) => {
-      const detail = (e as CustomEvent<string>).detail as ProjectTab | undefined;
-      if (detail && VALID_TABS.includes(detail)) {
-        setActiveTab(detail);
+      const detail = (e as CustomEvent<string>).detail;
+      const mapped = detail === "lpj" ? "letters" : detail === "history" ? "overview" : detail;
+      if (mapped && VALID_TABS.includes(mapped as ProjectTab)) {
+        setActiveTab(mapped as ProjectTab);
       } else {
         syncFromUrl();
       }
@@ -165,12 +164,11 @@ function Project360Content({ project }: { project: Project }) {
   const [rosterModalOpen, setRosterModalOpen] = useState(false);
   const [editingRosterId, setEditingRosterId] = useState<string | null>(null);
   const [managerModalOpen, setManagerModalOpen] = useState(false);
-  const [letterModalOpen, setLetterModalOpen] = useState(false);
-  const [selectedLetter, setSelectedLetter] = useState<CorrespondenceRequest | null>(null);
-  const [fundModalOpen, setFundModalOpen] = useState(false);
-  const [selectedFund, setSelectedFund] = useState<FundRequest | null>(null);
-  const [txModalOpen, setTxModalOpen] = useState(false);
   const [closureModalOpen, setClosureModalOpen] = useState(false);
+  const [createEventOpen, setCreateEventOpen] = useState(false);
+  const [editingProjectEvent, setEditingProjectEvent] = useState<AppEvent | null>(null);
+  const [previewProjectEvent, setPreviewProjectEvent] = useState<AppEvent | null>(null);
+  const [togglingEventId, setTogglingEventId] = useState<string | null>(null);
 
   // Form states: Edit Info & Logo
   const [editName, setEditName] = useState(project?.name || "");
@@ -199,6 +197,9 @@ function Project360Content({ project }: { project: Project }) {
   const projectRoster = store.roster.filter((r) => r.project_id === project?.id);
   const projectEvents = store.events.filter((e) => e.project_id === project?.id);
   const projectLetters = store.correspondence.filter((c) => c.project_id === project?.id);
+  const projectCorrActivities = (store.correspondence_activities || []).filter(
+    (a) => a.project_id === project?.id
+  );
   const projectFunds = store.fund_requests.filter((f) => f.project_id === project?.id);
   const projectTransactions = (store.finance_transactions || []).filter(
     (t) => t.project_id === project?.id
@@ -629,6 +630,43 @@ function Project360Content({ project }: { project: Project }) {
     }
   };
 
+  const handleToggleProjectEventPublish = async (evt: AppEvent) => {
+    const nextStatus = evt.status === "published" ? "draft" : "published";
+    setTogglingEventId(evt.id);
+    try {
+      const res = await apiFetch<{ event: Record<string, unknown> }>(
+        `/api/v1/events/${encodeURIComponent(evt.id)}`,
+        {
+          method: "PATCH",
+          skipGlobalMutationEvent: true,
+          body: { status: nextStatus },
+        }
+      );
+      patchPayload(
+        (prev) => ({
+          ...prev,
+          events: upsertEntityInSlice(
+            prev.events,
+            normalizeEventFromApi(
+              res.event,
+              prev.events.find((item) => item.id === evt.id)
+            )
+          ),
+        }),
+        { touchesPublicSlice: true }
+      );
+      setFeedback(
+        nextStatus === "published"
+          ? `Event "${evt.title}" kini aktif tayang.`
+          : `Event "${evt.title}" diubah menjadi Non-Aktif Tayang.`
+      );
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : "Gagal mengubah status event.");
+    } finally {
+      setTogglingEventId(null);
+    }
+  };
+
   const tabs: {
     id: ProjectTab;
     label: string;
@@ -637,21 +675,20 @@ function Project360Content({ project }: { project: Project }) {
   }[] = [
     { id: "overview", label: "Ringkasan & Progres", icon: Sparkles, count: progressNotes.length },
     { id: "roster", label: "Tim & Roster", icon: Users, count: projectRoster.length },
-    { id: "events", label: "Agenda & Presensi", icon: CalendarCheck, count: projectEvents.length },
-    { id: "letters", label: "Persuratan", icon: Mail, count: projectLetters.length },
+    { id: "events", label: "Event", icon: CalendarCheck, count: projectEvents.length },
+    {
+      id: "letters",
+      label: "Persuratan & LPJ",
+      icon: Mail,
+      count: projectCorrActivities.length || projectLetters.length + (projectLpj ? 1 : 0),
+    },
     {
       id: "finance",
       label: "Keuangan",
       icon: Wallet,
-      count: projectFunds.length + projectTransactions.length,
+      count: projectTransactions.filter((t) => (t.wallet_scope ?? "cabinet") === "unit" && t.status !== "rejected").length,
     },
-    { id: "lpj", label: "Dokumen & LPJ", icon: FileText, count: projectDocs.length + (projectLpj ? 1 : 0) },
-    {
-      id: "history",
-      label: "Riwayat & Audit",
-      icon: History,
-      count: projectAudits.length + projectActivities.length,
-    },
+    { id: "internal", label: "Kegiatan & Kalender", icon: Calendar },
   ];
 
   const handleGoBack = () => {
@@ -727,8 +764,64 @@ function Project360Content({ project }: { project: Project }) {
         </div>
       )}
 
-      {/* Project 360 Hero Header */}
-      <section className="p-5 sm:p-7 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_10px_32px_rgba(61,15,22,0.05)] space-y-5">
+      {/* CeLOE LMS-Style Responsive Workspace Grid: Left Side Menu (Desktop) + Main Content */}
+      <div className="flex flex-col lg:flex-row gap-6 xl:gap-8 items-start">
+        {/* Desktop Sticky Left Menu Panel (Fills left space cleanly like CeLOE Course Menu) */}
+        <aside className="hidden lg:block lg:w-[270px] xl:w-[295px] shrink-0 sticky top-24 self-start">
+          <div className="p-4 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_8px_28px_rgba(61,15,22,0.05)] space-y-3">
+            <div className="px-2 pb-3 border-b border-[#E9E1DC]">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-[#AF7D66] font-bold block">
+                Menu Proker
+              </span>
+              <strong className="font-serif text-base text-wine-950 block truncate mt-0.5">
+                {project.name}
+              </strong>
+              <span className="text-xs text-[#6B6260]">
+                {activeManagers.length} Pengelola Aktif
+              </span>
+            </div>
+
+            <nav aria-label="Navigasi modul proker" className="space-y-1">
+              {tabs.map((tab) => {
+                const Icon = tab.icon;
+                const isActive = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => handleSelectTab(tab.id)}
+                    className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-2xl text-sm font-semibold flex items-center justify-between gap-2 transition-all cursor-pointer ${
+                      isActive
+                        ? "bg-brand-burgundy text-white shadow-sm"
+                        : "text-neutral-dark hover:text-wine-950 hover:bg-[#FCF8F6]"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <Icon className="w-4 h-4 shrink-0" />
+                      <span className="truncate">{tab.label}</span>
+                    </span>
+                    {typeof tab.count === "number" && (
+                      <span
+                        className={`text-[11px] font-mono px-2 py-0.5 rounded-full shrink-0 ${
+                          isActive
+                            ? "bg-white/20 text-white"
+                            : "bg-[#FAF6F3] text-neutral-dark border border-[#E7DDD5]"
+                        }`}
+                      >
+                        {tab.count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+        </aside>
+
+        {/* Main Column */}
+        <div className="w-full flex-1 min-w-0 space-y-6">
+          {/* Project 360 Hero Header */}
+          <section className="p-5 sm:p-7 xl:p-8 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_10px_32px_rgba(61,15,22,0.05)] space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-5">
           <div className="space-y-2 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -745,15 +838,15 @@ function Project360Content({ project }: { project: Project }) {
               </span>
             </div>
 
-            <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight leading-snug">
+            <h1 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-bold text-wine-950 tracking-tight leading-snug">
               {project.name}
             </h1>
 
-            <p className="text-xs text-neutral-dark max-w-2xl leading-relaxed">
+            <p className="text-sm text-neutral-dark max-w-3xl leading-relaxed">
               {project.purpose || project.description}
             </p>
 
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-neutral-dark pt-1">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs sm:text-sm text-neutral-dark pt-1">
               <span className="inline-flex items-center gap-1.5 font-mono text-[11px]">
                 <Calendar className="w-3.5 h-3.5 text-brand-burgundy" />
                 Main Event:{" "}
@@ -838,7 +931,7 @@ function Project360Content({ project }: { project: Project }) {
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-[10px] font-mono uppercase tracking-wider font-semibold text-[#8C563E]">
-                Agenda &amp; Event
+                Event
               </span>
               <CalendarCheck className="w-4 h-4 text-[#B8734E]" />
             </div>
@@ -857,15 +950,15 @@ function Project360Content({ project }: { project: Project }) {
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-[10px] font-mono uppercase tracking-wider font-semibold text-[#3D0F16]">
-                Persuratan
+                Persuratan &amp; LPJ
               </span>
               <Mail className="w-4 h-4 text-[#3D0F16]" />
             </div>
             <div className="mt-1.5 flex items-baseline gap-1.5">
               <span className="font-serif text-xl sm:text-2xl font-bold text-wine-950 tabular-nums">
-                {projectLetters.length}
+                {projectCorrActivities.length || projectLetters.length}
               </span>
-              <span className="text-[11px] text-[#5C5350]">Surat Proker</span>
+              <span className="text-[11px] text-[#5C5350]">Agenda Surat</span>
             </div>
           </button>
 
@@ -890,37 +983,51 @@ function Project360Content({ project }: { project: Project }) {
         </div>
       </section>
 
-      {/* 6 Non-Wrapping Scrollable Tabs Bar */}
-      <div className="p-1.5 rounded-2xl bg-white border border-[#E2D7D0] shadow-sm flex items-center gap-1.5 overflow-x-auto no-scrollbar w-full max-w-full">
-        {tabs.map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => handleSelectTab(tab.id)}
-              className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold transition-all inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
-                isActive
-                  ? "bg-brand-burgundy text-white shadow-sm"
-                  : "text-neutral-dark hover:text-wine-950 hover:bg-[#FAF6F3]"
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5 shrink-0" />
-              <span>{tab.label}</span>
-              {typeof tab.count === "number" && (
-                <span
-                  className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full ${
-                    isActive ? "bg-white/20 text-white" : "bg-[#FAF6F3] text-neutral-dark border border-[#E7DDD5]"
-                  }`}
-                >
-                  {tab.count}
-                </span>
-              )}
-            </button>
-          );
-        })}
+      {/* Mobile-only Sticky Horizontal Tabs Bar (Only tabs stick on scroll; banner/KPI scroll away) */}
+      <div className="lg:hidden sticky top-[68px] z-20 -mx-4 px-4 py-2 bg-[#F4EDE8]/95 backdrop-blur-md border-b border-[#E2D7D0]/80">
+        <div className="p-1 rounded-2xl bg-white border border-[#E2D7D0] shadow-xs flex items-center gap-1 overflow-x-auto no-scrollbar w-full">
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => handleSelectTab(tab.id)}
+                className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-semibold transition-all inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                  isActive
+                    ? "bg-brand-burgundy text-white shadow-sm"
+                    : "text-neutral-dark hover:text-wine-950 hover:bg-[#FAF6F3]"
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5 shrink-0" />
+                <span>{tab.label}</span>
+                {typeof tab.count === "number" && (
+                  <span
+                    className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full ${
+                      isActive
+                        ? "bg-white/20 text-white"
+                        : "bg-[#FAF6F3] text-neutral-dark border border-[#E7DDD5]"
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
       </div>
+
+      {/* Animated Tab Content Area */}
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={activeTab}
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={shouldReduceMotion ? undefined : { opacity: 0, y: -8 }}
+          transition={{ duration: shouldReduceMotion ? 0 : 0.22 }}
+        >
 
       {/* TAB 1: RINGKASAN & PROGRES NARATIF (No progress bar/percentage per WRK-08!) */}
       {activeTab === "overview" && (
@@ -928,10 +1035,10 @@ function Project360Content({ project }: { project: Project }) {
           <div className="lg:col-span-8 p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-5">
             <div className="flex items-center justify-between pb-3 border-b border-[#E9E1DC]">
               <div>
-                <h2 className="font-serif text-lg font-bold text-wine-950">
+                <h2 className="font-serif text-lg sm:text-xl font-bold text-wine-950">
                   Catatan Perkembangan Proker (Naratif)
                 </h2>
-                <p className="text-[11px] text-neutral-dark">
+                <p className="text-xs sm:text-sm text-neutral-dark">
                   Rekaman tahapan capaian, kendala, dan rencana tindak lanjut tanpa angka persentase.
                 </p>
               </div>
@@ -990,15 +1097,15 @@ function Project360Content({ project }: { project: Project }) {
                 ))}
               </div>
             ) : (
-              <div className="p-8 rounded-2xl bg-[#FCF8F6] border border-dashed border-[#E9E1DC] text-center text-xs text-neutral-dark">
+              <div className="p-8 rounded-2xl bg-[#FCF8F6] border border-dashed border-[#E9E1DC] text-center text-sm text-neutral-dark">
                 Belum ada catatan perkembangan naratif. Klik <strong>Catat Progres</strong> untuk menambahkan laporan capaian &amp; kendala terbaru.
               </div>
             )}
           </div>
 
           <div className="lg:col-span-4 space-y-4">
-            <div className="p-5 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-3 text-xs">
-              <h3 className="font-serif text-base font-bold text-wine-950 pb-2 border-b border-[#E9E1DC]">
+            <div className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-3 text-sm">
+              <h3 className="font-serif text-base sm:text-lg font-bold text-wine-950 pb-2 border-b border-[#E9E1DC]">
                 Pengelola Proker Aktif
               </h3>
               {activeManagers.length > 0 ? (
@@ -1032,8 +1139,8 @@ function Project360Content({ project }: { project: Project }) {
               )}
             </div>
 
-            <div className="p-5 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-3 text-xs">
-              <h3 className="font-serif text-base font-bold text-wine-950 pb-2 border-b border-[#E9E1DC]">
+            <div className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-3 text-sm">
+              <h3 className="font-serif text-base sm:text-lg font-bold text-wine-950 pb-2 border-b border-[#E9E1DC]">
                 Kesiapan Penutupan Proker
               </h3>
               <ul className="space-y-2">
@@ -1160,25 +1267,28 @@ function Project360Content({ project }: { project: Project }) {
         </div>
       )}
 
-      {/* TAB 3: AGENDA, TIKET & PRESENSI */}
+      {/* TAB 3: EVENT PROKER (Inline Management without leaving the tab) */}
       {activeTab === "events" && (
         <div className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E9E1DC]">
             <div>
               <h2 className="font-serif text-lg font-bold text-wine-950">
-                Agenda, Event &amp; Presensi ({projectEvents.length})
+                Event Program Kerja ({projectEvents.length})
               </h2>
               <p className="text-xs text-neutral-dark">
-                Kelola publikasi event proker, jenis tiket, verifikasi pembayaran, dan scanner QR hari-H.
+                Buat dan kelola event proker, tiket, peserta, dan presensi QR langsung di halaman ini.
               </p>
             </div>
-            <Link
-              href="/organization/events"
-              className="px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 self-start sm:self-auto shadow-sm"
-            >
-              <CalendarCheck className="w-3.5 h-3.5" />
-              <span>Buka Manajemen Event</span>
-            </Link>
+            {canOperate && (
+              <button
+                type="button"
+                onClick={() => setCreateEventOpen(true)}
+                className="min-h-[40px] px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 self-start sm:self-auto shadow-sm cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Buat Event Proker</span>
+              </button>
+            )}
           </div>
 
           {projectEvents.length > 0 ? (
@@ -1186,483 +1296,226 @@ function Project360Content({ project }: { project: Project }) {
               {projectEvents.map((evt) => {
                 const evtTickets = store.tickets.filter((t) => t.event_id === evt.id);
                 const checkedIn = evtTickets.filter((t) => t.is_checked_in).length;
+                const primaryTt = store.ticket_types.find((tt) => tt.event_id === evt.id);
+                const evtReservations = store.reservations.filter(
+                  (r) => r.event_id === evt.id && r.payment_status === "pending_verification"
+                );
+                const totalQuota = primaryTt?.quota_total ?? 0;
+                const remaining = primaryTt
+                  ? Math.max(0, primaryTt.quota_total - primaryTt.quota_sold - primaryTt.quota_reserved)
+                  : 0;
+                const isPublished = evt.status === "published";
                 return (
                   <div
                     key={evt.id}
                     className="p-4 sm:p-5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-3 text-xs"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-brand-burgundy/10 text-brand-burgundy">
-                        {evt.category === "gratis" ? "Gratis" : "Berbayar"}
-                      </span>
-                      <span className="text-[10px] font-mono text-neutral-dark">
-                        Hadir: {checkedIn}/{evtTickets.length} tiket
-                      </span>
-                    </div>
-                    <strong className="font-serif text-base text-wine-950 block">
-                      {evt.title}
-                    </strong>
-                    <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#E9E1DC]">
-                      <Link
-                        href={`/organization/events/${evt.id}`}
-                        className="px-3.5 py-1.5 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 font-semibold"
-                      >
-                        Kelola 6-Tab Event
-                      </Link>
-                      <Link
-                        href={`/organization/events/${evt.id}/check-in`}
-                        className="px-3.5 py-1.5 rounded-full bg-brand-burgundy text-white font-semibold inline-flex items-center gap-1"
-                      >
-                        <QrCode className="w-3.5 h-3.5" />
-                        <span>Presensi QR</span>
-                      </Link>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <p className="text-xs text-neutral-dark p-6 rounded-2xl bg-[#FCF8F6] text-center">
-              Belum ada event publik/internal yang ditautkan ke program kerja ini.
-            </p>
-          )}
-        </div>
-      )}
-
-      {/* TAB 4: PERSURATAN PROKER (URL Dokumen + Poin Kebutuhan & Ceklis Live Sekum) */}
-      {activeTab === "letters" && (
-        <div className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E9E1DC]">
-            <div>
-              <h2 className="font-serif text-lg font-bold text-wine-950">
-                Persuratan Program Kerja ({projectLetters.length})
-              </h2>
-              <p className="text-xs text-neutral-dark">
-                Ajukan surat dengan tautan dokumen &amp; poin kebutuhan fleksibel. Progres ceklis dari Sekum tampil langsung di sini.
-              </p>
-            </div>
-            {canOperate && (
-              <button
-                type="button"
-                onClick={() => setLetterModalOpen(true)}
-                className="px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 self-start sm:self-auto shadow-sm"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Ajukan Surat Baru</span>
-              </button>
-            )}
-          </div>
-
-          {projectLetters.length > 0 ? (
-            <div className="space-y-3">
-              {projectLetters.map((letter) => {
-                const checklist = letter.checklist || [];
-                const checkedCount = checklist.filter((c) => c.checked).length;
-                const allChecked = checklist.length > 0 && checkedCount === checklist.length;
-                return (
-                  <div
-                    key={letter.id}
-                    onClick={() => setSelectedLetter(letter)}
-                    className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-                  >
-                    <div className="space-y-1.5 min-w-0">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-brand-burgundy/10 text-brand-burgundy">
-                          {letter.routing}
+                        <span className="text-[10px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy">
+                          {primaryTt?.name || "Tiket Reguler"}
                         </span>
-                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-[#E9E1DC] text-wine-950 uppercase">
-                          {letter.status}
-                        </span>
-                        <span
-                          className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border ${
-                            allChecked
-                              ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                              : "bg-amber-50 text-amber-800 border-amber-200"
-                          }`}
-                        >
-                          Ceklis: {checkedCount}/{checklist.length}
-                        </span>
-                        {letter.generated_letter_number && (
-                          <span className="text-[10px] font-mono text-emerald-700 font-bold">
-                            No: {letter.generated_letter_number}
-                          </span>
-                        )}
-                      </div>
-                      <strong className="font-serif text-sm text-wine-950 block truncate">
-                        {letter.title}
-                      </strong>
-                      <p className="text-[11px] text-neutral-dark line-clamp-1">
-                        {letter.purpose}
-                      </p>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedLetter(letter);
-                      }}
-                      className="px-3.5 py-1.5 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 font-semibold inline-flex items-center gap-1 shrink-0 self-start sm:self-center"
-                    >
-                      <span>{permissions?.canReviewLetter ? "Ceklis & Review" : "Lihat Progres"}</span>
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <p className="text-xs text-neutral-dark p-6 rounded-2xl bg-[#FCF8F6] text-center">
-              Belum ada pengajuan surat untuk program kerja ini.
-            </p>
-          )}
-        </div>
-      )}
-
-      {/* TAB 5: KEUANGAN PROKER (RAB + CATAT TRANSAKSI WAJIB BUKTI) */}
-      {activeTab === "finance" && (
-        <div className="space-y-6">
-          {/* Section A: Pengajuan Dana (RAB) */}
-          <div className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E9E1DC]">
-              <div>
-                <h2 className="font-serif text-lg font-bold text-wine-950">
-                  Pengajuan Dana / RAB ({projectFunds.length})
-                </h2>
-                <p className="text-xs text-neutral-dark">
-                  Ajukan RAB ke Bendahara Umum, pantau bukti transfer pencairan, dan konfirmasi saat dana diterima.
-                </p>
-              </div>
-              {canOperate && (
-                <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-                  <button
-                    type="button"
-                    onClick={() => setFundModalOpen(true)}
-                    className="px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Ajukan Dana (RAB)</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTxModalOpen(true)}
-                    className="px-4 py-2 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5"
-                  >
-                    <Banknote className="w-3.5 h-3.5 text-emerald-700" />
-                    <span>Catat Transaksi</span>
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {projectFunds.length > 0 ? (
-              <div className="space-y-3">
-                {projectFunds.map((f) => {
-                  const needsReceiptConfirm =
-                    canOperate &&
-                    (f.status === "fully_disbursed" ||
-                      f.status === "partially_disbursed" ||
-                      f.tranches.some((tr) => tr.disbursement_status === "transferred"));
-
-                  return (
-                    <div
-                      key={f.id}
-                      onClick={() => setSelectedFund(f)}
-                      className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-                    >
-                      <div className="space-y-1 min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-white border border-[#E9E1DC] text-wine-950 uppercase">
-                            {f.status}
-                          </span>
-                          <span className="text-[11px] font-mono font-bold text-brand-burgundy">
-                            Rp {f.requested_amount.toLocaleString("id-ID")}
-                          </span>
-                        </div>
-                        <strong className="font-serif text-sm text-wine-950 block">
-                          {f.purpose}
-                        </strong>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        <span
-                          className={`px-3.5 py-1.5 rounded-full font-semibold inline-flex items-center gap-1 ${
-                            needsReceiptConfirm
-                              ? "bg-emerald-700 text-white"
-                              : "bg-white border border-[#E9E1DC] text-wine-950"
-                          }`}
-                        >
-                          {needsReceiptConfirm ? (
-                            <>
-                              <CheckCircle2 className="w-3.5 h-3.5" />
-                              <span>Konfirmasi Terima</span>
-                            </>
-                          ) : (
-                            <span>Rincian</span>
-                          )}
+                        <span className="text-[10px] font-mono font-semibold text-wine-950">
+                          {evt.category === "berbayar" && (primaryTt?.price ?? 0) > 0
+                            ? `Rp ${(primaryTt?.price ?? 0).toLocaleString("id-ID")}`
+                            : "Gratis"}
                         </span>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="text-xs text-neutral-dark p-6 rounded-2xl bg-[#FCF8F6] text-center">
-                Belum ada pengajuan dana (RAB) untuk program kerja ini.
-              </p>
-            )}
-          </div>
-
-          {/* Section B: Buku Transaksi Proker (Direct Income/Expense + Mandatory Proof) */}
-          <div className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E9E1DC]">
-              <div>
-                <h2 className="font-serif text-lg font-bold text-wine-950">
-                  Buku Transaksi Proker ({projectTransactions.length})
-                </h2>
-                <p className="text-xs text-neutral-dark">
-                  Pencatatan pemasukan (tiket/sponsor) &amp; pengeluaran operasional proker disertai bukti transaksi wajib, terpantau langsung oleh Bendum.
-                </p>
-              </div>
-              {canOperate && (
-                <button
-                  type="button"
-                  onClick={() => setTxModalOpen(true)}
-                  className="px-4 py-2 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 self-start sm:self-auto"
-                >
-                  <Plus className="w-3.5 h-3.5 text-brand-burgundy" />
-                  <span>Catat Transaksi + Bukti</span>
-                </button>
-              )}
-            </div>
-
-            {projectTransactions.length > 0 ? (
-              <div className="space-y-2.5">
-                {projectTransactions.map((tx) => {
-                  const isIncome = tx.type === "income";
-                  return (
-                    <div
-                      key={tx.id}
-                      className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-                    >
-                      <div className="flex items-start gap-3 min-w-0">
-                        <div
-                          className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                            isIncome
-                              ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                              : "bg-rose-50 text-rose-700 border border-rose-200"
-                          }`}
-                        >
-                          {isIncome ? (
-                            <TrendingUp className="w-4 h-4" />
-                          ) : (
-                            <TrendingDown className="w-4 h-4" />
-                          )}
-                        </div>
-                        <div className="min-w-0 space-y-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-[10px] font-mono text-[#5C5350]">
-                              {tx.date}
-                            </span>
-                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-[#E9E1DC] text-wine-950">
-                              {tx.category}
-                            </span>
-                            {tx.proof_file_name && (
-                              <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
-                                <Paperclip className="w-3 h-3" />
-                                <span className="truncate max-w-[160px]">{tx.proof_file_name}</span>
-                              </span>
-                            )}
-                          </div>
-                          <strong className="text-wine-950 block">{tx.description}</strong>
-                        </div>
-                      </div>
-
-                      <span
-                        className={`font-mono font-bold text-sm shrink-0 ${
-                          isIncome ? "text-emerald-700" : "text-rose-700"
+                      <button
+                        type="button"
+                        disabled={togglingEventId === evt.id || !canOperate}
+                        onClick={() => void handleToggleProjectEventPublish(evt)}
+                        className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border cursor-pointer ${
+                          isPublished
+                            ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                            : "bg-white border-[#E9E1DC] text-neutral-700"
                         }`}
                       >
-                        {isIncome ? "+" : "-"} Rp {tx.amount.toLocaleString("id-ID")}
-                      </span>
+                        {isPublished ? "Tayang" : "Non-Aktif Tayang"}
+                      </button>
                     </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="text-xs text-neutral-dark p-6 rounded-2xl bg-[#FCF8F6] text-center">
-                Belum ada transaksi kas yang dicatat pada buku proker ini.
-              </p>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* TAB 6: DOKUMEN & LPJ 7-BAGIAN */}
-      {activeTab === "lpj" && (
-        <div className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E9E1DC]">
-            <div>
-              <h2 className="font-serif text-lg font-bold text-wine-950">
-                Dokumen &amp; LPJ Program Kerja
-              </h2>
-              <p className="text-xs text-neutral-dark">
-                LPJ 7-bagian menarik otomatis rekap kehadiran &amp; keuangan dari sistem.
-              </p>
-            </div>
-            <Link
-              href={projectLpj ? `/organization/lpj/${projectLpj.id}` : "/organization/lpj"}
-              className="px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 self-start sm:self-auto shadow-sm"
-            >
-              <FileText className="w-3.5 h-3.5" />
-              <span>{projectLpj ? "Buka LPJ 7-Bagian" : "Kelola LPJ"}</span>
-            </Link>
-          </div>
-
-          {projectLpj ? (
-            <div className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E8B577]/45 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-              <div className="space-y-1">
-                <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-brand-burgundy/10 text-brand-burgundy">
-                  Status LPJ: {projectLpj.status}
-                </span>
-                <strong className="font-serif text-base text-wine-950 block">
-                  {projectLpj.title}
-                </strong>
-                <p className="text-neutral-dark">{projectLpj.section_2_summary}</p>
-              </div>
-              <Link
-                href={`/organization/lpj/${projectLpj.id}`}
-                className="px-4 py-2 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 font-semibold shrink-0"
-              >
-                Periksa LPJ →
-              </Link>
+                    <div>
+                      <strong className="font-serif text-base text-wine-950 block">
+                        {evt.title}
+                      </strong>
+                      <p className="text-[11px] text-neutral-dark mt-0.5">
+                        {evt.location} • Kuota: {totalQuota} (Sisa {remaining}) • Hadir: {checkedIn}/{evtTickets.length}
+                        {evtReservations.length > 0
+                          ? ` • ${evtReservations.length} menunggu verifikasi`
+                          : ""}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[#E9E1DC]">
+                      <button
+                        type="button"
+                        onClick={() => setPreviewProjectEvent(evt)}
+                        className="px-3 py-1.5 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 font-semibold inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Eye className="w-3 h-3" />
+                        <span>Lihat</span>
+                      </button>
+                      {canOperate && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingProjectEvent(evt);
+                            setCreateEventOpen(true);
+                          }}
+                          className="px-3 py-1.5 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 font-semibold inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Edit3 className="w-3 h-3" />
+                          <span>Edit</span>
+                        </button>
+                      )}
+                      <Link
+                        href={`/organization/events/${evt.id}/scanner`}
+                        className="px-3 py-1.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white font-semibold inline-flex items-center gap-1"
+                      >
+                        <QrCode className="w-3 h-3" />
+                        <span>Scan Kehadiran</span>
+                      </Link>
+                      <Link
+                        href={`/organization/events/${evt.id}`}
+                        className="px-3 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white font-semibold"
+                      >
+                        Database Tiket
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           ) : (
-            <div className="p-5 rounded-2xl bg-[#FCF8F6] border border-dashed border-[#E9E1DC] text-xs text-neutral-dark text-center">
-              LPJ untuk program kerja ini belum disusun.
-            </div>
+            <p className="text-xs text-neutral-dark p-6 rounded-2xl bg-[#FCF8F6] text-center">
+              Belum ada event yang ditautkan ke program kerja ini. Klik <strong>Buat Event Proker</strong> untuk membuat event baru.
+            </p>
           )}
+        </div>
+      )}
 
-          {projectDocs.length > 0 && (
-            <div className="space-y-2.5 pt-2">
-              <h3 className="font-serif text-sm font-bold text-wine-950">
-                Dokumen Terkait ({projectDocs.length})
-              </h3>
-              {projectDocs.map((doc) => (
-                <div
-                  key={doc.id}
-                  className="p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] flex items-center justify-between gap-3 text-xs"
-                >
-                  <div className="min-w-0">
-                    <strong className="text-wine-950 block truncate">{doc.title}</strong>
-                    <span className="text-[10px] font-mono text-[#5C5350]">
-                      {doc.category} • Versi {doc.version}
-                    </span>
-                  </div>
-                  <Link
-                    href={`/organization/documents/${doc.id}`}
-                    className="text-brand-burgundy font-semibold hover:underline shrink-0"
-                  >
-                    Riwayat Versi →
-                  </Link>
+      {/* TAB 4: PERSURATAN & LPJ PROKER (2-Tab Surat Utama Kegiatan + Tab 2) */}
+      {activeTab === "letters" && (
+        <div className="space-y-6">
+          <div className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm">
+            <ActivityCorrespondencePanel
+              mode="project"
+              lockedProject={project}
+              canCreateActivity={canOperate}
+            />
+          </div>
+
+          {(projectLpj || projectDocs.length > 0) && (
+            <div className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E9E1DC]">
+                <div>
+                  <h2 className="font-serif text-base font-bold text-wine-950">
+                    Arsip LPJ 7-Bagian &amp; Dokumen Terkait
+                  </h2>
+                  <p className="text-xs text-neutral-dark">
+                    Catatan arsip LPJ atau dokumen historis program kerja ini.
+                  </p>
                 </div>
-              ))}
+                {projectLpj && (
+                  <Link
+                    href={`/organization/lpj/${projectLpj.id}`}
+                    className="px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 self-start sm:self-auto shadow-sm"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>Buka LPJ 7-Bagian</span>
+                  </Link>
+                )}
+              </div>
+
+              {projectDocs.length > 0 && (
+                <div className="space-y-2.5">
+                  {projectDocs.map((doc) => (
+                    <div
+                      key={doc.id}
+                      className="p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] flex items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <strong className="text-wine-950 block truncate">{doc.title}</strong>
+                        <span className="text-[10px] font-mono text-[#5C5350]">
+                          {doc.category} • Versi {doc.version}
+                        </span>
+                      </div>
+                      <Link
+                        href={`/organization/documents/${doc.id}`}
+                        className="text-brand-burgundy font-semibold hover:underline shrink-0"
+                      >
+                        Riwayat Versi →
+                      </Link>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>
       )}
 
-      {/* TAB 7: RIWAYAT & AUDIT PROKER */}
-      {activeTab === "history" && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Audit Events */}
-          <div className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-4">
-            <div className="pb-3 border-b border-[#E9E1DC]">
-              <h2 className="font-serif text-lg font-bold text-wine-950">
-                Log Audit Kewenangan ({projectAudits.length})
-              </h2>
-              <p className="text-xs text-neutral-dark">
-                Rekam jejak penunjukan/pencabutan Manager, persetujuan surat, pencairan RAB, dan penutupan proker.
-              </p>
-            </div>
-            {projectAudits.length > 0 ? (
-              <div className="space-y-2.5 text-xs">
-                {projectAudits.map((aud) => (
-                  <div
-                    key={aud.id}
-                    className="p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-1"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-brand-burgundy/10 text-brand-burgundy">
-                        {aud.action.replace(/_/g, " ")}
-                      </span>
-                      <span className="text-[10px] font-mono text-[#5C5350]">
-                        {new Date(aud.timestamp).toLocaleString("id-ID", {
-                          day: "numeric",
-                          month: "short",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </span>
-                    </div>
-                    <p className="text-wine-950">
-                      <strong>{aud.actor_name}</strong>
-                      {aud.after_state ? ` → ${aud.after_state}` : ""}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-neutral-dark p-6 rounded-2xl bg-[#FCF8F6] text-center">
-                Belum ada catatan audit khusus untuk program kerja ini.
-              </p>
-            )}
-          </div>
+      {/* TAB 5: KEUANGAN PROKER (BUKU KAS MANDIRI PER KEGIATAN + EXCEL) */}
+      {activeTab === "finance" && (
+        <UnitActivityFinancePanel
+          unitLabel={`Proker: ${project.name}`}
+          cabinetId={project.cabinet_id}
+          projectId={project.id}
+          fieldId={project.field_id}
+          compartmentId={project.compartment_id}
+          canWrite={canOperate}
+          readOnlyNotice={
+            !canOperate
+              ? "Mode Pemantauan — Catatan kas proker bersifat read-only bagi pengamat."
+              : undefined
+          }
+        />
+      )}
 
-          {/* Activity History */}
-          <div className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-4">
-            <div className="pb-3 border-b border-[#E9E1DC]">
-              <h2 className="font-serif text-lg font-bold text-wine-950">
-                Aktivitas Operasional ({projectActivities.length})
-              </h2>
-              <p className="text-xs text-neutral-dark">
-                Kronologi perubahan roster, catatan perkembangan naratif, dan pengajuan operasional proker.
-              </p>
-            </div>
-            {projectActivities.length > 0 ? (
-              <div className="space-y-2.5 text-xs">
-                {projectActivities.map((act) => (
-                  <div
-                    key={act.id}
-                    className="p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] flex items-start justify-between gap-3"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-wine-950">
-                        <strong>{act.actor_name}</strong> {act.action}{" "}
-                        <span className="font-semibold text-brand-burgundy">{act.target}</span>
-                      </p>
-                      <span className="text-[10px] font-mono text-[#5C5350]">
-                        {act.module}
-                      </span>
-                    </div>
-                    <span className="text-[10px] font-mono text-[#6B6260] shrink-0">
-                      {new Date(act.timestamp).toLocaleDateString("id-ID", {
-                        day: "numeric",
-                        month: "short",
-                      })}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-neutral-dark p-6 rounded-2xl bg-[#FCF8F6] text-center">
-                Belum ada riwayat aktivitas operasional tercatat.
-              </p>
-            )}
-          </div>
+      {/* TAB 6: KEGIATAN & KALENDER PROKER */}
+      {activeTab === "internal" && (
+        <div className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm">
+          <ActivityCalendarPanel scopedProjectId={project.id} compact />
         </div>
       )}
+        </motion.div>
+      </AnimatePresence>
+        </div>
+      </div>
 
       {/* ==================== MODALS ==================== */}
+
+      {/* MODAL 0: Unified Create / Edit Event Proker + Preview */}
+      <EventFormModal
+        isOpen={createEventOpen}
+        onClose={() => {
+          setCreateEventOpen(false);
+          setEditingProjectEvent(null);
+        }}
+        existingEvent={editingProjectEvent}
+        existingTicketType={
+          editingProjectEvent
+            ? store.ticket_types.find((tt) => tt.event_id === editingProjectEvent.id) ?? null
+            : null
+        }
+        lockedProject={project}
+        onSuccess={(msg) => setFeedback(msg)}
+      />
+
+      <EventPreviewModal
+        event={previewProjectEvent}
+        ticketType={
+          previewProjectEvent
+            ? store.ticket_types.find((tt) => tt.event_id === previewProjectEvent.id) ?? null
+            : null
+        }
+        onClose={() => setPreviewProjectEvent(null)}
+        onEdit={() => {
+          if (previewProjectEvent) {
+            setEditingProjectEvent(previewProjectEvent);
+            setCreateEventOpen(true);
+          }
+        }}
+      />
 
       {/* MODAL 1: Edit Identitas & Logo Proker (WRK-04 Logo Mandatory Rule) */}
       <EditorialModal
@@ -1987,60 +1840,6 @@ function Project360Content({ project }: { project: Project }) {
           </div>
         </div>
       </EditorialModal>
-
-      {/* MODAL 5 & 5B: Ajukan Surat Baru (Poin Kebutuhan Fleksibel) & Detail/Ceklis Sekum */}
-      {currentUser && (
-        <>
-          <CreateLetterModal
-            isOpen={letterModalOpen}
-            onClose={() => setLetterModalOpen(false)}
-            store={store}
-            currentUser={currentUser}
-            defaultUnitName={`${compartment?.name || "Unit"} • ${project.name}`}
-            lockedProjectId={project.id}
-            onSuccess={(msg) => setFeedback(msg)}
-          />
-
-          <LetterDetailModal
-            letter={selectedLetter}
-            onClose={() => setSelectedLetter(null)}
-            store={store}
-            currentUser={currentUser}
-            canReviewLetter={Boolean(permissions?.canReviewLetter)}
-            onUpdated={(msg) => setFeedback(msg)}
-          />
-
-          <CreateFundRequestModal
-            isOpen={fundModalOpen}
-            onClose={() => setFundModalOpen(false)}
-            store={store}
-            currentUser={currentUser}
-            defaultUnitName={`${compartment?.name || "Unit"} • ${project.name}`}
-            lockedProjectId={project.id}
-            onSuccess={(msg) => setFeedback(msg)}
-          />
-
-          <RecordTransactionModal
-            isOpen={txModalOpen}
-            onClose={() => setTxModalOpen(false)}
-            store={store}
-            currentUser={currentUser}
-            lockedProjectId={project.id}
-            sourceAccountLabel={`Kas Proker: ${project.name}`}
-            onSuccess={(msg) => setFeedback(msg)}
-          />
-
-          <FundRequestDetailModal
-            request={selectedFund}
-            onClose={() => setSelectedFund(null)}
-            store={store}
-            currentUser={currentUser}
-            isBendum={Boolean(permissions?.isBendum)}
-            canConfirmReceipt={canOperate}
-            onUpdated={(msg) => setFeedback(msg)}
-          />
-        </>
-      )}
 
       {/* MODAL 7: Tutup & Arsipkan Proker (Khusus Kakom — 3-Requirement Checklist WRK-10) */}
       <EditorialModal

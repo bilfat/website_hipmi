@@ -463,16 +463,16 @@ export function computeServerPermissions(
     canManageUsers: isSystemAdmin,
     canManageLetters: isSekum,
     canCreateLetter:
-      isSekum || isKakom || isKabid || isStaff || hasManagedProjects,
+      isKakom || isKabid || isStaff || hasManagedProjects,
     canReviewLetter: isSekum,
     canManageFinance: isBendum,
     canCreateFundRequest:
       isBendum || isKakom || isStaff || hasManagedProjects,
     canApproveFundRequest: isBendum,
     canDisburseFund: isBendum,
-    canManageEvents: isKakom || hasManagedProjects || isTopManagement,
-    canVerifyTicketPayment: !isBendum && (isKakom || hasManagedProjects),
-    canScanAttendance: !isBendum && (isKakom || hasManagedProjects || isStaff),
+    canManageEvents: isKabid || isKakom || hasManagedProjects || isTopManagement,
+    canVerifyTicketPayment: !isBendum && (isKabid || isKakom || hasManagedProjects),
+    canScanAttendance: !isBendum && (isKabid || isKakom || hasManagedProjects || isStaff),
     canReviewMedpart: ownsService("medpart") || isSystemAdmin,
     canPublishMedpart: ownsService("medpart") || isSystemAdmin,
     canCreateContent:

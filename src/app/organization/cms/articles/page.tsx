@@ -47,6 +47,7 @@ export default function ArticlesManagementPage() {
   const [body, setBody] = useState("");
   const [coverUrl, setCoverUrl] = useState("");
   const [coverKey, setCoverKey] = useState<string | null>(null);
+  const [sourceUrl, setSourceUrl] = useState("");
 
   const articles = (store.articles || []).filter((a) => {
     if (statusFilter !== "all" && a.status !== statusFilter) return false;
@@ -71,6 +72,7 @@ export default function ArticlesManagementPage() {
     setBody("");
     setCoverUrl("");
     setCoverKey(null);
+    setSourceUrl("");
     setModalOpen(true);
   };
 
@@ -82,6 +84,7 @@ export default function ArticlesManagementPage() {
     setBody(a.body);
     setCoverUrl(a.cover_url);
     setCoverKey(null);
+    setSourceUrl(a.source_url || "");
     setModalOpen(true);
   };
 
@@ -95,6 +98,7 @@ export default function ArticlesManagementPage() {
       excerpt: excerpt.trim() || title.trim(),
       content: body.trim() || excerpt.trim() || title.trim(),
       publication_status: nextStatus,
+      source_url: sourceUrl.trim() || null,
       ...(coverKey ? { cover_key: coverKey } : {}),
     };
 
@@ -435,6 +439,19 @@ export default function ArticlesManagementPage() {
                 <option value="Opini & Bisnis">Opini &amp; Bisnis</option>
                 <option value="Pengumuman">Pengumuman</option>
               </select>
+            </div>
+
+            <div className="space-y-1">
+              <label className="font-semibold text-wine-950">
+                Link Sumber Berita (Opsional)
+              </label>
+              <input
+                type="url"
+                value={sourceUrl}
+                onChange={(e) => setSourceUrl(e.target.value)}
+                placeholder="https://... (kosongkan jika tulisan orisinal)"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950"
+              />
             </div>
 
             <div className="sm:col-span-2 space-y-1">

@@ -12,6 +12,11 @@ import {
   upsertEntityInSlice,
 } from "@/lib/client/app-data-patchers";
 import { FileUploadField } from "@/components/shared/file-upload-field";
+import {
+  AchievementCadreNimPicker,
+  buildInitialCadreEntries,
+  SelectedAchievementCadre,
+} from "@/components/shared/achievement-cadre-nim-picker";
 import { AchievementItem } from "@/types/domain";
 import {
   Award,
@@ -39,28 +44,34 @@ function AchievementFormContent() {
     level: (existing?.level as "Nasional" | "Internasional" | "Regional" | "Universitas") || "Nasional",
     year: existing?.year || String(new Date().getFullYear()),
     description: existing?.description || "",
-    cadre_names_input: existing ? existing.cadre_names.join(", ") : "",
     image_key: "",
     image_url: existing?.documentation_url || "",
     status: (existing?.status as "draft" | "review" | "published") || "published",
   });
+  const [cadreEntries, setCadreEntries] = useState<SelectedAchievementCadre[]>(() =>
+    buildInitialCadreEntries(existing, store.users),
+  );
 
   const [notice, setNotice] = useState<string | null>(null);
 
   const handleSave = async (publishState: "draft" | "published") => {
-    if (!formData.title) {
-      alert("Mohon isi judul kejuaraan/prestasi.");
+    if (!formData.title.trim()) {
+      setNotice("Mohon isi judul kejuaraan/prestasi.");
+      return;
+    }
+    if (cadreEntries.length === 0) {
+      setNotice("Mohon pilih minimal satu kader atau NIM peraih prestasi.");
       return;
     }
 
     try {
-      const cadreNames = formData.cadre_names_input
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
       const payload = {
-        title: formData.title,
-        cadre_names: cadreNames.length > 0 ? cadreNames : ["Kader HIPMI"],
+        title: formData.title.trim(),
+        cadre_entries: cadreEntries.map((entry) => ({
+          profile_id: entry.profile_id || null,
+          nim: entry.nim.trim() || null,
+          name: entry.name.trim() || null,
+        })),
         category: formData.category,
         level: formData.level,
         year: String(formData.year || new Date().getFullYear()),
@@ -175,19 +186,10 @@ function AchievementFormContent() {
             />
           </div>
 
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold text-wine-900 uppercase tracking-wider">
-              Nama Kader Peraih (Dukungan Multi-Kader / Tim) *
-            </label>
-            <input
-              type="text"
-              required
-              placeholder="Pisahkan nama dengan koma jika terdiri dari beberapa kader (contoh: Ahmad Fauzan, Rania Az-Zahra)"
-              value={formData.cadre_names_input}
-              onChange={(e) => setFormData({ ...formData, cadre_names_input: e.target.value })}
-              className="w-full text-xs p-2.5 rounded-xl border border-wine-200 font-medium text-wine-900"
-            />
-          </div>
+          <AchievementCadreNimPicker
+            value={cadreEntries}
+            onChange={setCadreEntries}
+          />
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="space-y-1.5">

@@ -24,6 +24,7 @@ const {
   MockS3Client,
   MockPutObjectCommand,
   MockGetObjectCommand,
+  MockDeleteObjectCommand,
 } = vi.hoisted(() => {
   const s3ClientConfigs: Array<Record<string, unknown>> = [];
   const putCommands: Array<Record<string, unknown>> = [];
@@ -63,6 +64,13 @@ const {
     constructor(input: Record<string, unknown>) {
       this.input = input;
       getCommands.push(input);
+    }
+  }
+
+  class MockDeleteObjectCommand {
+    input: Record<string, unknown>;
+    constructor(input: Record<string, unknown>) {
+      this.input = input;
     }
   }
 
@@ -161,6 +169,7 @@ const {
     MockS3Client,
     MockPutObjectCommand,
     MockGetObjectCommand,
+    MockDeleteObjectCommand,
   };
 });
 
@@ -168,6 +177,7 @@ vi.mock("@aws-sdk/client-s3", () => ({
   S3Client: MockS3Client,
   PutObjectCommand: MockPutObjectCommand,
   GetObjectCommand: MockGetObjectCommand,
+  DeleteObjectCommand: MockDeleteObjectCommand,
 }));
 
 vi.mock("@aws-sdk/s3-request-presigner", () => ({
@@ -359,6 +369,7 @@ describe("R2 2-Bucket Policies & Key Builder", () => {
       { category: "medpart_qris", mimeType: "image/png", fileName: "mp-qris.png", expectedPrefix: "cms/medpart/" },
       { category: "business_image", mimeType: "image/jpeg", fileName: "shop.jpg", expectedPrefix: "businesses/" },
       { category: "achievement_doc", mimeType: "application/pdf", fileName: "cert.pdf", expectedPrefix: "achievements/" },
+      { category: "dues_qris", mimeType: "image/png", fileName: "kas-qris.png", expectedPrefix: "finance/dues-qris/" },
     ];
 
     for (const tc of publicCases) {
@@ -389,6 +400,7 @@ describe("R2 2-Bucket Policies & Key Builder", () => {
       { category: "finance_tx_proof", mimeType: "image/jpeg", fileName: "nota.jpg", expectedPrefix: "finance/entity-01/" },
       { category: "document_file", mimeType: "application/zip", fileName: "docs.zip", expectedPrefix: "documents/entity-01/" },
       { category: "lpj_attachment", mimeType: "application/pdf", fileName: "lpj.pdf", expectedPrefix: "lpj/entity-01/" },
+      { category: "dues_payment_proof", mimeType: "image/webp", fileName: "kas-proof.webp", expectedPrefix: "dues/entity-01/" },
     ];
 
     for (const tc of privateCases) {
@@ -1860,6 +1872,7 @@ describe("Unified 1 MB Image Policy, New Categories & resolvePublicAssetUrl", ()
       "cms_media",
       "medpart_qris",
       "business_image",
+      "dues_qris",
     ];
 
     for (const cat of pureImageCategories) {
@@ -1901,6 +1914,7 @@ describe("Unified 1 MB Image Policy, New Categories & resolvePublicAssetUrl", ()
       "medpart_submission",
       "finance_disbursement_proof",
       "finance_tx_proof",
+      "dues_payment_proof",
     ];
 
     for (const cat of hybridCategories) {

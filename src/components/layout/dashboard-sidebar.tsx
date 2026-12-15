@@ -282,13 +282,11 @@ export function DashboardSidebar({
           title: "Workspace Proker",
           items: [
             { label: "Ringkasan & Progres", href: `/workspace/projects/${projId}?tab=overview`, icon: LayoutDashboard },
-            { label: "Tim & Roster Panitia", href: `/workspace/projects/${projId}?tab=roster`, icon: Users },
-            { label: "Agenda, Tiket & Presensi", href: `/workspace/projects/${projId}?tab=events`, icon: CalendarCheck },
-            { label: "Persuratan Proker", href: `/workspace/projects/${projId}?tab=letters`, icon: Mail },
-            { label: "Keuangan & RAB Proker", href: `/workspace/projects/${projId}?tab=finance`, icon: Wallet },
-            { label: "Dokumen & LPJ", href: `/workspace/projects/${projId}?tab=lpj`, icon: FileText },
-            { label: "Riwayat & Audit", href: `/workspace/projects/${projId}?tab=history`, icon: History },
-            { label: "Kalender Proker", href: `/workspace/${projId}/calendar`, icon: Calendar },
+            { label: "Tim & Roster", href: `/workspace/projects/${projId}?tab=roster`, icon: Users },
+            { label: "Event", href: `/workspace/projects/${projId}?tab=events`, icon: CalendarCheck },
+            { label: "Persuratan & LPJ", href: `/workspace/projects/${projId}?tab=letters`, icon: Mail },
+            { label: "Keuangan", href: `/workspace/projects/${projId}?tab=finance`, icon: Wallet },
+            { label: "Kegiatan & Kalender", href: `/workspace/projects/${projId}?tab=internal`, icon: Calendar },
           ],
         },
         {
@@ -332,7 +330,6 @@ export function DashboardSidebar({
             title: "Eksekutif & Monitoring",
             items: [
               { label: "Dashboard Eksekutif", href: "/organization/dashboard", icon: LayoutDashboard },
-              { label: "Pusat Tindakan & Approval", href: "/organization/action-center", icon: CheckCircle2 },
               { label: "Struktur & Monitoring Unit", href: "/organization/structure", icon: Building },
               { label: "Kalender Organisasi", href: "/organization/calendar", icon: Calendar },
               { label: "Agenda & Event", href: "/organization/events", icon: CalendarCheck },
@@ -341,9 +338,9 @@ export function DashboardSidebar({
           {
             title: "Pantau Operasional",
             items: [
-              { label: "Persuratan & Ditmawa", href: "/organization/correspondence", icon: Mail },
+              { label: "Persuratan & LPJ", href: "/organization/correspondence", icon: Mail },
               { label: "Keuangan & Kas", href: "/organization/finance", icon: Wallet },
-              { label: "Dokumen & LPJ", href: "/organization/documents", icon: FileText },
+              { label: "Template Surat", href: "/organization/documents", icon: FileText },
               { label: "Statistik & Laporan", href: "/organization/reports", icon: BarChart3 },
             ],
           },
@@ -368,9 +365,8 @@ export function DashboardSidebar({
             title: "Pusat Administrasi",
             items: [
               { label: "Dashboard Administrasi", href: "/organization/dashboard", icon: LayoutDashboard },
-              { label: "Pusat Tindakan (Surat)", href: "/organization/action-center", icon: CheckCircle2 },
-              { label: "Persuratan & Ditmawa", href: "/organization/correspondence", icon: Mail },
-              { label: "Arsip Dokumen & LPJ", href: "/organization/documents", icon: FileText },
+              { label: "Persuratan & LPJ", href: "/organization/correspondence", icon: Mail },
+              { label: "Template Surat", href: "/organization/documents", icon: FileText },
               { label: "Kalender Organisasi", href: "/organization/calendar", icon: Calendar },
             ],
           },
@@ -393,18 +389,18 @@ export function DashboardSidebar({
             title: "Pusat Keuangan",
             items: [
               { label: "Dashboard Keuangan", href: "/organization/dashboard", icon: LayoutDashboard },
-              { label: "Pusat Tindakan (RAB)", href: "/organization/action-center", icon: CheckCircle2 },
-              { label: "Buku Kas & Transaksi", href: "/organization/finance", icon: Wallet },
-              { label: "Pengajuan Dana & Pencairan", href: "/organization/finance/requests", icon: ClipboardList },
-              { label: "Pendapatan Tiket & Medpart", href: "/organization/finance/revenue", icon: BarChart3 },
+              { label: "Buku Kas Kabinet", href: "/organization/finance", icon: Wallet },
+              { label: "Kas Pengurus", href: "/organization/finance/kas", icon: UserCheck },
+              { label: "Audit Event", href: "/organization/finance/revenue", icon: BarChart3 },
+              { label: "Audit Medpart", href: "/organization/finance/medpart", icon: Megaphone },
+              { label: "Keuangan Unit", href: "/organization/finance/units", icon: Building },
               { label: "Laporan Keuangan", href: "/organization/finance/reports", icon: FileText },
             ],
           },
           {
-            title: "Pantau & Referensi",
+            title: "Referensi & Agenda",
             items: [
               { label: "Kalender Organisasi", href: "/organization/calendar", icon: Calendar },
-              { label: "Media Partner (Berbayar)", href: "/organization/cms/medpart", icon: Megaphone },
               { label: "Direktori Sponsor & Mitra", href: "/organization/directory/companies", icon: Handshake },
             ],
           },
@@ -415,26 +411,24 @@ export function DashboardSidebar({
         const fId = activeField?.id || permissions.managedFieldId || null;
         return [
           {
-            title: "Monitoring Bidang",
+            title: "Workspace Bidang",
             items: [
-              { label: "Dashboard Bidang", href: "/organization/dashboard", icon: LayoutDashboard },
+              { label: "Dashboard", href: "/organization/dashboard", icon: LayoutDashboard },
               {
-                label: "Kompartemen & Proker",
+                label: "Pengelolaan Proker",
                 href: fId ? `/workspace/${fId}` : "/organization/structure",
                 icon: Layers,
               },
-              { label: "Kalender Bertingkat", href: "/organization/calendar", icon: Calendar },
-              { label: "Struktur Kabinet", href: "/organization/structure", icon: Building },
+              { label: "Event", href: "/organization/events?scope=unit", icon: CalendarCheck },
+              { label: "Kegiatan & Kalender", href: "/organization/calendar", icon: Calendar },
+              { label: "Sponsor", href: "/organization/directory/companies", icon: Handshake },
             ],
           },
           {
-            title: "Pantau Operasional Bidang",
+            title: "Administrasi Bidang",
             items: [
-              { label: "Agenda & Event", href: "/organization/events", icon: CalendarCheck },
-              { label: "Persuratan Bidang", href: "/organization/correspondence", icon: Mail },
-              { label: "Keuangan Bidang", href: "/organization/finance", icon: Wallet },
-              { label: "Dokumen & LPJ", href: "/organization/documents", icon: FileText },
-              { label: "Direktori Sponsor & Mitra", href: "/organization/directory/companies", icon: Handshake },
+              { label: "Surat & LPJ Bidang", href: "/organization/correspondence?scope=unit", icon: Mail },
+              { label: "Keuangan Bidang", href: "/organization/finance?scope=unit", icon: Wallet },
             ],
           },
         ];
@@ -443,21 +437,16 @@ export function DashboardSidebar({
       if (profile === "kakom") {
         const cId = activeCompartment?.id || permissions.managedCompartmentId || null;
         const unitItems: NavItem[] = [
-          { label: "Dashboard Kompartemen", href: "/organization/dashboard", icon: LayoutDashboard },
+          { label: "Dashboard", href: "/organization/dashboard", icon: LayoutDashboard },
           {
-            label: "Program Kerja Unit",
+            label: "Pengelolaan Proker",
             href: cId ? `/workspace/${cId}` : "/organization/structure",
             icon: FolderKanban,
           },
+          { label: "Event", href: "/organization/events?scope=unit", icon: CalendarCheck },
+          { label: "Kegiatan & Kalender", href: "/organization/calendar", icon: Calendar },
+          { label: "Sponsor", href: "/organization/directory/companies", icon: Handshake },
         ];
-        if (cId) {
-          unitItems.push({
-            label: "Pleno & Aktivitas Unit",
-            href: `/workspace/${cId}/pleno`,
-            icon: ClipboardList,
-          });
-        }
-        unitItems.push({ label: "Kalender Bertingkat", href: "/organization/calendar", icon: Calendar });
 
         const kakomServices: NavItem[] = [];
         if (permissions.canManageCadres) {
@@ -508,13 +497,10 @@ export function DashboardSidebar({
             items: unitItems,
           },
           {
-            title: "Operasional & Pengajuan",
+            title: "Administrasi Unit",
             items: [
-              { label: "Agenda & Event Unit", href: "/organization/events", icon: CalendarCheck },
-              { label: "Persuratan Unit", href: "/organization/correspondence", icon: Mail },
-              { label: "Keuangan & RAB Unit", href: "/organization/finance", icon: Wallet },
-              { label: "Dokumen & LPJ Unit", href: "/organization/documents", icon: FileText },
-              { label: "Direktori Sponsor & Mitra", href: "/organization/directory/companies", icon: Handshake },
+              { label: "Surat & LPJ Kompartemen", href: "/organization/correspondence?scope=unit", icon: Mail },
+              { label: "Keuangan Kompartemen", href: "/organization/finance?scope=unit", icon: Wallet },
             ],
           },
         ];

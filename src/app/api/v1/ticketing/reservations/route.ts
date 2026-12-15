@@ -23,6 +23,7 @@ const reserveSchema = z
     participant_phone: z.string().trim().min(6).max(30),
     participant_faculty: z.string().trim().max(150).optional().default(""),
     participant_study_program: z.string().trim().max(150).optional().default(""),
+    invite_token: z.string().trim().max(80).optional(),
   })
   .strict();
 
@@ -43,7 +44,7 @@ export async function POST(request: Request) {
     const admin = createSupabaseAdminClient();
     const { data: evCheck } = await admin
       .from("events")
-      .select("id, visibility, cabinet_id")
+      .select("id, visibility, ticket_visibility, invite_token, cabinet_id")
       .eq("id", parsed.event_id)
       .maybeSingle();
 
@@ -51,7 +52,24 @@ export async function POST(request: Request) {
       throw new ApiError(404, "Event tidak ditemukan", "EVENT_NOT_FOUND");
     }
 
-    if ((evCheck as { visibility?: string }).visibility === "internal") {
+    const evScope = evCheck as {
+      visibility?: string;
+      ticket_visibility?: string;
+      invite_token?: string | null;
+      cabinet_id: string;
+    };
+
+    if (evScope.ticket_visibility === "private") {
+      if (!parsed.invite_token || parsed.invite_token !== evScope.invite_token) {
+        throw new ApiError(
+          403,
+          "Event ini bersifat privat dan hanya dapat diakses melalui tautan undangan resmi.",
+          "PRIVATE_INVITE_REQUIRED",
+        );
+      }
+    }
+
+    if (evScope.visibility === "internal") {
       if (!userId) {
         throw new ApiError(403, "Event internal hanya untuk anggota organisasi aktif", "INTERNAL_EVENT_FORBIDDEN");
       }

@@ -26,7 +26,9 @@ export async function GET(
       ticketToken: record.ticketToken,
       cabinetName: record.cabinetName,
       eventTitle: record.eventTitle,
+      organizerUnit: record.organizerUnit,
       ticketTypeName: record.ticketTypeName,
+      orderCode: record.orderCode,
       dayLabel: schedule.dayLabel,
       dateLabel: schedule.dateLabel,
       timeLabel: schedule.timeLabel,
@@ -34,6 +36,10 @@ export async function GET(
       participantName: record.participantName,
       participantNim: record.participantNim,
       participantEmail: record.participantEmail,
+      faculty: record.faculty,
+      studyProgram: record.studyProgram,
+      whatsappGroupUrl: record.whatsappGroupUrl,
+      isCheckedIn: record.isCheckedIn,
     });
 
     const safeFileToken =

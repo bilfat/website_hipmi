@@ -46,6 +46,7 @@ interface CreateFundRequestModalProps {
   currentUser?: User | null;
   defaultUnitName: string;
   lockedProjectId?: string;
+  unitOnly?: boolean;
   onSuccess?: (msg: string) => void;
 }
 
@@ -55,6 +56,7 @@ export function CreateFundRequestModal({
   store,
   defaultUnitName,
   lockedProjectId,
+  unitOnly = false,
   onSuccess,
 }: CreateFundRequestModalProps) {
   const { refresh } = useAppData();
@@ -102,7 +104,7 @@ export function CreateFundRequestModal({
     setIsSubmitting(true);
     setErrorMsg("");
     try {
-      const resolvedProjectId = lockedProjectId || projectId || null;
+      const resolvedProjectId = unitOnly ? null : lockedProjectId || projectId || null;
       const proj = resolvedProjectId
         ? store.projects.find((p) => p.id === resolvedProjectId)
         : undefined;
@@ -240,7 +242,7 @@ export function CreateFundRequestModal({
             </strong>
           </div>
         </div>
-        {!lockedProjectId && (
+        {!lockedProjectId && !unitOnly && (
           <div className="space-y-1">
             <label className="font-semibold text-wine-950">Terkait Proker (Opsional)</label>
             <select
@@ -297,6 +299,7 @@ interface RecordTransactionModalProps {
   store: MockStoreData;
   currentUser?: User | null;
   lockedProjectId?: string;
+  unitOnly?: boolean;
   sourceAccountLabel?: string;
   onSuccess?: (msg: string) => void;
 }
@@ -306,18 +309,23 @@ export function RecordTransactionModal({
   onClose,
   store,
   lockedProjectId,
+  unitOnly = false,
   sourceAccountLabel,
   onSuccess,
 }: RecordTransactionModalProps) {
   const { refresh, permissions } = useAppData();
   const isBendum = Boolean(permissions?.isBendum);
   const [txType, setTxType] = useState<"income" | "expense">(isBendum ? "expense" : "income");
-  const [category, setCategory] = useState(isBendum ? EXPENSE_CATEGORIES[0] : INCOME_CATEGORIES[0]);
-  const [selectedProjectId, setSelectedProjectId] = useState(lockedProjectId || "");
+  const [bendumMode, setBendumMode] = useState<"general" | "send_to_unit">("general");
+  const [targetUnitType, setTargetUnitType] = useState<"project" | "compartment" | "field">("project");
+  const [targetUnitId, setTargetUnitId] = useState("");
+  const [activityName, setActivityName] = useState("");
+  const [category, setCategory] = useState("");
   const [amount, setAmount] = useState("");
   const [txDate, setTxDate] = useState(new Date().toISOString().slice(0, 10));
   const [description, setDescription] = useState("");
   const [proofKey, setProofKey] = useState("");
+  const [proofName, setProofName] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -325,12 +333,16 @@ export function RecordTransactionModal({
     if (!isOpen) return;
     const defaultType = isBendum ? "expense" : "income";
     setTxType(defaultType);
-    setCategory(defaultType === "income" ? INCOME_CATEGORIES[0] : EXPENSE_CATEGORIES[0]);
-    setSelectedProjectId(lockedProjectId || "");
+    setBendumMode("general");
+    setTargetUnitType("project");
+    setTargetUnitId(lockedProjectId || "");
+    setActivityName("");
+    setCategory("");
     setAmount("");
     setTxDate(new Date().toISOString().slice(0, 10));
     setDescription("");
     setProofKey("");
+    setProofName("");
     setErrorMsg("");
   }, [isOpen, isBendum, lockedProjectId]);
 
@@ -339,6 +351,14 @@ export function RecordTransactionModal({
     const num = Number(amount);
     if (!num || num <= 0) {
       setErrorMsg("Nominal transaksi wajib lebih dari 0.");
+      return;
+    }
+    if (isBendum && txType === "expense" && bendumMode === "send_to_unit" && !targetUnitId) {
+      setErrorMsg("Pilih target Proker, Kompartemen, atau Bidang tujuan dana.");
+      return;
+    }
+    if (!(isBendum && txType === "expense" && bendumMode === "send_to_unit") && !category.trim()) {
+      setErrorMsg(txType === "income" ? "Sumber pemasukan wajib diisi." : "Tujuan pengeluaran wajib diisi.");
       return;
     }
     if (!proofKey) {
@@ -350,23 +370,32 @@ export function RecordTransactionModal({
     setErrorMsg("");
     try {
       const activeCab = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
+      const isSendToUnit = isBendum && txType === "expense" && bendumMode === "send_to_unit";
       await apiFetch("/api/v1/finance/transactions", {
         method: "POST",
         body: {
           cabinet_id: activeCab?.id,
-          project_id: lockedProjectId || selectedProjectId || null,
+          wallet_scope: "cabinet",
+          transfer_kind: isSendToUnit ? "bendum_to_unit" : "standard",
+          project_id: isSendToUnit && targetUnitType === "project" ? targetUnitId : null,
+          compartment_id: isSendToUnit && targetUnitType === "compartment" ? targetUnitId : null,
+          field_id: isSendToUnit && targetUnitType === "field" ? targetUnitId : null,
+          activity_name: isSendToUnit ? activityName.trim() : "",
           tx_date: txDate,
           type: txType,
-          category,
+          category: isSendToUnit ? "Kirim Dana ke Unit" : category.trim(),
           amount: num,
           description: description.trim(),
           source_account: sourceAccountLabel || "Kas Pusat HIPMI PT Telkom",
           proof_object_key: proofKey,
+          proof_file_name: proofName || "bukti-kas.webp",
         },
       });
       await refresh();
       onSuccess?.(
-        `Transaksi ${txType === "income" ? "Pemasukan / Setoran" : "Pengeluaran"} (Rp ${num.toLocaleString("id-ID")}) berhasil dicatat.`,
+        isSendToUnit
+          ? `Dana Rp ${num.toLocaleString("id-ID")} dikirim ke unit dan otomatis tercatat di buku kas unit tersebut.`
+          : `Transaksi ${txType === "income" ? "Pemasukan" : "Pengeluaran"} (Rp ${num.toLocaleString("id-ID")}) berhasil dicatat.`,
       );
       onClose();
     } catch (err) {
@@ -376,15 +405,13 @@ export function RecordTransactionModal({
     }
   };
 
-  const categories = txType === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
-
   return (
     <EditorialModal
       isOpen={isOpen}
       onClose={onClose}
-      badge="Buku Kas & Bukti Nota"
-      title="Catat Transaksi Keuangan"
-      subtitle="Unggah foto nota/bukti transfer ke penyimpanan privat (maks. 5 MB → dikompres otomatis ≤ 1 MB)."
+      badge="Buku Kas Pusat Kabinet"
+      title="Catat Transaksi Kas Kabinet"
+      subtitle="Pencatatan pemasukan kas, pengeluaran operasional kabinet, atau kirim dana ke Proker/Kompartemen/Bidang."
       maxWidth="md"
       footer={
         <>
@@ -422,12 +449,12 @@ export function RecordTransactionModal({
               onChange={(e) => {
                 const next = e.target.value as "income" | "expense";
                 setTxType(next);
-                setCategory(next === "income" ? INCOME_CATEGORIES[0] : EXPENSE_CATEGORIES[0]);
+                setBendumMode("general");
               }}
               className="w-full px-3 py-2 rounded-xl bg-white border border-[#E9E1DC]"
             >
-              <option value="expense">Pengeluaran</option>
-              <option value="income">Pemasukan / Setoran</option>
+              <option value="expense">Pengeluaran Kas Kabinet</option>
+              <option value="income">Pemasukan Kas Kabinet</option>
             </select>
           </div>
           <div className="space-y-1">
@@ -440,35 +467,118 @@ export function RecordTransactionModal({
             />
           </div>
         </div>
-        {!lockedProjectId && (
-          <div className="space-y-1">
-            <label className="font-semibold text-wine-950">
-              Cakupan Program Kerja {isBendum ? "(Opsional — Kosongkan untuk Kas Pusat)" : "(Wajib untuk Pengeluaran Proker)"}
-            </label>
-            <select
-              value={selectedProjectId}
-              onChange={(e) => setSelectedProjectId(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-white border border-[#E9E1DC]"
-            >
-              <option value="">-- Kas Pusat / Setoran Internal Umum --</option>
-              {store.projects.map((p) => (
-                <option key={p.id} value={p.id}>{p.name}</option>
-              ))}
-            </select>
+
+        {isBendum && txType === "expense" && (
+          <div className="p-3 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-2.5">
+            <label className="font-semibold text-wine-950 block">Jalur Pengeluaran Kabinet</label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setBendumMode("general")}
+                className={`p-2 rounded-xl border text-left font-semibold ${
+                  bendumMode === "general"
+                    ? "bg-white border-brand-burgundy text-brand-burgundy"
+                    : "bg-white/60 border-[#E9E1DC] text-wine-950"
+                }`}
+              >
+                Pengeluaran Umum Kabinet
+              </button>
+              <button
+                type="button"
+                onClick={() => setBendumMode("send_to_unit")}
+                className={`p-2 rounded-xl border text-left font-semibold ${
+                  bendumMode === "send_to_unit"
+                    ? "bg-gold-50 border-brand-burgundy text-brand-burgundy"
+                    : "bg-white/60 border-[#E9E1DC] text-wine-950"
+                }`}
+              >
+                Kirim ke Proker / Unit
+              </button>
+            </div>
+
+            {bendumMode === "send_to_unit" && (
+              <div className="space-y-2 pt-1">
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(
+                    [
+                      { id: "project", label: "Proker" },
+                      { id: "compartment", label: "Kompartemen" },
+                      { id: "field", label: "Bidang" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        setTargetUnitType(opt.id);
+                        setTargetUnitId("");
+                      }}
+                      className={`py-1.5 rounded-lg border text-[11px] font-semibold ${
+                        targetUnitType === opt.id
+                          ? "bg-brand-burgundy text-white border-brand-burgundy"
+                          : "bg-white border-[#E9E1DC] text-wine-950"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                <select
+                  required
+                  value={targetUnitId}
+                  onChange={(e) => setTargetUnitId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#E9E1DC]"
+                >
+                  <option value="">
+                    -- Pilih {targetUnitType === "project" ? "Program Kerja" : targetUnitType === "compartment" ? "Kompartemen" : "Bidang"} Tujuan --
+                  </option>
+                  {targetUnitType === "project" &&
+                    store.projects.map((p) => (
+                      <option key={p.id} value={p.id}>{p.name}</option>
+                    ))}
+                  {targetUnitType === "compartment" &&
+                    store.compartments.map((c) => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                  {targetUnitType === "field" &&
+                    store.fields.map((f) => (
+                      <option key={f.id} value={f.id}>{f.name}</option>
+                    ))}
+                </select>
+
+                <input
+                  type="text"
+                  value={activityName}
+                  onChange={(e) => setActivityName(e.target.value)}
+                  placeholder="Nama kegiatan tujuan di unit (opsional, misal: Dana Awal)"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#E9E1DC]"
+                />
+              </div>
+            )}
           </div>
         )}
-        <div className="space-y-1">
-          <label className="font-semibold text-wine-950">Kategori</label>
-          <select
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            className="w-full px-3 py-2 rounded-xl bg-white border border-[#E9E1DC]"
-          >
-            {categories.map((c) => (
-              <option key={c} value={c}>{c}</option>
-            ))}
-          </select>
-        </div>
+
+        {!(isBendum && txType === "expense" && bendumMode === "send_to_unit") && (
+          <div className="space-y-1">
+            <label className="font-semibold text-wine-950">
+              {txType === "income" ? "Sumber Pemasukan *" : "Tujuan Pengeluaran *"}
+            </label>
+            <input
+              type="text"
+              required
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              placeholder={
+                txType === "income"
+                  ? "Contoh: Setoran Event Open Mind / Medpart / Sponsor Pusat"
+                  : "Contoh: Biaya Administrasi Bank / Operasional Sekretariat"
+              }
+              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC]"
+            />
+          </div>
+        )}
+
         <div className="space-y-1">
           <label className="font-semibold text-wine-950">Nominal (Rp) *</label>
           <input
@@ -477,7 +587,7 @@ export function RecordTransactionModal({
             min={1}
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC]"
+            className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] font-mono"
           />
         </div>
         <div className="space-y-1">
@@ -496,7 +606,10 @@ export function RecordTransactionModal({
           value={proofKey || undefined}
           isPrivate
           disabled={isSubmitting}
-          onUploaded={(res) => setProofKey(res.objectKey)}
+          onUploaded={(res) => {
+            setProofKey(res.objectKey);
+            setProofName(res.fileName);
+          }}
         />
       </form>
     </EditorialModal>

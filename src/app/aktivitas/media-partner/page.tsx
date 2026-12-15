@@ -147,16 +147,20 @@ export default function MediaPartnerLandingPage() {
 
                       <div>
                         <h3 className="font-serif font-bold text-2xl sm:text-3xl text-wine-950">
-                          {pkg.price === 0 ? "" : `Rp ${pkg.price.toLocaleString("id-ID")}`}
+                          {pkg.price === 0 ? "Gratis" : `Rp ${pkg.price.toLocaleString("id-ID")}`}
                         </h3>
-                        <p className="text-xs font-semibold text-brand-burgundy mt-1">{pkg.name}</p>
-                        {pkg.requirements && (
+                        <p className="text-sm font-semibold text-brand-burgundy mt-1">{pkg.name}</p>
+                        {pkg.description ? (
+                          <p className="text-xs text-neutral-dark mt-1.5 font-sans leading-relaxed">
+                            {pkg.description}
+                          </p>
+                        ) : pkg.requirements ? (
                           <p className="text-xs text-neutral-dark mt-1 font-sans">{pkg.requirements}</p>
-                        )}
+                        ) : null}
                       </div>
 
                       {pkg.benefits && pkg.benefits.length > 0 && (
-                        <ul className="space-y-2.5 text-xs text-neutral-dark pt-3 border-t border-wine-950/10 font-sans">
+                        <ul className="space-y-2 text-xs text-neutral-dark pt-3 border-t border-wine-950/10 font-sans">
                           {pkg.benefits.map((benefit, bIdx) => (
                             <li key={bIdx} className="flex items-start gap-2">
                               <CheckCircle2
@@ -167,6 +171,22 @@ export default function MediaPartnerLandingPage() {
                             </li>
                           ))}
                         </ul>
+                      )}
+
+                      {!isPaid && (pkg.requirement_items?.length ?? 0) > 0 && (
+                        <div className="pt-3 border-t border-wine-950/10 space-y-1.5">
+                          <span className="text-[10px] font-mono uppercase tracking-wider font-bold text-wine-900 block">
+                            Syarat Paket Gratis
+                          </span>
+                          <ul className="space-y-1 text-[11px] text-neutral-dark">
+                            {pkg.requirement_items?.map((req, rIdx) => (
+                              <li key={rIdx} className="flex items-start gap-1.5">
+                                <span className="text-brand-burgundy font-bold">•</span>
+                                <span>{req}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
                       )}
                     </div>
 
@@ -216,9 +236,9 @@ export default function MediaPartnerLandingPage() {
               <span className="w-7 h-7 rounded-xl bg-brand-burgundy text-gold-200 font-bold font-mono text-xs flex items-center justify-center shadow-2xs">
                 2
               </span>
-              <strong className="block text-wine-950 font-serif text-sm">Dapatkan Kode Tracking</strong>
+              <strong className="block text-wine-950 font-serif text-sm">Dapatkan ID Pengajuan</strong>
               <p className="text-neutral-dark text-[11px] leading-relaxed">
-                Simpan tanda terima kode unik (misal: <code className="font-mono text-brand-burgundy">MP-0001</code>) untuk pelacakan.
+                Simpan ID pengajuan (misal: <code className="font-mono text-brand-burgundy">MP-A1B2C3D4</code>) &amp; Nama Event untuk cek status atau revisi.
               </p>
             </div>
 

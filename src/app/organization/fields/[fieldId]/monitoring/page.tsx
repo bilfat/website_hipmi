@@ -52,7 +52,7 @@ export default function FieldMonitoringPage({
 
   return (
     <OrganizationShell>
-      <div className="max-w-6xl mx-auto space-y-8 pb-16">
+      <div className="space-y-8 pb-16">
         {/* Navigation Breadcrumb */}
         <Link
           href="/organization/structure"

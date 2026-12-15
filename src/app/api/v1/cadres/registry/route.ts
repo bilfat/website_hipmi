@@ -91,6 +91,7 @@ function mapRegistryRow(
   linkedProfile?: LinkedProfileRow | null,
   facultyNameMap?: Map<string, string>,
   studyProgramNameMap?: Map<string, string>,
+  achievementCount = 0,
 ) {
   const resolvedStudyProgram =
     linkedProfile?.study_program?.trim() ||
@@ -121,6 +122,7 @@ function mapRegistryRow(
     cadre_status: linkedProfile?.cadre_status ?? null,
     email: linkedProfile?.email ?? null,
     phone: linkedProfile?.phone ?? null,
+    achievement_count: achievementCount,
     imported_by: row.imported_by ?? "",
     imported_at: row.imported_at,
   };
@@ -135,7 +137,7 @@ export async function GET(request: Request) {
     const queryFilter = searchParams.get("q")?.trim().toLowerCase() ?? "";
 
     const admin = createSupabaseAdminClient();
-    const [regRes, profRes, facRes, spRes] = await Promise.all([
+    const [regRes, profRes, facRes, spRes, achCadreRes] = await Promise.all([
       admin
         .from("cadre_registry")
         .select(REGISTRY_SELECT)
@@ -147,6 +149,9 @@ export async function GET(request: Request) {
         ),
       admin.from("faculties").select("id, name"),
       admin.from("study_programs").select("id, name"),
+      admin
+        .from("achievement_cadres")
+        .select("achievement_id, profile_id, cadre_nim_snapshot"),
     ]);
 
     if (regRes.error) {
@@ -174,13 +179,45 @@ export async function GET(request: Request) {
       }
     }
 
+    const achByProfileId = new Map<string, Set<string>>();
+    const achByNimLower = new Map<string, Set<string>>();
+    for (const ac of (achCadreRes.data ?? []) as Array<{
+      achievement_id: string;
+      profile_id: string | null;
+      cadre_nim_snapshot: string | null;
+    }>) {
+      if (ac.profile_id) {
+        const set = achByProfileId.get(ac.profile_id) ?? new Set<string>();
+        set.add(ac.achievement_id);
+        achByProfileId.set(ac.profile_id, set);
+      }
+      const nimKey = (ac.cadre_nim_snapshot ?? "").trim().toLowerCase();
+      if (nimKey) {
+        const set = achByNimLower.get(nimKey) ?? new Set<string>();
+        set.add(ac.achievement_id);
+        achByNimLower.set(nimKey, set);
+      }
+    }
+
     const entries = ((regRes.data ?? []) as RegistryRow[])
       .map((row) => {
+        const nimKey = row.nim.trim().toLowerCase();
         const linked =
           (row.matched_profile_id ? profileById.get(row.matched_profile_id) : undefined) ??
-          profileByNimLower.get(row.nim.trim().toLowerCase()) ??
+          profileByNimLower.get(nimKey) ??
           null;
-        return mapRegistryRow(row, linked, facultyNameMap, studyProgramNameMap);
+        const matchedAchIds = new Set<string>([
+          ...(linked?.id ? achByProfileId.get(linked.id) ?? [] : []),
+          ...(row.matched_profile_id ? achByProfileId.get(row.matched_profile_id) ?? [] : []),
+          ...(achByNimLower.get(nimKey) ?? []),
+        ]);
+        return mapRegistryRow(
+          row,
+          linked,
+          facultyNameMap,
+          studyProgramNameMap,
+          matchedAchIds.size,
+        );
       })
       .filter((entry) => {
         if (!queryFilter) return true;

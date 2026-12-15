@@ -162,21 +162,26 @@ export interface SendTicketOtpEmailInput {
 function renderDualLogosRow(
   hipmiLogoUrl?: string | null,
   cabinetLogoUrl?: string | null,
+  projectLogoUrl?: string | null,
 ): string {
   const hipmiLogo = hipmiLogoUrl?.trim() ? validateHttpUrl(hipmiLogoUrl) : null;
   const cabLogo = cabinetLogoUrl?.trim() ? validateHttpUrl(cabinetLogoUrl) : null;
+  const projLogo = projectLogoUrl?.trim() ? validateHttpUrl(projectLogoUrl) : null;
 
-  if (!hipmiLogo && !cabLogo) {
+  if (!hipmiLogo && !cabLogo && !projLogo) {
     return "";
   }
 
   return [
     '    <table role="presentation" style="margin:0 auto 14px;border-collapse:collapse;"><tr>',
     hipmiLogo
-      ? `<td style="padding:0 8px;"><img src="${escapeHtml(hipmiLogo)}" alt="Logo HIPMI PT Telkom" width="44" height="44" style="display:block;width:44px;height:44px;object-fit:contain;background:#ffffff;border-radius:10px;padding:4px;border:1px solid #E8B577;" /></td>`
+      ? `<td style="padding:0 6px;"><img src="${escapeHtml(hipmiLogo)}" alt="Logo HIPMI PT Telkom" width="46" height="46" style="display:block;width:46px;height:46px;object-fit:contain;background:#ffffff;border-radius:10px;padding:4px;border:1px solid #E8B577;" /></td>`
       : "",
     cabLogo
-      ? `<td style="padding:0 8px;"><img src="${escapeHtml(cabLogo)}" alt="Logo Kabinet" width="44" height="44" style="display:block;width:44px;height:44px;object-fit:contain;background:#ffffff;border-radius:10px;padding:4px;border:1px solid #E8B577;" /></td>`
+      ? `<td style="padding:0 6px;"><img src="${escapeHtml(cabLogo)}" alt="Logo Kabinet" width="46" height="46" style="display:block;width:46px;height:46px;object-fit:contain;background:#ffffff;border-radius:10px;padding:4px;border:1px solid #E8B577;" /></td>`
+      : "",
+    projLogo
+      ? `<td style="padding:0 6px;"><img src="${escapeHtml(projLogo)}" alt="Logo Program Kerja" width="46" height="46" style="display:block;width:46px;height:46px;object-fit:contain;background:#ffffff;border-radius:10px;padding:4px;border:1px solid #E8B577;" /></td>`
       : "",
     "    </tr></table>",
   ]
@@ -232,14 +237,21 @@ export interface SendIssuedTicketEmailInput {
   participantName: string;
   eventTitle: string;
   ticketToken: string;
+  orderCode?: string;
   scheduleLabel: string;
   location: string;
   ticketUrl: string;
   cabinetName?: string;
   hipmiLogoUrl?: string | null;
   cabinetLogoUrl?: string | null;
+  projectLogoUrl?: string | null;
+  projectName?: string;
+  posterUrl?: string | null;
   ticketTypeName?: string;
   participantNim?: string;
+  faculty?: string;
+  studyProgram?: string;
+  whatsappGroupUrl?: string;
   dayLabel?: string;
   dateLabel?: string;
   timeLabel?: string;
@@ -250,15 +262,25 @@ export interface SendIssuedTicketEmailInput {
 }
 
 /**
- * Send a branded official HIPMI PT Telkom E-Ticket email with dual logos,
- * structured schedule details, hosted QR/Code128 barcode images, download CTA,
- * and optional base64 PDF attachment.
+ * Send a branded official HIPMI PT Telkom E-Ticket email with triple logos
+ * (HIPMI, Kabinet, Proker), event poster, structured schedule & academic identity,
+ * hosted QR/Code128 barcode images, WhatsApp group CTA, and PDF attachment.
  */
 export async function sendIssuedTicketEmail(
   input: SendIssuedTicketEmailInput,
 ): Promise<{ messageId: string }> {
   const validatedTicketUrl = validateHttpUrl(input.ticketUrl);
-  const logosRow = renderDualLogosRow(input.hipmiLogoUrl, input.cabinetLogoUrl);
+  const logosRow = renderDualLogosRow(
+    input.hipmiLogoUrl,
+    input.cabinetLogoUrl,
+    input.projectLogoUrl,
+  );
+  const validatedPosterUrl = input.posterUrl?.trim()
+    ? validateHttpUrl(input.posterUrl)
+    : null;
+  const validatedWaUrl = input.whatsappGroupUrl?.trim()
+    ? validateHttpUrl(input.whatsappGroupUrl)
+    : null;
   const validatedQrUrl = input.qrImageUrl?.trim()
     ? validateHttpUrl(input.qrImageUrl)
     : null;
@@ -280,6 +302,13 @@ export async function sendIssuedTicketEmail(
   const safeNim = input.participantNim?.trim()
     ? escapeHtml(input.participantNim.trim())
     : null;
+  const safeOrderCode = input.orderCode?.trim()
+    ? escapeHtml(input.orderCode.trim())
+    : null;
+  const safeAcademic = [input.faculty?.trim(), input.studyProgram?.trim()]
+    .filter(Boolean)
+    .join(" — ");
+  const safeAcademicEscaped = safeAcademic ? escapeHtml(safeAcademic) : null;
   const safeToken = escapeHtml(input.ticketToken);
   const safeSchedule = escapeHtml(input.scheduleLabel);
   const safeLocation = escapeHtml(input.location);
@@ -333,10 +362,17 @@ export async function sendIssuedTicketEmail(
 
   const ctaButtons = [
     validatedPdfDownloadUrl
-      ? `<a href="${escapeHtml(validatedPdfDownloadUrl)}" style="display:inline-block;padding:12px 20px;margin:0 8px 8px 0;background:#5A1722;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:700;font-size:14px;">Unduh E-Ticket (PDF)</a>`
+      ? `<a href="${escapeHtml(validatedPdfDownloadUrl)}" style="display:inline-block;padding:11px 18px;margin:0 8px 8px 0;background:#5A1722;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:700;font-size:13px;">Unduh E-Ticket (PDF)</a>`
       : "",
-    `<a href="${safeTicketUrl}" style="display:inline-block;padding:12px 20px;margin:0 0 8px 0;background:#0f172a;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:600;font-size:14px;">Lihat E-Ticket</a>`,
+    `<a href="${safeTicketUrl}" style="display:inline-block;padding:11px 18px;margin:0 8px 8px 0;background:#26090E;color:#E8B577;border:1px solid #E8B577;text-decoration:none;border-radius:8px;font-weight:700;font-size:13px;">Lihat E-Ticket di Website</a>`,
+    validatedWaUrl
+      ? `<a href="${escapeHtml(validatedWaUrl)}" style="display:inline-block;padding:11px 18px;margin:0 0 8px 0;background:#15803D;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:700;font-size:13px;">Gabung Grup WhatsApp</a>`
+      : "",
   ].filter(Boolean);
+
+  const posterBannerHtml = validatedPosterUrl
+    ? `<div style="margin:0 0 18px;border-radius:12px;overflow:hidden;border:1px solid #E9E1DC;"><img src="${escapeHtml(validatedPosterUrl)}" alt="Poster ${safeTitle}" style="display:block;width:100%;max-height:260px;object-fit:cover;" /></div>`
+    : "";
 
   const htmlContent = [
     '<div style="background:#F8EFF1;padding:24px 14px;font-family:Arial,Helvetica,sans-serif;color:#171313;">',
@@ -347,11 +383,12 @@ export async function sendIssuedTicketEmail(
     `      <div style="margin-top:4px;font-size:13px;font-weight:700;letter-spacing:0.8px;color:#E8B577;">${safeCabinetHeader}</div>`,
     "    </div>",
     '    <div style="padding:24px;">',
+    posterBannerHtml,
     `      <h2 style="margin:0 0 8px;font-size:20px;color:#171313;">${safeTitle}</h2>`,
     safeTicketType
       ? `      <div style="margin:0 0 16px;"><span style="display:inline-block;padding:4px 10px;background:#F8EFF1;border:1px solid #5A1722;border-radius:999px;font-size:12px;font-weight:700;color:#5A1722;">${safeTicketType}</span></div>`
       : "",
-    `      <p style="margin:0 0 16px;font-size:14px;line-height:1.5;">Halo <strong>${safeName}</strong>, E-Ticket resmi Anda telah diterbitkan.</p>`,
+    `      <p style="margin:0 0 16px;font-size:14px;line-height:1.5;">Halo <strong>${safeName}</strong>, E-Ticket resmi Anda telah diterbitkan dan dilampirkan dalam format PDF.</p>`,
     '      <table style="width:100%;border-collapse:collapse;margin:12px 0;font-size:14px;border-top:1px solid #E9E1DC;border-bottom:1px solid #E9E1DC;">',
     ...scheduleRows,
     `        <tr><td style="padding:7px 0;color:#6B6260;width:130px;vertical-align:top;">Lokasi</td><td style="padding:7px 0;color:#171313;">${safeLocation}</td></tr>`,
@@ -359,11 +396,17 @@ export async function sendIssuedTicketEmail(
     safeNim
       ? `        <tr><td style="padding:7px 0;color:#6B6260;width:130px;vertical-align:top;">NIM</td><td style="padding:7px 0;font-weight:600;color:#171313;">${safeNim}</td></tr>`
       : "",
-    `        <tr><td style="padding:7px 0;color:#6B6260;width:130px;vertical-align:top;">Kode Tiket</td><td style="padding:7px 0;font-weight:700;color:#5A1722;">${safeToken}</td></tr>`,
+    safeAcademicEscaped
+      ? `        <tr><td style="padding:7px 0;color:#6B6260;width:130px;vertical-align:top;">Fakultas / Prodi</td><td style="padding:7px 0;color:#171313;">${safeAcademicEscaped}</td></tr>`
+      : "",
+    safeOrderCode
+      ? `        <tr><td style="padding:7px 0;color:#6B6260;width:130px;vertical-align:top;">ID Order</td><td style="padding:7px 0;font-weight:700;font-family:monospace;color:#26090E;">${safeOrderCode}</td></tr>`
+      : "",
+    `        <tr><td style="padding:7px 0;color:#6B6260;width:130px;vertical-align:top;">Kode Tiket</td><td style="padding:7px 0;font-weight:700;font-family:monospace;color:#5A1722;">${safeToken}</td></tr>`,
     "      </table>",
     ...barcodeSection,
     `      <div style="margin:20px 0;">${ctaButtons.join(" ")}</div>`,
-    `      <p style="margin:0;font-size:12px;color:#64748b;">Jika tombol tidak berfungsi, salin tautan ini: ${safeTicketUrl}</p>`,
+    `      <p style="margin:0;font-size:12px;color:#64748b;">Jika tombol tidak berfungsi, buka E-Ticket Anda melalui tautan: ${safeTicketUrl}</p>`,
     "    </div>",
     '    <div style="background:#FCF8F6;border-top:1px solid #E9E1DC;padding:14px 24px;text-align:center;font-size:11px;color:#7D726F;">',
     `      <div><strong>HIPMI CENTRAL</strong> • ${safeCabinetHeader} • HIPMI PT Universitas Telkom</div>`,

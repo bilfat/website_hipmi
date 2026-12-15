@@ -29,6 +29,7 @@ import {
   Inbox,
   Clock,
   ArrowLeft,
+  Wallet,
 } from "lucide-react";
 
 interface DashboardTopbarProps {
@@ -50,7 +51,7 @@ export function DashboardTopbar({
 }: DashboardTopbarProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { store, currentUser, uiPermissions: permissions, markNotificationsRead, clearAppDataCaches, refresh } = useAppData();
+  const { data, store, currentUser, uiPermissions: permissions, markNotificationsRead, clearAppDataCaches, refresh } = useAppData();
 
   const isAdminArea = currentArea === "admin";
   const showGlobalSearch = permissions.canAccessOrganization || permissions.isPureProjectManager || isAdminArea;
@@ -150,7 +151,25 @@ export function DashboardTopbar({
       label = "Persuratan & Ditmawa";
       tag = "Surat";
     } else if (pathname === "/organization/finance") {
-      label = "Keuangan & Buku Kas";
+      label = "Buku Kas Kabinet";
+      tag = "Keuangan";
+    } else if (pathname === "/organization/finance/kas") {
+      label = "Kas Pengurus (Bendum)";
+      tag = "Kas";
+    } else if (pathname === "/personal/kas") {
+      label = "Uang Kas Pengurus";
+      tag = "Kas";
+    } else if (pathname === "/organization/finance/revenue") {
+      label = "Audit Tiket Event";
+      tag = "Keuangan";
+    } else if (pathname === "/organization/finance/medpart") {
+      label = "Audit Medpart Berbayar";
+      tag = "Keuangan";
+    } else if (pathname.startsWith("/organization/finance/units")) {
+      label = "Keuangan Unit & Proker";
+      tag = "Keuangan";
+    } else if (pathname === "/organization/finance/reports") {
+      label = "Laporan Keuangan";
       tag = "Keuangan";
     } else if (pathname === "/organization/calendar") {
       label = "Kalender Organisasi";
@@ -240,23 +259,24 @@ export function DashboardTopbar({
   };
 
   const isRouteActive = (href: string) => {
-    if (pathname === href) return true;
-    if (href === "/organization/dashboard") return pathname === "/organization/dashboard";
-    if (href === "/personal/dashboard") return pathname === "/personal/dashboard" || pathname === "/personal";
-    if (href === "/organization/finance") {
+    const cleanHref = href.split("?")[0];
+    if (pathname === cleanHref) return true;
+    if (cleanHref === "/organization/dashboard") return pathname === "/organization/dashboard";
+    if (cleanHref === "/personal/dashboard") return pathname === "/personal/dashboard" || pathname === "/personal";
+    if (cleanHref === "/organization/finance") {
       // For Bendum where Buku Kas, RAB, Pendapatan, Laporan are separate topbar links
       if (permissions.orgRoleProfile === "bendum") {
         return pathname === "/organization/finance" || pathname.startsWith("/organization/finance/transactions");
       }
       return pathname.startsWith("/organization/finance");
     }
-    if (href.startsWith("/workspace/projects/")) {
+    if (cleanHref.startsWith("/workspace/projects/")) {
       return pathname.startsWith("/workspace/projects/");
     }
-    if (href.startsWith("/workspace/")) {
-      return pathname === href || pathname.startsWith("/workspace/projects/");
+    if (cleanHref.startsWith("/workspace/")) {
+      return pathname === cleanHref || pathname.startsWith("/workspace/projects/");
     }
-    return pathname.startsWith(href + "/");
+    return pathname.startsWith(cleanHref + "/");
   };
 
   const isNavItemActive = (item: TopNavItem) => {
@@ -326,7 +346,7 @@ export function DashboardTopbar({
 
     return (
       <header className="bg-[#FFFDFB]/95 border-b border-[#E9E1DC] sticky top-0 z-30 backdrop-blur-xl shadow-[0_2px_20px_rgba(61,15,22,0.05)]">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+        <div className="w-full px-4 sm:px-6 lg:px-8 xl:px-10 h-[68px] flex items-center justify-between gap-3">
           {/* Left: Hamburger (Mobile) + Brand/Cabinet Switcher + Compact Dropdown Admin Nav */}
           <div className="flex items-center gap-2 sm:gap-3 xl:gap-4 min-w-0 flex-1">
             {!isCabinetCenter && (
@@ -447,7 +467,7 @@ export function DashboardTopbar({
                 <span className="hidden lg:block h-5 w-px bg-[#E9E1DC] shrink-0" aria-hidden="true" />
                 <nav
                   ref={navRef}
-                  className="hidden lg:flex items-center gap-1 xl:gap-1.5 h-16 shrink-0"
+                  className="hidden lg:flex items-center gap-1 xl:gap-2 h-[68px] shrink-0"
                   aria-label="Navigasi Admin Kabinet"
                 >
                   {adminNavItems.map((item) => {
@@ -465,7 +485,7 @@ export function DashboardTopbar({
                               setOpenDropdownId((prev) => (prev === item.id ? null : item.id));
                               setCabMenuOpen(false);
                             }}
-                            className={`relative h-full px-2.5 xl:px-3 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${active || isOpen
+                            className={`relative h-full px-3 xl:px-3.5 text-[13px] xl:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${active || isOpen
                               ? "text-brand-burgundy"
                               : "text-neutral-dark hover:text-wine-950"
                               }`}
@@ -516,11 +536,11 @@ export function DashboardTopbar({
                                           aria-hidden="true"
                                         />
                                         <span className="min-w-0">
-                                          <span className={`text-xs block ${childActive ? "font-bold" : "font-semibold"}`}>
+                                          <span className={`text-sm block ${childActive ? "font-bold" : "font-semibold"}`}>
                                             {ch.label}
                                           </span>
                                           {ch.description && (
-                                            <span className="text-[11px] text-neutral-dark block mt-0.5">
+                                            <span className="text-xs text-neutral-dark block mt-0.5">
                                               {ch.description}
                                             </span>
                                           )}
@@ -546,7 +566,7 @@ export function DashboardTopbar({
                         key={item.id}
                         href={item.href || "/admin/cabinets"}
                         onClick={() => setOpenDropdownId(null)}
-                        className={`relative h-full px-2.5 xl:px-3 text-xs font-semibold inline-flex items-center transition-colors whitespace-nowrap ${active
+                        className={`relative h-full px-3 xl:px-3.5 text-[13px] xl:text-sm font-semibold inline-flex items-center transition-colors whitespace-nowrap ${active
                           ? "text-brand-burgundy"
                           : "text-neutral-dark hover:text-wine-950"
                           }`}
@@ -615,7 +635,7 @@ export function DashboardTopbar({
   // ==================== UNIFIED CeLOE LMS x HIPMI EDITORIAL TOPBAR (OPSI A) ====================
   return (
     <header className="bg-[#FFFDFB]/95 border-b border-[#E9E1DC] sticky top-0 z-30 backdrop-blur-xl shadow-[0_2px_20px_rgba(61,15,22,0.04)]">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-3">
+      <div className="w-full px-4 sm:px-6 lg:px-8 xl:px-10 h-[68px] flex items-center justify-between gap-2 sm:gap-4">
         {/* Left: Hamburger (Mobile) + Brand Logo + Direct Explicit Topbar Nav */}
         <div className="flex items-center gap-2 sm:gap-3 lg:gap-6 min-w-0 flex-1">
           <button
@@ -639,10 +659,10 @@ export function DashboardTopbar({
               />
             </div>
             <div className="flex flex-col min-w-0">
-              <span className="font-serif font-bold text-xs sm:text-sm text-brand-darkWine tracking-tight leading-none truncate">
+              <span className="font-serif font-bold text-sm sm:text-base text-brand-darkWine tracking-tight leading-none truncate">
                 HIPMI CENTRAL
               </span>
-              <span className="text-[10px] font-medium text-[#8C563E] leading-tight mt-0.5 truncate max-w-[110px] sm:max-w-[155px]">
+              <span className="text-[11px] font-medium text-[#8C563E] leading-tight mt-0.5 truncate max-w-[120px] sm:max-w-[180px]">
                 {permissions.roleBadgeTitle}
               </span>
             </div>
@@ -654,7 +674,7 @@ export function DashboardTopbar({
           {/* Desktop 100% Stable Horizontal Navigation */}
           <nav
             ref={navRef}
-            className="hidden lg:flex items-center gap-1 h-16"
+            className="hidden lg:flex items-center gap-1 xl:gap-1.5 h-[68px]"
             aria-label="Navigasi Utama"
           >
             {navItems.map((item) => {
@@ -672,7 +692,7 @@ export function DashboardTopbar({
                         setNotifMenuOpen(false);
                         setProfileMenuOpen(false);
                       }}
-                      className={`relative h-full px-3.5 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${active || isOpen
+                      className={`relative h-full px-3.5 xl:px-4 text-[13px] xl:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${active || isOpen
                         ? "text-brand-burgundy"
                         : "text-neutral-dark hover:text-wine-950"
                         }`}
@@ -725,11 +745,11 @@ export function DashboardTopbar({
                                     aria-hidden="true"
                                   />
                                   <span className="min-w-0">
-                                    <span className={`text-xs block leading-snug ${childActive ? "font-bold" : "font-semibold"}`}>
+                                    <span className={`text-sm block leading-snug ${childActive ? "font-bold" : "font-semibold"}`}>
                                       {child.label}
                                     </span>
                                     {child.description && (
-                                      <span className="text-[11px] text-neutral-dark block mt-0.5 leading-snug">
+                                      <span className="text-xs text-neutral-dark block mt-0.5 leading-snug">
                                         {child.description}
                                       </span>
                                     )}
@@ -755,7 +775,7 @@ export function DashboardTopbar({
                   key={item.id}
                   href={item.href || "/"}
                   onClick={() => setOpenDropdownId(null)}
-                  className={`relative h-full px-3.5 text-xs font-semibold inline-flex items-center transition-colors whitespace-nowrap ${active
+                  className={`relative h-full px-3.5 xl:px-4 text-[13px] xl:text-sm font-semibold inline-flex items-center transition-colors whitespace-nowrap ${active
                     ? "text-brand-burgundy"
                     : "text-neutral-dark hover:text-wine-950"
                     }`}
@@ -1019,47 +1039,113 @@ export function DashboardTopbar({
                         {permissions.roleScopeSubtitle}
                       </span>
                     </div>
+                    {data.duesSummary && (() => {
+                      const dues = data.duesSummary;
+                      const pct =
+                        dues.annual_target > 0
+                          ? Math.min(100, Math.round((dues.paid_total / dues.annual_target) * 100))
+                          : 0;
+                      return (
+                        <Link
+                          href="/personal/kas"
+                          onClick={() => setProfileMenuOpen(false)}
+                          className="mt-2 block p-2 rounded-lg bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 transition-colors space-y-1.5"
+                        >
+                          <div className="flex items-center justify-between gap-2 text-[11px]">
+                            <span className="font-semibold text-wine-950 inline-flex items-center gap-1">
+                              <Wallet className="w-3 h-3 text-brand-burgundy" />
+                              <span>Kas Pengurus</span>
+                            </span>
+                            <span className="font-mono font-bold text-brand-burgundy tabular-nums">
+                              Rp {dues.paid_total.toLocaleString("id-ID")} / {dues.annual_target.toLocaleString("id-ID")}
+                            </span>
+                          </div>
+                          <div className="h-1.5 rounded-full bg-[#EFE7E1] overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-brand-burgundy transition-all"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                          <div className="flex items-center justify-between text-[10px] text-[#5E524E]">
+                            <span>
+                              {dues.approved_terms_count}/{dues.total_terms_count} termin lunas
+                            </span>
+                            {dues.rejected_count > 0 ? (
+                              <span className="font-semibold text-rose-700">Upload ulang</span>
+                            ) : dues.pending_review_count > 0 ? (
+                              <span className="font-semibold text-amber-700">Menunggu ACC</span>
+                            ) : (
+                              <span className="font-semibold text-brand-burgundy">Bayar / Detail →</span>
+                            )}
+                          </div>
+                        </Link>
+                      );
+                    })()}
                   </div>
 
                   {/* Personal Items (Exact CeLOE Screenshot 5 Flow with Active Menu Indicator) */}
                   <div className="space-y-0.5 text-xs">
-                    {[
-                      {
-                        href: "/personal/profil",
-                        label: "Profil Saya",
-                        icon: User,
-                        active: pathname.startsWith("/personal/profil"),
-                        visible: true,
-                      },
-                      {
-                        href: "/personal/keanggotaan",
-                        label: "Keanggotaan & e-KTA",
-                        icon: Award,
-                        active: pathname.startsWith("/personal/keanggotaan"),
-                        visible: permissions.canAccessKeanggotaan,
-                        badge: "Kader",
-                      },
-                      {
-                        href: "/personal/aktivitas",
-                        label: "Aktivitas & Tiket Saya",
-                        icon: Compass,
-                        active: pathname.startsWith("/personal/aktivitas"),
-                        visible: true,
-                      },
-                      {
-                        href: "/organization/calendar",
-                        label: "Kalender Organisasi",
-                        icon: Calendar,
-                        active:
-                          pathname === "/organization/calendar" ||
-                          pathname.startsWith("/organisasi/kalender") ||
-                          pathname.startsWith("/calendar"),
-                        visible: permissions.canAccessOrganization || permissions.isPureProjectManager,
-                      },
-                    ]
+                    {(
+                      [
+                        {
+                          href: "/personal/profil",
+                          label: "Profil Saya",
+                          icon: User,
+                          active: pathname.startsWith("/personal/profil"),
+                          visible: true,
+                        },
+                        {
+                          href: "/personal/keanggotaan",
+                          label: "Keanggotaan & e-KTA",
+                          icon: Award,
+                          active: pathname.startsWith("/personal/keanggotaan"),
+                          visible: permissions.canAccessKeanggotaan,
+                          badge: "Kader",
+                          badgeTone: "emerald" as const,
+                        },
+                        {
+                          href: "/personal/aktivitas",
+                          label: "Aktivitas & Tiket Saya",
+                          icon: Compass,
+                          active: pathname.startsWith("/personal/aktivitas"),
+                          visible: true,
+                        },
+                        {
+                          href: "/personal/kas",
+                          label: "Uang Kas Pengurus",
+                          icon: Wallet,
+                          active: pathname.startsWith("/personal/kas"),
+                          visible: Boolean(data.duesSummary),
+                          badge:
+                            data.duesSummary && data.duesSummary.rejected_count > 0
+                              ? "Upload Ulang"
+                              : data.duesSummary && data.duesSummary.pending_review_count > 0
+                                ? "Review"
+                                : undefined,
+                          badgeTone:
+                            data.duesSummary && data.duesSummary.rejected_count > 0
+                              ? ("rose" as const)
+                              : ("amber" as const),
+                        },
+                      ] as Array<{
+                        href: string;
+                        label: string;
+                        icon: React.ComponentType<{ className?: string }>;
+                        active: boolean;
+                        visible: boolean;
+                        badge?: string;
+                        badgeTone?: "emerald" | "amber" | "rose";
+                      }>
+                    )
                       .filter((item) => item.visible)
                       .map((item) => {
                         const Icon = item.icon;
+                        const badgeCls =
+                          item.badgeTone === "rose"
+                            ? "bg-rose-50 text-rose-700 border-rose-200"
+                            : item.badgeTone === "amber"
+                              ? "bg-amber-50 text-amber-800 border-amber-200"
+                              : "bg-emerald-50 text-emerald-700 border-emerald-200";
                         return (
                           <Link
                             key={item.href}
@@ -1085,7 +1171,7 @@ export function DashboardTopbar({
                             </span>
                             <span className="flex items-center gap-1.5 shrink-0">
                               {item.badge && (
-                                <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                <span className={`text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded border ${badgeCls}`}>
                                   {item.badge}
                                 </span>
                               )}

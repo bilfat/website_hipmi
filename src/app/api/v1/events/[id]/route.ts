@@ -1,7 +1,9 @@
+import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import {
   assertValidId,
   nullableTrimmed,
+  safeHttpUrlSchema,
   throwMappedDbError,
 } from "@/lib/server/admin-domain";
 import {
@@ -24,14 +26,22 @@ const updateEventSchema = z
     organizer_unit: z.string().trim().min(2).max(200).optional(),
     category: z.enum(["gratis", "berbayar"]).optional(),
     location: z.string().trim().max(300).optional(),
-    status: z.enum(["draft", "published", "cancelled", "completed"]).optional(),
+    status: z.enum(["draft", "published", "ongoing", "cancelled", "completed"]).optional(),
     visibility: z.enum(["public", "internal"]).optional(),
+    ticket_visibility: z.enum(["public", "private"]).optional(),
+    benefits: z.array(z.string().trim().min(1).max(250)).optional(),
+    whatsapp_group_url: safeHttpUrlSchema.optional(),
     poster_key: nullableTrimmed(300).optional(),
     qris_image_key: nullableTrimmed(300).optional(),
     schedule_start: z.string().trim().min(8).optional(),
     schedule_end: z.string().trim().min(8).optional(),
     public_terms: z.string().trim().max(2000).optional(),
     has_certificate: z.boolean().optional(),
+    // Optional inline update of primary ticket type
+    ticket_type_id: z.string().uuid().optional(),
+    ticket_name: z.string().trim().min(2).max(150).optional(),
+    price: z.number().int().min(0).optional(),
+    quota_total: z.number().int().min(1).max(100_000).optional(),
   })
   .strict();
 
@@ -42,6 +52,8 @@ export async function GET(
   try {
     const { id } = await context.params;
     assertValidId(id, "Event ID");
+    const { searchParams } = new URL(request.url);
+    const inviteTokenParam = (searchParams.get("invite") || "").trim();
 
     const admin = createSupabaseAdminClient();
     const { data, error } = await admin
@@ -55,18 +67,32 @@ export async function GET(
     }
 
     const row = data as Record<string, unknown>;
-    const isPublic = row.visibility === "public" &&
-      ["published", "ongoing", "completed"].includes(String(row.status));
-    if (!isPublic) {
+    const isActiveStatus = ["published", "ongoing", "completed"].includes(
+      String(row.status),
+    );
+    const isPublicCatalog =
+      row.visibility === "public" &&
+      row.ticket_visibility !== "private" &&
+      isActiveStatus;
+    const isValidPrivateInvite =
+      row.visibility === "public" &&
+      row.ticket_visibility === "private" &&
+      isActiveStatus &&
+      Boolean(inviteTokenParam) &&
+      inviteTokenParam === String(row.invite_token || "");
+
+    const canAccessPublicly = isPublicCatalog || isValidPrivateInvite;
+    if (!canAccessPublicly) {
       const auth = await requireAuth(request);
       if (
         !auth.perms.isSystemAdmin &&
         (!auth.perms.canAccessOrganization || row.cabinet_id !== auth.perms.activeCabinetId)
       ) {
-        throw new ApiError(403, "Akses event internal ditolak", "FORBIDDEN");
+        throw new ApiError(403, "Akses event ditolak", "FORBIDDEN");
       }
     }
-    if (isPublic) {
+
+    if (canAccessPublicly) {
       const ticketTypes = Array.isArray(row.event_ticket_types)
         ? (row.event_ticket_types as Array<Record<string, unknown>>)
             .filter((type) => type.status !== "draft")
@@ -84,31 +110,39 @@ export async function GET(
               status: type.status,
             }))
         : [];
-      return apiOk({ event: {
-        id: row.id,
-        cabinet_id: row.cabinet_id,
-        project_id: row.project_id,
-        title: row.title,
-        description: row.description,
-        organizer_unit: row.organizer_unit,
-        category: row.category,
-        schedule_start: row.schedule_start,
-        schedule_end: row.schedule_end,
-        location: row.location,
-        public_terms: row.public_terms,
-        visibility: row.visibility,
-        status: row.status,
-        has_certificate: row.has_certificate,
-        poster_url: resolvePublicAssetUrl(row.poster_key as string | null) ?? null,
-        qris_image_url: resolvePublicAssetUrl(row.qris_image_key as string | null) ?? null,
-        event_ticket_types: ticketTypes,
-      } });
+      return apiOk({
+        event: {
+          id: row.id,
+          cabinet_id: row.cabinet_id,
+          project_id: row.project_id,
+          title: row.title,
+          description: row.description,
+          organizer_unit: row.organizer_unit,
+          category: row.category,
+          schedule_start: row.schedule_start,
+          schedule_end: row.schedule_end,
+          location: row.location,
+          public_terms: row.public_terms,
+          benefits: Array.isArray(row.benefits) ? row.benefits : [],
+          whatsapp_group_url: row.whatsapp_group_url ?? null,
+          visibility: row.visibility,
+          ticket_visibility: row.ticket_visibility ?? "public",
+          status: row.status,
+          has_certificate: row.has_certificate,
+          poster_url: resolvePublicAssetUrl(row.poster_key as string | null) ?? null,
+          qris_image_url:
+            resolvePublicAssetUrl(row.qris_image_key as string | null) ?? null,
+          event_ticket_types: ticketTypes,
+        },
+      });
     }
+
     return apiOk({
       event: {
         ...row,
         poster_url: resolvePublicAssetUrl(row.poster_key as string | null) ?? null,
-        qris_image_url: resolvePublicAssetUrl(row.qris_image_key as string | null) ?? null,
+        qris_image_url:
+          resolvePublicAssetUrl(row.qris_image_key as string | null) ?? null,
       },
     });
   } catch (error) {
@@ -133,18 +167,118 @@ export async function PATCH(
     const admin = createSupabaseAdminClient();
     const eventScope = await fetchEventScope(admin, id);
     assertCanManageEvent(auth.perms, eventScope);
-    const { data, error } = await admin
-      .from("events")
-      .update(parsed)
-      .eq("id", id)
-      .select("*")
-      .single();
 
-    if (error || !data) {
-      throwMappedDbError(error, { defaultMessage: "Gagal memperbarui event" });
+    const {
+      ticket_type_id,
+      ticket_name,
+      price,
+      quota_total,
+      ...eventFields
+    } = parsed;
+
+    const eventPatch: Record<string, unknown> = { ...eventFields };
+    if (parsed.ticket_visibility === "private") {
+      const { data: currEv } = await admin
+        .from("events")
+        .select("invite_token")
+        .eq("id", id)
+        .single();
+      if (!(currEv as { invite_token?: string | null } | null)?.invite_token) {
+        eventPatch.invite_token = randomBytes(9).toString("base64url");
+      }
     }
 
-    const evRow = data as Record<string, unknown>;
+    if (Object.keys(eventPatch).length > 0) {
+      const { error: updateErr } = await admin
+        .from("events")
+        .update(eventPatch)
+        .eq("id", id);
+      if (updateErr) {
+        throwMappedDbError(updateErr, { defaultMessage: "Gagal memperbarui event" });
+      }
+    }
+
+    let updatedTicketType: Record<string, unknown> | null = null;
+    if (
+      ticket_name !== undefined ||
+      price !== undefined ||
+      quota_total !== undefined ||
+      parsed.category !== undefined
+    ) {
+      let targetTtId = ticket_type_id;
+      if (!targetTtId) {
+        const { data: firstTt } = await admin
+          .from("event_ticket_types")
+          .select("id, quota_reserved, quota_sold")
+          .eq("event_id", id)
+          .order("created_at", { ascending: true })
+          .limit(1)
+          .maybeSingle();
+        targetTtId = (firstTt as { id?: string } | null)?.id;
+      }
+
+      if (targetTtId) {
+        const { data: currTt } = await admin
+          .from("event_ticket_types")
+          .select("id, quota_total, quota_reserved, quota_sold, status")
+          .eq("id", targetTtId)
+          .eq("event_id", id)
+          .maybeSingle();
+
+        if (currTt) {
+          const tt = currTt as {
+            quota_reserved: number;
+            quota_sold: number;
+            status: string;
+          };
+          const ttPatch: Record<string, unknown> = {};
+          if (ticket_name !== undefined) ttPatch.name = ticket_name;
+          if (parsed.category === "gratis") {
+            ttPatch.price = 0;
+          } else if (price !== undefined) {
+            ttPatch.price = price;
+          }
+          if (quota_total !== undefined) {
+            const committed = tt.quota_reserved + tt.quota_sold;
+            if (quota_total < committed) {
+              throw new ApiError(
+                409,
+                `Kuota baru (${quota_total}) tidak boleh lebih kecil dari tiket terjual/dipesan (${committed}).`,
+                "QUOTA_TOO_SMALL",
+              );
+            }
+            ttPatch.quota_total = quota_total;
+            ttPatch.status = quota_total <= committed ? "sold_out" : "open";
+          }
+          if (Object.keys(ttPatch).length > 0) {
+            const { data: patchedTt, error: ttPatchErr } = await admin
+              .from("event_ticket_types")
+              .update(ttPatch)
+              .eq("id", targetTtId)
+              .select("*")
+              .single();
+            if (ttPatchErr) {
+              throwMappedDbError(ttPatchErr, {
+                defaultMessage: "Gagal memperbarui data tiket",
+              });
+            }
+            updatedTicketType = (patchedTt as Record<string, unknown>) ?? null;
+          }
+        }
+      }
+    }
+
+    const { data: fullEvent, error: fetchFullErr } = await admin
+      .from("events")
+      .select("*, event_ticket_types(*)")
+      .eq("id", id)
+      .single();
+
+    if (fetchFullErr || !fullEvent) {
+      throwMappedDbError(fetchFullErr, { defaultMessage: "Gagal memuat ulang event" });
+    }
+
+    const evRow = fullEvent as Record<string, unknown>;
     return apiOk({
       event: {
         ...evRow,
@@ -156,6 +290,7 @@ export async function PATCH(
           typeof evRow.qris_image_key === "string" ? evRow.qris_image_key : null,
         ),
       },
+      ticket_type: updatedTicketType,
     });
   } catch (error) {
     return apiError(error);

@@ -16,7 +16,10 @@ import type {
   CalendarEvent,
   CompanyPartner,
   Compartment,
+  CorrespondenceActivity,
+  CorrespondenceDocType,
   CorrespondenceRequest,
+  CorrespondenceTemplate,
   DocumentItem,
   EventTicketType,
   Faculty,
@@ -29,6 +32,7 @@ import type {
   MasterPositionItem,
   MedpartPackageConfig,
   MedpartSubmission,
+  PersonalDuesSummary,
   PlenoNote,
   Project,
   ProjectTask,
@@ -39,11 +43,24 @@ import type {
   User,
 } from "@/types/domain";
 import {
+  computePersonalDuesSummary,
+  pickPrimaryOfficerAssignment,
+  serializeDuesConfig,
+  serializeDuesPayment,
+  serializeDuesTerm,
+} from "./dues-sync";
+import {
   ApiError,
   type LpjReviewerScope,
   type ServerPermissions,
 } from "./permissions";
 import { resolvePublicAssetUrl } from "./r2";
+import {
+  parseRequirementItems,
+  parseRequirementProofs,
+  resolveDocumentGateStatus,
+  resolveGate1Status,
+} from "./medpart-sync";
 import { createSupabaseAdminClient } from "./supabase";
 
 export const PROFILE_SELECT_COLUMNS =
@@ -217,6 +234,8 @@ export interface BootstrapPayload {
   ticketTypes: EventTicketType[];
   reservations: TicketReservation[];
   issuedTickets: IssuedTicket[];
+  correspondenceTemplates: CorrespondenceTemplate[];
+  correspondenceActivities: CorrespondenceActivity[];
   correspondenceRequests: CorrespondenceRequest[];
   fundRequests: FundRequest[];
   transactions: FinanceTransaction[];
@@ -236,6 +255,7 @@ export interface BootstrapPayload {
   auditLogs: AuditEvent[];
   cadreRegistry: CadreRegistryEntry[];
   users: BootstrapUser[];
+  duesSummary: PersonalDuesSummary | null;
 }
 
 export interface RawProfileRow {
@@ -360,6 +380,8 @@ interface RawEventRow {
   id: string;
   cabinet_id: string;
   project_id: string | null;
+  field_id?: string | null;
+  compartment_id?: string | null;
   calendar_event_id?: string | null;
   title: string;
   description: string | null;
@@ -372,7 +394,11 @@ interface RawEventRow {
   schedule_end: string;
   location: string | null;
   public_terms: string | null;
+  benefits?: unknown;
+  whatsapp_group_url?: string | null;
   visibility: AppEvent["visibility"];
+  ticket_visibility?: "public" | "private" | null;
+  invite_token?: string | null;
   status: AppEvent["status"];
   has_certificate: boolean | null;
 }
@@ -661,6 +687,8 @@ function mapEvent(
     id: row.id,
     cabinet_id: row.cabinet_id,
     project_id: row.project_id ?? undefined,
+    field_id: row.field_id ?? undefined,
+    compartment_id: row.compartment_id ?? undefined,
     title: row.title,
     description: row.description ?? "",
     organizer_unit: row.organizer_unit,
@@ -675,7 +703,11 @@ function mapEvent(
     schedule_end: row.schedule_end,
     location: row.location ?? "",
     public_terms: row.public_terms ?? "",
+    benefits: asStringArray(row.benefits),
+    whatsapp_group_url: row.whatsapp_group_url ?? null,
     visibility: row.visibility,
+    ticket_visibility: row.ticket_visibility === "private" ? "private" : "public",
+    invite_token: stripLeadUserId ? null : (row.invite_token ?? null),
     status: row.status,
     has_certificate: Boolean(row.has_certificate),
   };
@@ -709,6 +741,8 @@ function emptyBasePayload(
     ticketTypes: [],
     reservations: [],
     issuedTickets: [],
+    correspondenceTemplates: [],
+    correspondenceActivities: [],
     correspondenceRequests: [],
     fundRequests: [],
     transactions: [],
@@ -728,6 +762,7 @@ function emptyBasePayload(
     auditLogs: [],
     cadreRegistry: [],
     users: [],
+    duesSummary: null,
   };
 }
 
@@ -806,7 +841,7 @@ export async function buildPublicBootstrapPayload(): Promise<BootstrapPayload> {
     admin
       .from("events")
       .select(
-        "id, cabinet_id, project_id, title, description, organizer_unit, lead_organizer_user_id, poster_key, qris_image_key, category, schedule_start, schedule_end, location, public_terms, visibility, status, has_certificate",
+        "id, cabinet_id, project_id, field_id, compartment_id, title, description, organizer_unit, lead_organizer_user_id, poster_key, qris_image_key, category, schedule_start, schedule_end, location, public_terms, benefits, whatsapp_group_url, visibility, ticket_visibility, status, has_certificate",
       )
       .eq("visibility", "public")
       .in("status", ["published", "ongoing", "completed"]),
@@ -819,7 +854,7 @@ export async function buildPublicBootstrapPayload(): Promise<BootstrapPayload> {
     admin
       .from("articles")
       .select(
-        "id, title, slug, excerpt, body, cover_key, category, read_time_label, author_name, status, published_at, created_at",
+        "id, title, slug, excerpt, body, cover_key, source_url, category, read_time_label, author_name, status, published_at, created_at",
       )
       .eq("status", "published")
       .order("published_at", { ascending: false }),
@@ -843,7 +878,7 @@ export async function buildPublicBootstrapPayload(): Promise<BootstrapPayload> {
     admin
       .from("medpart_packages")
       .select(
-        "id, name, type, price, benefits, requirements, qris_image_key, qris_note, is_active",
+        "id, name, type, price, description, benefits, requirements, requirement_items, qris_image_key, qris_note, is_active",
       )
       .eq("is_active", true),
     admin.from("cms_site_settings").select("key, payload"),
@@ -1119,6 +1154,7 @@ export async function buildPublicBootstrapPayload(): Promise<BootstrapPayload> {
     .filter(
       (e) =>
         e.visibility === "public" &&
+        e.ticket_visibility !== "private" &&
         (e.status === "published" ||
           e.status === "ongoing" ||
           e.status === "completed"),
@@ -1138,6 +1174,7 @@ export async function buildPublicBootstrapPayload(): Promise<BootstrapPayload> {
       excerpt: string | null;
       body: string | null;
       cover_key: string | null;
+      source_url: string | null;
       category: string;
       author_name: string;
       status: ArticleItem["status"];
@@ -1153,6 +1190,7 @@ export async function buildPublicBootstrapPayload(): Promise<BootstrapPayload> {
       excerpt: a.excerpt ?? "",
       body: a.body ?? "",
       cover_url: resolvePublicAssetUrl(a.cover_key) ?? "",
+      source_url: a.source_url ?? undefined,
       category: a.category,
       author_name: a.author_name,
       status: a.status,
@@ -1231,26 +1269,33 @@ export async function buildPublicBootstrapPayload(): Promise<BootstrapPayload> {
       name: string;
       type: MedpartPackageConfig["type"];
       price: number;
+      description?: string | null;
       benefits: unknown;
       requirements: string | null;
+      requirement_items?: unknown;
       qris_image_key: string | null;
       qris_note: string | null;
       is_active: boolean;
     }>
   )
     .filter((pkg) => pkg.is_active)
-    .map((pkg) => ({
-      id: pkg.id,
-      name: pkg.name,
-      type: pkg.type,
-      price: Number(pkg.price ?? 0),
-      benefits: asStringArray(pkg.benefits),
-      requirements: pkg.requirements ?? "",
-      qris_note: pkg.qris_note ?? undefined,
-      qris_image_key: pkg.qris_image_key ?? null,
-      qris_image_url: resolvePublicAssetUrl(pkg.qris_image_key),
-      active: Boolean(pkg.is_active),
-    }));
+    .map((pkg) => {
+      const requirementItems = parseRequirementItems(pkg.requirement_items, pkg.requirements);
+      return {
+        id: pkg.id,
+        name: pkg.name,
+        type: pkg.type,
+        price: Number(pkg.price ?? 0),
+        description: pkg.description ?? "",
+        benefits: asStringArray(pkg.benefits),
+        requirements: pkg.requirements || requirementItems.join("\n"),
+        requirement_items: requirementItems,
+        qris_note: pkg.qris_note ?? undefined,
+        qris_image_key: pkg.qris_image_key ?? null,
+        qris_image_url: resolvePublicAssetUrl(pkg.qris_image_key),
+        active: Boolean(pkg.is_active),
+      };
+    });
 
   const cmsSettings = mapCmsSettings(
     assertDbOk("cms_site_settings", cmsRes) as Array<{
@@ -1358,6 +1403,8 @@ export async function buildAuthenticatedBootstrapPayload(
     eventsRes,
     ticketTypesRes,
     reservationsRes,
+    corrTemplatesRes,
+    corrActivitiesRes,
     correspondenceRes,
     checklistsRes,
     fundRequestsRes,
@@ -1499,7 +1546,7 @@ export async function buildAuthenticatedBootstrapPayload(
     admin
       .from("events")
       .select(
-        "id, cabinet_id, project_id, title, description, organizer_unit, lead_organizer_user_id, poster_key, qris_image_key, category, schedule_start, schedule_end, location, public_terms, visibility, status, has_certificate",
+        "id, cabinet_id, project_id, field_id, compartment_id, title, description, organizer_unit, lead_organizer_user_id, poster_key, qris_image_key, category, schedule_start, schedule_end, location, public_terms, benefits, whatsapp_group_url, visibility, ticket_visibility, invite_token, status, has_certificate",
       ),
     admin
       .from("event_ticket_types")
@@ -1510,19 +1557,36 @@ export async function buildAuthenticatedBootstrapPayload(
       ? admin
           .from("ticket_reservations")
           .select(
-            "id, event_id, ticket_type_id, user_id, participant_name, participant_nim, participant_email, participant_phone, participant_faculty, participant_study_program, amount, reservation_expires_at, proof_object_key, proof_file_name, proof_submitted_at, payment_status, registration_status, created_at",
+            "id, order_code, event_id, ticket_type_id, user_id, participant_name, participant_nim, participant_email, participant_phone, participant_faculty, participant_study_program, amount, sale_channel, payment_method, reservation_expires_at, proof_object_key, proof_file_name, proof_submitted_at, rejection_reason, payment_status, registration_status, created_at",
           )
       : admin
           .from("ticket_reservations")
           .select(
-            "id, event_id, ticket_type_id, user_id, participant_name, participant_nim, participant_email, participant_phone, participant_faculty, participant_study_program, amount, reservation_expires_at, proof_object_key, proof_file_name, proof_submitted_at, payment_status, registration_status, created_at",
+            "id, order_code, event_id, ticket_type_id, user_id, participant_name, participant_nim, participant_email, participant_phone, participant_faculty, participant_study_program, amount, sale_channel, payment_method, reservation_expires_at, proof_object_key, proof_file_name, proof_submitted_at, rejection_reason, payment_status, registration_status, created_at",
           )
           .eq("user_id", perms.userId),
     isOrgOrPm
       ? admin
+          .from("correspondence_templates")
+          .select(
+            "id, cabinet_id, name, template_url, description, created_by, created_at, updated_at",
+          )
+          .order("created_at", { ascending: false })
+      : emptyResult([]),
+    isOrgOrPm
+      ? admin
+          .from("correspondence_activities")
+          .select(
+            "id, cabinet_id, scope_type, project_id, compartment_id, field_id, unit_name, created_by, activity_name, activity_date, created_at, updated_at",
+          )
+          .order("activity_date", { ascending: true })
+          .order("created_at", { ascending: false })
+      : emptyResult([]),
+    isOrgOrPm
+      ? admin
           .from("correspondence_requests")
           .select(
-            "id, cabinet_id, project_id, submitter_user_id, unit_name, title, destination_scope, destination_target, event_name, routing, description, document_external_url, document_key, status, reviewer_user_id, reviewer_notes, completed_at, ditmawa_status, ditmawa_notes, reopen_reason, created_at, updated_at",
+            "id, cabinet_id, activity_id, document_type, compartment_id, field_id, project_id, submitter_user_id, unit_name, title, destination_scope, destination_target, event_name, routing, description, document_external_url, document_key, status, reviewer_user_id, reviewer_notes, completed_at, ditmawa_status, ditmawa_notes, reopen_reason, created_at, updated_at",
           )
           .order("created_at", { ascending: false })
       : emptyResult([]),
@@ -1558,7 +1622,7 @@ export async function buildAuthenticatedBootstrapPayload(
       ? admin
           .from("finance_transactions")
           .select(
-            "id, cabinet_id, field_id, compartment_id, project_id, tx_date, type, category, amount, description, source_account, destination_account, status, reference_code, proof_object_key, proof_file_name, recorded_by",
+            "id, cabinet_id, field_id, compartment_id, project_id, tx_date, type, wallet_scope, transfer_kind, activity_name, category, amount, description, source_account, destination_account, status, reference_code, linked_transaction_id, proof_object_key, proof_file_name, proof_external_url, rejection_reason, recorded_by",
           )
           .order("tx_date", { ascending: false })
       : emptyResult([]),
@@ -1594,7 +1658,7 @@ export async function buildAuthenticatedBootstrapPayload(
       ? admin
           .from("company_partners")
           .select(
-            "id, name, category, industry, official_contact, pic_private_name, pic_private_contact, relation_status",
+            "id, name, category, industry, social_media_url, email, whatsapp_number, address, official_contact, pic_private_name, pic_private_contact, relation_status",
           )
       : emptyResult([]),
     canReadCompanies
@@ -1608,7 +1672,7 @@ export async function buildAuthenticatedBootstrapPayload(
     admin
       .from("articles")
       .select(
-        "id, title, slug, excerpt, body, cover_key, category, author_name, status, published_at, created_at",
+        "id, title, slug, excerpt, body, cover_key, source_url, category, author_name, status, published_at, created_at",
       )
       .order("created_at", { ascending: false }),
     admin
@@ -1619,17 +1683,17 @@ export async function buildAuthenticatedBootstrapPayload(
       .order("year", { ascending: false }),
     admin
       .from("achievement_cadres")
-      .select("id, achievement_id, profile_id, cadre_name_snapshot"),
+      .select("id, achievement_id, profile_id, cadre_name_snapshot, cadre_nim_snapshot"),
     admin
       .from("medpart_packages")
       .select(
-        "id, name, type, price, benefits, requirements, qris_image_key, qris_note, is_active",
+        "id, name, type, price, description, benefits, requirements, requirement_items, qris_image_key, qris_note, is_active",
       ),
     canReadMedpartSubmissions
       ? admin
           .from("medpart_submissions")
           .select(
-            "id, tracking_code, applicant_name, organization, contact_email, contact_phone, event_name, package_type, package_name_snapshot, amount, requested_publish_date, poster_object_key, payment_proof_key, status, reviewer_notes, published_at, created_at",
+            "id, package_id, tracking_code, applicant_name, organization, contact_email, contact_phone, event_instagram, event_name, package_type, package_name_snapshot, amount, requested_publish_date, proposal_link, poster_link, poster_object_key, event_description, requirement_proofs, payment_proof_key, payment_status, payment_reject_reason, requirement_status, requirement_reject_reason, document_status, document_revision_reason, status, reviewer_notes, resubmitted_at, published_at, created_at",
           )
           .order("created_at", { ascending: false })
       : emptyResult([]),
@@ -2082,6 +2146,7 @@ export async function buildAuthenticatedBootstrapPayload(
 
   const isPublicEvent = (e: RawEventRow) =>
     e.visibility === "public" &&
+    e.ticket_visibility !== "private" &&
     (e.status === "published" || e.status === "ongoing" || e.status === "completed");
 
   const canManageEventRow = (e: RawEventRow): boolean => {
@@ -2089,6 +2154,16 @@ export async function buildAuthenticatedBootstrapPayload(
     if (perms.isTopManagement || perms.isSekum) return true;
     if (e.lead_organizer_user_id === perms.userId) return true;
     if (e.project_id && managedProjectSet.has(e.project_id)) return true;
+    if (e.compartment_id && (perms.isKakom || perms.isStaff) && managedCompartmentSet.has(e.compartment_id)) {
+      return true;
+    }
+    if (e.field_id && perms.isKabid && managedFieldSet.has(e.field_id)) {
+      return true;
+    }
+    if (perms.isKabid && e.project_id) {
+      const fId = projectFieldMap.get(e.project_id);
+      if (fId && managedFieldSet.has(fId)) return true;
+    }
     if (
       (perms.isKakom || (perms.isStaff && perms.canScanAttendance)) &&
       e.project_id
@@ -2171,9 +2246,28 @@ export async function buildAuthenticatedBootstrapPayload(
     return false;
   };
 
+  type RawCorrActivityRow = {
+    id: string;
+    cabinet_id: string;
+    scope_type: CorrespondenceActivity["scope_type"];
+    project_id: string | null;
+    compartment_id: string | null;
+    field_id: string | null;
+    unit_name: string;
+    created_by: string;
+    activity_name: string;
+    activity_date: string;
+    created_at: string;
+    updated_at: string;
+  };
+
   type RawCorrRow = {
     id: string;
     cabinet_id: string;
+    activity_id: string | null;
+    document_type: CorrespondenceDocType | null;
+    compartment_id: string | null;
+    field_id: string | null;
     project_id: string | null;
     submitter_user_id: string;
     unit_name: string;
@@ -2195,16 +2289,56 @@ export async function buildAuthenticatedBootstrapPayload(
     updated_at: string;
   };
 
+  const compFieldMap = new Map<string, string>();
+  for (const c of allCompartmentRows) {
+    compFieldMap.set(c.id, c.field_id);
+  }
+
+  const canAccessCorrespondenceUnit = (row: {
+    cabinet_id: string;
+    project_id: string | null;
+    compartment_id: string | null;
+    field_id: string | null;
+    ownerId: string;
+  }): boolean => {
+    if (!isInActiveCabinet(row.cabinet_id)) return false;
+    if (perms.isTopManagement || perms.isSekum) return true;
+    if (row.ownerId === perms.userId) return true;
+    if (perms.isBendum) return false;
+    if (canAccessProjectScope(row.project_id)) return true;
+    if (row.compartment_id) {
+      if (managedCompartmentSet.has(row.compartment_id)) return true;
+      const compField = compFieldMap.get(row.compartment_id);
+      if (perms.isKabid && compField && managedFieldSet.has(compField)) return true;
+    }
+    if (row.field_id && perms.isKabid && managedFieldSet.has(row.field_id)) return true;
+    return false;
+  };
+
+  const rawVisibleCorrActivities: RawCorrActivityRow[] = !isOrgOrPm
+    ? []
+    : (assertDbOk("correspondence_activities", corrActivitiesRes) as RawCorrActivityRow[]).filter(
+        (act) =>
+          canAccessCorrespondenceUnit({
+            cabinet_id: act.cabinet_id,
+            project_id: act.project_id,
+            compartment_id: act.compartment_id,
+            field_id: act.field_id,
+            ownerId: act.created_by,
+          }),
+      );
+
   const rawVisibleCorrRows: RawCorrRow[] = !isOrgOrPm
     ? []
     : (assertDbOk("correspondence_requests", correspondenceRes) as RawCorrRow[]).filter(
-        (cr) => {
-          if (!isInActiveCabinet(cr.cabinet_id)) return false;
-          if (perms.isTopManagement || perms.isSekum) return true;
-          if (cr.submitter_user_id === perms.userId) return true;
-          if (perms.isBendum) return false;
-          return canAccessProjectScope(cr.project_id);
-        },
+        (cr) =>
+          canAccessCorrespondenceUnit({
+            cabinet_id: cr.cabinet_id,
+            project_id: cr.project_id,
+            compartment_id: cr.compartment_id,
+            field_id: cr.field_id,
+            ownerId: cr.submitter_user_id,
+          }),
       );
 
   type RawFundRow = {
@@ -2268,6 +2402,7 @@ export async function buildAuthenticatedBootstrapPayload(
           ...kabidUserByField.values(),
           ...kakomUserByComp.values(),
           ...rawVisibleBusinesses.map((b) => b.owner_user_id),
+          ...rawVisibleCorrActivities.map((act) => act.created_by),
           ...rawVisibleCorrRows.map((cr) => cr.submitter_user_id),
           ...rawVisibleFundRows.map((fr) => fr.submitter_user_id),
         ]),
@@ -2408,12 +2543,39 @@ export async function buildAuthenticatedBootstrapPayload(
     checklistsByCorr.set(cl.correspondence_id, list);
   }
 
+  const correspondenceTemplates: CorrespondenceTemplate[] = !isOrgOrPm
+    ? []
+    : (
+        assertDbOk("correspondence_templates", corrTemplatesRes) as CorrespondenceTemplate[]
+      ).filter((t) => isInActiveCabinet(t.cabinet_id));
+
+  const correspondenceActivities: CorrespondenceActivity[] =
+    rawVisibleCorrActivities.map((act) => ({
+      id: act.id,
+      cabinet_id: act.cabinet_id,
+      scope_type: act.scope_type,
+      project_id: act.project_id ?? undefined,
+      compartment_id: act.compartment_id ?? undefined,
+      field_id: act.field_id ?? undefined,
+      unit_name: act.unit_name,
+      created_by: act.created_by,
+      creator_name: displayNameById.get(act.created_by) ?? "",
+      activity_name: act.activity_name,
+      activity_date: act.activity_date,
+      created_at: act.created_at,
+      updated_at: act.updated_at,
+    }));
+
   const correspondenceRequests: CorrespondenceRequest[] = rawVisibleCorrRows.map(
     (cr) => {
       const submitterName = displayNameById.get(cr.submitter_user_id) ?? "";
       return {
         id: cr.id,
         cabinet_id: cr.cabinet_id,
+        activity_id: cr.activity_id ?? undefined,
+        document_type: cr.document_type ?? undefined,
+        compartment_id: cr.compartment_id ?? undefined,
+        field_id: cr.field_id ?? undefined,
         submitter_user_id: cr.submitter_user_id,
         submitter_name: submitterName,
         unit_name: cr.unit_name,
@@ -2538,6 +2700,9 @@ export async function buildAuthenticatedBootstrapPayload(
           project_id: string | null;
           tx_date: string;
           type: FinanceTransaction["type"];
+          wallet_scope?: FinanceTransaction["wallet_scope"] | null;
+          transfer_kind?: FinanceTransaction["transfer_kind"] | null;
+          activity_name?: string | null;
           category: string;
           amount: number;
           description: string | null;
@@ -2545,8 +2710,11 @@ export async function buildAuthenticatedBootstrapPayload(
           destination_account: string | null;
           status: FinanceTransaction["status"];
           reference_code: string | null;
+          linked_transaction_id?: string | null;
           proof_object_key: string | null;
           proof_file_name: string | null;
+          proof_external_url?: string | null;
+          rejection_reason?: string | null;
           recorded_by: string;
         }>
       )
@@ -2568,23 +2736,40 @@ export async function buildAuthenticatedBootstrapPayload(
           }
           return canAccessProjectScope(tx.project_id);
         })
-        .map((tx) => ({
-          id: tx.id,
-          cabinet_id: tx.cabinet_id,
-          unit_id: tx.compartment_id ?? tx.field_id ?? undefined,
-          project_id: tx.project_id ?? undefined,
-          date: tx.tx_date,
-          type: tx.type,
-          category: tx.category,
-          amount: Number(tx.amount ?? 0),
-          description: tx.description ?? "",
-          source_account: tx.source_account,
-          destination_account: tx.destination_account ?? undefined,
-          status: tx.status,
-          reference_id: tx.reference_code ?? undefined,
-          proof_object_key: tx.proof_object_key ?? undefined,
-          proof_file_name: tx.proof_file_name ?? undefined,
-        }));
+        .map((tx) => {
+          const inferredScope: FinanceTransaction["wallet_scope"] =
+            tx.wallet_scope === "unit" || tx.wallet_scope === "cabinet"
+              ? tx.wallet_scope
+              : (tx.project_id || tx.compartment_id || tx.field_id) &&
+                  tx.source_account !== "Kas Pusat"
+                ? "unit"
+                : "cabinet";
+          return {
+            id: tx.id,
+            cabinet_id: tx.cabinet_id,
+            unit_id: tx.compartment_id ?? tx.field_id ?? undefined,
+            field_id: tx.field_id ?? undefined,
+            compartment_id: tx.compartment_id ?? undefined,
+            project_id: tx.project_id ?? undefined,
+            date: tx.tx_date,
+            type: tx.type,
+            wallet_scope: inferredScope,
+            transfer_kind: tx.transfer_kind ?? "standard",
+            activity_name: tx.activity_name ?? "",
+            category: tx.category,
+            amount: Number(tx.amount ?? 0),
+            description: tx.description ?? "",
+            source_account: tx.source_account,
+            destination_account: tx.destination_account ?? undefined,
+            status: tx.status,
+            reference_id: tx.reference_code ?? undefined,
+            linked_transaction_id: tx.linked_transaction_id ?? undefined,
+            proof_object_key: tx.proof_object_key ?? undefined,
+            proof_file_name: tx.proof_file_name ?? undefined,
+            proof_external_url: tx.proof_external_url ?? undefined,
+            rejection_reason: tx.rejection_reason ?? undefined,
+          };
+        });
 
   // Documents & LPJ
   const rawDocVersions = assertDbOk(
@@ -2726,6 +2911,10 @@ export async function buildAuthenticatedBootstrapPayload(
           name: string;
           category: CompanyPartner["category"];
           industry: string | null;
+          social_media_url?: string | null;
+          email?: string | null;
+          whatsapp_number?: string | null;
+          address?: string | null;
           official_contact: string | null;
           pic_private_name: string | null;
           pic_private_contact: string | null;
@@ -2736,6 +2925,10 @@ export async function buildAuthenticatedBootstrapPayload(
         name: c.name,
         category: c.category,
         industry: c.industry ?? "",
+        social_media_url: c.social_media_url ?? "",
+        email: c.email ?? "",
+        whatsapp_number: c.whatsapp_number ?? "",
+        address: c.address ?? "",
         official_contact: c.official_contact ?? "",
         pic_private_name: perms.canReadPrivatePartnerPic
           ? (c.pic_private_name ?? "")
@@ -2758,6 +2951,7 @@ export async function buildAuthenticatedBootstrapPayload(
       excerpt: string | null;
       body: string | null;
       cover_key: string | null;
+      source_url: string | null;
       category: string;
       author_name: string;
       status: ArticleItem["status"];
@@ -2773,6 +2967,7 @@ export async function buildAuthenticatedBootstrapPayload(
       excerpt: a.excerpt ?? "",
       body: a.body ?? "",
       cover_url: resolvePublicAssetUrl(a.cover_key) ?? "",
+      source_url: a.source_url ?? undefined,
       category: a.category,
       author_name: a.author_name,
       status: a.status,
@@ -2789,23 +2984,46 @@ export async function buildAuthenticatedBootstrapPayload(
     "achievement_cadres",
     achievementCadresRes,
   ) as Array<{
+    id?: string;
     achievement_id: string;
     profile_id: string | null;
     cadre_name_snapshot: string;
+    cadre_nim_snapshot?: string | null;
   }>;
   const achCadreMap = new Map<
     string,
-    { ids: string[]; names: string[]; hasSelf: boolean }
+    {
+      ids: string[];
+      names: string[];
+      nims: string[];
+      cadres: Array<{
+        id?: string;
+        profile_id: string | null;
+        cadre_name_snapshot: string;
+        cadre_nim_snapshot: string;
+      }>;
+      hasSelf: boolean;
+    }
   >();
   for (const ac of rawAchCadres) {
     const entry = achCadreMap.get(ac.achievement_id) ?? {
       ids: [],
       names: [],
+      nims: [],
+      cadres: [],
       hasSelf: false,
     };
     if (ac.profile_id) entry.ids.push(ac.profile_id);
     if (ac.profile_id === perms.userId) entry.hasSelf = true;
     entry.names.push(ac.cadre_name_snapshot);
+    const nimSnap = ac.cadre_nim_snapshot?.trim() || "";
+    if (nimSnap) entry.nims.push(nimSnap);
+    entry.cadres.push({
+      id: ac.id,
+      profile_id: ac.profile_id ?? null,
+      cadre_name_snapshot: ac.cadre_name_snapshot,
+      cadre_nim_snapshot: nimSnap,
+    });
     achCadreMap.set(ac.achievement_id, entry);
   }
 
@@ -2845,6 +3063,8 @@ export async function buildAuthenticatedBootstrapPayload(
             ? [perms.userId]
             : [],
         cadre_names: meta?.names ?? [],
+        cadre_nims: canSeeProfileIds ? (meta?.nims ?? []) : [],
+        achievement_cadres: canSeeProfileIds ? (meta?.cadres ?? []) : undefined,
         documentation_url: resolvePublicAssetUrl(a.documentation_key) ?? "",
         status: a.status,
         published_at: a.published_at ?? undefined,
@@ -2860,68 +3080,109 @@ export async function buildAuthenticatedBootstrapPayload(
       name: string;
       type: MedpartPackageConfig["type"];
       price: number;
+      description?: string | null;
       benefits: unknown;
       requirements: string | null;
+      requirement_items?: unknown;
       qris_image_key: string | null;
       qris_note: string | null;
       is_active: boolean;
     }>
   )
     .filter((pkg) => canReadAllMedpartPackages || pkg.is_active)
-    .map((pkg) => ({
-      id: pkg.id,
-      name: pkg.name,
-      type: pkg.type,
-      price: Number(pkg.price ?? 0),
-      benefits: asStringArray(pkg.benefits),
-      requirements: pkg.requirements ?? "",
-      qris_note: pkg.qris_note ?? undefined,
-      qris_image_key: pkg.qris_image_key ?? null,
-      qris_image_url: resolvePublicAssetUrl(pkg.qris_image_key),
-      active: Boolean(pkg.is_active),
-    }));
+    .map((pkg) => {
+      const requirementItems = parseRequirementItems(pkg.requirement_items, pkg.requirements);
+      return {
+        id: pkg.id,
+        name: pkg.name,
+        type: pkg.type,
+        price: Number(pkg.price ?? 0),
+        description: pkg.description ?? "",
+        benefits: asStringArray(pkg.benefits),
+        requirements: pkg.requirements || requirementItems.join("\n"),
+        requirement_items: requirementItems,
+        qris_note: pkg.qris_note ?? undefined,
+        qris_image_key: pkg.qris_image_key ?? null,
+        qris_image_url: resolvePublicAssetUrl(pkg.qris_image_key),
+        active: Boolean(pkg.is_active),
+      };
+    });
 
   const medpartSubmissions: MedpartSubmission[] = !canReadMedpartSubmissions
     ? []
     : (
         assertDbOk("medpart_submissions", medpartSubmissionsRes) as Array<{
           id: string;
+          package_id?: string | null;
           tracking_code: string;
           applicant_name: string;
           organization: string;
           contact_email: string;
           contact_phone: string;
+          event_instagram?: string | null;
           event_name: string;
           package_type: MedpartSubmission["package_type"];
           package_name_snapshot: string;
           amount: number;
           requested_publish_date: string;
+          proposal_link?: string | null;
+          poster_link?: string | null;
           poster_object_key: string | null;
+          event_description?: string | null;
+          requirement_proofs?: unknown;
           payment_proof_key: string | null;
+          payment_status?: string | null;
+          payment_reject_reason?: string | null;
+          requirement_status?: string | null;
+          requirement_reject_reason?: string | null;
+          document_status?: string | null;
+          document_revision_reason?: string | null;
           status: MedpartSubmission["status"];
           reviewer_notes: string | null;
+          resubmitted_at?: string | null;
           published_at: string | null;
           created_at: string;
         }>
-      ).map((mp) => ({
-        id: mp.id,
-        tracking_code: mp.tracking_code,
-        applicant_name: mp.applicant_name,
-        organization: mp.organization,
-        contact_email: mp.contact_email,
-        contact_phone: mp.contact_phone,
-        event_name: mp.event_name,
-        package_type: mp.package_type,
-        package_name: mp.package_name_snapshot,
-        amount: Number(mp.amount ?? 0),
-        requested_publish_date: mp.requested_publish_date,
-        poster_url: mp.poster_object_key ?? "",
-        payment_proof_url: mp.payment_proof_key ?? undefined,
-        status: mp.status,
-        reviewer_notes: mp.reviewer_notes ?? undefined,
-        published_at: mp.published_at ?? undefined,
-        created_at: mp.created_at,
-      }));
+      ).map((mp) => {
+        const posterVal = mp.poster_link?.trim() || mp.poster_object_key || "";
+        return {
+          id: mp.id,
+          package_id: mp.package_id ?? null,
+          tracking_code: mp.tracking_code,
+          applicant_name: mp.applicant_name,
+          organization: mp.organization,
+          contact_email: mp.contact_email,
+          contact_phone: mp.contact_phone,
+          event_instagram: mp.event_instagram ?? "",
+          event_name: mp.event_name,
+          package_type: mp.package_type,
+          package_name: mp.package_name_snapshot,
+          amount: Number(mp.amount ?? 0),
+          requested_publish_date: mp.requested_publish_date,
+          proposal_link: mp.proposal_link ?? "",
+          poster_url: posterVal,
+          event_description: mp.event_description ?? "",
+          requirement_proofs: parseRequirementProofs(mp.requirement_proofs),
+          payment_proof_url: mp.payment_proof_key ?? undefined,
+          payment_status:
+            mp.package_type === "Berbayar"
+              ? resolveGate1Status(mp)
+              : "not_required",
+          payment_reject_reason: mp.payment_reject_reason ?? undefined,
+          requirement_status:
+            mp.package_type === "Gratis"
+              ? resolveGate1Status(mp)
+              : "not_required",
+          requirement_reject_reason: mp.requirement_reject_reason ?? undefined,
+          document_status: resolveDocumentGateStatus(mp),
+          document_revision_reason: mp.document_revision_reason ?? undefined,
+          status: mp.status,
+          reviewer_notes: mp.reviewer_notes ?? undefined,
+          resubmitted_at: mp.resubmitted_at ?? undefined,
+          published_at: mp.published_at ?? undefined,
+          created_at: mp.created_at,
+        };
+      });
 
   // Feedback (Service Owner, Top Management, Sekum, or System Admin monitoring/handling)
   const feedbackSubmissions: FeedbackItem[] = !canReadFeedback
@@ -3140,6 +3401,8 @@ export async function buildAuthenticatedBootstrapPayload(
   payload.ticketTypes = ticketTypes;
   payload.reservations = reservations;
   payload.issuedTickets = issuedTickets;
+  payload.correspondenceTemplates = correspondenceTemplates;
+  payload.correspondenceActivities = correspondenceActivities;
   payload.correspondenceRequests = correspondenceRequests;
   payload.fundRequests = fundRequests;
   payload.transactions = transactions;
@@ -3185,6 +3448,58 @@ export async function buildAuthenticatedBootstrapPayload(
             two_factor_enabled: false,
           },
     );
+
+  const primaryOfficerRole = pickPrimaryOfficerAssignment(
+    perms.activeAssignments,
+    activeCabinetId,
+  );
+  if (activeCabinetId && primaryOfficerRole) {
+    try {
+      const [cfgRes, termsRes, ownPayRes] = await Promise.all([
+        admin
+          .from("cabinet_dues_configs")
+          .select("id, cabinet_id, annual_amounts, qris_image_key, payment_note, updated_by, updated_at")
+          .eq("cabinet_id", activeCabinetId)
+          .maybeSingle(),
+        admin
+          .from("cabinet_dues_terms")
+          .select("id, cabinet_id, term_number, title, due_at, role_amounts, created_at, updated_at")
+          .eq("cabinet_id", activeCabinetId)
+          .order("term_number", { ascending: true }),
+        admin
+          .from("cabinet_dues_payments")
+          .select(
+            "id, cabinet_id, term_id, user_id, role_at_payment, expected_amount, paid_amount, proof_object_key, proof_file_name, status, rejection_reason, submitted_at, is_late, reviewed_by, reviewed_at, finance_transaction_id, created_at, updated_at",
+          )
+          .eq("cabinet_id", activeCabinetId)
+          .eq("user_id", perms.userId),
+      ]);
+
+      if (!cfgRes.error && !termsRes.error && !ownPayRes.error) {
+        const cfg = serializeDuesConfig(
+          activeCabinetId,
+          (cfgRes.data as Record<string, unknown> | null) ?? null,
+        );
+        const terms = ((termsRes.data ?? []) as Record<string, unknown>[]).map(
+          serializeDuesTerm,
+        );
+        const ownPayments = (
+          (ownPayRes.data ?? []) as Record<string, unknown>[]
+        ).map(serializeDuesPayment);
+
+        payload.duesSummary = computePersonalDuesSummary({
+          cabinetId: activeCabinetId,
+          role: primaryOfficerRole.baseRole,
+          positionTitle: primaryOfficerRole.positionTitle,
+          config: cfg,
+          terms,
+          ownPayments,
+        });
+      }
+    } catch {
+      // Non-fatal if dues tables unavailable in isolated mocks
+    }
+  }
 
   return payload;
 }

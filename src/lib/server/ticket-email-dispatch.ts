@@ -1,13 +1,31 @@
 import { loadActiveCabinetEmailBranding } from "@/lib/server/auth-email";
 import { sendIssuedTicketEmail } from "@/lib/server/brevo";
 import { getAppUrl } from "@/lib/server/env";
-import { createSupabaseAdminClient } from "@/lib/server/supabase";
 import { loadIssuedTicketPdfRecord } from "@/lib/server/ticket-assets";
-import { generateTicketPdfBytes } from "@/lib/server/ticket-pdf";
+import {
+  formatEventScheduleWib,
+  generateTicketPdfBytes,
+} from "@/lib/server/ticket-pdf";
+
+function toAbsolutePublicUrl(
+  rawUrl: string | null | undefined,
+  appUrl: string,
+): string | null {
+  const trimmed = rawUrl?.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+    return trimmed;
+  }
+  if (trimmed.startsWith("/")) {
+    return `${appUrl}${trimmed}`;
+  }
+  return null;
+}
 
 /**
  * Generates the official E-Ticket PDF (`EVENT HIPMI PT TELKOM` / `Kabinet <name>`)
- * and sends the branded Brevo email with QR/Barcode image URLs and PDF attachment.
+ * and sends the branded Brevo email with triple logos, poster banner, WA group CTA,
+ * QR/Barcode image URLs, and PDF attachment.
  */
 export async function dispatchIssuedTicketEmail(
   ticketToken: string,
@@ -19,29 +37,24 @@ export async function dispatchIssuedTicketEmail(
       return { status: "failed", error: "Record tiket tidak ditemukan" };
     }
 
-    const pdfBytes = await generateTicketPdfBytes(record);
+    const schedule = formatEventScheduleWib(
+      record.scheduleStart,
+      record.scheduleEnd,
+    );
+    const pdfBytes = await generateTicketPdfBytes({
+      ...record,
+      dayLabel: schedule.dayLabel,
+      dateLabel: schedule.dateLabel,
+      timeLabel: schedule.timeLabel,
+    });
     const appUrl = getAppUrl(request).replace(/\/+$/, "");
     const branding = await loadActiveCabinetEmailBranding(request);
     const encodedToken = encodeURIComponent(record.ticketToken);
-    const startDate = new Date(record.scheduleStart);
-    const dayLabel = Number.isNaN(startDate.getTime())
-      ? undefined
-      : startDate.toLocaleDateString("id-ID", { weekday: "long", timeZone: "Asia/Jakarta" });
-    const dateLabel = Number.isNaN(startDate.getTime())
-      ? undefined
-      : startDate.toLocaleDateString("id-ID", {
-          day: "numeric",
-          month: "long",
-          year: "numeric",
-          timeZone: "Asia/Jakarta",
-        });
-    const timeLabel = Number.isNaN(startDate.getTime())
-      ? undefined
-      : `${startDate.toLocaleTimeString("id-ID", {
-          hour: "2-digit",
-          minute: "2-digit",
-          timeZone: "Asia/Jakarta",
-        })} WIB`;
+    const resolvedCabinetLogo =
+      toAbsolutePublicUrl(record.cabinetLogoUrl, appUrl) ||
+      branding.cabinetLogoUrl;
+    const resolvedProjectLogo = toAbsolutePublicUrl(record.projectLogoUrl, appUrl);
+    const resolvedPosterUrl = toAbsolutePublicUrl(record.posterUrl, appUrl);
 
     await sendIssuedTicketEmail({
       toEmail: record.participantEmail,
@@ -49,14 +62,21 @@ export async function dispatchIssuedTicketEmail(
       eventTitle: record.eventTitle,
       cabinetName: record.cabinetName ?? branding.cabinetName,
       hipmiLogoUrl: branding.hipmiLogoUrl,
-      cabinetLogoUrl: branding.cabinetLogoUrl,
+      cabinetLogoUrl: resolvedCabinetLogo,
+      projectLogoUrl: resolvedProjectLogo,
+      projectName: record.projectName ?? undefined,
+      posterUrl: resolvedPosterUrl,
       ticketToken: record.ticketToken,
+      orderCode: record.orderCode ?? undefined,
       ticketTypeName: record.ticketTypeName ?? undefined,
       participantNim: record.participantNim,
-      scheduleLabel: [dayLabel, dateLabel, timeLabel].filter(Boolean).join(", ") || record.scheduleStart,
-      dayLabel,
-      dateLabel,
-      timeLabel,
+      faculty: record.faculty ?? undefined,
+      studyProgram: record.studyProgram ?? undefined,
+      whatsappGroupUrl: record.whatsappGroupUrl ?? undefined,
+      scheduleLabel: schedule.combinedLabel,
+      dayLabel: schedule.dayLabel,
+      dateLabel: schedule.dateLabel,
+      timeLabel: schedule.timeLabel,
       location: record.location,
       ticketUrl: `${appUrl}/tiket/${encodedToken}`,
       qrImageUrl: `${appUrl}/api/v1/ticketing/tickets/${encodedToken}/qr`,

@@ -27,7 +27,10 @@ export interface TicketEventDetail {
   event_ticket_types: TicketEventType[];
 }
 
-export function useTicketEventDetail(eventId: string) {
+export function useTicketEventDetail(
+  eventId: string,
+  inviteToken?: string | null,
+) {
   const [event, setEvent] = useState<TicketEventDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -36,8 +39,11 @@ export function useTicketEventDetail(eventId: string) {
     const controller = new AbortController();
     setLoading(true);
     setError("");
+    const query = inviteToken?.trim()
+      ? `?invite=${encodeURIComponent(inviteToken.trim())}`
+      : "";
     void apiFetch<{ event: TicketEventDetail }>(
-      `/api/v1/events/${encodeURIComponent(eventId)}`,
+      `/api/v1/events/${encodeURIComponent(eventId)}${query}`,
       { signal: controller.signal, cache: "no-store" },
     ).then(({ event: detail }) => {
       if (!controller.signal.aborted) setEvent(detail);
@@ -49,7 +55,7 @@ export function useTicketEventDetail(eventId: string) {
       if (!controller.signal.aborted) setLoading(false);
     });
     return () => controller.abort();
-  }, [eventId]);
+  }, [eventId, inviteToken]);
 
   return { event, loading, error };
 }

@@ -36,6 +36,8 @@ export async function GET(
     const isSelf = auth.userId === id;
     const hideTicketsForBendum = auth.perms.isBendum && !isSelf;
 
+    const profileNimTrimmed = typeof profile.nim === "string" ? profile.nim.trim() : "";
+
     const [
       assignmentsRes,
       cabinetsRes,
@@ -44,6 +46,7 @@ export async function GET(
       pmRes,
       businessesRes,
       achCadresRes,
+      achCadresByNimRes,
       corrRes,
       fundsRes,
       activityRes,
@@ -75,8 +78,14 @@ export async function GET(
         .eq("owner_user_id", id),
       admin
         .from("achievement_cadres")
-        .select("achievement_id, cadre_name_snapshot")
+        .select("achievement_id, cadre_name_snapshot, cadre_nim_snapshot")
         .eq("profile_id", id),
+      profileNimTrimmed
+        ? admin
+            .from("achievement_cadres")
+            .select("achievement_id, cadre_name_snapshot, cadre_nim_snapshot")
+            .ilike("cadre_nim_snapshot", profileNimTrimmed)
+        : Promise.resolve({ data: [], error: null }),
       admin
         .from("correspondence_requests")
         .select("id, status")
@@ -101,6 +110,7 @@ export async function GET(
       [pmRes, "Gagal memuat riwayat pengelola proker"],
       [businessesRes, "Gagal memuat daftar bisnis kader"],
       [achCadresRes, "Gagal memuat daftar prestasi kader"],
+      [achCadresByNimRes, "Gagal memuat prestasi kader berdasarkan NIM"],
       [corrRes, "Gagal memuat ringkasan persuratan kader"],
       [fundsRes, "Gagal memuat ringkasan pengajuan dana kader"],
       [activityRes, "Gagal memuat riwayat aktivitas kader"],
@@ -203,11 +213,14 @@ export async function GET(
       }));
 
     const achIds = Array.from(
-      new Set(
-        ((achCadresRes.data ?? []) as Array<{ achievement_id: string }>).map(
+      new Set([
+        ...((achCadresRes.data ?? []) as Array<{ achievement_id: string }>).map(
           (a) => a.achievement_id,
         ),
-      ),
+        ...((achCadresByNimRes.data ?? []) as Array<{ achievement_id: string }>).map(
+          (a) => a.achievement_id,
+        ),
+      ]),
     );
     let achievements: Array<Record<string, unknown>> = [];
     if (achIds.length > 0) {

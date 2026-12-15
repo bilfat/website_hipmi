@@ -25,7 +25,12 @@ export default function PublicEventsPage() {
   const [searchQuery, setSearchQuery] = useState("");
 
   const publicEvents = useMemo(() => {
-    return store.events.filter((e) => e.visibility === "public");
+    return store.events.filter(
+      (e) =>
+        e.visibility === "public" &&
+        e.ticket_visibility !== "private" &&
+        e.status === "published",
+    );
   }, [store.events]);
 
   const filteredEvents = useMemo(() => {
@@ -171,8 +176,18 @@ export default function PublicEventsPage() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
             {filteredEvents.map((evt) => {
+              const primaryTt = store.ticket_types.find((tt) => tt.event_id === evt.id);
               const visual = getEventVisual(evt.id);
-              const isFree = evt.category === "gratis";
+              const isFree = evt.category === "gratis" || primaryTt?.price === 0;
+              const badgeText = primaryTt?.name || visual.tag;
+              const priceText = isFree
+                ? "GRATIS"
+                : primaryTt?.price && primaryTt.price > 0
+                  ? `Rp ${primaryTt.price.toLocaleString("id-ID")}`
+                  : visual.priceDisplay;
+              const isSoldOut = primaryTt
+                ? Math.max(0, primaryTt.quota_total - primaryTt.quota_reserved - primaryTt.quota_sold) === 0
+                : false;
               const dateObj = evt.schedule_start ? new Date(evt.schedule_start) : null;
               const dayStr = dateObj ? dateObj.getDate() : "28";
               const monthStr = dateObj
@@ -221,8 +236,8 @@ export default function PublicEventsPage() {
                     </span>
 
                     {/* Floating Tag (Bottom-Left) */}
-                    <span className="absolute bottom-2 left-2.5 px-2 py-0.5 rounded bg-black/65 backdrop-blur-xs text-[10px] font-medium text-white/95 truncate max-w-[90%]">
-                      {visual.tag}
+                    <span className="absolute bottom-2 left-2.5 px-2.5 py-0.5 rounded-full bg-[#3D0F16]/90 border border-[#E8B577]/45 backdrop-blur-xs text-[10px] font-bold text-[#E8B577] truncate max-w-[90%]">
+                      {badgeText}
                     </span>
                   </div>
 
@@ -255,16 +270,20 @@ export default function PublicEventsPage() {
                   {/* 4. Ticket Footer */}
                   <div className="p-3.5 sm:px-4 bg-surface-warm-white border-t border-wine-950/10 flex items-center justify-between gap-2">
                     <span className="text-xs font-mono font-bold text-brand-burgundy leading-tight truncate">
-                      {visual.priceDisplay}
+                      {priceText}
                     </span>
 
-                    {evt.category === "berbayar" ? (
+                    {isSoldOut ? (
+                      <span className="min-h-[40px] inline-flex items-center justify-center px-4 py-2 rounded-full bg-neutral-200 text-neutral-700 text-xs font-semibold shrink-0">
+                        Tiket Habis
+                      </span>
+                    ) : evt.category === "berbayar" ? (
                       <Link
-                        href={`/aktivitas/agenda/${evt.id}/tiket`}
+                        href={`/aktivitas/agenda/${evt.id}/daftar`}
                         className="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-brand-burgundy hover:bg-wine-950 text-white text-xs font-semibold shadow-xs transition-all shrink-0"
                       >
                         <Ticket className="w-3.5 h-3.5" />
-                        <span>Pesan Tiket</span>
+                        <span>Beli Tiket</span>
                       </Link>
                     ) : (
                       <Link

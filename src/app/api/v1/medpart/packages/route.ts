@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { assertValidId, nullableTrimmed, throwMappedDbError } from "@/lib/server/admin-domain";
 import { ApiError, apiError, apiOk, parseJsonBody, requireAuth } from "@/lib/server/http";
-import { resolvePublicAssetUrl } from "@/lib/server/r2";
+import { parseRequirementItems, serializeMedpartPackage } from "@/lib/server/medpart-sync";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 
 export const dynamic = "force-dynamic";
@@ -12,22 +12,16 @@ const packageSchema = z
     name: z.string().trim().min(2).max(160),
     type: z.enum(["Gratis", "Berbayar"]).default("Gratis"),
     price: z.number().int().nonnegative().default(0),
-    benefits: z.array(z.string().trim().min(1).max(200)).max(20).optional().default([]),
-    requirements: z.string().trim().max(1000).optional().default(""),
+    description: z.string().trim().max(1500).optional().default(""),
+    benefits: z.array(z.string().trim().min(1).max(200)).max(25).optional().default([]),
+    requirements: z.string().trim().max(2000).optional().default(""),
+    requirement_items: z.array(z.string().trim().min(1).max(200)).max(25).optional(),
     qris_image_key: nullableTrimmed(300).optional(),
     qris_note: nullableTrimmed(500).optional(),
-    is_active: z.boolean().optional().default(true),
+    is_active: z.boolean().optional(),
+    active: z.boolean().optional(),
   })
   .strict();
-
-function serializePackage(pkg: Record<string, unknown>) {
-  const qrisKey = typeof pkg.qris_image_key === "string" ? pkg.qris_image_key : null;
-  return {
-    ...pkg,
-    qris_image_key: qrisKey,
-    qris_image_url: resolvePublicAssetUrl(qrisKey) ?? null,
-  };
-}
 
 export async function GET(request: Request) {
   try {
@@ -52,7 +46,7 @@ export async function GET(request: Request) {
     const { data, error } = await query;
     if (error) throwMappedDbError(error, { defaultMessage: "Gagal memuat paket media partner" });
     return apiOk({
-      packages: ((data ?? []) as Array<Record<string, unknown>>).map(serializePackage),
+      packages: ((data ?? []) as Array<Record<string, unknown>>).map(serializeMedpartPackage),
     });
   } catch (error) {
     return apiError(error);
@@ -67,6 +61,13 @@ export async function POST(request: Request) {
     }
 
     const parsed = packageSchema.parse(await parseJsonBody(request));
+    const isActive = parsed.is_active ?? parsed.active ?? true;
+    const reqItems =
+      parsed.type === "Gratis"
+        ? parseRequirementItems(parsed.requirement_items, parsed.requirements)
+        : [];
+    const reqText = reqItems.length > 0 ? reqItems.join("\n") : parsed.requirements;
+
     const admin = createSupabaseAdminClient();
     const { data, error } = await admin
       .from("medpart_packages")
@@ -74,17 +75,19 @@ export async function POST(request: Request) {
         name: parsed.name,
         type: parsed.type,
         price: parsed.type === "Gratis" ? 0 : parsed.price,
+        description: parsed.description ?? "",
         benefits: parsed.benefits,
-        requirements: parsed.requirements,
+        requirement_items: reqItems,
+        requirements: parsed.type === "Gratis" ? reqText : "",
         qris_image_key: parsed.type === "Gratis" ? null : (parsed.qris_image_key ?? null),
         qris_note: parsed.type === "Gratis" ? null : (parsed.qris_note ?? null),
-        is_active: parsed.is_active,
+        is_active: isActive,
       })
       .select("*")
       .single();
 
     if (error || !data) throwMappedDbError(error, { defaultMessage: "Gagal menambah paket medpart" });
-    return apiOk({ package: serializePackage(data as Record<string, unknown>) }, 201);
+    return apiOk({ package: serializeMedpartPackage(data as Record<string, unknown>) }, 201);
   } catch (error) {
     return apiError(error);
   }
@@ -101,14 +104,23 @@ export async function PATCH(request: Request) {
     if (!parsed.id) throw new ApiError(400, "id paket wajib diisi", "ID_REQUIRED");
     assertValidId(parsed.id, "Package ID");
 
+    const isActive = parsed.is_active ?? parsed.active ?? true;
+    const reqItems =
+      parsed.type === "Gratis"
+        ? parseRequirementItems(parsed.requirement_items, parsed.requirements)
+        : [];
+    const reqText = reqItems.length > 0 ? reqItems.join("\n") : parsed.requirements;
+
     const admin = createSupabaseAdminClient();
     const updates: Record<string, unknown> = {
       name: parsed.name,
       type: parsed.type,
       price: parsed.type === "Gratis" ? 0 : parsed.price,
+      description: parsed.description ?? "",
       benefits: parsed.benefits,
-      requirements: parsed.requirements,
-      is_active: parsed.is_active,
+      requirement_items: reqItems,
+      requirements: parsed.type === "Gratis" ? reqText : "",
+      is_active: isActive,
     };
     if (parsed.type === "Gratis") {
       updates.qris_image_key = null;
@@ -126,7 +138,7 @@ export async function PATCH(request: Request) {
       .single();
 
     if (error || !data) throwMappedDbError(error, { defaultMessage: "Gagal memperbarui paket medpart" });
-    return apiOk({ package: serializePackage(data as Record<string, unknown>) });
+    return apiOk({ package: serializeMedpartPackage(data as Record<string, unknown>) });
   } catch (error) {
     return apiError(error);
   }

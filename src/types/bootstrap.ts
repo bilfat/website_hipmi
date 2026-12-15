@@ -16,7 +16,9 @@ import type {
   CalendarEvent,
   CompanyPartner,
   Compartment,
+  CorrespondenceActivity,
   CorrespondenceRequest,
+  CorrespondenceTemplate,
   DocumentItem,
   EventTicketType,
   Faculty,
@@ -29,6 +31,7 @@ import type {
   MasterPositionItem,
   MedpartPackageConfig,
   MedpartSubmission,
+  PersonalDuesSummary,
   PlenoNote,
   Project,
   ProjectTask,
@@ -279,6 +282,8 @@ export interface BootstrapPayload {
   ticketTypes: EventTicketType[];
   reservations: TicketReservation[];
   issuedTickets: IssuedTicket[];
+  correspondenceTemplates: CorrespondenceTemplate[];
+  correspondenceActivities: CorrespondenceActivity[];
   correspondenceRequests: CorrespondenceRequest[];
   fundRequests: FundRequest[];
   transactions: FinanceTransaction[];
@@ -298,4 +303,5 @@ export interface BootstrapPayload {
   auditLogs: AuditEvent[];
   cadreRegistry: CadreRegistryEntry[];
   users: BootstrapUser[];
+  duesSummary: PersonalDuesSummary | null;
 }

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+  DeleteObjectCommand,
   GetObjectCommand,
   PutObjectCommand,
   S3Client,
@@ -37,6 +38,8 @@ export const UPLOAD_CATEGORIES = [
   "finance_proposal",
   "finance_disbursement_proof",
   "finance_tx_proof",
+  "dues_qris",
+  "dues_payment_proof",
   "document_file",
   "lpj_attachment",
 ] as const;
@@ -185,6 +188,18 @@ export const UPLOAD_POLICIES: Record<UploadCategory, UploadPolicy> = {
   finance_tx_proof: {
     bucketType: "private",
     prefix: "finance",
+    allowedMimeTypes: PRIVATE_PROOF_MIMES,
+    maxBytes: 5 * MB,
+  },
+  dues_qris: {
+    bucketType: "public",
+    prefix: "finance/dues-qris",
+    allowedMimeTypes: PUBLIC_IMAGE_MIMES,
+    maxBytes: 1 * MB,
+  },
+  dues_payment_proof: {
+    bucketType: "private",
+    prefix: "dues",
     allowedMimeTypes: PRIVATE_PROOF_MIMES,
     maxBytes: 5 * MB,
   },
@@ -470,6 +485,12 @@ export function canAccessPrivateObjectKey(
                 perms.managedCompartmentIds.includes(
                   ownership.projectCompartmentId,
                 ),
+            ))) ||
+        (perms.isKabid &&
+          (perms.managedFieldIds.includes(entityId) ||
+            Boolean(
+              ownership?.projectFieldId &&
+                perms.managedFieldIds.includes(ownership.projectFieldId),
             )))
       );
     case "lpj":
@@ -520,6 +541,15 @@ export function canAccessPrivateObjectKey(
     case "medpart":
       return (
         perms.canReviewMedpart || perms.isTopManagement || perms.isBendum
+      );
+    case "dues":
+      return (
+        perms.isBendum ||
+        perms.canManageFinance ||
+        perms.isTopManagement ||
+        perms.isSekum ||
+        perms.isSystemAdmin ||
+        entityId === perms.userId
       );
     case "tickets":
       if (perms.isBendum) {
@@ -642,10 +672,23 @@ export function canUploadCategory(
         perms.isBendum ||
         perms.managedProjectIds.includes(entityId) ||
         ((perms.isKakom || perms.isStaff) &&
-          matchesProjectOrCompartment(perms, entityId, ownership, true))
+          matchesProjectOrCompartment(perms, entityId, ownership, true)) ||
+        (perms.isKabid &&
+          (perms.managedFieldIds.includes(entityId) ||
+            Boolean(
+              ownership?.projectFieldId &&
+                perms.managedFieldIds.includes(ownership.projectFieldId),
+            )))
       );
     case "finance_disbursement_proof":
       return perms.canDisburseFund || perms.isBendum;
+    case "dues_qris":
+      return perms.isBendum || perms.isSystemAdmin;
+    case "dues_payment_proof":
+      return (
+        entityId === perms.userId &&
+        ((perms.activeAssignments?.length ?? 0) > 0 || perms.isSystemAdmin)
+      );
     case "document_file":
       return perms.canAccessOrganization;
     case "lpj_attachment":
@@ -730,7 +773,7 @@ export function needsPrivateObjectOwnership(
       ) {
         return false;
       }
-      return perms.isKakom;
+      return perms.isKakom || perms.isKabid;
     case "lpj":
       if (
         perms.canReviewLPJ ||
@@ -1111,6 +1154,28 @@ export async function createPresignedDownloadUrl(
     downloadUrl,
     expiresInSec: clampedTtl,
   };
+}
+
+/**
+ * Best-effort deletion of a private R2 vault object (e.g. rejected dues proof cleanup).
+ */
+export async function deletePrivateObject(objectKey: string): Promise<void> {
+  try {
+    const sanitizedKey = sanitizePrivateObjectKey(objectKey);
+    const env = getR2Env();
+    const client = createR2Client(env);
+    await client.send(
+      new DeleteObjectCommand({
+        Bucket: env.privateBucket,
+        Key: sanitizedKey,
+      }),
+    );
+  } catch (err) {
+    console.warn(
+      "[r2] best-effort deletePrivateObject skipped:",
+      err instanceof Error ? err.message : String(err),
+    );
+  }
 }
 
 /**

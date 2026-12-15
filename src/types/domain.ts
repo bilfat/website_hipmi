@@ -18,6 +18,94 @@ export type BaseRole =
   | "bendum" 
   | "system_admin";
 
+export type DuesRoleKey =
+  | "ketum"
+  | "waketum"
+  | "sekjen"
+  | "sekum"
+  | "bendum"
+  | "kabid"
+  | "kakom"
+  | "staff";
+
+export type DuesPaymentStatus = "pending_review" | "approved" | "rejected";
+export type DuesPaymentEffectiveStatus =
+  | "unpaid"
+  | "overdue"
+  | "pending_review"
+  | "approved"
+  | "rejected";
+
+export interface CabinetDuesConfig {
+  id: string;
+  cabinet_id: string;
+  annual_amounts: Record<DuesRoleKey, number>;
+  qris_image_key: string | null;
+  qris_image_url: string | null;
+  payment_note: string;
+  updated_by: string | null;
+  updated_at: string;
+}
+
+export interface CabinetDuesTerm {
+  id: string;
+  cabinet_id: string;
+  term_number: number;
+  title: string;
+  due_at: string;
+  role_amounts: Record<DuesRoleKey, number>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CabinetDuesPayment {
+  id: string;
+  cabinet_id: string;
+  term_id: string;
+  user_id: string;
+  role_at_payment: DuesRoleKey;
+  expected_amount: number;
+  paid_amount: number;
+  proof_object_key: string | null;
+  proof_file_name: string | null;
+  status: DuesPaymentStatus;
+  rejection_reason: string | null;
+  submitted_at: string | null;
+  is_late: boolean;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  finance_transaction_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CabinetDuesOfficerRow {
+  user_id: string;
+  name: string;
+  email: string;
+  phone: string;
+  base_role: DuesRoleKey;
+  position_title: string;
+  expected_amount: number;
+  payment: CabinetDuesPayment | null;
+  effective_status: DuesPaymentEffectiveStatus;
+  is_late: boolean;
+}
+
+export interface PersonalDuesSummary {
+  cabinet_id: string | null;
+  role: DuesRoleKey | null;
+  position_title: string | null;
+  annual_target: number;
+  paid_total: number;
+  approved_terms_count: number;
+  total_terms_count: number;
+  pending_review_count: number;
+  rejected_count: number;
+  next_due_at: string | null;
+  next_due_title: string | null;
+}
+
 export type CadreStatus = "not_verified" | "candidate" | "pending_verification" | "verified" | "rejected";
 
 export type WorkspaceType = "field" | "compartment" | "project";
@@ -28,6 +116,8 @@ export type ProjectPublicationStatus = "unpublished" | "draft" | "review" | "pub
 export type TaskStatus = "To Do" | "In Progress" | "Blocked" | "Done";
 
 export type CorrespondenceType = "Surat Umum" | "Untuk Ditmawa";
+export type CorrespondenceDocType = "justifikasi" | "proposal" | "lpj" | "tak";
+export type CorrespondenceActivityScope = "project" | "compartment" | "field";
 export type CorrespondenceStatus = 
   | "draft" 
   | "submitted" 
@@ -73,6 +163,7 @@ export type DisbursementStatus =
   | "disputed";
 
 export type EventVisibility = "public" | "internal";
+export type TicketVisibility = "public" | "private";
 export type EventStatus = "draft" | "published" | "cancelled" | "completed" | "ongoing" | "archived" | string;
 export type TicketCategory = "gratis" | "berbayar";
 
@@ -319,6 +410,8 @@ export interface EventTicketType {
 export interface AppEvent {
   id: string; // e.g. "evt-business-expo"
   project_id?: string;
+  field_id?: string;
+  compartment_id?: string;
   title: string;
   description: string;
   organizer_unit: string;
@@ -329,7 +422,11 @@ export interface AppEvent {
   schedule_end: string;
   location: string;
   public_terms: string;
+  benefits?: string[];
+  whatsapp_group_url?: string | null;
   visibility: "public" | "internal";
+  ticket_visibility?: "public" | "private";
+  invite_token?: string | null;
   status: EventStatus;
   qris_image_key?: string | null;
   qris_image_url?: string | null;
@@ -338,6 +435,7 @@ export interface AppEvent {
 
 export interface TicketReservation {
   id: string;
+  order_code?: string;
   event_id: string;
   ticket_type_id: string;
   user_id?: string | null;
@@ -348,9 +446,12 @@ export interface TicketReservation {
   participant_faculty: string;
   participant_study_program: string;
   amount: number;
-  reservation_expires_at: string; // ISO (180s from creation)
+  sale_channel?: "online" | "walk_in";
+  payment_method?: "free" | "qris" | "cash";
+  reservation_expires_at: string; // ISO (300s from creation)
   proof_file_name?: string;
   proof_submitted_at?: string;
+  rejection_reason?: string;
   payment_status: PaymentStatus;
   registration_status: RegistrationStatus;
   created_at: string;
@@ -371,9 +472,40 @@ export interface IssuedTicket {
   check_in_operator_id?: string | null;
 }
 
+export interface CorrespondenceTemplate {
+  id: string;
+  cabinet_id: string;
+  name: string;
+  template_url: string;
+  description: string;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CorrespondenceActivity {
+  id: string;
+  cabinet_id: string;
+  scope_type: CorrespondenceActivityScope;
+  project_id?: string | null;
+  compartment_id?: string | null;
+  field_id?: string | null;
+  unit_name: string;
+  created_by: string;
+  creator_name?: string;
+  activity_name: string;
+  activity_date: string; // YYYY-MM-DD
+  created_at: string;
+  updated_at: string;
+}
+
 export interface CorrespondenceRequest {
   id: string; // e.g. "corr-demo-001"
   cabinet_id: string;
+  activity_id?: string;
+  document_type?: CorrespondenceDocType;
+  compartment_id?: string;
+  field_id?: string;
   submitter_user_id: string;
   submitter_name: string;
   unit_name: string;
@@ -442,13 +574,25 @@ export interface FundRequest {
   disbursement_status?: string;
 }
 
+export type FinanceWalletScope = "cabinet" | "unit";
+export type FinanceTransferKind =
+  | "standard"
+  | "bendum_to_unit"
+  | "unit_claim_from_bendum"
+  | "unit_to_bendum";
+
 export interface FinanceTransaction {
   id: string;
   cabinet_id: string;
   unit_id?: string;
+  field_id?: string;
+  compartment_id?: string;
   project_id?: string;
   date: string;
   type: "income" | "expense" | "transfer";
+  wallet_scope?: FinanceWalletScope;
+  transfer_kind?: FinanceTransferKind;
+  activity_name?: string;
   category: string;
   amount: number;
   description: string;
@@ -456,8 +600,10 @@ export interface FinanceTransaction {
   destination_account?: string;
   status: "draft" | "pending_confirmation" | "posted" | "rejected";
   reference_id?: string;
+  linked_transaction_id?: string;
   proof_object_key?: string;
   proof_file_name?: string;
+  proof_external_url?: string;
   proof_preview_url?: string;
   rejection_reason?: string;
 }
@@ -517,8 +663,12 @@ export interface CadreBusiness {
 export interface CompanyPartner {
   id: string; // e.g. "company-demo-001"
   name: string;
-  category: "Sponsor" | "Mitra Strategis" | "Media Partner" | "Vendor";
+  category: string;
   industry: string;
+  social_media_url?: string;
+  email?: string;
+  whatsapp_number?: string;
+  address?: string;
   official_contact: string;
   pic_private_name: string;
   pic_private_contact: string;
@@ -533,11 +683,19 @@ export interface ArticleItem {
   excerpt: string;
   body: string;
   cover_url: string;
+  source_url?: string;
   category: string;
   author_name: string;
   status: "draft" | "review" | "published" | "archived";
   published_at?: string;
   created_at: string;
+}
+
+export interface AchievementCadreRef {
+  id?: string;
+  profile_id?: string | null;
+  cadre_name_snapshot: string;
+  cadre_nim_snapshot?: string | null;
 }
 
 export interface AchievementItem {
@@ -549,27 +707,49 @@ export interface AchievementItem {
   description: string;
   linked_cadre_ids: string[]; // Support multi-cadre
   cadre_names: string[];
+  cadre_nims?: string[];
+  achievement_cadres?: AchievementCadreRef[];
   documentation_url: string;
   status: "draft" | "review" | "published";
   published_at?: string;
 }
 
+export type MedpartGateStatus = "not_required" | "pending" | "approved" | "rejected";
+export type MedpartDocumentStatus = "pending" | "approved" | "revision_needed" | "rejected";
+
+export interface MedpartRequirementProof {
+  requirement_label: string;
+  proof_url: string;
+}
+
 export interface MedpartSubmission {
   id: string; // e.g. "medpart-demo-001"
+  package_id?: string | null;
   tracking_code: string; // e.g. "MP-0001"
   applicant_name: string;
   organization: string;
   contact_email: string;
   contact_phone: string;
+  event_instagram?: string;
   event_name: string;
   package_type: "Gratis" | "Berbayar";
   package_name: string;
   amount: number;
   requested_publish_date: string;
+  proposal_link?: string;
   poster_url: string;
+  event_description?: string;
+  requirement_proofs?: MedpartRequirementProof[];
   payment_proof_url?: string;
+  payment_status?: MedpartGateStatus;
+  payment_reject_reason?: string;
+  requirement_status?: MedpartGateStatus;
+  requirement_reject_reason?: string;
+  document_status?: MedpartDocumentStatus;
+  document_revision_reason?: string;
   status: MedpartStatus;
   reviewer_notes?: string;
+  resubmitted_at?: string;
   published_at?: string;
   created_at: string;
 }
@@ -641,8 +821,10 @@ export interface MedpartPackageConfig {
   name: string;
   type: "Gratis" | "Berbayar";
   price: number;
+  description?: string;
   benefits: string[];
   requirements: string;
+  requirement_items?: string[];
   qris_note?: string;
   qris_image_url?: string | null;
   active: boolean;
@@ -723,6 +905,8 @@ export interface MockStoreData {
   ticket_types: EventTicketType[];
   reservations: TicketReservation[];
   tickets: IssuedTicket[];
+  correspondence_templates?: CorrespondenceTemplate[];
+  correspondence_activities?: CorrespondenceActivity[];
   correspondence: CorrespondenceRequest[];
   fund_requests: FundRequest[];
   finance_transactions: FinanceTransaction[];

@@ -1,142 +1,237 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
 import {
-  CreateFundRequestModal,
-  RecordTransactionModal,
-  FundRequestDetailModal,
-} from "@/components/organization/finance-modals";
-import { FundRequest } from "@/types/domain";
+  normalizeFinanceTxFromApi,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
+import { RecordTransactionModal } from "@/components/organization/finance-modals";
+import { UnitActivityFinancePanel } from "@/components/organization/unit-activity-finance-panel";
+import { EditorialModal } from "@/components/ui/editorial-modal";
+import type { FinanceTransaction } from "@/types/domain";
 import {
-  Wallet,
-  TrendingUp,
-  Clock,
-  CheckCircle2,
-  Plus,
-  Layers,
-  ClipboardList,
-  Receipt,
+  AlertCircle,
+  ArrowDownLeft,
+  ArrowUpRight,
   Banknote,
-  Paperclip,
+  Building2,
+  CheckCircle2,
+  ExternalLink,
+  Image as ImageIcon,
+  Layers,
+  Megaphone,
+  Search,
+  Ticket,
+  TrendingDown,
+  TrendingUp,
+  Wallet,
+  XCircle,
 } from "lucide-react";
 
-type FinanceTab = "units" | "requests" | "ledger";
-
-const FUND_STATUS_MAP: Record<string, { label: string; tone: string }> = {
-  draft: { label: "Draf", tone: "bg-neutral-100 text-neutral-700 border-neutral-200" },
-  submitted: { label: "Menunggu Review", tone: "bg-amber-50 text-amber-800 border-amber-200" },
-  in_review: { label: "Diperiksa Bendum", tone: "bg-amber-50 text-amber-800 border-amber-200" },
-  revision: { label: "Perlu Revisi", tone: "bg-rose-50 text-rose-700 border-rose-200" },
-  approved: { label: "Disetujui (Siap Cair)", tone: "bg-sky-50 text-sky-800 border-sky-200" },
-  partially_disbursed: { label: "Cair Sebagian", tone: "bg-sky-50 text-sky-800 border-sky-200" },
-  fully_disbursed: { label: "Sudah Ditransfer", tone: "bg-emerald-50 text-emerald-800 border-emerald-200" },
-  settled: { label: "Settled (Diterima)", tone: "bg-emerald-100 text-emerald-900 border-emerald-300" },
-  rejected: { label: "Ditolak", tone: "bg-red-50 text-red-700 border-red-200" },
-};
+function formatRp(amount: number) {
+  return `Rp ${Number(amount || 0).toLocaleString("id-ID")}`;
+}
 
 export default function FinanceMultiUnitPage() {
-  const { store, currentUser, permissions } = useAppData();
+  const { store, currentUser, permissions, patchPayload } = useAppData();
 
-  const [activeTab, setActiveTab] = useState<FinanceTab>("requests");
-  const [filterField, setFilterField] = useState("");
-  const [filterStatus, setFilterStatus] = useState("");
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const profile = permissions?.orgRoleProfile;
+  const isUnitScoped = profile === "kakom" || profile === "kabid";
+  const myComp =
+    profile === "kakom" && permissions?.managedCompartmentId
+      ? store.compartments.find((c) => c.id === permissions.managedCompartmentId)
+      : null;
+  const myField =
+    profile === "kabid" && permissions?.managedFieldId
+      ? store.fields.find((f) => f.id === permissions.managedFieldId)
+      : null;
+  const myUnitName = myComp?.name || myField?.name || "";
 
-  const [reqModalOpen, setReqModalOpen] = useState(false);
   const [txModalOpen, setTxModalOpen] = useState(false);
-  const [selectedRequest, setSelectedRequest] = useState<FundRequest | null>(null);
+  const [filterMode, setFilterMode] = useState<
+    "all" | "income" | "expense" | "unit_transfers" | "rejected"
+  >("all");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [serverRevenueTotal, setServerRevenueTotal] = useState<number | null>(null);
 
+  // Reject/Cancel transfer modal (Bendum safeguard)
+  const [rejectTarget, setRejectTarget] = useState<FinanceTransaction | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
+  const [rejectBusy, setRejectBusy] = useState(false);
+
+  // Proof photo modal
+  const [proofPreviewUrl, setProofPreviewUrl] = useState<string | null>(null);
+  const [proofTitle, setProofTitle] = useState("");
+
   useEffect(() => {
+    if (isUnitScoped) return;
     if (!permissions?.isBendum && !permissions?.isTopManagement && !permissions?.isSekum) {
       return;
     }
     let cancelled = false;
     apiFetch<{
       ticket_revenue_aggregate: number;
-      medpart_revenue_aggregate: number;
     }>("/api/v1/finance/revenue-summary")
       .then((res) => {
         if (!cancelled) {
-          setServerRevenueTotal(
-            (res.ticket_revenue_aggregate || 0) + (res.medpart_revenue_aggregate || 0),
-          );
+          setServerRevenueTotal(res.ticket_revenue_aggregate || 0);
         }
       })
       .catch(() => {
-        // fallback to client store
+        // fallback below
       });
     return () => {
       cancelled = true;
     };
-  }, [permissions?.isBendum, permissions?.isTopManagement, permissions?.isSekum]);
+  }, [isUnitScoped, permissions?.isBendum, permissions?.isTopManagement, permissions?.isSekum]);
 
-  const transactions = store.finance_transactions || [];
-  const fundRequests = store.fund_requests || [];
-
-  const totalIncome = transactions
-    .filter((t) => t.type === "income" && t.status === "posted")
-    .reduce((acc, t) => acc + t.amount, 0);
-  const totalExpense = transactions
-    .filter((t) => t.type === "expense" && t.status === "posted")
-    .reduce((acc, t) => acc + t.amount, 0);
-  const netBalance = totalIncome - totalExpense;
-
-  const pendingFunds = fundRequests.filter(
-    (f) => f.status === "submitted" || f.status === "in_review"
+  const allTransactions = useMemo(
+    () => store.finance_transactions || [],
+    [store.finance_transactions],
   );
 
-  const ticketAndMedpartRevenue =
+  // If Kakom / Kabid, show dedicated Two-Wallet Unit Activity Ledger
+  if (isUnitScoped) {
+    const activeCab = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
+    return (
+      <div className="space-y-6 pb-12">
+        <div className="space-y-1">
+          <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#AF7D66] font-bold">
+            Keuangan {myUnitName || "Unit"}
+          </span>
+          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
+            Keuangan {myUnitName || "Unit"}
+          </h1>
+          <p className="text-xs text-neutral-dark max-w-2xl">
+            Catatan pemasukan &amp; pengeluaran kas {myUnitName || "unit"} berdasarkan kegiatan, dilengkapi input Excel + Link Bukti serta transfer terintegrasi dengan Bendum.
+          </p>
+        </div>
+
+        <UnitActivityFinancePanel
+          unitLabel={myUnitName || "Unit"}
+          cabinetId={myComp?.cabinet_id || myField?.cabinet_id || activeCab?.id}
+          compartmentId={myComp?.id ?? null}
+          fieldId={!myComp ? (myField?.id ?? null) : null}
+          canWrite={true}
+        />
+      </div>
+    );
+  }
+
+  // Cabinet cashbook transactions (wallet_scope === "cabinet")
+  const cabinetTransactions = allTransactions.filter(
+    (t) => (t.wallet_scope ?? "cabinet") === "cabinet",
+  );
+  const postedCabinetTx = cabinetTransactions.filter((t) => t.status === "posted");
+
+  const cabinetIncome = postedCabinetTx
+    .filter((t) => t.type === "income")
+    .reduce((acc, t) => acc + t.amount, 0);
+  const cabinetExpense = postedCabinetTx
+    .filter((t) => t.type === "expense")
+    .reduce((acc, t) => acc + t.amount, 0);
+  const cabinetBalance = cabinetIncome - cabinetExpense;
+
+  const unitTransferPendingReviewCount = cabinetTransactions.filter(
+    (t) =>
+      t.status !== "rejected" &&
+      (t.transfer_kind === "unit_claim_from_bendum" || t.transfer_kind === "unit_to_bendum"),
+  ).length;
+
+  const eventTicketRevenue =
     serverRevenueTotal ??
     store.reservations
       .filter((r) => r.payment_status === "paid")
-      .reduce((acc, r) => acc + (r.amount || 0), 0) +
-      (store.medpart_submissions || [])
-        .filter(
-          (m) =>
-            m.package_type === "Berbayar" &&
-            ["payment_verified", "approved", "published"].includes(m.status)
-        )
-        .reduce((acc, m) => acc + (m.amount || 0), 0);
+      .reduce((acc, r) => acc + (r.amount || 0), 0);
 
-  const filteredRequests = fundRequests.filter((f) => {
-    const proj = f.project_id ? store.projects.find((p) => p.id === f.project_id) : null;
-    if (filterField && proj?.field_id !== filterField) return false;
-    if (filterStatus && f.status !== filterStatus) return false;
+  const filteredCabinetTx = cabinetTransactions.filter((t) => {
+    if (filterMode === "income" && (t.type !== "income" || t.status === "rejected")) return false;
+    if (filterMode === "expense" && (t.type !== "expense" || t.status === "rejected")) return false;
+    if (
+      filterMode === "unit_transfers" &&
+      (!t.transfer_kind || t.transfer_kind === "standard")
+    ) {
+      return false;
+    }
+    if (filterMode === "rejected" && t.status !== "rejected") return false;
+
+    if (searchTerm.trim()) {
+      const q = searchTerm.trim().toLowerCase();
+      return (
+        t.category.toLowerCase().includes(q) ||
+        t.description.toLowerCase().includes(q) ||
+        t.source_account.toLowerCase().includes(q) ||
+        (t.destination_account || "").toLowerCase().includes(q) ||
+        (t.activity_name || "").toLowerCase().includes(q)
+      );
+    }
     return true;
   });
 
-  const fieldAbsorption = store.fields.map((field) => {
-    const fProjs = store.projects.filter((p) => p.field_id === field.id);
-    const fProjIds = fProjs.map((p) => p.id);
-    const fRequests = fundRequests.filter((r) => r.project_id && fProjIds.includes(r.project_id));
-    const totalRequested = fRequests.reduce((acc, r) => acc + r.requested_amount, 0);
-    const totalDisbursed = fRequests
-      .filter((r) => ["fully_disbursed", "settled", "partially_disbursed"].includes(r.status))
-      .reduce((acc, r) => acc + (r.approved_amount || r.requested_amount), 0);
-    return {
-      field,
-      prokerCount: fProjs.length,
-      requestCount: fRequests.length,
-      totalRequested,
-      totalDisbursed,
-    };
-  });
+  const handleRejectTransfer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rejectTarget || !rejectReason.trim()) return;
+    setRejectBusy(true);
+    try {
+      const res = await apiFetch<{
+        transaction: Record<string, unknown>;
+        linked_transaction?: Record<string, unknown>;
+      }>(`/api/v1/finance/transactions/${encodeURIComponent(rejectTarget.id)}`, {
+        method: "PATCH",
+        skipGlobalMutationEvent: true,
+        body: {
+          status: "rejected",
+          rejection_reason: rejectReason.trim(),
+        },
+      });
+      patchPayload((prev) => {
+        let next = upsertEntityInSlice(
+          prev.transactions,
+          normalizeFinanceTxFromApi(res.transaction),
+        );
+        if (res.linked_transaction) {
+          next = upsertEntityInSlice(
+            next,
+            normalizeFinanceTxFromApi(res.linked_transaction),
+          );
+        }
+        return { ...prev, transactions: next };
+      });
+      setRejectTarget(null);
+      setRejectReason("");
+      setFeedback({
+        type: "ok",
+        text: "Transaksi transfer ditolak/dibatalkan. Saldo Kas Kabinet dan Saldo Unit otomatis disinkronkan kembali.",
+      });
+    } catch (err) {
+      setFeedback({
+        type: "err",
+        text: err instanceof Error ? err.message : "Gagal menolak transaksi.",
+      });
+    } finally {
+      setRejectBusy(false);
+    }
+  };
 
-  // Bendum & Project Managers / Staff Finance can record transactions (per front_end.md line 5123!)
-  const canRecordTransaction =
-    permissions?.isBendum ||
-    ((permissions?.managedProjectIds.length ?? 0) > 0) ||
-    permissions?.canCreateFundRequest;
-
-  const tabs: { id: FinanceTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-    { id: "units", label: "Serapan per Bidang", icon: Layers },
-    { id: "requests", label: `Pengajuan RAB (${fundRequests.length})`, icon: ClipboardList },
-    { id: "ledger", label: `Buku Kas (${transactions.length})`, icon: Receipt },
-  ];
+  const handleOpenProof = async (tx: FinanceTransaction) => {
+    if (!tx.proof_object_key) return;
+    try {
+      const res = await apiFetch<{ downloadUrl: string }>(
+        `/api/v1/storage/presign-download?key=${encodeURIComponent(tx.proof_object_key)}`,
+      );
+      setProofTitle(`${tx.category} (${tx.date})`);
+      setProofPreviewUrl(res.downloadUrl);
+    } catch (err) {
+      setFeedback({
+        type: "err",
+        text: err instanceof Error ? err.message : "Gagal membuka bukti foto.",
+      });
+    }
+  };
 
   return (
     <div className="space-y-6 pb-12">
@@ -144,50 +239,78 @@ export default function FinanceMultiUnitPage() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-1">
           <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#AF7D66] font-bold">
-            Kebendaharaan, Bukti Transaksi &amp; Transparansi Kas
+            Kebendaharaan Kabinet • Kas Pusat &amp; Arus Transfer Unit
           </span>
           <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
-            Keuangan &amp; Kas Organisasi
+            Buku Kas Kabinet
           </h1>
           <p className="text-xs text-neutral-dark max-w-2xl">
-            Pantau saldo kas kabinet, serapan per bidang, pengajuan RAB &amp; pencairan dengan bukti transfer, serta buku kas dengan bukti transaksi wajib.
+            Kelola kas pusat kabinet, kirim dana langsung ke Proker / Kompartemen / Bidang tanpa RAB, dan pantau mutasi transfer dari unit.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {permissions?.canCreateFundRequest && (
-            <button
-              type="button"
-              onClick={() => setReqModalOpen(true)}
-              className="px-4 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm inline-flex items-center gap-1.5"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Ajukan Dana (RAB)</span>
-            </button>
-          )}
-          {canRecordTransaction && (
+          <Link
+            href="/organization/finance/kas"
+            className="px-4 py-2.5 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5"
+          >
+            <Wallet className="w-3.5 h-3.5 text-brand-burgundy" />
+            <span>Kas Pengurus</span>
+          </Link>
+          <Link
+            href="/organization/finance/units"
+            className="px-4 py-2.5 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5"
+          >
+            <Building2 className="w-3.5 h-3.5 text-brand-burgundy" />
+            <span>Pantau Keuangan Unit</span>
+          </Link>
+          <Link
+            href="/organization/finance/revenue"
+            className="px-4 py-2.5 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5"
+          >
+            <Ticket className="w-3.5 h-3.5 text-brand-burgundy" />
+            <span>Audit Event</span>
+          </Link>
+          <Link
+            href="/organization/finance/medpart"
+            className="px-4 py-2.5 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5"
+          >
+            <Megaphone className="w-3.5 h-3.5 text-[#8A5A2B]" />
+            <span>Audit Medpart</span>
+          </Link>
+          {permissions?.isBendum && (
             <button
               type="button"
               onClick={() => setTxModalOpen(true)}
-              className="px-4 py-2.5 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5"
+              className="px-4 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm inline-flex items-center gap-1.5"
             >
-              <Banknote className="w-3.5 h-3.5 text-emerald-700" />
-              <span>Catat Transaksi</span>
+              <Banknote className="w-3.5 h-3.5" />
+              <span>Catat Transaksi / Kirim Dana</span>
             </button>
           )}
         </div>
       </div>
 
       {feedback && (
-        <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center justify-between gap-3">
+        <div
+          className={`p-3.5 rounded-2xl border text-xs flex items-center justify-between gap-3 ${
+            feedback.type === "ok"
+              ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+              : "bg-rose-50 border-rose-200 text-rose-900"
+          }`}
+        >
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>{feedback}</span>
+            {feedback.type === "ok" ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            ) : (
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            )}
+            <span>{feedback.text}</span>
           </div>
           <button
             type="button"
             onClick={() => setFeedback(null)}
-            className="text-[11px] font-semibold text-emerald-700 hover:underline"
+            className="text-[11px] font-semibold hover:underline"
           >
             Tutup
           </button>
@@ -195,226 +318,313 @@ export default function FinanceMultiUnitPage() {
       )}
 
       {/* 4 KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        {[
-          { label: "Saldo Kas Kabinet", val: `Rp ${(netBalance / 1_000_000).toFixed(1)} Jt`, sub: "Saldo bersih saat ini", icon: Wallet, tone: "bg-emerald-500/12 text-emerald-700" },
-          { label: "Total Dana Terserap", val: `Rp ${(totalExpense / 1_000_000).toFixed(1)} Jt`, sub: "Pengeluaran unit & proker", icon: TrendingUp, tone: "bg-brand-burgundy/10 text-brand-burgundy" },
-          { label: "RAB Menunggu Review", val: pendingFunds.length, sub: "Antrean Bendahara Umum", icon: Clock, tone: "bg-amber-500/12 text-amber-700" },
-          { label: "Tiket & Medpart", val: `Rp ${(ticketAndMedpartRevenue / 1_000_000).toFixed(1)} Jt`, sub: "Pendapatan terverifikasi", icon: Receipt, tone: "bg-[#E8B577]/25 text-[#8A5A2B]" },
-        ].map((k) => {
-          const Icon = k.icon;
-          return (
-            <div
-              key={k.label}
-              className="p-4 sm:p-5 rounded-2xl bg-white/95 border border-[#E9E1DC] shadow-sm flex flex-col justify-between"
-            >
-              <div className="flex items-start justify-between gap-2 pb-2">
-                <span className="text-[11px] font-semibold text-neutral-dark">{k.label}</span>
-                <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${k.tone}`}>
-                  <Icon className="w-4 h-4" />
-                </div>
-              </div>
-              <div>
-                <strong className="font-serif text-xl sm:text-2xl lg:text-3xl font-bold text-wine-950 leading-none block truncate">
-                  {k.val}
-                </strong>
-                <span className="text-[11px] text-neutral-light mt-1 block">{k.sub}</span>
-              </div>
-            </div>
-          );
-        })}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="p-5 rounded-2xl bg-[#26090E] text-white border border-[#E8B577]/40 shadow-sm space-y-1">
+          <span className="text-[11px] font-semibold text-[#E8B577] flex items-center justify-between">
+            <span>Saldo Kas Kabinet</span>
+            <Wallet className="w-4 h-4" />
+          </span>
+          <strong className="font-serif text-2xl font-bold block">
+            {formatRp(cabinetBalance)}
+          </strong>
+          <span className="text-[11px] text-white/75 block">
+            Pemasukan dikurangi pengeluaran pusat
+          </span>
+        </div>
+
+        <div className="p-5 rounded-2xl bg-white border border-[#E9E1DC] shadow-sm space-y-1">
+          <span className="text-[11px] font-semibold text-neutral-dark flex items-center justify-between">
+            <span>Pemasukan Kas Pusat</span>
+            <TrendingUp className="w-4 h-4 text-emerald-600" />
+          </span>
+          <strong className="font-serif text-2xl font-bold text-emerald-700 block">
+            +{formatRp(cabinetIncome)}
+          </strong>
+          <span className="text-[11px] text-neutral-light block">
+            Setoran event, medpart, dan unit
+          </span>
+        </div>
+
+        <div className="p-5 rounded-2xl bg-white border border-[#E9E1DC] shadow-sm space-y-1">
+          <span className="text-[11px] font-semibold text-neutral-dark flex items-center justify-between">
+            <span>Pengeluaran &amp; Kirim ke Unit</span>
+            <TrendingDown className="w-4 h-4 text-rose-600" />
+          </span>
+          <strong className="font-serif text-2xl font-bold text-rose-700 block">
+            -{formatRp(cabinetExpense)}
+          </strong>
+          <span className="text-[11px] text-neutral-light block">
+            {unitTransferPendingReviewCount} mutasi transfer unit tercatat
+          </span>
+        </div>
+
+        <Link
+          href="/organization/finance/revenue"
+          className="p-5 rounded-2xl bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 shadow-sm space-y-1 transition-all"
+        >
+          <span className="text-[11px] font-semibold text-neutral-dark flex items-center justify-between">
+            <span>Audit Tiket Event</span>
+            <Layers className="w-4 h-4 text-[#8A5A2B]" />
+          </span>
+          <strong className="font-serif text-2xl font-bold text-wine-950 block">
+            {formatRp(eventTicketRevenue)}
+          </strong>
+          <span className="text-[11px] text-brand-burgundy font-semibold block">
+            Buka rekap per Proker &amp; Unit →
+          </span>
+        </Link>
       </div>
 
-      {/* 3 Non-Wrapping Scrollable Tabs */}
-      <div className="p-1.5 rounded-2xl bg-white/95 border border-[#E9E1DC] shadow-sm flex items-center gap-1.5 overflow-x-auto no-scrollbar w-full sm:w-fit max-w-full">
-        {tabs.map((tab) => {
-          const Icon = tab.icon;
-          const active = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`min-h-[40px] px-4 py-2 rounded-xl text-xs font-semibold transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
-                active
-                  ? "bg-brand-burgundy text-white shadow-sm"
-                  : "text-neutral-dark hover:text-wine-950 hover:bg-[#FCF8F6]"
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5 shrink-0" />
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
+      {/* Filter Bar */}
+      <div className="p-4 rounded-2xl bg-white border border-[#E9E1DC] shadow-sm flex flex-col sm:flex-row gap-3">
+        <div className="relative flex-1">
+          <Search className="w-3.5 h-3.5 text-neutral-light absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Cari keterangan, tujuan, sumber, atau nama unit/proker..."
+            className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] text-xs text-wine-950"
+          />
+        </div>
+        <select
+          value={filterMode}
+          onChange={(e) => setFilterMode(e.target.value as typeof filterMode)}
+          className="px-3.5 py-2 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] text-xs text-wine-950"
+        >
+          <option value="all">Semua Mutasi Kas ({cabinetTransactions.length})</option>
+          <option value="income">Pemasukan Kas Pusat</option>
+          <option value="expense">Pengeluaran &amp; Kirim ke Unit</option>
+          <option value="unit_transfers">Mutasi Transfer ↔ Unit/Proker</option>
+          <option value="rejected">Ditolak / Dibatalkan</option>
+        </select>
       </div>
 
-      {/* TAB 1: SERAPAN PER BIDANG */}
-      {activeTab === "units" && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {fieldAbsorption.map(
-            ({ field, prokerCount, requestCount, totalRequested, totalDisbursed }) => (
-              <div
-                key={field.id}
-                className="p-5 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-3"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-brand-burgundy/10 text-brand-burgundy">
-                    {field.code}
-                  </span>
-                  <span className="text-[11px] font-mono text-neutral-dark">
-                    {prokerCount} Proker • {requestCount} RAB
-                  </span>
-                </div>
-                <h3 className="font-serif text-lg font-bold text-wine-950">{field.name}</h3>
-                <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[#E9E1DC] text-xs">
-                  <div className="p-3 rounded-2xl bg-[#FCF8F6]">
-                    <span className="text-[10px] text-neutral-light block">Total Diajukan</span>
-                    <strong className="font-mono text-wine-950">
-                      Rp {totalRequested.toLocaleString("id-ID")}
-                    </strong>
-                  </div>
-                  <div className="p-3 rounded-2xl bg-[#FCF8F6]">
-                    <span className="text-[10px] text-neutral-light block">Sudah Cair</span>
-                    <strong className="font-mono text-emerald-700">
-                      Rp {totalDisbursed.toLocaleString("id-ID")}
-                    </strong>
-                  </div>
-                </div>
-              </div>
-            )
-          )}
-        </div>
-      )}
+      {/* Cabinet Cashbook Table */}
+      <div className="rounded-3xl bg-white border border-[#E9E1DC] shadow-sm overflow-x-auto">
+        <table className="w-full text-left border-collapse min-w-[780px]">
+          <thead>
+            <tr className="bg-[#FAF4F0] border-b border-[#E2D7D0] text-[11px] font-mono uppercase tracking-wider text-neutral-dark">
+              <th className="py-3.5 px-4">Tanggal</th>
+              <th className="py-3.5 px-4">Jenis &amp; Alur</th>
+              <th className="py-3.5 px-4">Kategori / Tujuan &amp; Keterangan</th>
+              <th className="py-3.5 px-4 text-right">Nominal</th>
+              <th className="py-3.5 px-4 text-right">Bukti &amp; Aksi</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#EFE7E2] text-xs">
+            {filteredCabinetTx.length === 0 ? (
+              <tr>
+                <td colSpan={5} className="py-12 text-center text-neutral-dark">
+                  Belum ada catatan mutasi kas kabinet yang sesuai filter.
+                </td>
+              </tr>
+            ) : (
+              filteredCabinetTx.map((tx) => {
+                const isInc = tx.type === "income";
+                const isRejected = tx.status === "rejected";
+                const isUnitTriggered =
+                  tx.transfer_kind === "unit_claim_from_bendum" ||
+                  tx.transfer_kind === "unit_to_bendum";
+                const canReject =
+                  Boolean(permissions?.isBendum) && !isRejected && isUnitTriggered;
 
-      {/* TAB 2: PENGAJUAN RAB & PENCAIRAN */}
-      {activeTab === "requests" && (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center gap-2.5 text-xs">
-            <select
-              value={filterField}
-              onChange={(e) => setFilterField(e.target.value)}
-              className="px-3.5 py-2 rounded-xl bg-white border border-[#E9E1DC] text-wine-950"
-            >
-              <option value="">Semua Bidang</option>
-              {store.fields.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.name}
-                </option>
-              ))}
-            </select>
-            <select
-              value={filterStatus}
-              onChange={(e) => setFilterStatus(e.target.value)}
-              className="px-3.5 py-2 rounded-xl bg-white border border-[#E9E1DC] text-wine-950"
-            >
-              <option value="">Semua Status</option>
-              <option value="submitted">Menunggu Review</option>
-              <option value="approved">Disetujui (Siap Cair)</option>
-              <option value="fully_disbursed">Sudah Ditransfer</option>
-              <option value="settled">Settled</option>
-            </select>
-          </div>
-
-          <div className="space-y-3">
-            {filteredRequests.map((req) => {
-              const st = FUND_STATUS_MAP[req.status] || FUND_STATUS_MAP.submitted;
-              return (
-                <div
-                  key={req.id}
-                  onClick={() => setSelectedRequest(req)}
-                  className="p-4 sm:p-5 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm hover:border-brand-burgundy/40 transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                >
-                  <div className="space-y-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${st.tone}`}>
-                        {st.label}
+                return (
+                  <tr
+                    key={tx.id}
+                    className={
+                      isRejected ? "bg-rose-50/40 opacity-75" : "hover:bg-[#FCF8F6]/70"
+                    }
+                  >
+                    <td className="py-3.5 px-4 font-mono text-wine-950 whitespace-nowrap align-top">
+                      {tx.date}
+                    </td>
+                    <td className="py-3.5 px-4 whitespace-nowrap align-top">
+                      <span
+                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${
+                          isRejected
+                            ? "bg-rose-100 text-rose-800 border-rose-200"
+                            : isInc
+                              ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                              : "bg-rose-50 text-rose-800 border-rose-200"
+                        }`}
+                      >
+                        {isInc ? (
+                          <ArrowDownLeft className="w-3 h-3" />
+                        ) : (
+                          <ArrowUpRight className="w-3 h-3" />
+                        )}
+                        {isRejected ? "Dibatalkan" : isInc ? "Masuk" : "Keluar"}
                       </span>
-                      <span className="text-[11px] font-mono font-bold text-brand-burgundy">
-                        Rp {req.requested_amount.toLocaleString("id-ID")}
+                      {tx.transfer_kind === "unit_claim_from_bendum" && (
+                        <span className="mt-1 block text-[10px] font-mono text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full w-fit">
+                          Dicatat Duluan oleh Unit
+                        </span>
+                      )}
+                      {tx.transfer_kind === "bendum_to_unit" && (
+                        <span className="mt-1 block text-[10px] font-mono text-brand-burgundy bg-gold-50 border border-gold-300 px-2 py-0.5 rounded-full w-fit">
+                          Kirim ke Unit
+                        </span>
+                      )}
+                      {tx.transfer_kind === "unit_to_bendum" && (
+                        <span className="mt-1 block text-[10px] font-mono text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full w-fit">
+                          Setoran dari Unit
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-3.5 px-4 align-top">
+                      <strong className="text-wine-950 block">{tx.category}</strong>
+                      <span className="text-[11px] text-neutral-dark block">
+                        {tx.description || "-"}
                       </span>
-                    </div>
-                    <strong className="font-serif text-base text-wine-950 block">
-                      {req.purpose}
-                    </strong>
-                    <span className="text-xs text-neutral-dark">
-                      {req.unit_name} • Pengaju: {req.submitter_name}
-                    </span>
-                  </div>
+                      {tx.activity_name && (
+                        <span className="text-[10px] font-mono text-brand-burgundy block mt-0.5">
+                          Kegiatan: {tx.activity_name}
+                        </span>
+                      )}
+                      {tx.rejection_reason && (
+                        <span className="text-[11px] text-rose-700 block mt-0.5">
+                          Alasan batal: {tx.rejection_reason}
+                        </span>
+                      )}
+                    </td>
+                    <td
+                      className={`py-3.5 px-4 text-right font-mono font-bold whitespace-nowrap align-top ${
+                        isRejected
+                          ? "line-through text-neutral-light"
+                          : isInc
+                            ? "text-emerald-700"
+                            : "text-rose-700"
+                      }`}
+                    >
+                      {isInc ? "+" : "-"}
+                      {formatRp(tx.amount)}
+                    </td>
+                    <td className="py-3.5 px-4 text-right whitespace-nowrap align-top">
+                      <div className="inline-flex items-center gap-1.5">
+                        {tx.proof_object_key && (
+                          <button
+                            type="button"
+                            onClick={() => void handleOpenProof(tx)}
+                            className="px-2.5 py-1 rounded-full bg-[#FCF8F6] border border-[#E2D7D0] text-brand-burgundy text-[11px] font-semibold inline-flex items-center gap-1 hover:bg-gold-50"
+                          >
+                            <ImageIcon className="w-3 h-3" /> Bukti
+                          </button>
+                        )}
+                        {tx.proof_external_url && (
+                          <a
+                            href={tx.proof_external_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="px-2.5 py-1 rounded-full bg-white border border-[#E2D7D0] text-brand-burgundy text-[11px] font-semibold inline-flex items-center gap-1 hover:bg-gold-50"
+                          >
+                            <ExternalLink className="w-3 h-3" /> Link
+                          </a>
+                        )}
+                        {canReject && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRejectTarget(tx);
+                              setRejectReason("");
+                            }}
+                            className="px-2.5 py-1 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-semibold inline-flex items-center gap-1 hover:bg-rose-100"
+                          >
+                            <XCircle className="w-3 h-3" /> Tolak / Batal
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
 
-                  <span className="px-4 py-2 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] text-xs font-semibold text-wine-950 shrink-0 self-start sm:self-center">
-                    {permissions?.isBendum ? "Review / Cairkan" : "Rincian"}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* TAB 3: BUKU KAS & TRANSAKSI (With Proof Attachment Pill!) */}
-      {activeTab === "ledger" && (
-        <div className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-3">
-          {transactions.map((tx) => (
-            <div
-              key={tx.id}
-              className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-            >
-              <div className="min-w-0 space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[10px] font-mono text-neutral-light">{tx.date}</span>
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-white border border-[#E9E1DC] text-neutral-dark">
-                    {tx.category}
-                  </span>
-                  {tx.proof_file_name && (
-                    <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 inline-flex items-center gap-1">
-                      <Paperclip className="w-3 h-3" />
-                      {tx.proof_file_name}
-                    </span>
-                  )}
-                </div>
-                <strong className="text-sm text-wine-950 block truncate">{tx.description}</strong>
-              </div>
-              <strong
-                className={`font-mono text-sm shrink-0 ${
-                  tx.type === "income" ? "text-emerald-700" : "text-rose-700"
-                }`}
-              >
-                {tx.type === "income" ? "+" : "-"}Rp {tx.amount.toLocaleString("id-ID")}
-              </strong>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Centralized Modals */}
-      <CreateFundRequestModal
-        isOpen={reqModalOpen}
-        onClose={() => setReqModalOpen(false)}
-        store={store}
-        currentUser={currentUser}
-        defaultUnitName={(permissions?.orgRoleProfile || "Organisasi")}
-        onSuccess={(msg) => setFeedback(msg)}
-      />
-
+      {/* Record Bendum Transaction Modal */}
       <RecordTransactionModal
         isOpen={txModalOpen}
         onClose={() => setTxModalOpen(false)}
         store={store}
         currentUser={currentUser}
-        onSuccess={(msg) => setFeedback(msg)}
+        onSuccess={(msg) => setFeedback({ type: "ok", text: msg })}
       />
 
-      <FundRequestDetailModal
-        request={selectedRequest}
-        onClose={() => setSelectedRequest(null)}
-        store={store}
-        currentUser={currentUser}
-        isBendum={Boolean(permissions?.isBendum)}
-        canConfirmReceipt={Boolean(!!selectedRequest &&
-          (selectedRequest.submitter_user_id === currentUser?.id || permissions?.isKakom)
+      {/* Reject/Cancel Unit-Initiated Transfer Modal */}
+      <EditorialModal
+        isOpen={Boolean(rejectTarget)}
+        onClose={() => setRejectTarget(null)}
+        title="Tolak / Batalkan Transaksi Unit"
+        subtitle={
+          rejectTarget
+            ? `${rejectTarget.category} • ${formatRp(rejectTarget.amount)}`
+            : ""
+        }
+        maxWidth="sm"
+      >
+        <form onSubmit={handleRejectTransfer} className="space-y-4 text-xs">
+          <p className="text-neutral-dark leading-relaxed">
+            Membatalkan transaksi ini otomatis <strong>mengembalikan Saldo Kas Kabinet maupun Saldo Unit/Proker</strong> terkait ke keadaan sebelum dicatat.
+          </p>
+          <div className="space-y-1">
+            <label className="font-semibold text-wine-950 block">
+              Alasan Penolakan / Pembatalan *
+            </label>
+            <textarea
+              rows={3}
+              required
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              placeholder="Contoh: Nominal tidak sesuai transfer atau bukan dana dari Kas Pusat..."
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[#E9E1DC] bg-white text-wine-950 resize-none"
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setRejectTarget(null)}
+              className="px-4 py-2 rounded-full border border-[#E9E1DC] text-neutral-dark font-semibold"
+            >
+              Tutup
+            </button>
+            <button
+              type="submit"
+              disabled={rejectBusy || !rejectReason.trim()}
+              className="px-5 py-2 rounded-full bg-rose-600 hover:bg-rose-700 text-white font-semibold disabled:opacity-50"
+            >
+              {rejectBusy ? "Memproses..." : "Ya, Tolak & Batalkan"}
+            </button>
+          </div>
+        </form>
+      </EditorialModal>
+
+      {/* Proof Preview Modal */}
+      <EditorialModal
+        isOpen={Boolean(proofPreviewUrl)}
+        onClose={() => setProofPreviewUrl(null)}
+        title={proofTitle || "Bukti Transaksi"}
+        maxWidth="md"
+      >
+        {proofPreviewUrl && (
+          <div className="space-y-3 text-center text-xs">
+            <img
+              src={proofPreviewUrl}
+              alt={proofTitle}
+              className="max-h-96 mx-auto rounded-2xl border border-[#E9E1DC] object-contain"
+            />
+            <a
+              href={proofPreviewUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 font-semibold text-brand-burgundy hover:underline"
+            >
+              <ExternalLink className="w-3.5 h-3.5" /> Buka Gambar Asli
+            </a>
+          </div>
         )}
-        onUpdated={(msg) => setFeedback(msg)}
-      />
+      </EditorialModal>
     </div>
   );
 }

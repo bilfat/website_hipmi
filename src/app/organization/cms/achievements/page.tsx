@@ -10,6 +10,11 @@ import {
 } from "@/lib/client/app-data-patchers";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { FileUploadField } from "@/components/shared/file-upload-field";
+import {
+  AchievementCadreNimPicker,
+  buildInitialCadreEntries,
+  SelectedAchievementCadre,
+} from "@/components/shared/achievement-cadre-nim-picker";
 import { AchievementItem } from "@/types/domain";
 import {
   Search,
@@ -40,12 +45,12 @@ export default function AchievementsManagementPage() {
   const [editingItem, setEditingItem] = useState<AchievementItem | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  // Form states (supports multi-cadre per front_end.md CMS-06!)
+  // Form states (supports multi-cadre via NIM)
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("Kompetisi Bisnis");
   const [level, setLevel] = useState<AchievementItem["level"]>("Nasional");
   const [year, setYear] = useState("2026");
-  const [cadreNamesInput, setCadreNamesInput] = useState("");
+  const [cadreEntries, setCadreEntries] = useState<SelectedAchievementCadre[]>([]);
   const [description, setDescription] = useState("");
   const [docUrl, setDocUrl] = useState("");
   const [docKey, setDocKey] = useState<string | null>(null);
@@ -56,7 +61,14 @@ export default function AchievementsManagementPage() {
       const q = searchTerm.trim().toLowerCase();
       const matchTitle = ach.title.toLowerCase().includes(q);
       const matchCadre = ach.cadre_names.some((n) => n.toLowerCase().includes(q));
-      if (!matchTitle && !matchCadre) return false;
+      const matchNim =
+        (ach.cadre_nims ?? []).some((nim) => nim.toLowerCase().includes(q)) ||
+        (ach.achievement_cadres ?? []).some(
+          (ref) =>
+            (ref.cadre_nim_snapshot || "").toLowerCase().includes(q) ||
+            (ref.cadre_name_snapshot || "").toLowerCase().includes(q),
+        );
+      if (!matchTitle && !matchCadre && !matchNim) return false;
     }
     return true;
   });
@@ -67,7 +79,7 @@ export default function AchievementsManagementPage() {
     setCategory("Kompetisi Bisnis");
     setLevel("Nasional");
     setYear("2026");
-    setCadreNamesInput("");
+    setCadreEntries([]);
     setDescription("");
     setDocUrl("");
     setDocKey(null);
@@ -80,7 +92,7 @@ export default function AchievementsManagementPage() {
     setCategory(ach.category);
     setLevel(ach.level);
     setYear(ach.year);
-    setCadreNamesInput(ach.cadre_names.join(", "));
+    setCadreEntries(buildInitialCadreEntries(ach, store.users));
     setDescription(ach.description);
     setDocUrl(ach.documentation_url);
     setDocKey(null);
@@ -88,14 +100,21 @@ export default function AchievementsManagementPage() {
   };
 
   const handleSave = async (nextStatus: AchievementItem["status"]) => {
-    if (!title.trim() || !cadreNamesInput.trim()) return;
+    if (!title.trim() || cadreEntries.length === 0) {
+      setFeedback("Mohon lengkapi judul prestasi dan minimal satu kader/NIM peraih.");
+      return;
+    }
     if (nextStatus === "published" && !canPublish) return;
 
     const pubStatus: "draft" | "published" | "archived" =
       nextStatus === "published" ? "published" : "draft";
     const payload = {
       title: title.trim(),
-      recipient_name: cadreNamesInput.trim(),
+      cadre_entries: cadreEntries.map((entry) => ({
+        profile_id: entry.profile_id || null,
+        nim: entry.nim.trim() || null,
+        name: entry.name.trim() || null,
+      })),
       category,
       award_level: level,
       year: Number(year) || new Date().getFullYear(),
@@ -277,7 +296,7 @@ export default function AchievementsManagementPage() {
           <Search className="w-3.5 h-3.5 text-neutral-light absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder="Cari judul penghargaan atau nama kader..."
+            placeholder="Cari judul penghargaan, NIM, atau nama kader..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] text-xs text-wine-950"
@@ -317,9 +336,26 @@ export default function AchievementsManagementPage() {
                     </span>
                   </div>
                   <strong className="font-serif text-base text-wine-950 block">{ach.title}</strong>
-                  <span className="text-[11px] text-neutral-dark block">
-                    Kader: <strong className="text-wine-950">{ach.cadre_names.join(", ")}</strong> • {ach.category}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-neutral-dark">
+                    {(ach.achievement_cadres && ach.achievement_cadres.length > 0) ? (
+                      ach.achievement_cadres.map((ref, idx) => (
+                        <span
+                          key={`${ach.id}-ref-${idx}`}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] text-wine-950"
+                        >
+                          {ref.cadre_nim_snapshot && (
+                            <span className="font-mono font-bold text-brand-burgundy">
+                              {ref.cadre_nim_snapshot}
+                            </span>
+                          )}
+                          <span className="font-medium">{ref.cadre_name_snapshot}</span>
+                        </span>
+                      ))
+                    ) : (
+                      <span className="font-medium text-wine-950">{ach.cadre_names.join(", ")}</span>
+                    )}
+                    <span>• {ach.category}</span>
+                  </div>
                 </div>
 
                 {canCreate && (
@@ -419,17 +455,10 @@ export default function AchievementsManagementPage() {
               />
             </div>
 
-            <div className="sm:col-span-2 space-y-1">
-              <label className="font-semibold text-wine-950">
-                Nama Kader Terlibat (pisahkan dengan koma) <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                required
-                value={cadreNamesInput}
-                onChange={(e) => setCadreNamesInput(e.target.value)}
-                placeholder="Contoh: Raka Pratama, Nadira Aulia"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm text-wine-950"
+            <div className="sm:col-span-2">
+              <AchievementCadreNimPicker
+                value={cadreEntries}
+                onChange={setCadreEntries}
               />
             </div>
 

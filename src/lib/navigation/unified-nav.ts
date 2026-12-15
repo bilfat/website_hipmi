@@ -191,13 +191,13 @@ export function buildUnifiedTopNav(permissions: ResolvedPermissions): TopNavItem
     return [
       prokerItem,
       {
-        id: "kalender",
-        label: "Kalender",
-        href: firstProjId ? `/workspace/${firstProjId}/calendar` : "/organization/calendar",
+        id: "kegiatan-kalender",
+        label: "Kegiatan & Kalender",
+        href: "/organization/calendar",
       },
       {
         id: "mitra",
-        label: "Sponsor & Mitra",
+        label: "Sponsor",
         href: "/organization/directory/companies",
       },
     ];
@@ -214,10 +214,9 @@ export function buildUnifiedTopNav(permissions: ResolvedPermissions): TopNavItem
         id: "agenda-laporan",
         label: "Agenda & Laporan",
         children: [
-          { label: "Action Center", href: "/organization/action-center", description: "Antrean tindak lanjut lintas modul" },
           { label: "Kalender Organisasi", href: "/organization/calendar", description: "Pleno, rapat & pengumuman 00.01 WIB" },
           { label: "Agenda & Event", href: "/organization/events", description: "Publikasi event, tiket & presensi" },
-          { label: "Dokumen & LPJ", href: "/organization/documents", description: "Arsip dokumen & LPJ 7-bab" },
+          { label: "Template Surat", href: "/organization/documents", description: "Template & tautan surat resmi kabinet" },
           { label: "Statistik & Laporan", href: "/organization/reports", description: "Rekap kinerja PDF & Excel" },
         ],
       },
@@ -237,14 +236,13 @@ export function buildUnifiedTopNav(permissions: ResolvedPermissions): TopNavItem
   if (profile === "sekum") {
     return [
       { id: "dashboard", label: "Dashboard", href: "/organization/dashboard" },
-      { id: "persuratan", label: "Persuratan", href: "/organization/correspondence" },
-      { id: "dokumen-lpj", label: "Dokumen & LPJ", href: "/organization/documents" },
+      { id: "persuratan-lpj", label: "Persuratan & LPJ", href: "/organization/correspondence" },
+      { id: "template-surat", label: "Template Surat", href: "/organization/documents" },
       { id: "kalender", label: "Kalender", href: "/organization/calendar" },
       {
         id: "pantau-sekum",
         label: "Pantau",
         children: [
-          { label: "Action Center (Surat)", href: "/organization/action-center", description: "Antrean review & nomor surat" },
           { label: "Struktur & Unit", href: "/organization/structure", description: "Susunan bidang, kompartemen & proker" },
           { label: "Database Kader", href: "/organization/directory/cadres", description: `Dikelola: ${permissions.serviceOwnerLabels.cadres}` },
           { label: "Berita & Artikel", href: "/organization/cms/articles", description: `Dikelola: ${permissions.serviceOwnerLabels.articles}` },
@@ -259,50 +257,70 @@ export function buildUnifiedTopNav(permissions: ResolvedPermissions): TopNavItem
   if (profile === "bendum") {
     return [
       { id: "dashboard", label: "Dashboard", href: "/organization/dashboard" },
-      { id: "buku-kas", label: "Buku Kas", href: "/organization/finance" },
-      { id: "rab", label: "Pengajuan RAB", href: "/organization/finance/requests" },
-      { id: "pendapatan", label: "Pendapatan", href: "/organization/finance/revenue" },
+      {
+        id: "buku-kas",
+        label: "Buku Kas",
+        children: [
+          {
+            label: "Buku Kas Kabinet",
+            href: "/organization/finance",
+            description: "Pemasukan, pengeluaran & kirim dana pusat",
+          },
+          {
+            label: "Kas Pengurus",
+            href: "/organization/finance/kas",
+            description: "Tarif tahunan per role, termin 1-3, QRIS & verifikasi iuran",
+          },
+        ],
+      },
+      { id: "audit-event", label: "Audit Event", href: "/organization/finance/revenue" },
+      { id: "audit-medpart", label: "Audit Medpart", href: "/organization/finance/medpart" },
+      { id: "keuangan-unit", label: "Keuangan Unit", href: "/organization/finance/units" },
       { id: "laporan", label: "Laporan", href: "/organization/finance/reports" },
       {
         id: "lainnya-bendum",
         label: "Lainnya",
         children: [
-          { label: "Action Center (RAB)", href: "/organization/action-center", description: "Antrean review & pencairan dana" },
           { label: "Kalender Organisasi", href: "/organization/calendar", description: "Jadwal rapat & kegiatan kabinet" },
-          { label: "Media Partner (Berbayar)", href: "/organization/cms/medpart", description: `Dikelola: ${permissions.serviceOwnerLabels.medpart}` },
           { label: "Sponsor & Mitra", href: "/organization/directory/companies", description: "Referensi sponsor & mitra" },
         ],
       },
     ];
   }
 
-  // 6. Kepala Bidang (Kabid)
+  // 6. Kepala Bidang (Kabid) — Aligned clean structure (Unit Admin dropdown, Proker monitor, Event, Kegiatan & Kalender, Sponsor)
   if (profile === "kabid") {
     const fieldId = permissions.managedFieldId;
     return [
       { id: "dashboard", label: "Dashboard", href: "/organization/dashboard" },
       {
-        id: "bidang-proker",
-        label: "Bidang & Proker",
+        id: "pengelolaan-proker",
+        label: "Pengelolaan Proker",
         href: fieldId ? `/workspace/${fieldId}` : "/organization/structure",
       },
-      { id: "persuratan", label: "Persuratan", href: "/organization/correspondence" },
-      { id: "keuangan", label: "Keuangan", href: "/organization/finance" },
       {
-        id: "lainnya-kabid",
-        label: "Lainnya",
+        id: "administrasi-bidang",
+        label: "Administrasi Bidang",
         children: [
-          { label: "Kalender Organisasi", href: "/organization/calendar", description: "Kalender bertingkat & rapat" },
-          { label: "Agenda & Event", href: "/organization/events", description: "Pantau event & presensi bidang" },
-          { label: "Dokumen & LPJ", href: "/organization/documents", description: "Arsip dokumen & LPJ proker" },
-          { label: "Struktur Kabinet", href: "/organization/structure", description: "Hierarki organisasi kabinet" },
-          { label: "Sponsor & Mitra", href: "/organization/directory/companies", description: "Referensi sponsor & mitra" },
+          {
+            label: "Surat & LPJ Bidang",
+            href: "/organization/correspondence?scope=unit",
+            description: "Pengajuan surat & LPJ khusus tingkat bidang",
+          },
+          {
+            label: "Keuangan Bidang",
+            href: "/organization/finance?scope=unit",
+            description: "Catatan pemasukan, pengeluaran & kas khusus tingkat bidang",
+          },
         ],
       },
+      { id: "event-bidang", label: "Event", href: "/organization/events?scope=unit" },
+      { id: "kegiatan-kalender", label: "Kegiatan & Kalender", href: "/organization/calendar" },
+      { id: "sponsor", label: "Sponsor", href: "/organization/directory/companies" },
     ];
   }
 
-  // 7. Kepala Kompartemen (Kakom — Automatically gets assigned Special Service(s) from Admin!)
+  // 7. Kepala Kompartemen (Kakom — Cleanly separated Unit Admin vs Proker management + Admin-assigned Special Services)
   if (profile === "kakom") {
     const compId = permissions.managedCompartmentId;
     const ownedServices = SPECIAL_SERVICES_CATALOG.filter((s) =>
@@ -312,19 +330,39 @@ export function buildUnifiedTopNav(permissions: ResolvedPermissions): TopNavItem
     const kakomItems: TopNavItem[] = [
       { id: "dashboard", label: "Dashboard", href: "/organization/dashboard" },
       {
-        id: "proker-pleno",
-        label: "Proker & Pleno",
+        id: "pengelolaan-proker",
+        label: "Pengelolaan Proker",
         href: compId ? `/workspace/${compId}` : "/organization/structure",
       },
-      { id: "persuratan", label: "Persuratan", href: "/organization/correspondence" },
-      { id: "keuangan", label: "Keuangan", href: "/organization/finance" },
+      {
+        id: "administrasi-unit",
+        label: "Administrasi Unit",
+        children: [
+          {
+            label: "Surat & LPJ Kompartemen",
+            href: "/organization/correspondence?scope=unit",
+            description: "Pengajuan surat & LPJ khusus kompartemen ini",
+          },
+          {
+            label: "Keuangan Kompartemen",
+            href: "/organization/finance?scope=unit",
+            description: "Catatan pemasukan, pengeluaran & kas khusus kompartemen ini",
+          },
+        ],
+      },
     ];
 
     if (ownedServices.length === 1) {
       kakomItems.push({
         id: `svc-${ownedServices[0].key}`,
-        label: ownedServices[0].shortLabel,
-        href: ownedServices[0].href,
+        label: "Layanan Unit",
+        children: [
+          {
+            label: ownedServices[0].shortLabel,
+            href: ownedServices[0].href,
+            description: "Fitur layanan khusus yang diberikan akses oleh Admin",
+          },
+        ],
       });
     } else if (ownedServices.length > 1) {
       kakomItems.push({
@@ -333,30 +371,16 @@ export function buildUnifiedTopNav(permissions: ResolvedPermissions): TopNavItem
         children: ownedServices.map((s) => ({
           label: s.shortLabel,
           href: s.href,
-          description: "Hak kelola penuh All-in-One oleh Admin",
+          description: "Fitur layanan khusus yang diberikan akses oleh Admin",
         })),
       });
     }
 
-    kakomItems.push({
-      id: "kalender-event-kakom",
-      label: "Kalender & Event",
-      children: [
-        ...(compId
-          ? [
-              {
-                label: "Pleno & Notulensi Unit",
-                href: `/workspace/${compId}/pleno`,
-                description: "Notulensi rapat pleno kompartemen",
-              },
-            ]
-          : []),
-        { label: "Kalender Organisasi", href: "/organization/calendar", description: "Jadwal pleno & agenda bertingkat" },
-        { label: "Agenda & Event Unit", href: "/organization/events", description: "Buat & kelola event publik/internal" },
-        { label: "Dokumen & LPJ", href: "/organization/documents", description: "Arsip & LPJ 7-bab proker" },
-        { label: "Sponsor & Mitra", href: "/organization/directory/companies", description: "Referensi sponsor & mitra acara" },
-      ],
-    });
+    kakomItems.push(
+      { id: "event-unit", label: "Event", href: "/organization/events?scope=unit" },
+      { id: "kegiatan-kalender", label: "Kegiatan & Kalender", href: "/organization/calendar" },
+      { id: "sponsor", label: "Sponsor", href: "/organization/directory/companies" }
+    );
 
     return kakomItems;
   }
@@ -398,7 +422,7 @@ export function buildUnifiedTopNav(permissions: ResolvedPermissions): TopNavItem
     pushService("Agenda & Event", "/organization/events", "Pengelolaan event & tiket");
   }
   if (permissions.canCreateLetter) pushService("Persuratan", "/organization/correspondence", "Pengajuan & tracking surat");
-  if (permissions.canCreateFundRequest) pushService("Keuangan", "/organization/finance", "Pengajuan RAB & kas unit");
+  if (permissions.canCreateFundRequest) pushService("Keuangan", "/organization/finance", "Catatan keuangan & kas unit");
 
   if (assignedServices.length <= 2) {
     assignedServices.forEach((svc) => {

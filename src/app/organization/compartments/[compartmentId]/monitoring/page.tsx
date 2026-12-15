@@ -50,7 +50,7 @@ export default function CompartmentMonitoringPage({
 
   return (
     <OrganizationShell>
-      <div className="max-w-5xl mx-auto space-y-8 pb-16">
+      <div className="space-y-8 pb-16">
         {/* Navigation Breadcrumb */}
         <Link
           href={`/organization/fields/${field?.id || "field-internal"}/monitoring`}

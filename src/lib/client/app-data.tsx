@@ -82,6 +82,8 @@ export function buildEmptyBootstrapPayload(): BootstrapPayload {
     ticketTypes: [],
     reservations: [],
     issuedTickets: [],
+    correspondenceTemplates: [],
+    correspondenceActivities: [],
     correspondenceRequests: [],
     fundRequests: [],
     transactions: [],
@@ -101,6 +103,7 @@ export function buildEmptyBootstrapPayload(): BootstrapPayload {
     auditLogs: [],
     cadreRegistry: [],
     users: [],
+    duesSummary: null,
   };
 }
 
@@ -162,6 +165,8 @@ export function mergePublicAndMeBootstrap(
     ticketTypes: mergeById(me.ticketTypes, pub.ticketTypes),
     reservations: me.reservations,
     issuedTickets: me.issuedTickets,
+    correspondenceTemplates: me.correspondenceTemplates,
+    correspondenceActivities: me.correspondenceActivities,
     correspondenceRequests: me.correspondenceRequests,
     fundRequests: me.fundRequests,
     transactions: me.transactions,
@@ -181,6 +186,7 @@ export function mergePublicAndMeBootstrap(
     auditLogs: me.auditLogs,
     cadreRegistry: me.cadreRegistry,
     users: me.users,
+    duesSummary: me.duesSummary ?? pub.duesSummary ?? null,
   };
 }
 
@@ -234,6 +240,8 @@ export function mapBootstrapToStore(payload: BootstrapPayload): MockStoreData {
     ticket_types: payload.ticketTypes,
     reservations: payload.reservations,
     tickets: payload.issuedTickets,
+    correspondence_templates: payload.correspondenceTemplates,
+    correspondence_activities: payload.correspondenceActivities,
     correspondence: payload.correspondenceRequests,
     fund_requests: payload.fundRequests,
     finance_transactions: payload.transactions,

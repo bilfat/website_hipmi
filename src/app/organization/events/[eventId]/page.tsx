@@ -1,88 +1,183 @@
 "use client";
 
-import { use, useState } from "react";
+import { use, useMemo, useState } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
 import {
   normalizeEventFromApi,
+  patchEntityInSlice,
   upsertEntityInSlice,
 } from "@/lib/client/app-data-patchers";
 import { EditorialModal } from "@/components/ui/editorial-modal";
-import { FileUploadField } from "@/components/shared/file-upload-field";
+import { EventFormModal } from "@/components/organization/event-form-modal";
+import { EventPreviewModal } from "@/components/organization/event-preview-modal";
+import type { TicketReservation } from "@/types/domain";
 import {
-  Calendar,
-  Ticket,
-  Users,
-  CreditCard,
-  QrCode,
+  Banknote,
+  CheckCircle2,
   ChevronLeft,
+  Clock,
+  Copy,
+  Download,
   Edit3,
   ExternalLink,
-  CheckCircle2,
-  AlertCircle,
-  BarChart3,
+  Eye,
   Mail,
+  QrCode,
+  Search,
+  Send,
+  ShoppingBag,
+  Ticket,
+  Users,
+  Wallet,
+  XCircle,
 } from "lucide-react";
 
-type EventTab = "info" | "tickets" | "participants" | "payments" | "attendance" | "reports";
+type OrderTab = "verifikasi" | "approve" | "pending_payment";
 
-export default function EventDetailManagementPage({
+function csvCell(val: unknown): string {
+  const s = String(val ?? "").replace(/"/g, '""');
+  return `"${s}"`;
+}
+
+export default function EventDatabaseDetailPage({
   params,
 }: {
   params: Promise<{ eventId: string }>;
 }) {
   const { eventId } = use(params);
-  const { store, currentUser, permissions, patchPayload } = useAppData();
+  const { store, patchPayload } = useAppData();
 
   const event = store.events.find((e) => e.id === eventId);
-  const ticketTypes = store.ticket_types.filter((t) => t.event_id === eventId);
-  const tickets = store.tickets.filter((t) => t.event_id === eventId);
+  const ticketTypes = store.ticket_types.filter((tt) => tt.event_id === eventId);
+  const primaryTicketType = ticketTypes[0] ?? null;
   const reservations = store.reservations.filter((r) => r.event_id === eventId);
-  const pendingPayments = reservations.filter((r) => r.payment_status === "pending_verification");
-  const checkedInCount = tickets.filter((t) => t.is_checked_in).length;
+  const tickets = store.tickets.filter((t) => t.event_id === eventId);
 
-  const [activeTab, setActiveTab] = useState<EventTab>("info");
-  const [editModalOpen, setEditModalOpen] = useState(false);
-  const [editTitle, setEditTitle] = useState(event?.title || "");
-  const [editCategory, setEditCategory] = useState<"gratis" | "berbayar">(
-    event?.category === "berbayar" ? "berbayar" : "gratis",
-  );
-  const [editLocation, setEditLocation] = useState(event?.location || "");
-  const [editDesc, setEditDesc] = useState(event?.description || "");
-  const [editTerms, setEditTerms] = useState(event?.public_terms || "");
-  const [editPosterKey, setEditPosterKey] = useState("");
-  const [editPosterUrl, setEditPosterUrl] = useState(event?.poster_url || "");
-  const [editQrisKey, setEditQrisKey] = useState("");
-  const [editQrisUrl, setEditQrisUrl] = useState(
-    event?.qris_image_url || event?.qris_demo_image || "",
-  );
-  const [isSavingEdit, setIsSavingEdit] = useState(false);
+  const [activeTab, setActiveTab] = useState<OrderTab>("verifikasi");
+  const [searchTerm, setSearchTerm] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
+  const [copiedInvite, setCopiedInvite] = useState(false);
+  const [isTogglingStatus, setIsTogglingStatus] = useState(false);
+
+  // Modals
+  const [editEventOpen, setEditEventOpen] = useState(false);
+  const [previewEventOpen, setPreviewEventOpen] = useState(false);
+  const [walkinOpen, setWalkinOpen] = useState(false);
+  const [selectedProof, setSelectedProof] = useState<string | null>(null);
+  const [rejectRes, setRejectRes] = useState<TicketReservation | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
+  const [isRejecting, setIsRejecting] = useState(false);
+  const [approvingId, setApprovingId] = useState<string | null>(null);
+  const [resendingTicketId, setResendingTicketId] = useState<string | null>(null);
+
+  // Edit buyer modal state
+  const [editingRes, setEditingRes] = useState<TicketReservation | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editNim, setEditNim] = useState("");
+  const [editEmail, setEditEmail] = useState("");
+  const [editPhone, setEditPhone] = useState("");
+  const [editFaculty, setEditFaculty] = useState("");
+  const [editProdi, setEditProdi] = useState("");
+  const [isSavingBuyer, setIsSavingBuyer] = useState(false);
+
+  // Walk-in Kasir state
+  const defaultFaculty = store.faculties[0]?.name || "Fakultas Ilmu Terapan";
+  const defaultProdi =
+    store.faculties[0]?.study_programs?.[0]?.name || "S1 Administrasi Bisnis";
+  const [wiName, setWiName] = useState("");
+  const [wiNim, setWiNim] = useState("");
+  const [wiEmail, setWiEmail] = useState("");
+  const [wiPhone, setWiPhone] = useState("");
+  const [wiFaculty, setWiFaculty] = useState(defaultFaculty);
+  const [wiProdi, setWiProdi] = useState(defaultProdi);
+  const [wiMethod, setWiMethod] = useState<"qris" | "cash" | "free">(
+    event?.category === "gratis" ? "free" : "qris",
+  );
+  const [wiCheckInNow, setWiCheckInNow] = useState(true);
+  const [wiSubmitting, setWiSubmitting] = useState(false);
+  const [wiError, setWiError] = useState<string | null>(null);
+
+  const ticketsByReservationId = useMemo(() => {
+    const map = new Map<string, (typeof tickets)[number]>();
+    for (const t of tickets) {
+      if (t.reservation_id) map.set(t.reservation_id, t);
+    }
+    return map;
+  }, [tickets]);
+
+  const verificationRows = useMemo(
+    () => reservations.filter((r) => r.payment_status === "pending_verification"),
+    [reservations],
+  );
+  const approvedRows = useMemo(
+    () =>
+      reservations.filter(
+        (r) =>
+          (r.payment_status === "paid" || r.payment_status === "not_required") &&
+          r.registration_status !== "cancelled" &&
+          r.registration_status !== "expired",
+      ),
+    [reservations],
+  );
+  const pendingPaymentRows = useMemo(
+    () =>
+      reservations.filter(
+        (r) =>
+          r.payment_status === "unpaid" ||
+          r.payment_status === "rejected" ||
+          r.payment_status === "expired" ||
+          r.registration_status === "reserved" ||
+          r.registration_status === "expired",
+      ),
+    [reservations],
+  );
+
+  const filterSearch = (list: TicketReservation[]) => {
+    const q = searchTerm.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter((r) => {
+      const t = ticketsByReservationId.get(r.id);
+      return (
+        (r.order_code || "").toLowerCase().includes(q) ||
+        r.participant_name.toLowerCase().includes(q) ||
+        r.participant_nim.toLowerCase().includes(q) ||
+        r.participant_email.toLowerCase().includes(q) ||
+        r.participant_phone.toLowerCase().includes(q) ||
+        (t?.ticket_token || "").toLowerCase().includes(q)
+      );
+    });
+  };
 
   if (!event) {
     return (
-      <div className="p-12 text-center rounded-3xl bg-white/95 border border-[#E9E1DC] space-y-4">
-        <AlertCircle className="w-10 h-10 text-brand-burgundy mx-auto" />
-        <h2 className="font-serif text-xl font-bold text-wine-950">Agenda Tidak Ditemukan</h2>
+      <div className="p-8 rounded-3xl bg-white border border-[#E9E1DC] text-center space-y-3 text-xs text-neutral-dark">
+        <strong className="font-serif text-lg text-wine-950 block">
+          Event Tidak Ditemukan
+        </strong>
         <Link
           href="/organization/events"
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-brand-burgundy text-white text-xs font-semibold"
+          className="text-brand-burgundy font-semibold hover:underline"
         >
-          <ChevronLeft className="w-4 h-4" /> Kembali ke Daftar Agenda
+          ← Kembali ke Daftar Event
         </Link>
       </div>
     );
   }
 
-  const totalRevenue = tickets.reduce((sum, tkt) => {
-    const tier = ticketTypes.find((tt) => tt.id === tkt.ticket_type_id);
-    return sum + (tier ? tier.price : 0);
-  }, 0);
+  const totalRevenue = approvedRows.reduce((sum, r) => sum + (r.amount || 0), 0);
+  const checkedInCount = tickets.filter((t) => t.is_checked_in).length;
+  const totalSold = primaryTicketType?.quota_sold ?? approvedRows.length;
+  const totalQuota = primaryTicketType?.quota_total ?? 0;
+
+  const isPaidEvent =
+    event.category === "berbayar" && (primaryTicketType?.price ?? 0) > 0;
+  const qrisImg = event.qris_image_url || event.qris_demo_image || "";
 
   const handleTogglePublish = async () => {
-    const nextStatus: "draft" | "published" = event.status === "published" ? "draft" : "published";
+    const nextStatus = event.status === "published" ? "draft" : "published";
+    setIsTogglingStatus(true);
     try {
       const res = await apiFetch<{ event: Record<string, unknown> }>(
         `/api/v1/events/${encodeURIComponent(event.id)}`,
@@ -107,132 +202,518 @@ export default function EventDetailManagementPage({
       );
       setNotice(
         nextStatus === "published"
-          ? "Event kini tayang di halaman Agenda & Event publik."
-          : "Event dikembalikan ke status Draf."
+          ? "Event kini berstatus Tayang di portal publik."
+          : "Event diubah menjadi Non-Aktif Tayang (Draf).",
       );
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : "Gagal mengubah status publikasi.");
+      setNotice(err instanceof Error ? err.message : "Gagal mengubah status.");
+    } finally {
+      setIsTogglingStatus(false);
     }
   };
 
-  const openEdit = () => {
-    setEditTitle(event.title);
-    setEditCategory(event.category === "berbayar" ? "berbayar" : "gratis");
-    setEditLocation(event.location);
-    setEditDesc(event.description);
-    setEditTerms(event.public_terms);
-    setEditPosterKey("");
-    setEditPosterUrl(event.poster_url || "");
-    setEditQrisKey("");
-    setEditQrisUrl(event.qris_image_url || event.qris_demo_image || "");
-    setEditModalOpen(true);
+  const handleExportCsv = () => {
+    const headers = [
+      "ID Order",
+      "Kode Tiket",
+      "Channel",
+      "Metode Bayar",
+      "Nama Peserta",
+      "NIM",
+      "Email",
+      "No Telepon",
+      "Fakultas",
+      "Prodi",
+      "Jenis Tiket",
+      "Nominal (Rp)",
+      "Status Pembayaran",
+      "Status Registrasi",
+      "Status Kehadiran",
+      "Waktu Check-In",
+      "Tanggal Order",
+    ];
+
+    const lines = reservations.map((r) => {
+      const t = ticketsByReservationId.get(r.id);
+      return [
+        r.order_code || r.id.slice(0, 8),
+        t?.ticket_token || "-",
+        r.sale_channel || "online",
+        r.payment_method || (r.amount > 0 ? "qris" : "free"),
+        r.participant_name,
+        r.participant_nim,
+        r.participant_email,
+        r.participant_phone,
+        r.participant_faculty,
+        r.participant_study_program,
+        primaryTicketType?.name || "Reguler",
+        r.amount,
+        r.payment_status,
+        r.registration_status,
+        t ? (t.is_checked_in ? "Hadir" : "Belum Hadir") : "-",
+        t?.checked_in_at || "-",
+        r.created_at,
+      ]
+        .map(csvCell)
+        .join(",");
+    });
+
+    const csv = `\uFEFF${[headers.map(csvCell).join(","), ...lines].join("\r\n")}`;
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `Database-Tiket-${event.title.replace(/[^a-zA-Z0-9_-]+/g, "_")}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
-  const handleSaveEdit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editTitle.trim()) return;
-    setIsSavingEdit(true);
+  const handleApprove = async (resRow: TicketReservation) => {
+    setApprovingId(resRow.id);
     try {
-      const res = await apiFetch<{ event: Record<string, unknown> }>(
-        `/api/v1/events/${encodeURIComponent(event.id)}`,
+      const res = await apiFetch<{
+        ticket: { id?: string; ticket_token: string };
+        email_delivery?: { status?: string; error?: string | null } | null;
+      }>(
+        `/api/v1/events/${encodeURIComponent(eventId)}/payments/${encodeURIComponent(resRow.id)}/verify`,
         {
-          method: "PATCH",
+          method: "POST",
+          skipGlobalMutationEvent: true,
+          body: { decision: "approve" },
+        },
+      );
+
+      patchPayload(
+        (prev) => ({
+          ...prev,
+          reservations: patchEntityInSlice(prev.reservations, resRow.id, {
+            payment_status: "paid",
+            registration_status: "issued",
+          }),
+          issuedTickets:
+            res.ticket?.id
+              ? upsertEntityInSlice(prev.issuedTickets, {
+                  id: res.ticket.id,
+                  reservation_id: resRow.id,
+                  event_id: eventId,
+                  ticket_type_id: resRow.ticket_type_id,
+                  ticket_token: res.ticket.ticket_token,
+                  participant_name: resRow.participant_name,
+                  participant_nim: resRow.participant_nim,
+                  participant_email: resRow.participant_email,
+                  issued_at: new Date().toISOString(),
+                  is_checked_in: false,
+                })
+              : prev.issuedTickets,
+          ticketTypes: patchEntityInSlice(
+            prev.ticketTypes,
+            resRow.ticket_type_id,
+            (tt) => ({
+              ...tt,
+              quota_reserved: Math.max(0, tt.quota_reserved - 1),
+              quota_sold: tt.quota_sold + 1,
+            }),
+          ),
+        }),
+        { touchesPublicSlice: true },
+      );
+      setNotice(
+        `Pembayaran ${resRow.order_code || resRow.participant_name} disetujui! E-Tiket ${res.ticket.ticket_token} diterbitkan & dikirim ke email ${resRow.participant_email}.`,
+      );
+      setActiveTab("approve");
+    } catch (err) {
+      setNotice(
+        err instanceof Error ? err.message : "Gagal menyetujui pembayaran.",
+      );
+    } finally {
+      setApprovingId(null);
+    }
+  };
+
+  const handleRejectSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rejectRes || !rejectReason.trim()) return;
+    setIsRejecting(true);
+    try {
+      await apiFetch(
+        `/api/v1/events/${encodeURIComponent(eventId)}/payments/${encodeURIComponent(rejectRes.id)}/verify`,
+        {
+          method: "POST",
           skipGlobalMutationEvent: true,
           body: {
-            title: editTitle.trim(),
-            category: editCategory,
-            location: editLocation.trim(),
-            description: editDesc.trim(),
-            public_terms: editTerms.trim(),
-            ...(editPosterKey ? { poster_key: editPosterKey } : {}),
-            ...(editQrisKey ? { qris_image_key: editQrisKey } : {}),
+            decision: "reject",
+            rejection_reason: rejectReason.trim(),
           },
         },
       );
       patchPayload(
         (prev) => ({
           ...prev,
-          events: upsertEntityInSlice(
-            prev.events,
-            normalizeEventFromApi(
-              res.event,
-              prev.events.find((item) => item.id === event.id),
-            ),
+          reservations: patchEntityInSlice(prev.reservations, rejectRes.id, {
+            payment_status: "rejected",
+            registration_status: "rejected",
+            rejection_reason: rejectReason.trim(),
+          }),
+          ticketTypes: patchEntityInSlice(
+            prev.ticketTypes,
+            rejectRes.ticket_type_id,
+            (tt) => ({
+              ...tt,
+              quota_reserved: Math.max(0, tt.quota_reserved - 1),
+            }),
           ),
         }),
         { touchesPublicSlice: true },
       );
-      setEditModalOpen(false);
-      setNotice("Detail agenda, poster & QRIS event berhasil diperbarui.");
+      setNotice(
+        `Bukti bayar ${rejectRes.order_code || rejectRes.participant_name} ditolak dan kuota dikembalikan otomatis.`,
+      );
+      setRejectRes(null);
+      setRejectReason("");
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : "Gagal memperbarui event.");
+      setNotice(
+        err instanceof Error ? err.message : "Gagal menolak pembayaran.",
+      );
     } finally {
-      setIsSavingEdit(false);
+      setIsRejecting(false);
     }
   };
 
-  const tabs: { id: EventTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-    { id: "info", label: "Informasi", icon: Calendar },
-    { id: "tickets", label: `Jenis Tiket (${ticketTypes.length})`, icon: Ticket },
-    { id: "participants", label: `Peserta (${tickets.length})`, icon: Users },
-    { id: "payments", label: `Pembayaran (${pendingPayments.length})`, icon: CreditCard },
-    { id: "attendance", label: `Presensi (${checkedInCount})`, icon: QrCode },
-    { id: "reports", label: "Laporan", icon: BarChart3 },
+  const handleOpenProof = async (resRow: TicketReservation) => {
+    if (!resRow.proof_file_name) {
+      setSelectedProof("UNAVAILABLE");
+      return;
+    }
+    if (resRow.proof_file_name.startsWith("http")) {
+      setSelectedProof(resRow.proof_file_name);
+      return;
+    }
+    try {
+      const signed = await apiFetch<{ downloadUrl: string }>(
+        `/api/v1/events/${encodeURIComponent(eventId)}/payments/${encodeURIComponent(resRow.id)}/proof`,
+      );
+      setSelectedProof(signed.downloadUrl);
+    } catch {
+      setSelectedProof("UNAVAILABLE");
+    }
+  };
+
+  const openEditBuyer = (resRow: TicketReservation) => {
+    setEditingRes(resRow);
+    setEditName(resRow.participant_name);
+    setEditNim(resRow.participant_nim);
+    setEditEmail(resRow.participant_email);
+    setEditPhone(resRow.participant_phone);
+    setEditFaculty(resRow.participant_faculty);
+    setEditProdi(resRow.participant_study_program);
+  };
+
+  const handleSaveBuyer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingRes) return;
+    setIsSavingBuyer(true);
+    try {
+      const updated = await apiFetch<{
+        reservation: TicketReservation;
+        ticket?: { id: string; participant_name: string; participant_nim: string; participant_email: string } | null;
+      }>(
+        `/api/v1/events/${encodeURIComponent(eventId)}/reservations/${encodeURIComponent(editingRes.id)}`,
+        {
+          method: "PATCH",
+          skipGlobalMutationEvent: true,
+          body: {
+            participant_name: editName.trim(),
+            participant_nim: editNim.trim(),
+            participant_email: editEmail.trim(),
+            participant_phone: editPhone.trim(),
+            participant_faculty: editFaculty.trim(),
+            participant_study_program: editProdi.trim(),
+          },
+        },
+      );
+
+      patchPayload((prev) => ({
+        ...prev,
+        reservations: upsertEntityInSlice(prev.reservations, updated.reservation),
+        issuedTickets: updated.ticket?.id
+          ? patchEntityInSlice(prev.issuedTickets, updated.ticket.id, {
+              participant_name: updated.ticket.participant_name,
+              participant_nim: updated.ticket.participant_nim,
+              participant_email: updated.ticket.participant_email,
+            })
+          : prev.issuedTickets,
+      }));
+      setNotice(
+        `Data peserta ${updated.reservation.participant_name} berhasil diperbarui.`,
+      );
+      setEditingRes(null);
+    } catch (err) {
+      setNotice(
+        err instanceof Error ? err.message : "Gagal memperbarui data peserta.",
+      );
+    } finally {
+      setIsSavingBuyer(false);
+    }
+  };
+
+  const handleResendTicket = async (
+    ticketId: string,
+    ticketToken: string,
+    email: string,
+  ) => {
+    setResendingTicketId(ticketId);
+    try {
+      await apiFetch(
+        `/api/v1/events/${encodeURIComponent(eventId)}/tickets/${encodeURIComponent(ticketId)}/resend`,
+        { method: "POST" },
+      );
+      setNotice(
+        `E-Tiket ${ticketToken} berhasil dikirim ulang ke email ${email}.`,
+      );
+    } catch (err) {
+      setNotice(
+        err instanceof Error ? err.message : "Gagal mengirim ulang e-tiket.",
+      );
+    } finally {
+      setResendingTicketId(null);
+    }
+  };
+
+  const handleWalkinSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setWiError(null);
+    if (!wiName.trim() || !wiNim.trim() || !wiEmail.trim() || !wiPhone.trim()) {
+      setWiError("Nama, NIM, Email, dan No WhatsApp wajib diisi lengkap.");
+      return;
+    }
+
+    setWiSubmitting(true);
+    try {
+      const res = await apiFetch<{
+        reservation: TicketReservation;
+        ticket: {
+          id: string;
+          reservation_id: string;
+          event_id: string;
+          ticket_type_id: string;
+          ticket_token: string;
+          participant_name: string;
+          participant_nim: string;
+          participant_email: string;
+          issued_at: string;
+          is_checked_in: boolean;
+          checked_in_at?: string | null;
+        };
+        email_delivery?: { status?: string } | null;
+      }>(`/api/v1/events/${encodeURIComponent(eventId)}/walk-in`, {
+        method: "POST",
+        skipGlobalMutationEvent: true,
+        body: {
+          ticket_type_id: primaryTicketType?.id,
+          participant_name: wiName.trim(),
+          participant_nim: wiNim.trim(),
+          participant_email: wiEmail.trim(),
+          participant_phone: wiPhone.trim(),
+          participant_faculty: wiFaculty,
+          participant_study_program: wiProdi,
+          payment_method: isPaidEvent
+            ? wiMethod === "free"
+              ? "cash"
+              : wiMethod
+            : "free",
+          mark_checked_in: wiCheckInNow,
+        },
+      });
+
+      patchPayload(
+        (prev) => ({
+          ...prev,
+          reservations: upsertEntityInSlice(
+            prev.reservations,
+            res.reservation,
+            "prepend",
+          ),
+          issuedTickets: upsertEntityInSlice(
+            prev.issuedTickets,
+            res.ticket,
+            "prepend",
+          ),
+          ticketTypes: primaryTicketType
+            ? patchEntityInSlice(
+                prev.ticketTypes,
+                primaryTicketType.id,
+                (tt) => ({
+                  ...tt,
+                  quota_sold: tt.quota_sold + 1,
+                }),
+              )
+            : prev.ticketTypes,
+        }),
+        { touchesPublicSlice: true },
+      );
+
+      setNotice(
+        `Walk-In ${res.reservation.order_code || ""} diterbitkan! E-Tiket ${res.ticket.ticket_token} langsung aktif & dikirim ke ${res.ticket.participant_email}.`,
+      );
+      setWiName("");
+      setWiNim("");
+      setWiEmail("");
+      setWiPhone("");
+      setWalkinOpen(false);
+      setActiveTab("approve");
+    } catch (err) {
+      setWiError(
+        err instanceof Error ? err.message : "Gagal memproses walk-in order.",
+      );
+    } finally {
+      setWiSubmitting(false);
+    }
+  };
+
+  const wiSelectedFacultyObj = store.faculties.find(
+    (f) => f.name === wiFaculty,
+  );
+  const inviteFullUrl =
+    event.invite_token && typeof window !== "undefined"
+      ? `${window.location.origin}/invite/${event.invite_token}`
+      : event.invite_token
+        ? `/invite/${event.invite_token}`
+        : null;
+
+  const tabs: { id: OrderTab; label: string; count: number }[] = [
+    { id: "verifikasi", label: "Verifikasi", count: verificationRows.length },
+    { id: "approve", label: "Approve", count: approvedRows.length },
+    {
+      id: "pending_payment",
+      label: "Pending Payment",
+      count: pendingPaymentRows.length,
+    },
   ];
+
+  const currentRows = filterSearch(
+    activeTab === "verifikasi"
+      ? verificationRows
+      : activeTab === "approve"
+        ? approvedRows
+        : pendingPaymentRows,
+  );
 
   return (
     <div className="space-y-6 pb-12">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div className="space-y-1">
+      {/* Header & Top Action Controls */}
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <div className="space-y-1.5">
           <Link
             href="/organization/events"
             className="text-xs font-semibold text-brand-burgundy hover:underline inline-flex items-center gap-1"
           >
             <ChevronLeft className="w-3.5 h-3.5" />
-            <span>Agenda &amp; Event</span>
+            <span>Kembali ke Daftar Event</span>
           </Link>
-          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
-            {event.title}
-          </h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
+              {event.title}
+            </h1>
+            <span className="px-3 py-1 rounded-full bg-brand-burgundy/10 border border-brand-burgundy/25 text-brand-burgundy text-[11px] font-bold">
+              {primaryTicketType?.name || "Tiket Reguler"}
+            </span>
+          </div>
           <p className="text-xs text-neutral-dark">
-            Penyelenggara: <strong className="text-wine-950">{event.organizer_unit}</strong> •
-            Status: <strong className="uppercase text-brand-burgundy">{event.status}</strong>
+            Database Tiket • Penyelenggara:{" "}
+            <strong className="text-wine-950">{event.organizer_unit}</strong> •
+            Kuota: <strong className="font-mono">{totalQuota}</strong>
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={openEdit}
-            className="px-4 py-2 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5"
+            onClick={() => setPreviewEventOpen(true)}
+            className="min-h-[38px] px-3.5 py-2 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
           >
-            <Edit3 className="w-3.5 h-3.5 text-brand-burgundy" />
-            <span>Edit Detail</span>
+            <Eye className="w-3.5 h-3.5 text-brand-burgundy" />
+            <span>Lihat</span>
           </button>
+
           <button
             type="button"
-            onClick={handleTogglePublish}
-            className={`px-4 py-2 rounded-full text-xs font-semibold shadow-sm ${
+            onClick={() => setEditEventOpen(true)}
+            className="min-h-[38px] px-3.5 py-2 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Edit3 className="w-3.5 h-3.5 text-neutral-dark" />
+            <span>Edit Event</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={isTogglingStatus}
+            onClick={() => void handleTogglePublish()}
+            className={`min-h-[38px] px-3.5 py-2 rounded-full text-xs font-semibold border cursor-pointer ${
               event.status === "published"
-                ? "bg-amber-50 border border-amber-200 text-amber-800 hover:bg-amber-100"
-                : "bg-emerald-700 hover:bg-emerald-800 text-white"
+                ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                : "bg-neutral-100 border-neutral-200 text-neutral-700"
             }`}
           >
-            {event.status === "published" ? "Kembalikan Draf" : "Publikasikan Event"}
+            {event.status === "published" ? "Tayang" : "Non-Aktif Tayang"}
           </button>
-          {event.visibility === "public" && (
-            <Link
-              href={`/aktivitas/agenda/${event.id}`}
-              target="_blank"
-              className="px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-              <span>Portal Publik</span>
-            </Link>
-          )}
+
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="min-h-[38px] px-4 py-2 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5 text-brand-burgundy" />
+            <span>Export CSV</span>
+          </button>
+
+          <Link
+            href={`/organization/events/${event.id}/scanner`}
+            className="min-h-[38px] px-4 py-2 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm"
+          >
+            <QrCode className="w-3.5 h-3.5" />
+            <span>Scan Kehadiran</span>
+          </Link>
+
+          <button
+            type="button"
+            onClick={() => {
+              setWiMethod(isPaidEvent ? "qris" : "free");
+              setWiError(null);
+              setWalkinOpen(true);
+            }}
+            className="min-h-[38px] px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
+          >
+            <ShoppingBag className="w-3.5 h-3.5" />
+            <span>Walk-in Sale</span>
+          </button>
         </div>
       </div>
+
+      {/* Private Invite Banner */}
+      {event.ticket_visibility === "private" && inviteFullUrl && (
+        <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <strong className="text-amber-950 block">
+              Event Private Invite — Tidak Tampil di Katalog Publik
+            </strong>
+            <span className="font-mono text-[11px] text-amber-900 break-all">
+              {inviteFullUrl}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              void navigator.clipboard.writeText(inviteFullUrl);
+              setCopiedInvite(true);
+              setTimeout(() => setCopiedInvite(false), 2000);
+            }}
+            className="min-h-[34px] px-3.5 py-1.5 rounded-full bg-white border border-amber-300 text-amber-950 font-semibold inline-flex items-center gap-1.5 shrink-0 self-start sm:self-auto cursor-pointer"
+          >
+            <Copy className="w-3.5 h-3.5" />
+            <span>{copiedInvite ? "Tersalin!" : "Salin Link Undangan"}</span>
+          </button>
+        </div>
+      )}
 
       {notice && (
         <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center justify-between gap-3">
@@ -243,347 +724,808 @@ export default function EventDetailManagementPage({
           <button
             type="button"
             onClick={() => setNotice(null)}
-            className="text-[11px] font-semibold text-emerald-700 hover:underline"
+            className="text-[11px] font-semibold text-emerald-700 hover:underline cursor-pointer"
           >
             Tutup
           </button>
         </div>
       )}
 
-      {/* 6 Non-Wrapping Scrollable Tabs */}
-      <div className="p-1.5 rounded-2xl bg-white/95 border border-[#E9E1DC] shadow-sm flex items-center gap-1.5 overflow-x-auto no-scrollbar w-full xl:w-fit max-w-full">
-        {tabs.map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold transition-all inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
-                isActive
-                  ? "bg-brand-burgundy text-white shadow-sm"
-                  : "text-neutral-dark hover:text-wine-950 hover:bg-[#FCF8F6]"
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5 shrink-0" />
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
+      {/* 3 Event Stats Cards: Pendapatan, Tiket Terjual, Kehadiran */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="p-5 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-1">
+          <div className="flex items-center justify-between text-neutral-dark">
+            <span className="text-[11px] font-semibold uppercase tracking-wider font-mono">
+              Total Pendapatan
+            </span>
+            <Wallet className="w-4 h-4 text-brand-burgundy" />
+          </div>
+          <strong className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 block">
+            Rp {totalRevenue.toLocaleString("id-ID")}
+          </strong>
+          <span className="text-[11px] text-neutral-light block">
+            Dari {approvedRows.length} order terbayar (Online + Walk-In)
+          </span>
+        </div>
+
+        <div className="p-5 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-1">
+          <div className="flex items-center justify-between text-neutral-dark">
+            <span className="text-[11px] font-semibold uppercase tracking-wider font-mono">
+              Tiket Terjual
+            </span>
+            <Ticket className="w-4 h-4 text-[#8A5A2B]" />
+          </div>
+          <strong className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 block">
+            {totalSold} / {totalQuota}
+          </strong>
+          <span className="text-[11px] text-neutral-light block">
+            Sisa {Math.max(0, totalQuota - totalSold - (primaryTicketType?.quota_reserved ?? 0))} kuota • Hold 5 menit:{" "}
+            {primaryTicketType?.quota_reserved ?? 0}
+          </span>
+        </div>
+
+        <div className="p-5 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-1">
+          <div className="flex items-center justify-between text-neutral-dark">
+            <span className="text-[11px] font-semibold uppercase tracking-wider font-mono">
+              Kehadiran Peserta
+            </span>
+            <Users className="w-4 h-4 text-emerald-700" />
+          </div>
+          <strong className="font-serif text-2xl sm:text-3xl font-bold text-emerald-700 block">
+            {checkedInCount} / {tickets.length}
+          </strong>
+          <span className="text-[11px] text-neutral-light block">
+            {tickets.length > 0
+              ? `${Math.round((checkedInCount / tickets.length) * 100)}% sudah scan check-in`
+              : "Belum ada peserta terbit"}
+          </span>
+        </div>
       </div>
 
-      {/* Tab 1: Informasi */}
-      {activeTab === "info" && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 text-xs">
-          <div className="lg:col-span-2 space-y-5">
-            <div className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-4">
-              <h2 className="font-serif text-lg font-bold text-wine-950">
-                Deskripsi &amp; Ketentuan Agenda
-              </h2>
-              <p className="text-neutral-dark leading-relaxed whitespace-pre-line">
-                {event.description}
-              </p>
-              <div className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-1">
-                <strong className="text-wine-950 block">Syarat &amp; Ketentuan Publik</strong>
-                <p className="text-neutral-dark">{event.public_terms}</p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <Link
-                href={`/organization/events/${event.id}/ticket-types`}
-                className="p-4 rounded-2xl bg-white/95 border border-[#E9E1DC] hover:border-brand-burgundy/40 shadow-sm space-y-1 transition-all"
-              >
-                <div className="flex items-center justify-between">
-                  <strong className="text-wine-950">Kelola Jenis Tiket</strong>
-                  <Ticket className="w-4 h-4 text-brand-burgundy" />
-                </div>
-                <p className="text-[11px] text-neutral-dark">Atur harga, kuota, dan periode penjualan tiket.</p>
-              </Link>
-              <Link
-                href={`/organization/events/${event.id}/delivery`}
-                className="p-4 rounded-2xl bg-white/95 border border-[#E9E1DC] hover:border-brand-burgundy/40 shadow-sm space-y-1 transition-all"
-              >
-                <div className="flex items-center justify-between">
-                  <strong className="text-wine-950">Pengiriman Email Tiket</strong>
-                  <Mail className="w-4 h-4 text-brand-burgundy" />
-                </div>
-                <p className="text-[11px] text-neutral-dark">Pantau status pengiriman &amp; kirim ulang e-tiket.</p>
-              </Link>
-            </div>
-          </div>
-
-          <div className="p-5 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-3.5">
-            <h3 className="font-serif text-base font-bold text-wine-950 pb-2 border-b border-[#E9E1DC]">
-              Metadata Pelaksanaan
-            </h3>
-            <div className="space-y-1">
-              <span className="text-[10px] font-mono uppercase text-neutral-light block">Jadwal (WIB)</span>
-              <strong className="text-wine-950 block">
-                {new Date(event.schedule_start).toLocaleDateString("id-ID", {
-                  weekday: "long",
-                  day: "numeric",
-                  month: "long",
-                  year: "numeric",
-                })}
-              </strong>
-            </div>
-            <div className="space-y-1">
-              <span className="text-[10px] font-mono uppercase text-neutral-light block">Lokasi Venue</span>
-              <strong className="text-wine-950 block">{event.location}</strong>
-            </div>
-            <div className="space-y-2">
-              <span className="text-[10px] font-mono uppercase text-neutral-light block">Kategori &amp; QRIS</span>
-              <strong className="text-brand-burgundy capitalize block">
-                {event.category} •{" "}
-                {event.category === "berbayar"
-                  ? event.qris_image_url || event.qris_demo_image
-                    ? "QRIS terunggah"
-                    : "QRIS belum diunggah"
-                  : "Event gratis"}
-              </strong>
-              {(event.qris_image_url || event.qris_demo_image) && (
-                <div className="pt-1">
-                  <img
-                    src={event.qris_image_url || event.qris_demo_image}
-                    alt={`QRIS ${event.title}`}
-                    className="w-28 h-28 object-contain rounded-xl border border-[#E9E1DC] bg-[#FCF8F6] p-1.5"
-                  />
-                </div>
-              )}
-              {event.category === "berbayar" && (
+      {/* 3 Status Tabs + Search Bar */}
+      <div className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="p-1.5 rounded-2xl bg-white/95 border border-[#E9E1DC] shadow-sm inline-flex items-center gap-1.5 overflow-x-auto max-w-full">
+            {tabs.map((tab) => {
+              const isActive = activeTab === tab.id;
+              return (
                 <button
+                  key={tab.id}
                   type="button"
-                  onClick={openEdit}
-                  className="text-[11px] font-semibold text-brand-burgundy hover:underline"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`min-h-[40px] px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-all ${
+                    isActive
+                      ? "bg-brand-burgundy text-white shadow-sm"
+                      : "text-neutral-dark hover:text-wine-950 hover:bg-[#FCF8F6]"
+                  }`}
                 >
-                  {event.qris_image_url || event.qris_demo_image ? "Ganti Gambar QRIS →" : "Unggah Gambar QRIS →"}
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Tab 2–6: Live Summary + Full-Screen Action Link */}
-      {activeTab !== "info" && (
-        <div className="p-5 sm:p-6 rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm space-y-4 text-xs">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E9E1DC]">
-            <div>
-              <h2 className="font-serif text-lg font-bold text-wine-950">
-                {tabs.find((t) => t.id === activeTab)?.label}
-              </h2>
-              <p className="text-neutral-dark">
-                Ringkasan data langsung untuk agenda ini atau buka layar kerja penuh untuk tindakan massal.
-              </p>
-            </div>
-            <Link
-              href={`/organization/events/${event.id}/${
-                activeTab === "tickets"
-                  ? "ticket-types"
-                  : activeTab === "participants"
-                  ? "participants"
-                  : activeTab === "payments"
-                  ? "payments"
-                  : activeTab === "attendance"
-                  ? "check-in"
-                  : "reports"
-              }`}
-              className="px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white font-semibold shadow-sm self-start sm:self-auto"
-            >
-              Buka Layar Penuh →
-            </Link>
-          </div>
-
-          {activeTab === "tickets" && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {ticketTypes.map((tt) => (
-                <div key={tt.id} className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-1">
-                  <strong className="font-serif text-sm text-wine-950 block">{tt.name}</strong>
-                  <span className="font-mono font-bold text-brand-burgundy block">
-                    {tt.price > 0 ? `Rp ${tt.price.toLocaleString("id-ID")}` : "Gratis"}
-                  </span>
-                  <span className="text-[11px] text-neutral-dark">
-                    Terjual: {tt.quota_sold} / {tt.quota_total} kuota
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {activeTab === "participants" && (
-            <div className="space-y-2">
-              {tickets.slice(0, 6).map((t) => (
-                <div
-                  key={t.id}
-                  className="p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] flex items-center justify-between gap-2"
-                >
-                  <div>
-                    <strong className="text-wine-950 block">{t.participant_name}</strong>
-                    <span className="text-[11px] font-mono text-neutral-dark">
-                      {t.ticket_token} • {t.participant_nim}
-                    </span>
-                  </div>
+                  <span>{tab.label}</span>
                   <span
-                    className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${
-                      t.is_checked_in
-                        ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                        : "bg-amber-50 text-amber-800 border-amber-200"
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-mono ${
+                      isActive
+                        ? "bg-white/20 text-white"
+                        : "bg-[#FCF8F6] border border-[#E9E1DC] text-wine-950"
                     }`}
                   >
-                    {t.is_checked_in ? "Hadir" : "Belum Check-in"}
+                    {tab.count}
                   </span>
-                </div>
-              ))}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="relative sm:w-80">
+            <Search className="w-3.5 h-3.5 text-neutral-light absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Cari ID Order, nama, NIM, token..."
+              className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950"
+            />
+          </div>
+        </div>
+
+        {/* Orders Table */}
+        <div className="rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm overflow-hidden">
+          {currentRows.length === 0 ? (
+            <div className="p-10 text-center text-xs text-neutral-dark">
+              {activeTab === "verifikasi" &&
+                "Tidak ada bukti pembayaran yang menunggu verifikasi."}
+              {activeTab === "approve" &&
+                "Belum ada peserta yang disetujui atau diterbitkan E-Ticket."}
+              {activeTab === "pending_payment" &&
+                "Tidak ada pesanan menunggu pembayaran, kedaluwarsa, atau ditolak."}
             </div>
-          )}
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse min-w-[920px]">
+                <thead className="bg-[#FCF8F6] border-b border-[#E9E1DC]">
+                  <tr className="text-[11px] font-mono uppercase tracking-wider text-neutral-dark">
+                    <th className="py-3.5 px-4 font-semibold">ID Order Unik</th>
+                    <th className="py-3.5 px-4 font-semibold">Pembeli</th>
+                    <th className="py-3.5 px-4 font-semibold">NIM &amp; Akademik</th>
+                    <th className="py-3.5 px-4 font-semibold">Nominal</th>
+                    <th className="py-3.5 px-4 font-semibold">
+                      {activeTab === "approve" ? "E-Tiket & Kehadiran" : "Status"}
+                    </th>
+                    <th className="py-3.5 px-4 text-right font-semibold">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E9E1DC]/70 text-xs">
+                  {currentRows.map((resRow) => {
+                    const ticket = ticketsByReservationId.get(resRow.id);
+                    const isWalkin = resRow.sale_channel === "walk_in";
+                    const isExpired =
+                      resRow.payment_status === "expired" ||
+                      resRow.registration_status === "expired" ||
+                      (resRow.payment_status === "unpaid" &&
+                        new Date(resRow.reservation_expires_at).getTime() <= Date.now());
 
-          {activeTab === "payments" && (
-            <p className="text-neutral-dark">
-              Terdapat <strong className="text-brand-burgundy">{pendingPayments.length}</strong>{" "}
-              bukti pembayaran menunggu verifikasi penyelenggara dari total {reservations.length} reservasi.
-            </p>
-          )}
+                    return (
+                      <tr
+                        key={resRow.id}
+                        className="hover:bg-[#FCF8F6]/70 transition-colors"
+                      >
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          <strong className="font-mono text-brand-burgundy block">
+                            {resRow.order_code || resRow.id.slice(0, 8)}
+                          </strong>
+                          <span
+                            className={`mt-1 inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                              isWalkin
+                                ? "bg-[#E8B577]/20 border-[#E8B577]/50 text-[#7A4B18]"
+                                : "bg-white border-[#E9E1DC] text-neutral-dark"
+                            }`}
+                          >
+                            {isWalkin
+                              ? `Walk-In (${(resRow.payment_method || "OTS").toUpperCase()})`
+                              : "Online"}
+                          </span>
+                        </td>
 
-          {activeTab === "attendance" && (
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC]">
-                <span className="text-[10px] font-mono uppercase text-neutral-light block">Total Hadir</span>
-                <strong className="font-serif text-xl text-emerald-700">
-                  {checkedInCount} / {tickets.length}
-                </strong>
-              </div>
-              <Link
-                href={`/organization/events/${event.id}/scanner`}
-                className="px-5 py-2.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white font-semibold inline-flex items-center gap-1.5 shadow-sm"
-              >
-                <QrCode className="w-4 h-4" />
-                <span>Buka QR Scanner</span>
-              </Link>
-            </div>
-          )}
+                        <td className="py-3.5 px-4 max-w-[220px]">
+                          <strong className="font-serif text-sm text-wine-950 block truncate">
+                            {resRow.participant_name}
+                          </strong>
+                          <span className="text-[11px] text-neutral-dark block truncate">
+                            {resRow.participant_email}
+                          </span>
+                          <span className="text-[11px] font-mono text-neutral-light block">
+                            {resRow.participant_phone}
+                          </span>
+                        </td>
 
-          {activeTab === "reports" && (
-            <div className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] inline-block">
-              <span className="text-[10px] font-mono uppercase text-neutral-light block">
-                Estimasi Pendapatan Tiket Terbit
-              </span>
-              <strong className="font-mono text-xl text-emerald-700">
-                Rp {totalRevenue.toLocaleString("id-ID")}
-              </strong>
+                        <td className="py-3.5 px-4 max-w-[220px]">
+                          <strong className="font-mono text-wine-950 block">
+                            {resRow.participant_nim}
+                          </strong>
+                          <span className="text-[11px] text-neutral-dark block truncate">
+                            {resRow.participant_faculty}
+                          </span>
+                          <span className="text-[11px] text-neutral-light block truncate">
+                            {resRow.participant_study_program}
+                          </span>
+                        </td>
+
+                        <td className="py-3.5 px-4 font-mono font-bold text-wine-950 whitespace-nowrap">
+                          {resRow.amount > 0
+                            ? `Rp ${resRow.amount.toLocaleString("id-ID")}`
+                            : "Gratis"}
+                        </td>
+
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          {activeTab === "verifikasi" && (
+                            <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 font-semibold text-[10px]">
+                              Menunggu Verifikasi
+                            </span>
+                          )}
+                          {activeTab === "approve" && ticket && (
+                            <div className="space-y-1">
+                              <span className="font-mono text-[11px] font-bold text-wine-950 block">
+                                {ticket.ticket_token}
+                              </span>
+                              <span
+                                className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${
+                                  ticket.is_checked_in
+                                    ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                                    : "bg-amber-50 border-amber-200 text-amber-800"
+                                }`}
+                              >
+                                {ticket.is_checked_in
+                                  ? "Sudah Hadir"
+                                  : "Belum Check-In"}
+                              </span>
+                            </div>
+                          )}
+                          {activeTab === "pending_payment" && (
+                            <div className="space-y-1 max-w-[200px] whitespace-normal">
+                              <span
+                                className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${
+                                  resRow.payment_status === "rejected"
+                                    ? "bg-rose-50 border-rose-200 text-rose-800"
+                                    : isExpired
+                                      ? "bg-neutral-100 border-neutral-200 text-neutral-700"
+                                      : "bg-amber-50 border-amber-200 text-amber-800"
+                                }`}
+                              >
+                                {resRow.payment_status === "rejected"
+                                  ? "Bukti Ditolak"
+                                  : isExpired
+                                    ? "Sesi 5 Menit Habis"
+                                    : "Menunggu Transfer"}
+                              </span>
+                              {resRow.rejection_reason && (
+                                <p className="text-[11px] text-rose-700">
+                                  Alasan: {resRow.rejection_reason}
+                                </p>
+                              )}
+                            </div>
+                          )}
+                        </td>
+
+                        <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                          {activeTab === "verifikasi" && (
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => void handleOpenProof(resRow)}
+                                className="min-h-[36px] px-3 py-1.5 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 font-semibold inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                                <span>Bukti</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setRejectRes(resRow);
+                                  setRejectReason("");
+                                }}
+                                className="min-h-[36px] px-3 py-1.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 font-semibold inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <XCircle className="w-3.5 h-3.5" />
+                                <span>Tolak</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={approvingId === resRow.id}
+                                onClick={() => void handleApprove(resRow)}
+                                className="min-h-[36px] px-3.5 py-1.5 rounded-full bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-semibold inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                <span>
+                                  {approvingId === resRow.id
+                                    ? "Memproses..."
+                                    : "Approve"}
+                                </span>
+                              </button>
+                            </div>
+                          )}
+
+                          {activeTab === "approve" && (
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => openEditBuyer(resRow)}
+                                className="min-h-[36px] px-3 py-1.5 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 font-semibold inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                                <span>Edit Data</span>
+                              </button>
+                              {ticket && (
+                                <>
+                                  <button
+                                    type="button"
+                                    disabled={resendingTicketId === ticket.id}
+                                    onClick={() =>
+                                      void handleResendTicket(
+                                        ticket.id,
+                                        ticket.ticket_token,
+                                        resRow.participant_email,
+                                      )
+                                    }
+                                    className="min-h-[36px] px-3 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine disabled:opacity-50 text-white font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                  >
+                                    <Send className="w-3.5 h-3.5" />
+                                    <span>
+                                      {resendingTicketId === ticket.id
+                                        ? "Mengirim..."
+                                        : "Kirim Ulang E-Tiket"}
+                                    </span>
+                                  </button>
+                                  <Link
+                                    href={`/tiket/${encodeURIComponent(ticket.ticket_token)}`}
+                                    target="_blank"
+                                    className="min-h-[36px] px-2.5 py-1.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] text-wine-950 font-semibold inline-flex items-center gap-1"
+                                    title="Lihat E-Tiket Web"
+                                  >
+                                    <ExternalLink className="w-3.5 h-3.5" />
+                                  </Link>
+                                </>
+                              )}
+                            </div>
+                          )}
+
+                          {activeTab === "pending_payment" && (
+                            <span className="text-[11px] font-mono text-neutral-light inline-flex items-center gap-1">
+                              <Clock className="w-3.5 h-3.5" />
+                              {new Date(resRow.created_at).toLocaleString("id-ID", {
+                                day: "numeric",
+                                month: "short",
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           )}
         </div>
-      )}
+      </div>
 
-      {/* Modal Edit Detail Event */}
+      {/* MODAL 1: Walk-In Sale Kasir (2-column matching screenshot #4 in HIPMI Palette) */}
       <EditorialModal
-        isOpen={editModalOpen}
-        onClose={() => setEditModalOpen(false)}
-        badge="Pengaturan Agenda & Event"
-        title="Edit Informasi Event"
-        subtitle="Perbarui judul, lokasi venue, deskripsi, atau syarat ketentuan publik."
+        isOpen={walkinOpen}
+        onClose={() => setWalkinOpen(false)}
+        badge="Kasir Onsite & Walk-In"
+        title="Pendaftaran Tiket OTS / Walk-In"
+        subtitle="Transaksi kasir langsung disetujui otomatis, E-Ticket terbit instan & terkirim ke email peserta."
+        maxWidth="xl"
+      >
+        <form onSubmit={handleWalkinSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-5 text-xs">
+          {/* Left Form Column */}
+          <div className="lg:col-span-7 p-4 sm:p-5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-3.5">
+            <div className="pb-2 border-b border-[#E9E1DC]">
+              <strong className="font-serif text-base text-wine-950 block">
+                1. Data Pembeli Walk-In
+              </strong>
+              <span className="text-[11px] text-neutral-dark">
+                Isi identitas peserta yang mendaftar langsung di lokasi acara.
+              </span>
+            </div>
+
+            {wiError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 font-medium">
+                {wiError}
+              </div>
+            )}
+
+            <div className="space-y-1">
+              <label className="font-semibold text-wine-950">Nama Lengkap *</label>
+              <input
+                type="text"
+                required
+                value={wiName}
+                onChange={(e) => setWiName(e.target.value)}
+                placeholder="Masukkan nama lengkap peserta"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm text-wine-950"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="font-semibold text-wine-950">NIM *</label>
+                <input
+                  type="text"
+                  required
+                  value={wiNim}
+                  onChange={(e) => setWiNim(e.target.value)}
+                  placeholder="Contoh: 1301220001"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] font-mono text-sm text-wine-950"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="font-semibold text-wine-950">Email *</label>
+                <input
+                  type="email"
+                  required
+                  value={wiEmail}
+                  onChange={(e) => setWiEmail(e.target.value)}
+                  placeholder="email@domain.com"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm text-wine-950"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="font-semibold text-wine-950">No WhatsApp *</label>
+                <input
+                  type="tel"
+                  required
+                  value={wiPhone}
+                  onChange={(e) => setWiPhone(e.target.value)}
+                  placeholder="08123456789"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] font-mono text-sm text-wine-950"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="font-semibold text-wine-950">Fakultas *</label>
+                <select
+                  value={wiFaculty}
+                  onChange={(e) => {
+                    const nextFac = e.target.value;
+                    setWiFaculty(nextFac);
+                    const found = store.faculties.find((f) => f.name === nextFac);
+                    if (found?.study_programs?.[0]) {
+                      setWiProdi(found.study_programs[0].name);
+                    } else if (nextFac === "Umum / Eksternal") {
+                      setWiProdi("Umum / Eksternal Universitas Telkom");
+                    }
+                  }}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950"
+                >
+                  {store.faculties.map((f) => (
+                    <option key={f.id} value={f.name}>
+                      {f.name}
+                    </option>
+                  ))}
+                  <option value="Umum / Eksternal">Umum / Eksternal</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="font-semibold text-wine-950">
+                Program Studi / Instansi *
+              </label>
+              {wiSelectedFacultyObj?.study_programs &&
+              wiSelectedFacultyObj.study_programs.length > 0 ? (
+                <select
+                  value={wiProdi}
+                  onChange={(e) => setWiProdi(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950"
+                >
+                  {wiSelectedFacultyObj.study_programs.map((sp) => (
+                    <option key={sp.id} value={sp.name}>
+                      {sp.name}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  required
+                  value={wiProdi}
+                  onChange={(e) => setWiProdi(e.target.value)}
+                  placeholder="Program Studi atau Asal Instansi"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm text-wine-950"
+                />
+              )}
+            </div>
+
+            {isPaidEvent && (
+              <div className="space-y-1.5 pt-1">
+                <label className="font-semibold text-wine-950 block">
+                  Metode Pembayaran OTS
+                </label>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setWiMethod("qris")}
+                    className={`min-h-[40px] px-3 py-2 rounded-xl border font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                      wiMethod === "qris"
+                        ? "bg-brand-burgundy text-white border-brand-burgundy"
+                        : "bg-white text-wine-950 border-[#E9E1DC]"
+                    }`}
+                  >
+                    <QrCode className="w-3.5 h-3.5" />
+                    <span>Scan QRIS</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setWiMethod("cash")}
+                    className={`min-h-[40px] px-3 py-2 rounded-xl border font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                      wiMethod === "cash"
+                        ? "bg-brand-burgundy text-white border-brand-burgundy"
+                        : "bg-white text-wine-950 border-[#E9E1DC]"
+                    }`}
+                  >
+                    <Banknote className="w-3.5 h-3.5" />
+                    <span>Tunai (Cash)</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <label className="flex items-center gap-2 pt-1 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={wiCheckInNow}
+                onChange={(e) => setWiCheckInNow(e.target.checked)}
+                className="w-4 h-4 accent-brand-burgundy rounded"
+              />
+              <span className="font-medium text-wine-950">
+                Tandai peserta langsung Check-In (Hadir di Venue)
+              </span>
+            </label>
+          </div>
+
+          {/* Right Cashier Dark Wine Summary + QRIS Panel */}
+          <div className="lg:col-span-5 p-5 sm:p-6 rounded-2xl bg-[#26090E] text-white border border-[#E8B577]/40 flex flex-col justify-between gap-5">
+            <div className="space-y-4">
+              <div className="pb-3 border-b border-white/15">
+                <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-[#E8B577] block">
+                  2. Ringkasan Kasir &amp; QRIS
+                </span>
+                <strong className="font-serif text-lg text-white block mt-1">
+                  {event.title}
+                </strong>
+                <span className="inline-block mt-1.5 px-2.5 py-0.5 rounded-full bg-[#E8B577]/20 border border-[#E8B577]/45 text-[#E8B577] text-[10px] font-bold">
+                  {primaryTicketType?.name || "Tiket Reguler"}
+                </span>
+              </div>
+
+              <div className="p-4 rounded-xl bg-black/25 border border-white/10">
+                <span className="text-[10px] font-mono uppercase text-white/60 block">
+                  Total Pembayaran
+                </span>
+                <strong className="font-serif text-3xl font-bold text-[#E8B577] block mt-1">
+                  {isPaidEvent
+                    ? `Rp ${(primaryTicketType?.price ?? 0).toLocaleString("id-ID")}`
+                    : "GRATIS"}
+                </strong>
+              </div>
+
+              {isPaidEvent && wiMethod === "qris" && (
+                <div className="p-4 rounded-xl bg-white text-center space-y-2">
+                  {qrisImg ? (
+                    <img
+                      src={qrisImg}
+                      alt={`QRIS ${event.title}`}
+                      className="w-44 h-44 mx-auto object-contain"
+                    />
+                  ) : (
+                    <div className="py-10 text-wine-950 text-xs">
+                      QRIS belum diunggah pada event ini. Gunakan Tunai atau unggah QRIS di menu Edit Event.
+                    </div>
+                  )}
+                  <span className="text-[11px] font-semibold text-wine-950 block">
+                    Tunjukkan QRIS ini ke pembeli untuk discan
+                  </span>
+                </div>
+              )}
+
+              {isPaidEvent && wiMethod === "cash" && (
+                <div className="p-4 rounded-xl bg-white/10 border border-white/15 text-xs text-white/85">
+                  Pastikan kasir telah menerima uang tunai sejumlah{" "}
+                  <strong className="text-[#E8B577]">
+                    Rp {(primaryTicketType?.price ?? 0).toLocaleString("id-ID")}
+                  </strong>{" "}
+                  sebelum menekan tombol terbitkan tiket.
+                </div>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={wiSubmitting}
+              className="w-full min-h-[46px] px-5 py-3 rounded-xl bg-[#D8AA65] hover:bg-[#c89852] disabled:opacity-50 text-[#26090E] text-xs font-bold shadow-lg transition-colors cursor-pointer"
+            >
+              {wiSubmitting
+                ? "Menerbitkan E-Tiket..."
+                : "Buat & Terbitkan Tiket Instan"}
+            </button>
+          </div>
+        </form>
+      </EditorialModal>
+
+      {/* MODAL 2: Rejection Reason */}
+      <EditorialModal
+        isOpen={Boolean(rejectRes)}
+        onClose={() => setRejectRes(null)}
+        badge="Tolak Pembayaran"
+        title={`Tolak Bukti Bayar ${rejectRes?.order_code || ""}`}
+        subtitle="Kuota tiket akan otomatis dikembalikan ke stok penjualan setelah ditolak."
         maxWidth="md"
         footer={
           <>
             <button
               type="button"
-              onClick={() => setEditModalOpen(false)}
+              onClick={() => setRejectRes(null)}
               className="px-4 py-2 rounded-full border border-[#E9E1DC] bg-white text-xs font-semibold text-wine-950"
             >
               Batal
             </button>
             <button
               type="submit"
-              disabled={isSavingEdit}
-              form="edit-event-detail-form"
-              className="px-6 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine disabled:opacity-50 text-white text-xs font-semibold shadow-sm"
+              form="reject-payment-form"
+              disabled={isRejecting || !rejectReason.trim()}
+              className="px-5 py-2 rounded-full bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-semibold"
             >
-              {isSavingEdit ? "Menyimpan..." : "Simpan Perubahan"}
+              {isRejecting ? "Menolak..." : "Konfirmasi Tolak"}
             </button>
           </>
         }
       >
-        <form id="edit-event-detail-form" onSubmit={handleSaveEdit} className="space-y-3.5 text-xs">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="sm:col-span-2 space-y-1">
-              <label className="font-semibold text-wine-950">Judul Event</label>
-              <input
-                type="text"
-                required
-                value={editTitle}
-                onChange={(e) => setEditTitle(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm text-wine-950"
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="font-semibold text-wine-950">Kategori Tiket</label>
-              <select
-                value={editCategory}
-                onChange={(e) => setEditCategory(e.target.value as "gratis" | "berbayar")}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950"
-              >
-                <option value="gratis">Gratis</option>
-                <option value="berbayar">Berbayar (QRIS)</option>
-              </select>
-            </div>
-          </div>
+        <form id="reject-payment-form" onSubmit={handleRejectSubmit} className="space-y-3 text-xs">
           <div className="space-y-1">
-            <label className="font-semibold text-wine-950">Lokasi Venue</label>
-            <input
-              type="text"
-              value={editLocation}
-              onChange={(e) => setEditLocation(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm text-wine-950"
-            />
-          </div>
-          <div className="space-y-1">
-            <label className="font-semibold text-wine-950">Deskripsi</label>
+            <label className="font-semibold text-wine-950">
+              Alasan Penolakan *
+            </label>
             <textarea
               rows={3}
-              value={editDesc}
-              onChange={(e) => setEditDesc(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950 resize-none"
+              required
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              placeholder="Contoh: Nominal transfer tidak sesuai atau gambar bukti buram."
+              className="w-full p-3 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950 resize-none"
             />
-          </div>
-          <div className="space-y-1">
-            <label className="font-semibold text-wine-950">Syarat &amp; Ketentuan Publik</label>
-            <textarea
-              rows={2}
-              value={editTerms}
-              onChange={(e) => setEditTerms(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950 resize-none"
-            />
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-            <FileUploadField
-              category="event_poster"
-              entityId={event.id}
-              label="Poster Event (Maks 5 MB → ≤ 1 MB)"
-              accept="image/jpeg,image/png,image/webp"
-              previewUrl={editPosterUrl || null}
-              onUploaded={(res) => {
-                setEditPosterKey(res.objectKey);
-                setEditPosterUrl(res.publicUrl || editPosterUrl);
-              }}
-            />
-            {editCategory === "berbayar" && (
-              <FileUploadField
-                category="event_qris"
-                entityId={event.id}
-                label="QRIS Pembayaran Event (Maks 5 MB → ≤ 1 MB)"
-                accept="image/jpeg,image/png,image/webp"
-                previewUrl={editQrisUrl || null}
-                onUploaded={(res) => {
-                  setEditQrisKey(res.objectKey);
-                  setEditQrisUrl(res.publicUrl || editQrisUrl);
-                }}
-              />
-            )}
           </div>
         </form>
       </EditorialModal>
+
+      {/* MODAL 3: Edit Data Pembeli */}
+      <EditorialModal
+        isOpen={Boolean(editingRes)}
+        onClose={() => setEditingRes(null)}
+        badge={editingRes?.order_code || "Edit Pembeli"}
+        title="Edit Data Peserta"
+        subtitle="Perubahan langsung menyinkronkan data reservasi dan E-Ticket resmi."
+        maxWidth="md"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setEditingRes(null)}
+              className="px-4 py-2 rounded-full border border-[#E9E1DC] bg-white text-xs font-semibold text-wine-950"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              form="edit-buyer-form"
+              disabled={isSavingBuyer}
+              className="px-5 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine disabled:opacity-50 text-white text-xs font-semibold"
+            >
+              {isSavingBuyer ? "Menyimpan..." : "Simpan Perubahan"}
+            </button>
+          </>
+        }
+      >
+        <form id="edit-buyer-form" onSubmit={handleSaveBuyer} className="space-y-3 text-xs">
+          <div className="space-y-1">
+            <label className="font-semibold text-wine-950">Nama Lengkap *</label>
+            <input
+              type="text"
+              required
+              value={editName}
+              onChange={(e) => setEditName(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm text-wine-950"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="font-semibold text-wine-950">NIM *</label>
+              <input
+                type="text"
+                required
+                value={editNim}
+                onChange={(e) => setEditNim(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] font-mono text-sm text-wine-950"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="font-semibold text-wine-950">No WhatsApp *</label>
+              <input
+                type="tel"
+                required
+                value={editPhone}
+                onChange={(e) => setEditPhone(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] font-mono text-sm text-wine-950"
+              />
+            </div>
+          </div>
+          <div className="space-y-1">
+            <label className="font-semibold text-wine-950">Email *</label>
+            <input
+              type="email"
+              required
+              value={editEmail}
+              onChange={(e) => setEditEmail(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm text-wine-950"
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="font-semibold text-wine-950">Fakultas</label>
+              <input
+                type="text"
+                value={editFaculty}
+                onChange={(e) => setEditFaculty(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="font-semibold text-wine-950">Program Studi</label>
+              <input
+                type="text"
+                value={editProdi}
+                onChange={(e) => setEditProdi(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950"
+              />
+            </div>
+          </div>
+        </form>
+      </EditorialModal>
+
+      {/* MODAL 4: Proof Preview */}
+      <EditorialModal
+        isOpen={Boolean(selectedProof)}
+        onClose={() => setSelectedProof(null)}
+        badge="Verifikasi Transfer"
+        title="Pratinjau Bukti Pembayaran"
+        maxWidth="md"
+        footer={
+          <div className="flex items-center justify-between w-full">
+            {selectedProof &&
+            (selectedProof.startsWith("http") || selectedProof.startsWith("/")) ? (
+              <a
+                href={selectedProof}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs font-semibold text-brand-burgundy underline inline-flex items-center gap-1"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>Buka File di Tab Baru</span>
+              </a>
+            ) : (
+              <span />
+            )}
+            <button
+              type="button"
+              onClick={() => setSelectedProof(null)}
+              className="px-4 py-2 rounded-full bg-brand-burgundy text-white text-xs font-semibold"
+            >
+              Tutup
+            </button>
+          </div>
+        }
+      >
+        <div className="w-full h-80 rounded-2xl bg-neutral-950 overflow-hidden flex items-center justify-center">
+          {selectedProof &&
+          (selectedProof.startsWith("http") || selectedProof.startsWith("/")) ? (
+            selectedProof.split("?")[0].toLowerCase().endsWith(".pdf") ? (
+              <iframe
+                src={selectedProof}
+                title="Bukti Transfer PDF"
+                className="w-full h-full bg-white"
+              />
+            ) : (
+              <img
+                src={selectedProof}
+                alt="Bukti Pembayaran"
+                className="w-full h-full object-contain"
+              />
+            )
+          ) : (
+            <span className="text-xs text-white/75 px-6 text-center">
+              Bukti pembayaran belum tersedia atau tidak dapat dimuat.
+            </span>
+          )}
+        </div>
+      </EditorialModal>
+
+      {/* Edit & Preview Modals for this Event */}
+      <EventFormModal
+        isOpen={editEventOpen}
+        onClose={() => setEditEventOpen(false)}
+        existingEvent={event}
+        existingTicketType={primaryTicketType}
+        onSuccess={(msg) => setNotice(msg)}
+      />
+
+      <EventPreviewModal
+        event={previewEventOpen ? event : null}
+        ticketType={primaryTicketType}
+        onClose={() => setPreviewEventOpen(false)}
+        onEdit={() => setEditEventOpen(true)}
+      />
     </div>
   );
 }

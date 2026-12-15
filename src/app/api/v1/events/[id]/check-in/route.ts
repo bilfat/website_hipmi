@@ -16,11 +16,63 @@ export const dynamic = "force-dynamic";
 
 const checkInSchema = z
   .object({
-    ticket_token: z.string().trim().min(3).max(120),
+    ticket_token: z.string().trim().min(3).max(120).optional(),
+    participant_nim: z.string().trim().min(3).max(40).optional(),
     method: z.enum(["qr_scan", "manual", "manual_token"]).optional().default("qr_scan"),
     notes: z.string().trim().max(500).optional(),
   })
-  .strict();
+  .strict()
+  .refine(
+    (v) => Boolean(v.ticket_token || v.participant_nim),
+    "Kode tiket atau NIM wajib diisi",
+  );
+
+function escapeLikeExact(value: string): string {
+  return value.replace(/[\\%_]/g, "\\$&");
+}
+
+export async function GET(
+  request: Request,
+  context: { params: Promise<{ id: string }> },
+) {
+  try {
+    const auth = await requireAuth(request);
+    if (!auth.perms.canScanAttendance) {
+      throw new ApiError(
+        403,
+        "Anda tidak memiliki izin memeriksa presensi event",
+        "FORBIDDEN",
+      );
+    }
+
+    const { id: eventId } = await context.params;
+    assertValidId(eventId, "Event ID");
+    const nim = (new URL(request.url).searchParams.get("nim") || "").trim();
+    if (!nim) {
+      throw new ApiError(400, "Parameter NIM wajib diisi", "NIM_REQUIRED");
+    }
+
+    const admin = createSupabaseAdminClient();
+    assertCanScanEvent(auth.perms, await fetchEventScope(admin, eventId));
+
+    const { data: tickets, error } = await admin
+      .from("issued_tickets")
+      .select(
+        "id, event_id, reservation_id, ticket_token, participant_name, participant_nim, participant_email, is_checked_in, checked_in_at, ticket_reservations(order_code, participant_faculty, participant_study_program), event_ticket_types(name)",
+      )
+      .eq("event_id", eventId)
+      .ilike("participant_nim", escapeLikeExact(nim))
+      .limit(5);
+
+    if (error) {
+      throw new ApiError(500, "Gagal mencari data peserta", "LOOKUP_FAILED");
+    }
+
+    return apiOk({ tickets: tickets ?? [] });
+  } catch (error) {
+    return apiError(error);
+  }
+}
 
 export async function POST(
   request: Request,
@@ -42,14 +94,31 @@ export async function POST(
 
     const admin = createSupabaseAdminClient();
     assertCanScanEvent(auth.perms, await fetchEventScope(admin, eventId));
-    const { data: ticketRow, error: fetchErr } = await admin
-      .from("issued_tickets")
-      .select("*")
-      .eq("ticket_token", parsed.ticket_token)
-      .maybeSingle();
+
+    let ticketRow: Record<string, unknown> | null = null;
+    let fetchErr: { message: string } | null = null;
+
+    if (parsed.ticket_token) {
+      const res = await admin
+        .from("issued_tickets")
+        .select("*")
+        .eq("ticket_token", parsed.ticket_token)
+        .maybeSingle();
+      ticketRow = (res.data as Record<string, unknown> | null) ?? null;
+      fetchErr = res.error;
+    } else if (parsed.participant_nim) {
+      const res = await admin
+        .from("issued_tickets")
+        .select("*")
+        .eq("event_id", eventId)
+        .ilike("participant_nim", escapeLikeExact(parsed.participant_nim))
+        .maybeSingle();
+      ticketRow = (res.data as Record<string, unknown> | null) ?? null;
+      fetchErr = res.error;
+    }
 
     if (fetchErr || !ticketRow) {
-      throw new ApiError(404, "Tiket tidak ditemukan", "TICKET_NOT_FOUND");
+      throw new ApiError(404, "Tiket peserta tidak ditemukan pada event ini", "TICKET_NOT_FOUND");
     }
 
     const ticket = ticketRow as {

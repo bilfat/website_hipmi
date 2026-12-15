@@ -28,9 +28,11 @@ export default function EventDetailPage({
 
   const evt = store.events.find((e) => e.id === id);
   const ticketTypes = store.ticket_types.filter((tt) => tt.event_id === evt?.id);
+  const primaryTt = ticketTypes[0] ?? null;
   const visual = getEventVisual(evt?.id || "");
+  const isPrivateHidden = evt?.ticket_visibility === "private";
 
-  if (!evt) {
+  if (!evt || isPrivateHidden) {
     return (
       <PublicShell>
         <div className="max-w-4xl mx-auto px-6 py-20 text-center space-y-4">
@@ -92,11 +94,15 @@ export default function EventDetailPage({
             </div>
 
             <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between text-xs text-white/90">
-              <span className="px-3 py-1 rounded-lg bg-black/60 backdrop-blur-md border border-white/20 font-mono text-gold-300 font-semibold">
-                {visual.tag}
+              <span className="px-3 py-1 rounded-full bg-[#3D0F16]/90 backdrop-blur-md border border-[#E8B577]/50 font-mono text-[#E8B577] font-bold">
+                {primaryTt?.name || visual.tag}
               </span>
-              <span className="px-3 py-1 rounded-lg bg-black/60 backdrop-blur-md border border-white/20 font-mono text-white">
-                {visual.priceDisplay}
+              <span className="px-3 py-1 rounded-lg bg-black/60 backdrop-blur-md border border-white/20 font-mono text-white font-bold">
+                {evt.category === "gratis" || primaryTt?.price === 0
+                  ? "GRATIS"
+                  : primaryTt?.price && primaryTt.price > 0
+                    ? `Rp ${primaryTt.price.toLocaleString("id-ID")}`
+                    : visual.priceDisplay}
               </span>
             </div>
           </div>
@@ -114,7 +120,7 @@ export default function EventDetailPage({
 
               {evt.category === "berbayar" ? (
                 <Link
-                  href={`/aktivitas/agenda/${evt.id}/tiket`}
+                  href={`/aktivitas/agenda/${evt.id}/daftar`}
                   className="px-6 py-3 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs sm:text-sm font-semibold shadow-lg hover:shadow-brand-burgundy/20 transition-all flex items-center gap-2 shrink-0 self-start sm:self-auto"
                 >
                   <Ticket className="w-4 h-4" />
@@ -160,10 +166,30 @@ export default function EventDetailPage({
               </div>
             </div>
 
+            {/* Event Benefits */}
+            {Array.isArray(evt.benefits) && evt.benefits.length > 0 && (
+              <div className="pt-2 space-y-2">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-brand-burgundy font-bold block">
+                  Benefit Peserta:
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {evt.benefits.map((b, idx) => (
+                    <span
+                      key={`${b}-${idx}`}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-medium"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                      <span>{b}</span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
           </div>
         </div>
 
-        {/* Ticket Types Cards */}
+        {/* Ticket Cards (No Remaining Quota Numbers Shown to Public) */}
         {ticketTypes.length > 0 && (
           <div className="space-y-6">
             <div>
@@ -171,13 +197,15 @@ export default function EventDetailPage({
                 Kategori Tiket
               </span>
               <h2 className="font-serif text-2xl font-bold text-wine-950 mt-2">
-                Pilihan Jenis Tiket Tersedia ({ticketTypes.length})
+                Informasi Tiket Event
               </h2>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {ticketTypes.map((tt) => {
                 const isFree = tt.price === 0;
+                const isSoldOut =
+                  Math.max(0, tt.quota_total - tt.quota_reserved - tt.quota_sold) === 0;
 
                 return (
                   <div
@@ -185,11 +213,11 @@ export default function EventDetailPage({
                     className="p-6 rounded-3xl bg-surface-card border border-wine-950/10 shadow-sm hover:shadow-xl transition-all flex flex-col justify-between space-y-4"
                   >
                     <div className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <span className="font-serif font-bold text-lg text-wine-950">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="px-3 py-1 rounded-full bg-brand-burgundy/10 border border-brand-burgundy/25 font-serif font-bold text-sm text-brand-burgundy">
                           {tt.name}
                         </span>
-                        <span className="font-mono font-bold text-brand-burgundy text-base">
+                        <span className="font-mono font-bold text-wine-950 text-base">
                           {isFree ? "Gratis" : `Rp ${tt.price.toLocaleString("id-ID")}`}
                         </span>
                       </div>
@@ -198,23 +226,37 @@ export default function EventDetailPage({
                         {tt.description}
                       </p>
 
-                      <div className="pt-2 text-xs text-neutral-light font-mono flex items-center justify-between">
-                        <span>Kuota: {tt.quota_total} Peserta</span>
+                      <div className="pt-2 text-xs font-mono flex items-center justify-between">
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full font-bold ${
+                            isSoldOut
+                              ? "bg-rose-100 text-rose-800"
+                              : "bg-emerald-100 text-emerald-800"
+                          }`}
+                        >
+                          {isSoldOut ? "Tiket Habis" : "Tersedia"}
+                        </span>
                         <span className="text-emerald-700 font-semibold flex items-center gap-1">
                           <ShieldCheck className="w-3.5 h-3.5" />
-                          <span>QRIS Instant</span>
+                          <span>{isFree ? "Terbit Instan" : "QRIS Resmi"}</span>
                         </span>
                       </div>
                     </div>
 
                     <div className="pt-4 border-t border-wine-950/10 flex items-center justify-end">
-                      <Link
-                        href={`/aktivitas/agenda/${evt.id}/tiket`}
-                        className="px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow transition-colors flex items-center gap-1.5"
-                      >
-                        <span>Pilih Tiket Ini</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </Link>
+                      {isSoldOut ? (
+                        <span className="px-5 py-2.5 rounded-full bg-neutral-200 text-neutral-600 text-xs font-semibold">
+                          Tiket Habis
+                        </span>
+                      ) : (
+                        <Link
+                          href={`/aktivitas/agenda/${evt.id}/daftar`}
+                          className="px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow transition-colors flex items-center gap-1.5"
+                        >
+                          <span>Daftar / Pesan Tiket</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </Link>
+                      )}
                     </div>
                   </div>
                 );

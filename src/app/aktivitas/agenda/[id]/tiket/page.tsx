@@ -165,11 +165,11 @@ export default function TicketSelectionPage({
                         </h3>
                         {isSoldOut ? (
                           <span className="text-[10px] px-2 py-0.5 rounded-full bg-red-100 text-red-800 font-mono font-bold">
-                            Habis
+                            Tiket Habis
                           </span>
                         ) : (
                           <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-mono font-bold">
-                            Tersedia ({remaining} Kuota)
+                            Tersedia
                           </span>
                         )}
                       </div>

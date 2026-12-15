@@ -7,7 +7,21 @@ import { ChevronLeft, Printer, Download } from "lucide-react";
 export default function CentralFinanceReportPage() {
   const { store } = useAppData();
   const activeCab = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
-  const transactions = (store.finance_transactions || []).filter((t) => t.status === "posted");
+  const transactions = (store.finance_transactions || []).filter(
+    (t) => t.status === "posted" && (t.wallet_scope ?? "cabinet") === "cabinet",
+  );
+  const unitTxPosted = (store.finance_transactions || []).filter(
+    (t) => t.status !== "rejected" && (t.wallet_scope ?? "cabinet") === "unit",
+  );
+  const unitIncomeTotal = unitTxPosted
+    .filter((t) => t.type === "income")
+    .reduce((sum, t) => sum + t.amount, 0);
+  const unitExpenseTotal = unitTxPosted
+    .filter((t) => t.type === "expense")
+    .reduce((sum, t) => sum + t.amount, 0);
+  const medpartApprovedTotal = (store.medpart_submissions || [])
+    .filter((m) => m.package_type === "Berbayar" && m.payment_status === "approved")
+    .reduce((sum, m) => sum + Number(m.amount || 0), 0);
 
   const totalIncome = transactions
     .filter((t) => t.type === "income" && t.status === "posted")
@@ -106,7 +120,7 @@ export default function CentralFinanceReportPage() {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 text-xs">
           <div className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC]">
             <span className="text-[10px] font-mono uppercase text-neutral-light block">
-              Total Pemasukan
+              Total Pemasukan Kas Kabinet
             </span>
             <strong className="font-mono text-lg text-emerald-700 block mt-1">
               + Rp {totalIncome.toLocaleString("id-ID")}
@@ -114,7 +128,7 @@ export default function CentralFinanceReportPage() {
           </div>
           <div className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC]">
             <span className="text-[10px] font-mono uppercase text-neutral-light block">
-              Total Pengeluaran
+              Total Pengeluaran Kas Kabinet
             </span>
             <strong className="font-mono text-lg text-rose-700 block mt-1">
               - Rp {totalExpense.toLocaleString("id-ID")}
@@ -122,11 +136,36 @@ export default function CentralFinanceReportPage() {
           </div>
           <div className="p-4 rounded-2xl bg-brand-burgundy/5 border border-brand-burgundy/20">
             <span className="text-[10px] font-mono uppercase text-brand-burgundy block">
-              Saldo Bersih (Surplus/Defisit)
+              Saldo Kas Kabinet
             </span>
             <strong className="font-mono text-lg text-wine-950 block mt-1">
               Rp {surplusDeficit.toLocaleString("id-ID")}
             </strong>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
+          <div className="p-4 rounded-2xl bg-white border border-[#E9E1DC]">
+            <span className="text-[10px] font-mono uppercase text-neutral-light block">
+              Media Partner Berbayar (ACC Pembayaran)
+            </span>
+            <strong className="font-mono text-base text-wine-950 block mt-1">
+              Rp {medpartApprovedTotal.toLocaleString("id-ID")}
+            </strong>
+            <span className="text-[10px] text-neutral-dark">
+              Audit terpisah • Tidak masuk Saldo Kas Kabinet
+            </span>
+          </div>
+          <div className="p-4 rounded-2xl bg-white border border-[#E9E1DC]">
+            <span className="text-[10px] font-mono uppercase text-neutral-light block">
+              Akumulasi Saldo Mandiri Unit &amp; Proker
+            </span>
+            <strong className="font-mono text-base text-wine-950 block mt-1">
+              Rp {(unitIncomeTotal - unitExpenseTotal).toLocaleString("id-ID")}
+            </strong>
+            <span className="text-[10px] text-neutral-dark">
+              Masuk Rp {unitIncomeTotal.toLocaleString("id-ID")} • Keluar Rp {unitExpenseTotal.toLocaleString("id-ID")}
+            </span>
           </div>
         </div>
 

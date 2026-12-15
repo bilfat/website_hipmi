@@ -49,6 +49,8 @@ function createMinimalPayload(): BootstrapPayload {
     ticketTypes: [],
     reservations: [],
     issuedTickets: [],
+    correspondenceTemplates: [],
+    correspondenceActivities: [],
     correspondenceRequests: [],
     fundRequests: [],
     transactions: [],
@@ -68,6 +70,7 @@ function createMinimalPayload(): BootstrapPayload {
     auditLogs: [],
     cadreRegistry: [],
     users: [],
+    duesSummary: null,
   };
 }
 

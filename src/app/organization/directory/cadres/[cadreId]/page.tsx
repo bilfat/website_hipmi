@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useState } from "react";
+import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { useAppData } from "@/lib/client/app-data";
@@ -18,12 +18,13 @@ import {
   CalendarCheck,
   Store,
   History,
+  Trophy,
   CheckCircle2,
   AlertCircle,
   Save,
 } from "lucide-react";
 
-type CadreTab = "identitas" | "keanggotaan" | "jabatan" | "proker" | "agenda" | "bisnis" | "riwayat";
+type CadreTab = "identitas" | "keanggotaan" | "jabatan" | "proker" | "agenda" | "prestasi" | "bisnis" | "riwayat";
 
 export default function CadreDetailPage({
   params,
@@ -37,6 +38,22 @@ export default function CadreDetailPage({
   const user = store.users.find((u) => u.id === cadreId);
 
   const [activeTab, setActiveTab] = useState<CadreTab>("identitas");
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const requested = new URLSearchParams(window.location.search).get("tab");
+    if (
+      requested === "identitas" ||
+      requested === "keanggotaan" ||
+      requested === "jabatan" ||
+      requested === "proker" ||
+      requested === "agenda" ||
+      requested === "prestasi" ||
+      requested === "bisnis" ||
+      requested === "riwayat"
+    ) {
+      setActiveTab(requested);
+    }
+  }, []);
   const [cadreStatus, setCadreStatus] = useState<CadreStatus>(user?.cadre_status || "candidate");
   const [memberId, setMemberId] = useState(user?.member_id || "");
   const [notice, setNotice] = useState<string | null>(null);
@@ -69,6 +86,19 @@ export default function CadreDetailPage({
     (ticket) => userReservationIds.has(ticket.reservation_id),
   );
   const userBusinesses = store.businesses.filter((b) => b.owner_user_id === user.id);
+  const userNimLower = (user.nim || "").trim().toLowerCase();
+  const userAchievements = (store.achievements || []).filter(
+    (ach) =>
+      (ach.linked_cadre_ids ?? []).includes(user.id) ||
+      (Boolean(userNimLower) &&
+        (ach.cadre_nims ?? []).some((n) => n.trim().toLowerCase() === userNimLower)) ||
+      (ach.achievement_cadres ?? []).some(
+        (ref) =>
+          ref.profile_id === user.id ||
+          (Boolean(userNimLower) &&
+            (ref.cadre_nim_snapshot ?? "").trim().toLowerCase() === userNimLower),
+      ),
+  );
   const userActivities = store.activity_history.filter((a) =>
     a.actor_user_id === user.id
   );
@@ -79,8 +109,9 @@ export default function CadreDetailPage({
     { id: "jabatan", label: "3. Jabatan", icon: Briefcase },
     { id: "proker", label: "4. Proker", icon: FolderKanban },
     { id: "agenda", label: "5. Agenda", icon: CalendarCheck },
-    { id: "bisnis", label: "6. Bisnis", icon: Store },
-    { id: "riwayat", label: "7. Riwayat", icon: History },
+    { id: "prestasi", label: `6. Prestasi (${userAchievements.length})`, icon: Trophy },
+    { id: "bisnis", label: "7. Bisnis", icon: Store },
+    { id: "riwayat", label: "8. Riwayat", icon: History },
   ];
 
   const handleSaveMembership = async () => {
@@ -353,6 +384,79 @@ export default function CadreDetailPage({
             ) : (
               <p className="text-neutral-dark p-6 rounded-2xl bg-[#FCF8F6] text-center">
                 Belum ada riwayat kehadiran agenda tercatat.
+              </p>
+            )}
+          </div>
+        )}
+
+        {activeTab === "prestasi" && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-serif text-base font-bold text-wine-950">
+                Rekam Jejak Prestasi Kader ({userAchievements.length})
+              </h2>
+              <Link
+                href="/organization/cms/achievements"
+                className="text-xs font-semibold text-brand-burgundy hover:underline"
+              >
+                Kelola Prestasi Kader →
+              </Link>
+            </div>
+            {userAchievements.length > 0 ? (
+              userAchievements.map((ach) => (
+                <div
+                  key={ach.id}
+                  className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-brand-burgundy/10 text-brand-burgundy">
+                        {ach.level} • {ach.year}
+                      </span>
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-[#E2D7D0] text-wine-950">
+                        {ach.category}
+                      </span>
+                      <span
+                        className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                          ach.status === "published"
+                            ? "bg-emerald-50 text-emerald-700"
+                            : "bg-neutral-100 text-neutral-700"
+                        }`}
+                      >
+                        {ach.status === "published" ? "Tayang Publik" : "Draf"}
+                      </span>
+                    </div>
+                    <strong className="font-serif text-sm text-wine-950 block">
+                      {ach.title}
+                    </strong>
+                    {ach.description && (
+                      <p className="text-[11px] text-neutral-dark line-clamp-2">
+                        {ach.description}
+                      </p>
+                    )}
+                    {ach.achievement_cadres && ach.achievement_cadres.length > 0 && (
+                      <div className="flex flex-wrap gap-1 pt-1">
+                        {ach.achievement_cadres.map((ref, idx) => (
+                          <span
+                            key={`${ach.id}-c-${idx}`}
+                            className="text-[10px] px-2 py-0.5 rounded-full bg-white border border-[#E2D7D0] text-wine-950"
+                          >
+                            {ref.cadre_nim_snapshot ? (
+                              <span className="font-mono font-bold text-brand-burgundy mr-1">
+                                {ref.cadre_nim_snapshot}
+                              </span>
+                            ) : null}
+                            {ref.cadre_name_snapshot}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))
+            ) : (
+              <p className="text-neutral-dark p-6 rounded-2xl bg-[#FCF8F6] text-center">
+                Belum ada catatan prestasi terhubung dengan NIM atau akun kader ini.
               </p>
             )}
           </div>

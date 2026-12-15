@@ -43,7 +43,7 @@ export default function PaymentQRISPage({
     () => (store.reservations.find((r) => r.id === id) as ApiReservationDetail | undefined) ?? null,
   );
   const [loading, setLoading] = useState(!reservation);
-  const [timeLeft, setTimeLeft] = useState<number>(180);
+  const [timeLeft, setTimeLeft] = useState<number>(300);
   const [isExpired, setIsExpired] = useState(false);
   const [proofKey, setProofKey] = useState("");
   const [proofFileName, setProofFileName] = useState("");
@@ -60,7 +60,7 @@ export default function PaymentQRISPage({
         if (!active) return;
         setReservation(res.reservation);
         if (res.reservation.payment_status === "rejected") {
-          setTimeLeft(180);
+          setTimeLeft(300);
           setIsExpired(false);
         } else if (res.reservation.reservation_expires_at) {
           const diff = Math.floor(
@@ -185,7 +185,7 @@ export default function PaymentQRISPage({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-brand-burgundy/10 text-brand-burgundy">
-              Pembayaran QRIS
+              Pembayaran QRIS • Sesi 5 Menit
             </span>
             <h1 className="font-serif text-3xl font-bold text-wine-950">
               {resolvedEventTitle}

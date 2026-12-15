@@ -284,6 +284,15 @@ function wrapPdfText(
   return truncated;
 }
 
+export interface TicketBoardingPassExtras {
+  orderCode?: string | null;
+  organizerUnit?: string | null;
+  faculty?: string | null;
+  studyProgram?: string | null;
+  whatsappGroupUrl?: string | null;
+  isCheckedIn?: boolean;
+}
+
 function resolveScheduleFields(input: TicketPdfInput): {
   dateText: string;
   timeText: string;
@@ -313,11 +322,12 @@ function resolveScheduleFields(input: TicketPdfInput): {
 }
 
 /**
- * Generate a branded HIPMI PT Telkom E-Ticket PDF containing event details,
- * participant identity, and scannable QR + 1D Code128 barcode assets.
+ * Generate a branded HIPMI PT Telkom boarding-pass E-Ticket PDF containing
+ * event details, participant identity, check-in status, WA group link,
+ * and scannable QR + 1D Code128 barcode verification assets.
  */
 export async function generateTicketPdfBytes(
-  input: TicketPdfInput,
+  input: TicketPdfInput & TicketBoardingPassExtras,
 ): Promise<Uint8Array> {
   const cleanToken = input.ticketToken.trim();
   if (!cleanToken) {
@@ -341,34 +351,53 @@ export async function generateTicketPdfBytes(
     pdfDoc.embedPng(barcodePng),
   ]);
 
-  const margin = 36;
+  const margin = 28;
   const cardWidth = pageWidth - margin * 2;
-  const cardBottom = 42;
+  const cardBottom = 36;
   const cardHeight = pageHeight - margin - cardBottom;
+  const leftWidth = Math.round(cardWidth * 0.66);
+  const rightWidth = cardWidth - leftWidth;
+  const splitX = margin + leftWidth;
 
-  // Main ticket card frame
+  // Outer card background (Warm Ivory surface)
   page.drawRectangle({
     x: margin,
     y: cardBottom,
     width: cardWidth,
     height: cardHeight,
-    color: SURFACE_WHITE,
+    color: SURFACE_WARM,
     borderColor: BRAND_BURGUNDY,
     borderWidth: 1.5,
   });
 
-  // Top burgundy header band
-  const headerHeight = 98;
+  // Subtle pure-white verification stub backdrop on right column
+  page.drawRectangle({
+    x: splitX,
+    y: cardBottom,
+    width: rightWidth,
+    height: cardHeight,
+    color: SURFACE_WHITE,
+  });
+
+  // Top Burgundy + Dark Wine Split Header Band
+  const headerHeight = 148;
   const headerY = cardBottom + cardHeight - headerHeight;
   page.drawRectangle({
     x: margin,
     y: headerY,
-    width: cardWidth,
+    width: leftWidth,
+    height: headerHeight,
+    color: BRAND_DARK_WINE,
+  });
+  page.drawRectangle({
+    x: splitX,
+    y: headerY,
+    width: rightWidth,
     height: headerHeight,
     color: BRAND_BURGUNDY,
   });
 
-  // Antique gold accent strip below header
+  // Antique gold accent strip directly beneath header
   page.drawRectangle({
     x: margin,
     y: headerY - 5,
@@ -377,268 +406,445 @@ export async function generateTicketPdfBytes(
     color: BRAND_GOLD,
   });
 
-  const innerX = margin + 24;
-  const innerWidth = cardWidth - 48;
-
-  page.drawText(sanitizePdfText("EVENT HIPMI PT TELKOM", fontBold), {
-    x: innerX,
-    y: headerY + 58,
-    size: 19,
-    font: fontBold,
+  // Vertical dashed tear line down the split seam + top notch cutout
+  page.drawLine({
+    start: { x: splitX, y: cardBottom + cardHeight - 4 },
+    end: { x: splitX, y: cardBottom + 4 },
+    thickness: 1.1,
+    color: BORDER_DEFAULT,
+    dashArray: [5, 4],
+  });
+  page.drawCircle({
+    x: splitX,
+    y: headerY - 2,
+    size: 9,
     color: SURFACE_WHITE,
+    borderColor: BRAND_GOLD,
+    borderWidth: 1,
   });
 
+  const leftPadX = margin + 22;
+  const leftContentW = leftWidth - 40;
+  const ticketTypeLabel = input.ticketTypeName?.trim() || "Reguler";
   const cabinetHeader = sanitizePdfText(
     formatCabinetHeaderLabel(input.cabinetName),
     fontBold,
   );
-  page.drawText(cabinetHeader, {
-    x: innerX,
-    y: headerY + 34,
-    size: 12,
-    font: fontBold,
-    color: BRAND_GOLD,
-  });
 
-  // Right-aligned official e-ticket tag
-  const badgeText = sanitizePdfText("E-TICKET RESMI", fontBold);
-  const badgeWidth = fontBold.widthOfTextAtSize(badgeText, 9.5) + 18;
-  const badgeX = margin + cardWidth - 24 - badgeWidth;
+  // Left Header Typography
+  page.drawText(
+    sanitizePdfText(`HIPMI PT TELKOM  •  ${cabinetHeader.toUpperCase()}`, fontBold),
+    {
+      x: leftPadX,
+      y: headerY + headerHeight - 26,
+      size: 9,
+      font: fontBold,
+      color: BRAND_GOLD,
+    },
+  );
+
+  const titleLines = wrapPdfText(
+    input.eventTitle,
+    fontBold,
+    18,
+    leftContentW,
+    2,
+  );
+  let headerCursorY = headerY + headerHeight - 54;
+  for (const line of titleLines) {
+    page.drawText(line, {
+      x: leftPadX,
+      y: headerCursorY,
+      size: 18,
+      font: fontBold,
+      color: SURFACE_WHITE,
+    });
+    headerCursorY -= 23;
+  }
+
+  // Admission Pass Pill inside Left Header
+  const passBadgeLines = wrapPdfText(
+    `ADMISSION PASS  •  ${ticketTypeLabel.toUpperCase()}`,
+    fontBold,
+    9,
+    leftContentW - 18,
+    1,
+  );
+  const passBadgeText = passBadgeLines[0] || "ADMISSION PASS";
+  const passPillWidth = Math.min(
+    leftContentW,
+    fontBold.widthOfTextAtSize(passBadgeText, 9) + 18,
+  );
+  const passPillY = headerY + 18;
   page.drawRectangle({
-    x: badgeX,
-    y: headerY + 52,
-    width: badgeWidth,
-    height: 22,
-    color: BRAND_DARK_WINE,
+    x: leftPadX,
+    y: passPillY,
+    width: passPillWidth,
+    height: 20,
+    color: BRAND_BURGUNDY,
     borderColor: BRAND_GOLD,
-    borderWidth: 1,
+    borderWidth: 0.9,
   });
-  page.drawText(badgeText, {
-    x: badgeX + 9,
-    y: headerY + 59,
-    size: 9.5,
+  page.drawText(passBadgeText, {
+    x: leftPadX + 9,
+    y: passPillY + 6.5,
+    size: 9,
     font: fontBold,
     color: BRAND_GOLD,
   });
 
-  // Event Title & Ticket Type
-  let cursorY = headerY - 30;
-  page.drawText(sanitizePdfText("NAMA EVENT", fontBold), {
-    x: innerX,
-    y: cursorY,
+  // Right Stub Header Typography (wrapped safely inside rightWidth)
+  const stubCenterX = splitX + rightWidth / 2;
+  const drawStubCentered = (
+    text: string,
+    y: number,
+    font: PDFFont,
+    size: number,
+    color: typeof SURFACE_WHITE,
+  ) => {
+    const safe = sanitizePdfText(text, font);
+    const w = font.widthOfTextAtSize(safe, size);
+    page.drawText(safe, {
+      x: Math.max(splitX + 8, stubCenterX - w / 2),
+      y,
+      size,
+      font,
+      color,
+    });
+  };
+
+  drawStubCentered("ENTRY TIER", headerY + headerHeight - 28, fontBold, 8.5, BRAND_GOLD);
+  const tierLines = wrapPdfText(
+    ticketTypeLabel.toUpperCase(),
+    fontBold,
+    11.5,
+    rightWidth - 22,
+    2,
+  );
+  let tierY = headerY + headerHeight - 50;
+  for (const line of tierLines) {
+    drawStubCentered(line, tierY, fontBold, 11.5, SURFACE_WHITE);
+    tierY -= 15;
+  }
+  if (input.orderCode?.trim()) {
+    drawStubCentered(
+      `ORDER: ${input.orderCode.trim()}`,
+      headerY + 34,
+      fontBold,
+      8.5,
+      BRAND_GOLD,
+    );
+  }
+  drawStubCentered("SCAN TO VERIFY", headerY + 18, fontRegular, 8, SURFACE_ROSE);
+
+  // ==================== LEFT COLUMN BODY ====================
+  const { dateText, timeText } = resolveScheduleFields(input);
+  let bodyY = headerY - 30;
+
+  const drawLabelValue = (
+    x: number,
+    y: number,
+    label: string,
+    valueLines: string[],
+    opts?: {
+      font?: PDFFont;
+      size?: number;
+      color?: typeof TEXT_PRIMARY;
+      lineGap?: number;
+    },
+  ) => {
+    page.drawText(sanitizePdfText(label, fontBold), {
+      x,
+      y,
+      size: 8.5,
+      font: fontBold,
+      color: TEXT_MUTED,
+    });
+    const vFont = opts?.font ?? fontBold;
+    const vSize = opts?.size ?? 10.5;
+    const vColor = opts?.color ?? TEXT_PRIMARY;
+    const gap = opts?.lineGap ?? 14;
+    for (let i = 0; i < valueLines.length; i++) {
+      page.drawText(valueLines[i], {
+        x,
+        y: y - 16 - i * gap,
+        size: vSize,
+        font: vFont,
+        color: vColor,
+      });
+    }
+  };
+
+  // Ticket Holder
+  const holderNameLines = wrapPdfText(
+    input.participantName,
+    fontBold,
+    17,
+    leftContentW,
+    2,
+  );
+  drawLabelValue(leftPadX, bodyY, "TICKET HOLDER", holderNameLines, {
+    font: fontBold,
+    size: 17,
+    color: BRAND_DARK_WINE,
+    lineGap: 20,
+  });
+  bodyY -= 26 + holderNameLines.length * 20;
+
+  // Hairline divider
+  page.drawLine({
+    start: { x: leftPadX, y: bodyY },
+    end: { x: leftPadX + leftContentW, y: bodyY },
+    thickness: 0.75,
+    color: BORDER_DEFAULT,
+  });
+  bodyY -= 24;
+
+  // Sub-columns inside left body
+  const col2X = leftPadX + Math.round(leftContentW * 0.48);
+  const col1MaxW = Math.round(leftContentW * 0.44);
+  const col2MaxW = leftContentW - Math.round(leftContentW * 0.48);
+
+  // Row: NIM + KODE TIKET
+  drawLabelValue(
+    leftPadX,
+    bodyY,
+    "NIM / IDENTITAS",
+    wrapPdfText(input.participantNim, fontBold, 11, col1MaxW, 1),
+    { size: 11 },
+  );
+  drawLabelValue(
+    col2X,
+    bodyY,
+    input.orderCode?.trim() ? "ID ORDER" : "KODE TIKET",
+    wrapPdfText(
+      input.orderCode?.trim() || cleanToken,
+      fontBold,
+      11,
+      col2MaxW,
+      1,
+    ),
+    { size: 11, color: BRAND_BURGUNDY },
+  );
+  bodyY -= 44;
+
+  // Row: Fakultas / Prodi OR Penyelenggara
+  const facultyText = [input.faculty?.trim(), input.studyProgram?.trim()]
+    .filter(Boolean)
+    .join(" - ");
+  if (facultyText) {
+    const facLines = wrapPdfText(facultyText, fontRegular, 10.5, leftContentW, 2);
+    drawLabelValue(leftPadX, bodyY, "FAKULTAS / PRODI", facLines, {
+      font: fontRegular,
+      size: 10.5,
+    });
+    bodyY -= 28 + facLines.length * 14;
+  } else if (input.organizerUnit?.trim()) {
+    const unitLines = wrapPdfText(
+      input.organizerUnit.trim(),
+      fontRegular,
+      10.5,
+      leftContentW,
+      1,
+    );
+    drawLabelValue(leftPadX, bodyY, "PENYELENGGARA", unitLines, {
+      font: fontRegular,
+      size: 10.5,
+    });
+    bodyY -= 42;
+  }
+
+  // Row: Date + Time
+  drawLabelValue(
+    leftPadX,
+    bodyY,
+    "HARI & TANGGAL",
+    wrapPdfText(dateText, fontBold, 10.5, col1MaxW, 2),
+    { size: 10.5 },
+  );
+  drawLabelValue(
+    col2X,
+    bodyY,
+    "JAM / WAKTU",
+    wrapPdfText(timeText, fontBold, 10.5, col2MaxW, 2),
+    { size: 10.5 },
+  );
+  bodyY -= 52;
+
+  // Row: Venue
+  const venueLines = wrapPdfText(input.location, fontRegular, 10.5, leftContentW, 2);
+  drawLabelValue(leftPadX, bodyY, "LOKASI ACARA", venueLines, {
+    font: fontRegular,
+    size: 10.5,
+  });
+  bodyY -= 28 + venueLines.length * 14;
+
+  // Row: Email
+  const emailLines = wrapPdfText(
+    input.participantEmail,
+    fontRegular,
+    10,
+    leftContentW,
+    1,
+  );
+  drawLabelValue(leftPadX, bodyY, "EMAIL TERDAFTAR", emailLines, {
+    font: fontRegular,
+    size: 10,
+  });
+  bodyY -= 46;
+
+  // Status Check-In Box
+  const statusLabelText = input.isCheckedIn
+    ? "CHECKED IN - SUDAH HADIR"
+    : "VALID PASS - SIAP REGISTRASI";
+  const statusPillW = fontBold.widthOfTextAtSize(statusLabelText, 9) + 22;
+  page.drawText(sanitizePdfText("STATUS KEHADIRAN", fontBold), {
+    x: leftPadX,
+    y: bodyY,
     size: 8.5,
     font: fontBold,
     color: TEXT_MUTED,
   });
-  cursorY -= 20;
-
-  const titleLines = wrapPdfText(input.eventTitle, fontBold, 16, innerWidth, 2);
-  for (const line of titleLines) {
-    page.drawText(line, {
-      x: innerX,
-      y: cursorY,
-      size: 16,
-      font: fontBold,
-      color: TEXT_PRIMARY,
-    });
-    cursorY -= 20;
-  }
-
-  cursorY -= 2;
-  const ticketTypeText = wrapPdfText(
-    `JENIS TIKET: ${input.ticketTypeName?.trim() || "Reguler"}`,
-    fontBold,
-    9.5,
-    innerWidth - 20,
-    1,
-  )[0];
-  const pillWidth = Math.min(
-    innerWidth,
-    fontBold.widthOfTextAtSize(ticketTypeText, 9.5) + 20,
-  );
   page.drawRectangle({
-    x: innerX,
-    y: cursorY - 6,
-    width: pillWidth,
+    x: leftPadX,
+    y: bodyY - 30,
+    width: statusPillW,
     height: 22,
-    color: SURFACE_ROSE,
-    borderColor: BRAND_BURGUNDY,
-    borderWidth: 0.75,
+    color: input.isCheckedIn
+      ? rgb(0.91, 0.98, 0.93)
+      : SURFACE_ROSE,
+    borderColor: input.isCheckedIn
+      ? rgb(0.16, 0.56, 0.34)
+      : BRAND_BURGUNDY,
+    borderWidth: 0.9,
   });
-  page.drawText(ticketTypeText, {
-    x: innerX + 10,
-    y: cursorY + 1,
-    size: 9.5,
+  page.drawText(sanitizePdfText(statusLabelText, fontBold), {
+    x: leftPadX + 11,
+    y: bodyY - 22.5,
+    size: 9,
     font: fontBold,
-    color: BRAND_BURGUNDY,
+    color: input.isCheckedIn ? rgb(0.11, 0.42, 0.25) : BRAND_BURGUNDY,
   });
+  bodyY -= 56;
 
-  // Schedule & Location box
-  const { dateText, timeText } = resolveScheduleFields(input);
-  const locationLines = wrapPdfText(
-    input.location,
-    fontRegular,
-    10.5,
-    innerWidth - 135,
-    2,
-  );
-  const scheduleBoxHeight = 96 + (locationLines.length - 1) * 14;
-  cursorY -= 22 + scheduleBoxHeight;
-
-  page.drawRectangle({
-    x: innerX,
-    y: cursorY,
-    width: innerWidth,
-    height: scheduleBoxHeight,
-    color: SURFACE_WARM,
-    borderColor: BORDER_DEFAULT,
-    borderWidth: 1,
-  });
-
-  const labelColX = innerX + 14;
-  const valueColX = innerX + 124;
-  let rowY = cursorY + scheduleBoxHeight - 22;
-
-  const drawKeyValueRow = (
-    label: string,
-    lines: string[],
-    valueFont: PDFFont = fontBold,
-    valueColor = TEXT_PRIMARY,
-  ) => {
-    page.drawText(sanitizePdfText(label, fontBold), {
-      x: labelColX,
-      y: rowY,
-      size: 9.5,
+  // Optional WhatsApp Group link section
+  if (input.whatsappGroupUrl?.trim()) {
+    page.drawText(sanitizePdfText("GRUP WHATSAPP PESERTA", fontBold), {
+      x: leftPadX,
+      y: bodyY,
+      size: 8.5,
       font: fontBold,
       color: TEXT_MUTED,
     });
-    for (let i = 0; i < lines.length; i++) {
-      page.drawText(lines[i], {
-        x: valueColX,
-        y: rowY - i * 14,
-        size: 10.5,
-        font: valueFont,
-        color: valueColor,
+    page.drawText(
+      sanitizePdfText("Gabung grup koordinasi peserta melalui tautan:", fontRegular),
+      {
+        x: leftPadX,
+        y: bodyY - 15,
+        size: 9.5,
+        font: fontRegular,
+        color: TEXT_PRIMARY,
+      },
+    );
+    const waLines = wrapPdfText(
+      input.whatsappGroupUrl.trim(),
+      fontBold,
+      9,
+      leftContentW,
+      2,
+    );
+    for (let i = 0; i < waLines.length; i++) {
+      page.drawText(waLines[i], {
+        x: leftPadX,
+        y: bodyY - 29 - i * 12,
+        size: 9,
+        font: fontBold,
+        color: rgb(0.08, 0.45, 0.24),
       });
     }
-    rowY -= 24 + (lines.length - 1) * 14;
-  };
+  }
 
-  drawKeyValueRow("HARI / TANGGAL", [sanitizePdfText(dateText, fontBold)]);
-  drawKeyValueRow("JAM / WAKTU", [sanitizePdfText(timeText, fontBold)]);
-  drawKeyValueRow("LOKASI", locationLines, fontRegular, TEXT_PRIMARY);
+  // ==================== RIGHT STUB COLUMN (QR + BARCODE) ====================
+  let stubY = headerY - 32;
+  drawStubCentered("TICKET VERIFICATION", stubY, fontBold, 8.5, TEXT_MUTED);
+  stubY -= 16;
+  drawStubCentered("SCAN QR AT ENTRANCE", stubY, fontBold, 9.5, BRAND_BURGUNDY);
 
-  // Perforated divider
-  cursorY -= 20;
-  page.drawLine({
-    start: { x: margin + 12, y: cursorY },
-    end: { x: margin + cardWidth - 12, y: cursorY },
-    thickness: 1,
-    color: BORDER_DEFAULT,
-    dashArray: [5, 4],
-  });
-
-  // Participant Identity box
-  cursorY -= 22;
-  page.drawText(sanitizePdfText("IDENTITAS PESERTA", fontBold), {
-    x: innerX,
-    y: cursorY,
-    size: 10,
-    font: fontBold,
-    color: BRAND_BURGUNDY,
-  });
-
-  const participantBoxHeight = 114;
-  cursorY -= 10 + participantBoxHeight;
+  // White framed QR card inside stub
+  const qrBoxSize = Math.min(136, rightWidth - 30);
+  stubY -= 14 + qrBoxSize;
+  const qrBoxX = stubCenterX - qrBoxSize / 2;
   page.drawRectangle({
-    x: innerX,
-    y: cursorY,
-    width: innerWidth,
-    height: participantBoxHeight,
-    color: SURFACE_WARM,
-    borderColor: BORDER_DEFAULT,
-    borderWidth: 1,
-  });
-
-  rowY = cursorY + participantBoxHeight - 22;
-  drawKeyValueRow(
-    "NAMA",
-    wrapPdfText(input.participantName, fontBold, 10.5, innerWidth - 135, 1),
-    fontBold,
-  );
-  drawKeyValueRow(
-    "NIM",
-    [sanitizePdfText(input.participantNim, fontBold)],
-    fontBold,
-  );
-  drawKeyValueRow(
-    "EMAIL",
-    wrapPdfText(input.participantEmail, fontRegular, 10.5, innerWidth - 135, 1),
-    fontRegular,
-  );
-  drawKeyValueRow(
-    "KODE UNIK TIKET",
-    [sanitizePdfText(cleanToken, fontBold)],
-    fontBold,
-    BRAND_BURGUNDY,
-  );
-
-  // QR Code & 1D Code128 Barcode Verification Zone
-  const verificationBoxHeight = 190;
-  cursorY -= 22 + verificationBoxHeight;
-  page.drawRectangle({
-    x: innerX,
-    y: cursorY,
-    width: innerWidth,
-    height: verificationBoxHeight,
+    x: qrBoxX,
+    y: stubY,
+    width: qrBoxSize,
+    height: qrBoxSize,
     color: SURFACE_WHITE,
-    borderColor: BORDER_DEFAULT,
-    borderWidth: 1,
+    borderColor: BRAND_GOLD,
+    borderWidth: 1.2,
   });
-
-  const qrDims = qrImage.scaleToFit(126, 126);
-  const qrX = innerX + 24;
-  const qrY = cursorY + 44;
+  const qrDims = qrImage.scaleToFit(qrBoxSize - 14, qrBoxSize - 14);
   page.drawImage(qrImage, {
-    x: qrX,
-    y: qrY,
+    x: qrBoxX + (qrBoxSize - qrDims.width) / 2,
+    y: stubY + (qrBoxSize - qrDims.height) / 2,
     width: qrDims.width,
     height: qrDims.height,
   });
 
-  const barcodeMaxWidth = innerWidth - 196;
-  const barcodeDims = barcodeImage.scaleToFit(barcodeMaxWidth, 92);
-  const barcodeX = innerX + 174 + (barcodeMaxWidth - barcodeDims.width) / 2;
-  const barcodeY = cursorY + 62;
+  stubY -= 16;
+  drawStubCentered("Tunjukkan QR di meja", stubY, fontRegular, 8, TEXT_MUTED);
+  stubY -= 11;
+  drawStubCentered("registrasi kedatangan", stubY, fontRegular, 8, TEXT_MUTED);
+
+  // Code128 Barcode neatly in stub
+  const barcodeBoxW = rightWidth - 28;
+  const barcodeBoxH = 62;
+  stubY -= 20 + barcodeBoxH;
+  page.drawRectangle({
+    x: stubCenterX - barcodeBoxW / 2,
+    y: stubY,
+    width: barcodeBoxW,
+    height: barcodeBoxH,
+    color: SURFACE_WHITE,
+    borderColor: BORDER_DEFAULT,
+    borderWidth: 0.75,
+  });
+  const barcodeDims = barcodeImage.scaleToFit(barcodeBoxW - 12, barcodeBoxH - 12);
   page.drawImage(barcodeImage, {
-    x: barcodeX,
-    y: barcodeY,
+    x: stubCenterX - barcodeDims.width / 2,
+    y: stubY + (barcodeBoxH - barcodeDims.height) / 2,
     width: barcodeDims.width,
     height: barcodeDims.height,
   });
 
-  const caption = sanitizePdfText(
-    "Scan QR atau Barcode Kehadiran di Meja Registrasi",
-    fontBold,
-  );
-  const captionWidth = fontBold.widthOfTextAtSize(caption, 9.5);
-  page.drawText(caption, {
-    x: innerX + (innerWidth - captionWidth) / 2,
-    y: cursorY + 16,
-    size: 9.5,
+  // Token & Order summary near stub bottom
+  drawStubCentered("TICKET CODE", cardBottom + 86, fontBold, 8, TEXT_MUTED);
+  drawStubCentered(cleanToken, cardBottom + 72, fontBold, 8.5, BRAND_DARK_WINE);
+  if (input.orderCode?.trim()) {
+    drawStubCentered(
+      `ORDER: ${input.orderCode.trim()}`,
+      cardBottom + 56,
+      fontBold,
+      8,
+      BRAND_BURGUNDY,
+    );
+  }
+  page.drawText(sanitizePdfText("TEAR / DETACH", fontBold), {
+    x: splitX - 64,
+    y: cardBottom + 14,
+    size: 7.5,
     font: fontBold,
-    color: BRAND_BURGUNDY,
+    color: BRAND_GOLD,
   });
 
-  // Footer note
+  // Footer note inside card bottom left
   const footerText = sanitizePdfText(
-    "Harap tunjukkan E-Ticket ini (digital atau cetak) saat registrasi ulang di lokasi acara.",
+    "E-Ticket ini sah untuk 1 peserta terdaftar HIPMI PT Universitas Telkom.",
     fontRegular,
   );
-  const footerWidth = fontRegular.widthOfTextAtSize(footerText, 8.5);
   page.drawText(footerText, {
-    x: margin + (cardWidth - footerWidth) / 2,
-    y: cardBottom + 16,
+    x: leftPadX,
+    y: cardBottom + 14,
     size: 8.5,
     font: fontRegular,
     color: TEXT_MUTED,

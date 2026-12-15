@@ -122,16 +122,60 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
     });
   }
 
+  if (data.duesSummary) {
+    moduleItems.push({
+      id: "mod-personal-kas",
+      title: "Uang Kas Pengurus Saya",
+      subtitle: `Terbayar Rp ${data.duesSummary.paid_total.toLocaleString("id-ID")} dari Rp ${data.duesSummary.annual_target.toLocaleString("id-ID")} (Bayar Disini & QRIS)`,
+      href: "/personal/kas",
+      icon: Wallet,
+      category: "finance",
+      badge: "Personal",
+    });
+  }
+
   if (permissions.isTopManagement || permissions.isBendum || permissions.canCreateFundRequest) {
     moduleItems.push({
       id: "mod-fin",
       title: "Keuangan & Kas",
-      subtitle: "Buku kas umum, pengajuan dana (RAB) & pencairan",
+      subtitle: "Buku kas pusat kabinet, catatan keuangan unit & audit pemasukan",
       href: "/organization/finance",
       icon: Wallet,
       category: "modules",
       badge: "Keuangan",
     });
+  }
+
+  if (permissions.isTopManagement || permissions.isBendum) {
+    moduleItems.push(
+      {
+        id: "mod-fin-kas",
+        title: "Kas Pengurus Kabinet",
+        subtitle: "Atur tarif tahunan per role, termin 1-3, QRIS & ACC pembayaran",
+        href: "/organization/finance/kas",
+        icon: Wallet,
+        category: "modules",
+        badge: "Kas",
+      },
+      {
+        id: "mod-fin-event",
+        title: "Audit Tiket Event",
+        subtitle: "Rekap pendapatan event per Proker, Kompartemen & Bidang",
+        href: "/organization/finance/revenue",
+        icon: CalendarCheck,
+        category: "modules",
+        badge: "Audit",
+      },
+      {
+        id: "mod-fin-medpart",
+        title: "Audit Medpart Berbayar",
+        subtitle: "Transaksi ACC Media Partner berbayar (non-kas kabinet)",
+        href: "/organization/finance/medpart",
+        icon: Megaphone,
+        category: "modules",
+        badge: "Audit",
+      },
+    );
   }
 
   if (permissions.isTopManagement || permissions.canManageEvents || permissions.canScanAttendance) {

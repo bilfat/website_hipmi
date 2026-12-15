@@ -41,6 +41,7 @@ function ArticleFormContent() {
     body: existing?.body || "",
     cover_key: "",
     cover_url: existing?.cover_url || "",
+    source_url: existing?.source_url || "",
     category: existing?.category || "Kabar Organisasi",
     author_name: existing?.author_name || currentUser?.full_name || "Redaksi HIPMI",
     status: (existing?.status as "draft" | "review" | "published" | "archived") || "draft",
@@ -75,6 +76,7 @@ function ArticleFormContent() {
         excerpt: formData.excerpt,
         body: formData.body,
         category: formData.category,
+        source_url: formData.source_url.trim() || null,
         status: publishMode,
         ...(formData.cover_key ? { cover_key: formData.cover_key } : {}),
       };
@@ -215,6 +217,19 @@ function ArticleFormContent() {
                 <option value="Liputan Kegiatan">Liputan Kegiatan</option>
               </select>
             </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold text-wine-900 uppercase tracking-wider">
+              Link Sumber Berita (Opsional)
+            </label>
+            <input
+              type="url"
+              value={formData.source_url}
+              onChange={(e) => setFormData({ ...formData, source_url: e.target.value })}
+              placeholder="https://... (kosongkan jika tulisan orisinal)"
+              className="w-full text-xs p-2.5 rounded-xl border border-wine-200 text-wine-900 bg-white"
+            />
           </div>
 
           <FileUploadField

@@ -23,6 +23,10 @@ export async function hasScopedPrivateObjectReference(
     ],
     documents: [{ table: "document_versions", column: "file_object_key" }],
     lpj: [{ table: "lpj_reports", column: "attachment_key" }],
+    dues: [
+      { table: "cabinet_dues_payments", column: "proof_object_key" },
+      { table: "finance_transactions", column: "proof_object_key" },
+    ],
   };
 
   const candidates = references[prefix] ?? [];

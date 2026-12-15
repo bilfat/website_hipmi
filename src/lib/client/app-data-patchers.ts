@@ -12,13 +12,18 @@ import type {
   AchievementItem,
   ArticleItem,
   CadreBusiness,
+  CorrespondenceActivity,
   CorrespondenceRequest,
+  CorrespondenceTemplate,
   DocumentItem,
   EventTicketType,
   FeedbackItem,
   FinanceTransaction,
   FundRequest,
   LPJItem,
+  MedpartDocumentStatus,
+  MedpartGateStatus,
+  MedpartRequirementProof,
   MedpartSubmission,
 } from "@/types/domain";
 
@@ -227,6 +232,8 @@ export function normalizeEventFromApi(
     id: str(raw.id, existing?.id),
     cabinet_id: str(raw.cabinet_id, existing?.cabinet_id ?? ""),
     project_id: raw.project_id !== undefined ? (nullableStr(raw.project_id) ?? undefined) : existing?.project_id,
+    field_id: raw.field_id !== undefined ? (nullableStr(raw.field_id) ?? undefined) : existing?.field_id,
+    compartment_id: raw.compartment_id !== undefined ? (nullableStr(raw.compartment_id) ?? undefined) : existing?.compartment_id,
     title: str(raw.title, existing?.title),
     description: str(raw.description, existing?.description ?? ""),
     organizer_unit: str(raw.organizer_unit, existing?.organizer_unit ?? ""),
@@ -247,7 +254,20 @@ export function normalizeEventFromApi(
     schedule_end: str(raw.schedule_end, existing?.schedule_end ?? ""),
     location: str(raw.location, existing?.location ?? ""),
     public_terms: str(raw.public_terms, existing?.public_terms ?? ""),
+    benefits: raw.benefits !== undefined ? strArr(raw.benefits) : (existing?.benefits ?? []),
+    whatsapp_group_url:
+      raw.whatsapp_group_url !== undefined
+        ? (nullableStr(raw.whatsapp_group_url) ?? null)
+        : (existing?.whatsapp_group_url ?? null),
     visibility: str(raw.visibility, existing?.visibility ?? "public") as BootstrapEvent["visibility"],
+    ticket_visibility:
+      raw.ticket_visibility !== undefined
+        ? (str(raw.ticket_visibility, "public") as "public" | "private")
+        : (existing?.ticket_visibility ?? "public"),
+    invite_token:
+      raw.invite_token !== undefined
+        ? (nullableStr(raw.invite_token) ?? null)
+        : (existing?.invite_token ?? null),
     status: str(raw.status, existing?.status ?? "draft") as BootstrapEvent["status"],
     has_certificate:
       typeof raw.has_certificate === "boolean"
@@ -276,6 +296,60 @@ export function normalizeTicketTypeFromApi(
   };
 }
 
+export function normalizeCorrespondenceTemplateFromApi(
+  raw: UnknownRecord,
+  existing?: CorrespondenceTemplate,
+): CorrespondenceTemplate {
+  return {
+    ...(existing ?? ({} as CorrespondenceTemplate)),
+    id: str(raw.id, existing?.id),
+    cabinet_id: str(raw.cabinet_id, existing?.cabinet_id ?? ""),
+    name: str(raw.name, existing?.name ?? ""),
+    template_url: str(raw.template_url, existing?.template_url ?? ""),
+    description: str(raw.description, existing?.description ?? ""),
+    created_by: str(raw.created_by, existing?.created_by ?? ""),
+    created_at: str(raw.created_at, existing?.created_at ?? ""),
+    updated_at: str(raw.updated_at, existing?.updated_at ?? ""),
+  };
+}
+
+export function normalizeCorrespondenceActivityFromApi(
+  raw: UnknownRecord,
+  existing?: CorrespondenceActivity,
+): CorrespondenceActivity {
+  return {
+    ...(existing ?? ({} as CorrespondenceActivity)),
+    id: str(raw.id, existing?.id),
+    cabinet_id: str(raw.cabinet_id, existing?.cabinet_id ?? ""),
+    scope_type: str(
+      raw.scope_type,
+      existing?.scope_type ?? "compartment",
+    ) as CorrespondenceActivity["scope_type"],
+    project_id:
+      raw.project_id !== undefined
+        ? (nullableStr(raw.project_id) ?? undefined)
+        : existing?.project_id,
+    compartment_id:
+      raw.compartment_id !== undefined
+        ? (nullableStr(raw.compartment_id) ?? undefined)
+        : existing?.compartment_id,
+    field_id:
+      raw.field_id !== undefined
+        ? (nullableStr(raw.field_id) ?? undefined)
+        : existing?.field_id,
+    unit_name: str(raw.unit_name, existing?.unit_name ?? ""),
+    created_by: str(raw.created_by, existing?.created_by ?? ""),
+    creator_name:
+      raw.creator_name !== undefined
+        ? (nullableStr(raw.creator_name) ?? undefined)
+        : existing?.creator_name,
+    activity_name: str(raw.activity_name, existing?.activity_name ?? ""),
+    activity_date: str(raw.activity_date, existing?.activity_date ?? "").slice(0, 10),
+    created_at: str(raw.created_at, existing?.created_at ?? ""),
+    updated_at: str(raw.updated_at, existing?.updated_at ?? ""),
+  };
+}
+
 export function normalizeCorrespondenceFromApi(
   raw: UnknownRecord,
   existing?: CorrespondenceRequest,
@@ -299,6 +373,22 @@ export function normalizeCorrespondenceFromApi(
     ...(existing ?? ({} as CorrespondenceRequest)),
     id: str(raw.id, existing?.id),
     cabinet_id: str(raw.cabinet_id, existing?.cabinet_id ?? ""),
+    activity_id:
+      raw.activity_id !== undefined
+        ? (nullableStr(raw.activity_id) ?? undefined)
+        : existing?.activity_id,
+    document_type:
+      raw.document_type !== undefined
+        ? (nullableStr(raw.document_type) as CorrespondenceRequest["document_type"]) ?? undefined
+        : existing?.document_type,
+    compartment_id:
+      raw.compartment_id !== undefined
+        ? (nullableStr(raw.compartment_id) ?? undefined)
+        : existing?.compartment_id,
+    field_id:
+      raw.field_id !== undefined
+        ? (nullableStr(raw.field_id) ?? undefined)
+        : existing?.field_id,
     project_id:
       raw.project_id !== undefined
         ? (nullableStr(raw.project_id) ?? undefined)
@@ -449,13 +539,33 @@ export function normalizeFinanceTxFromApi(
     unit_id:
       raw.unit_id !== undefined
         ? (nullableStr(raw.unit_id) ?? undefined)
-        : existing?.unit_id,
+        : (nullableStr(raw.compartment_id) ?? nullableStr(raw.field_id) ?? existing?.unit_id),
+    field_id:
+      raw.field_id !== undefined
+        ? (nullableStr(raw.field_id) ?? undefined)
+        : existing?.field_id,
+    compartment_id:
+      raw.compartment_id !== undefined
+        ? (nullableStr(raw.compartment_id) ?? undefined)
+        : existing?.compartment_id,
     project_id:
       raw.project_id !== undefined
         ? (nullableStr(raw.project_id) ?? undefined)
         : existing?.project_id,
     date: str(raw.date) || str(raw.tx_date) || existing?.date || "",
     type: str(raw.type, existing?.type ?? "expense") as FinanceTransaction["type"],
+    wallet_scope:
+      raw.wallet_scope !== undefined
+        ? (str(raw.wallet_scope) as FinanceTransaction["wallet_scope"])
+        : existing?.wallet_scope,
+    transfer_kind:
+      raw.transfer_kind !== undefined
+        ? (str(raw.transfer_kind) as FinanceTransaction["transfer_kind"])
+        : existing?.transfer_kind,
+    activity_name:
+      raw.activity_name !== undefined
+        ? str(raw.activity_name, "")
+        : (existing?.activity_name ?? ""),
     category: str(raw.category, existing?.category ?? ""),
     amount: num(raw.amount, existing?.amount ?? 0),
     description: str(raw.description, existing?.description ?? ""),
@@ -468,7 +578,11 @@ export function normalizeFinanceTxFromApi(
     reference_id:
       raw.reference_id !== undefined
         ? (nullableStr(raw.reference_id) ?? undefined)
-        : existing?.reference_id,
+        : (nullableStr(raw.reference_code) ?? existing?.reference_id),
+    linked_transaction_id:
+      raw.linked_transaction_id !== undefined
+        ? (nullableStr(raw.linked_transaction_id) ?? undefined)
+        : existing?.linked_transaction_id,
     proof_object_key:
       raw.proof_object_key !== undefined
         ? (nullableStr(raw.proof_object_key) ?? undefined)
@@ -477,6 +591,10 @@ export function normalizeFinanceTxFromApi(
       raw.proof_file_name !== undefined
         ? (nullableStr(raw.proof_file_name) ?? undefined)
         : existing?.proof_file_name,
+    proof_external_url:
+      raw.proof_external_url !== undefined
+        ? (nullableStr(raw.proof_external_url) ?? undefined)
+        : existing?.proof_external_url,
     proof_preview_url:
       str(raw.proof_preview_url) || existing?.proof_preview_url,
     rejection_reason:
@@ -524,6 +642,10 @@ export function normalizeArticleFromApi(
     excerpt: str(raw.excerpt, existing?.excerpt ?? ""),
     body: str(raw.body, existing?.body ?? ""),
     cover_url: str(raw.cover_url) || existing?.cover_url || "",
+    source_url:
+      raw.source_url !== undefined
+        ? (nullableStr(raw.source_url) ?? undefined)
+        : existing?.source_url,
     category: str(raw.category, existing?.category ?? ""),
     author_name: str(raw.author_name, existing?.author_name ?? ""),
     status: str(raw.status, existing?.status ?? "draft") as ArticleItem["status"],
@@ -539,6 +661,17 @@ export function normalizeAchievementFromApi(
   raw: UnknownRecord,
   existing?: AchievementItem,
 ): AchievementItem {
+  const rawCadres = Array.isArray(raw.achievement_cadres)
+    ? (raw.achievement_cadres as AchievementItem["achievement_cadres"])
+    : existing?.achievement_cadres;
+  const derivedNames = rawCadres
+    ? rawCadres.map((c) => c.cadre_name_snapshot).filter(Boolean)
+    : [];
+  const derivedNims = rawCadres
+    ? rawCadres
+        .map((c) => c.cadre_nim_snapshot?.trim() || "")
+        .filter(Boolean)
+    : [];
   return {
     ...(existing ?? ({} as AchievementItem)),
     id: str(raw.id, existing?.id),
@@ -554,7 +687,16 @@ export function normalizeAchievementFromApi(
     cadre_names:
       raw.cadre_names !== undefined
         ? strArr(raw.cadre_names)
-        : (existing?.cadre_names ?? []),
+        : derivedNames.length > 0
+          ? derivedNames
+          : (existing?.cadre_names ?? []),
+    cadre_nims:
+      raw.cadre_nims !== undefined
+        ? strArr(raw.cadre_nims)
+        : derivedNims.length > 0
+          ? derivedNims
+          : (existing?.cadre_nims ?? []),
+    achievement_cadres: rawCadres,
     documentation_url:
       str(raw.documentation_url) || existing?.documentation_url || "",
     status: str(raw.status, existing?.status ?? "draft") as AchievementItem["status"],
@@ -610,11 +752,12 @@ export function normalizeCompanyFromApi(
     ...(existing ?? ({} as BootstrapCompanyPartner)),
     id: str(raw.id, existing?.id),
     name: str(raw.name, existing?.name),
-    category: str(
-      raw.category,
-      existing?.category ?? "Mitra Strategis",
-    ) as BootstrapCompanyPartner["category"],
+    category: str(raw.category, existing?.category ?? "Sponsor"),
     industry: str(raw.industry, existing?.industry ?? ""),
+    social_media_url: str(raw.social_media_url, existing?.social_media_url ?? ""),
+    email: str(raw.email, existing?.email ?? ""),
+    whatsapp_number: str(raw.whatsapp_number, existing?.whatsapp_number ?? ""),
+    address: str(raw.address, existing?.address ?? ""),
     official_contact: str(raw.official_contact, existing?.official_contact ?? ""),
     pic_private_name:
       raw.pic_private_name !== undefined
@@ -700,14 +843,30 @@ export function normalizeMedpartPackageFromApi(
         ? raw.is_active
         : (existing?.active ?? true);
 
+  const reqStr = str(raw.requirements, existing?.requirements ?? "");
+  const requirementItems =
+    raw.requirement_items !== undefined
+      ? strArr(raw.requirement_items)
+      : existing?.requirement_items && existing.requirement_items.length > 0
+        ? existing.requirement_items
+        : reqStr
+            .split(/\r?\n|,/)
+            .map((s) => s.trim())
+            .filter(Boolean);
+
   return {
     ...(existing ?? ({} as BootstrapMedpartPackage)),
     id: str(raw.id, existing?.id),
     name: str(raw.name, existing?.name),
     type: str(raw.type, existing?.type ?? "Gratis") as BootstrapMedpartPackage["type"],
     price: num(raw.price, existing?.price ?? 0),
+    description:
+      raw.description !== undefined
+        ? str(raw.description, "")
+        : (existing?.description ?? ""),
     benefits: raw.benefits !== undefined ? strArr(raw.benefits) : (existing?.benefits ?? []),
-    requirements: str(raw.requirements, existing?.requirements ?? ""),
+    requirements: reqStr || requirementItems.join("\n"),
+    requirement_items: requirementItems,
     active: activeVal,
     qris_note:
       raw.qris_note !== undefined
@@ -724,13 +883,46 @@ export function normalizeMedpartPackageFromApi(
   };
 }
 
+function normalizeReqProofs(
+  raw: unknown,
+  existing?: MedpartRequirementProof[],
+): MedpartRequirementProof[] {
+  if (!Array.isArray(raw)) return existing ?? [];
+  const list: MedpartRequirementProof[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const obj = item as UnknownRecord;
+    const label = str(obj.requirement_label);
+    const url = str(obj.proof_url);
+    if (!label && !url) continue;
+    list.push({ requirement_label: label || "Persyaratan", proof_url: url });
+  }
+  return list;
+}
+
 export function normalizeMedpartSubmissionFromApi(
   raw: UnknownRecord,
   existing?: MedpartSubmission,
 ): MedpartSubmission {
+  const pkgType = str(
+    raw.package_type,
+    existing?.package_type ?? "Gratis",
+  ) as MedpartSubmission["package_type"];
+  const posterVal =
+    str(raw.poster_link) ||
+    str(raw.poster_url) ||
+    str(raw.poster_object_key) ||
+    str(raw.material_link) ||
+    existing?.poster_url ||
+    "";
+
   return {
     ...(existing ?? ({} as MedpartSubmission)),
     id: str(raw.id, existing?.id),
+    package_id:
+      raw.package_id !== undefined
+        ? nullableStr(raw.package_id)
+        : (existing?.package_id ?? null),
     tracking_code: str(raw.tracking_code, existing?.tracking_code ?? ""),
     applicant_name:
       str(raw.applicant_name) || str(raw.contact_name) || existing?.applicant_name || "",
@@ -738,28 +930,73 @@ export function normalizeMedpartSubmissionFromApi(
       str(raw.organization) || str(raw.organization_name) || existing?.organization || "",
     contact_email: str(raw.contact_email, existing?.contact_email ?? ""),
     contact_phone: str(raw.contact_phone, existing?.contact_phone ?? ""),
+    event_instagram:
+      raw.event_instagram !== undefined
+        ? str(raw.event_instagram, "")
+        : (existing?.event_instagram ?? ""),
     event_name: str(raw.event_name, existing?.event_name ?? ""),
-    package_type: str(
-      raw.package_type,
-      existing?.package_type ?? "Gratis",
-    ) as MedpartSubmission["package_type"],
-    package_name: str(raw.package_name, existing?.package_name ?? ""),
+    package_type: pkgType,
+    package_name:
+      str(raw.package_name) ||
+      str(raw.package_name_snapshot) ||
+      existing?.package_name ||
+      "",
     amount: num(raw.amount, existing?.amount ?? 0),
     requested_publish_date:
       str(raw.requested_publish_date) ||
       str(raw.event_date) ||
       existing?.requested_publish_date ||
       "",
-    poster_url: str(raw.poster_url) || str(raw.material_link) || existing?.poster_url || "",
+    proposal_link:
+      raw.proposal_link !== undefined
+        ? str(raw.proposal_link, "")
+        : (existing?.proposal_link ?? ""),
+    poster_url: posterVal,
+    event_description:
+      raw.event_description !== undefined
+        ? str(raw.event_description, "")
+        : (existing?.event_description ?? ""),
+    requirement_proofs:
+      raw.requirement_proofs !== undefined
+        ? normalizeReqProofs(raw.requirement_proofs, existing?.requirement_proofs)
+        : (existing?.requirement_proofs ?? []),
     payment_proof_url:
       str(raw.payment_proof_url) ||
       str(raw.payment_proof_key) ||
       existing?.payment_proof_url,
+    payment_status:
+      raw.payment_status !== undefined
+        ? (str(raw.payment_status) as MedpartGateStatus)
+        : (existing?.payment_status ?? (pkgType === "Berbayar" ? "pending" : "not_required")),
+    payment_reject_reason:
+      raw.payment_reject_reason !== undefined
+        ? (nullableStr(raw.payment_reject_reason) ?? undefined)
+        : existing?.payment_reject_reason,
+    requirement_status:
+      raw.requirement_status !== undefined
+        ? (str(raw.requirement_status) as MedpartGateStatus)
+        : (existing?.requirement_status ?? (pkgType === "Gratis" ? "pending" : "not_required")),
+    requirement_reject_reason:
+      raw.requirement_reject_reason !== undefined
+        ? (nullableStr(raw.requirement_reject_reason) ?? undefined)
+        : existing?.requirement_reject_reason,
+    document_status:
+      raw.document_status !== undefined
+        ? (str(raw.document_status) as MedpartDocumentStatus)
+        : (existing?.document_status ?? "pending"),
+    document_revision_reason:
+      raw.document_revision_reason !== undefined
+        ? (nullableStr(raw.document_revision_reason) ?? undefined)
+        : existing?.document_revision_reason,
     status: str(raw.status, existing?.status ?? "submitted") as MedpartSubmission["status"],
     reviewer_notes:
       raw.reviewer_notes !== undefined
         ? (nullableStr(raw.reviewer_notes) ?? undefined)
         : existing?.reviewer_notes,
+    resubmitted_at:
+      raw.resubmitted_at !== undefined
+        ? (nullableStr(raw.resubmitted_at) ?? undefined)
+        : existing?.resubmitted_at,
     published_at:
       raw.published_at !== undefined
         ? (nullableStr(raw.published_at) ?? undefined)

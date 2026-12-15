@@ -1,10 +1,19 @@
 import { z } from "zod";
 import { assertValidId, nullableTrimmed, throwMappedDbError } from "@/lib/server/admin-domain";
+import {
+  mapAchievementApiRecord,
+  resolveAchievementCadres,
+} from "@/lib/server/achievement-cadre-sync";
 import { ApiError, apiError, apiOk, parseJsonBody, requireAuth } from "@/lib/server/http";
-import { resolvePublicAssetUrl } from "@/lib/server/r2";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 
 export const dynamic = "force-dynamic";
+
+const cadreEntryInputSchema = z.object({
+  nim: nullableTrimmed(40).optional(),
+  name: nullableTrimmed(160).optional(),
+  profile_id: z.string().uuid().nullable().optional(),
+});
 
 const updateAchievementSchema = z
   .object({
@@ -22,6 +31,8 @@ const updateAchievementSchema = z
     status: z.enum(["draft", "published", "archived"]).optional(),
     publication_status: z.enum(["draft", "published", "archived"]).optional(),
     cadre_ids: z.array(z.string().uuid()).max(50).optional(),
+    cadre_nims: z.array(z.string().trim().min(1).max(40)).max(50).optional(),
+    cadre_entries: z.array(cadreEntryInputSchema).max(50).optional(),
     cadre_names: z.array(z.string().trim().min(1).max(160)).max(50).optional(),
     recipient_name: z.string().trim().max(400).optional(),
   })
@@ -75,52 +86,39 @@ export async function PATCH(
 
     if (
       parsed.cadre_ids !== undefined ||
+      parsed.cadre_nims !== undefined ||
+      parsed.cadre_entries !== undefined ||
       parsed.cadre_names !== undefined ||
       parsed.recipient_name !== undefined
     ) {
       await admin.from("achievement_cadres").delete().eq("achievement_id", id);
-      const cadreRows: Array<{ achievement_id: string; profile_id: string | null; cadre_name_snapshot: string }> = [];
-      if (parsed.cadre_ids && parsed.cadre_ids.length > 0) {
-        const { data: profiles } = await admin.from("profiles").select("id, name").in("id", parsed.cadre_ids);
-        for (const p of (profiles ?? []) as Array<{ id: string; name: string }>) {
-          cadreRows.push({ achievement_id: id, profile_id: p.id, cadre_name_snapshot: p.name });
-        }
-      }
-      const extraNames = parsed.cadre_names?.length
-        ? parsed.cadre_names
-        : parsed.recipient_name
-        ? parsed.recipient_name.split(",").map((s) => s.trim()).filter(Boolean)
-        : [];
-      for (const name of extraNames) {
-        if (!cadreRows.some((r) => r.cadre_name_snapshot.toLowerCase() === name.toLowerCase())) {
-          cadreRows.push({ achievement_id: id, profile_id: null, cadre_name_snapshot: name });
-        }
-      }
-      if (cadreRows.length > 0) {
-        await admin.from("achievement_cadres").insert(cadreRows);
+      const resolvedCadres = await resolveAchievementCadres(admin, {
+        cadre_ids: parsed.cadre_ids,
+        cadre_nims: parsed.cadre_nims,
+        cadre_entries: parsed.cadre_entries,
+        cadre_names: parsed.cadre_names,
+        recipient_name: parsed.recipient_name,
+      });
+      if (resolvedCadres.length > 0) {
+        await admin.from("achievement_cadres").insert(
+          resolvedCadres.map((row) => ({
+            achievement_id: id,
+            profile_id: row.profile_id,
+            cadre_name_snapshot: row.cadre_name_snapshot,
+            cadre_nim_snapshot: row.cadre_nim_snapshot,
+          })),
+        );
       }
     }
 
     const { data: refreshed } = await admin
       .from("achievements")
-      .select("*, achievement_cadres(id, profile_id, cadre_name_snapshot)")
+      .select("*, achievement_cadres(id, profile_id, cadre_name_snapshot, cadre_nim_snapshot)")
       .eq("id", id)
       .single();
 
-    const row = (refreshed ?? data) as Record<string, unknown>;
-    const linked = Array.isArray(row.achievement_cadres)
-      ? (row.achievement_cadres as Array<{ profile_id?: string | null; cadre_name_snapshot?: string }>)
-      : [];
     return apiOk({
-      achievement: {
-        ...row,
-        linked_cadre_ids: linked.map((c) => c.profile_id).filter(Boolean),
-        cadre_names: linked.map((c) => c.cadre_name_snapshot).filter(Boolean),
-        documentation_url:
-          resolvePublicAssetUrl(
-            typeof row.documentation_key === "string" ? row.documentation_key : null,
-          ) ?? "",
-      },
+      achievement: mapAchievementApiRecord((refreshed ?? data) as Record<string, unknown>),
     });
   } catch (error) {
     return apiError(error);

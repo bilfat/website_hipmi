@@ -1,129 +1,159 @@
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
+import { useMemo, useState } from "react";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
 import {
-  normalizeDocumentFromApi,
+  normalizeCorrespondenceTemplateFromApi,
+  removeEntityFromSlice,
   upsertEntityInSlice,
 } from "@/lib/client/app-data-patchers";
 import { EditorialModal } from "@/components/ui/editorial-modal";
-import { FileUploadField } from "@/components/shared/file-upload-field";
-import { DocumentItem } from "@/types/domain";
+import type { CorrespondenceTemplate } from "@/types/domain";
 import {
-  FileText,
-  Search,
-  Plus,
-  ExternalLink,
-  BookOpen,
   CheckCircle2,
-  History,
-  ArrowRight,
+  ExternalLink,
+  FileText,
+  Link2,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
 } from "lucide-react";
 
-type DocTab = "docs" | "lpj";
+export default function CorrespondenceTemplatesPage() {
+  const { store, permissions, patchPayload } = useAppData();
 
-export default function OrganizationDocumentsAndLpjPage() {
-  const router = useRouter();
-  const { store, patchPayload } = useAppData();
+  const canManage = Boolean(
+    permissions?.canReviewLetter || permissions?.isTopManagement || permissions?.isSystemAdmin,
+  );
+  const activeCab =
+    store.cabinets.find((c) => c.status === "active") ?? store.cabinets[0];
 
-  const [activeTab, setActiveTab] = useState<DocTab>("docs");
   const [searchTerm, setSearchTerm] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState("all");
-  const [uploadOpen, setUploadOpen] = useState(false);
-  const [selectedDoc, setSelectedDoc] = useState<DocumentItem | null>(null);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<CorrespondenceTemplate | null>(null);
+
+  // 3 fields: Nama Template Surat, Link Template, Deskripsi
+  const [name, setName] = useState("");
+  const [templateUrl, setTemplateUrl] = useState("");
+  const [description, setDescription] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  // Upload Document form
-  const [title, setTitle] = useState("");
-  const [category, setCategory] = useState<DocumentItem["category"]>("Proposal");
-  const [fileObjectKey, setFileObjectKey] = useState("");
-  const [fileName, setFileName] = useState("");
-  const [mimeType, setMimeType] = useState("");
-  const [sizeBytes, setSizeBytes] = useState(0);
-  const [fileUrl, setFileUrl] = useState("");
-  const [projectId, setProjectId] = useState("");
+  const templates = useMemo(() => {
+    const all = (store.correspondence_templates || []).filter(
+      (t) => !activeCab || t.cabinet_id === activeCab.id,
+    );
+    if (!searchTerm.trim()) return all;
+    const q = searchTerm.trim().toLowerCase();
+    return all.filter(
+      (t) =>
+        t.name.toLowerCase().includes(q) ||
+        t.description.toLowerCase().includes(q),
+    );
+  }, [store.correspondence_templates, activeCab, searchTerm]);
 
-  const documents = (store.documents || []).filter((doc) => {
-    if (categoryFilter !== "all" && doc.category !== categoryFilter) return false;
-    if (searchTerm.trim()) {
-      const q = searchTerm.trim().toLowerCase();
-      if (!doc.title.toLowerCase().includes(q) && !doc.category.toLowerCase().includes(q)) {
-        return false;
-      }
-    }
-    return true;
-  });
+  const openCreateModal = () => {
+    setEditing(null);
+    setName("");
+    setTemplateUrl("");
+    setDescription("");
+    setErrorMsg(null);
+    setModalOpen(true);
+  };
 
-  const lpjs = store.lpjs || [];
+  const openEditModal = (tpl: CorrespondenceTemplate) => {
+    setEditing(tpl);
+    setName(tpl.name);
+    setTemplateUrl(tpl.template_url);
+    setDescription(tpl.description);
+    setErrorMsg(null);
+    setModalOpen(true);
+  };
 
-  const handleUploadDoc = async (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || (!fileObjectKey && !fileUrl.trim())) {
-      alert("Judul dan berkas R2 atau tautan eksternal wajib diisi.");
+    const trimmedUrl = templateUrl.trim();
+    if (!name.trim()) {
+      setErrorMsg("Nama template surat wajib diisi.");
       return;
     }
-    const activeCab = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
+    if (!trimmedUrl.startsWith("https://") && !trimmedUrl.startsWith("http://")) {
+      setErrorMsg("Link template wajib berupa URL valid (diawali https:// atau http://).");
+      return;
+    }
 
+    setSaving(true);
+    setErrorMsg(null);
     try {
-      const res = await apiFetch<{ document: Record<string, unknown> }>("/api/v1/documents", {
-        method: "POST",
-        skipGlobalMutationEvent: true,
-        body: {
-          cabinet_id: activeCab?.id,
-          project_id: projectId || null,
-          title: title.trim(),
-          category,
-          ...(fileObjectKey ? { file_object_key: fileObjectKey } : {}),
-          ...(fileUrl.trim() ? { external_url: fileUrl.trim() } : {}),
-          ...(fileName ? { file_name: fileName } : {}),
-          ...(mimeType ? { mime_type: mimeType } : {}),
-          ...(sizeBytes > 0 ? { size_bytes: sizeBytes } : {}),
-        },
-      });
+      if (editing) {
+        const res = await apiFetch<{ template: Record<string, unknown> }>(
+          `/api/v1/correspondence/templates/${encodeURIComponent(editing.id)}`,
+          {
+            method: "PATCH",
+            body: {
+              name: name.trim(),
+              template_url: trimmedUrl,
+              description: description.trim(),
+            },
+          },
+        );
+        const normalized = normalizeCorrespondenceTemplateFromApi(res.template, editing);
+        patchPayload((prev) => ({
+          ...prev,
+          correspondenceTemplates: upsertEntityInSlice(
+            prev.correspondenceTemplates,
+            normalized,
+          ),
+        }));
+        setFeedback(`Template "${normalized.name}" berhasil diperbarui.`);
+      } else {
+        const res = await apiFetch<{ template: Record<string, unknown> }>(
+          "/api/v1/correspondence/templates",
+          {
+            method: "POST",
+            body: {
+              cabinet_id: activeCab?.id,
+              name: name.trim(),
+              template_url: trimmedUrl,
+              description: description.trim(),
+            },
+          },
+        );
+        const normalized = normalizeCorrespondenceTemplateFromApi(res.template);
+        patchPayload((prev) => ({
+          ...prev,
+          correspondenceTemplates: upsertEntityInSlice(
+            prev.correspondenceTemplates,
+            normalized,
+            "prepend",
+          ),
+        }));
+        setFeedback(`Template "${normalized.name}" berhasil ditambahkan.`);
+      }
+      setModalOpen(false);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Gagal menyimpan template surat.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (tpl: CorrespondenceTemplate) => {
+    try {
+      await apiFetch<{ deletedId: string }>(
+        `/api/v1/correspondence/templates/${encodeURIComponent(tpl.id)}`,
+        { method: "DELETE" },
+      );
       patchPayload((prev) => ({
         ...prev,
-        documents: upsertEntityInSlice(
-          prev.documents,
-          normalizeDocumentFromApi(res.document),
-          "prepend",
-        ),
+        correspondenceTemplates: removeEntityFromSlice(prev.correspondenceTemplates, tpl.id),
       }));
-      setTitle("");
-      setFileObjectKey("");
-      setFileName("");
-      setMimeType("");
-      setSizeBytes(0);
-      setFileUrl("");
-      setProjectId("");
-      setUploadOpen(false);
-      setFeedback("Dokumen berhasil disimpan ke Arsip Digital (Versi 1).");
+      setFeedback(`Template "${tpl.name}" telah dihapus.`);
     } catch (err) {
-      setFeedback(err instanceof Error ? err.message : "Gagal mengunggah dokumen.");
-    }
-  };
-
-  const handleBumpVersion = (docId: string) => {
-    setSelectedDoc(null);
-    router.push(`/organization/documents/form?mode=edit&recordId=${encodeURIComponent(docId)}`);
-  };
-
-  const handleOpenResource = async (target: string) => {
-    if (!target) return;
-    if (/^https?:\/\//i.test(target)) {
-      window.open(target, "_blank", "noopener,noreferrer");
-      return;
-    }
-    try {
-      const res = await apiFetch<{ downloadUrl: string }>(
-        `/api/v1/storage/presign-download?key=${encodeURIComponent(target)}`,
-      );
-      if (res.downloadUrl) window.open(res.downloadUrl, "_blank", "noopener,noreferrer");
-    } catch (err) {
-      alert(err instanceof Error ? err.message : "Gagal membuka berkas dokumen.");
+      setFeedback(err instanceof Error ? err.message : "Gagal menghapus template surat.");
     }
   };
 
@@ -132,388 +162,204 @@ export default function OrganizationDocumentsAndLpjPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-1">
-          <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#AF7D66] font-bold">
-            Repositori Versioning &amp; Pertanggungjawaban
+          <span className="text-[11px] font-mono uppercase tracking-[0.18em] text-[#AF7D66] font-bold">
+            Standar Format Persuratan · Kesekretariatan
           </span>
           <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
-            Dokumen &amp; LPJ Organisasi
+            Template Surat
           </h1>
-          <p className="text-xs text-neutral-dark max-w-2xl">
-            Arsip dokumen dengan riwayat versi persetujuan serta manajemen LPJ 7-bagian yang menarik data kehadiran &amp; keuangan secara otomatis.
+          <p className="text-xs sm:text-sm text-neutral-dark max-w-2xl">
+            Kelola tautan template resmi (Justifikasi, Proposal, LPJ, TAK, dan format lainnya). Seluruh template ini tampil otomatis di pop-up <strong>Lihat Template Surat</strong> pada menu Persuratan Proker, Kakom, dan Kabid.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setUploadOpen(true)}
-          className="px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm inline-flex items-center gap-1.5 self-start sm:self-auto shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Unggah Dokumen</span>
-        </button>
+        {canManage && (
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="min-h-[44px] px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs sm:text-sm font-semibold shadow-sm inline-flex items-center gap-2 self-start sm:self-auto shrink-0 cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Tambah Template Surat</span>
+          </button>
+        )}
       </div>
 
       {feedback && (
-        <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center justify-between gap-3">
+        <div
+          role="status"
+          className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs sm:text-sm text-emerald-900 flex items-center justify-between gap-3"
+        >
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
             <span>{feedback}</span>
           </div>
           <button
             type="button"
             onClick={() => setFeedback(null)}
-            className="text-[11px] font-semibold text-emerald-700 hover:underline"
+            className="text-xs font-bold underline cursor-pointer"
           >
             Tutup
           </button>
         </div>
       )}
 
-      {/* Sliding Tab Switcher */}
-      <div className="p-1.5 rounded-2xl bg-white/95 border border-[#E9E1DC] shadow-sm inline-flex gap-1">
-        {[
-          { id: "docs", label: `Arsip Dokumen (${store.documents.length})`, icon: FileText },
-          { id: "lpj", label: `LPJ 7-Bagian (${lpjs.length})`, icon: BookOpen },
-        ].map((t) => {
-          const Icon = t.icon;
-          const active = activeTab === t.id;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setActiveTab(t.id as DocTab)}
-              className={`relative px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors ${
-                active ? "text-white" : "text-neutral-dark hover:text-wine-950"
-              }`}
-            >
-              {active && (
-                <motion.div
-                  layoutId="doc-lpj-active-tab"
-                  transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                  className="absolute inset-0 rounded-xl bg-brand-burgundy shadow-sm"
-                />
-              )}
-              <span className="relative z-10 flex items-center gap-1.5">
-                <Icon className="w-3.5 h-3.5" />
-                <span>{t.label}</span>
-              </span>
-            </button>
-          );
-        })}
+      {/* Search Bar */}
+      <div className="p-3.5 rounded-2xl bg-white border border-[#E9E1DC] flex items-center gap-2">
+        <Search className="w-4 h-4 text-wine-400 shrink-0 ml-1" />
+        <input
+          type="text"
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          placeholder="Cari nama template surat atau deskripsi..."
+          className="w-full text-xs sm:text-sm bg-transparent focus:outline-none text-wine-950"
+        />
       </div>
 
-      {/* TAB 1: DOKUMEN & VERSI */}
-      {activeTab === "docs" && (
-        <div className="space-y-4">
-          <div className="p-4 rounded-2xl bg-white/95 border border-[#E9E1DC] shadow-sm flex flex-col sm:flex-row gap-3">
-            <div className="relative flex-1">
-              <Search className="w-3.5 h-3.5 text-neutral-light absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Cari judul atau kategori dokumen..."
-                className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] text-xs text-wine-950"
-              />
-            </div>
-            <select
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-              className="px-3.5 py-2 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] text-xs text-wine-950"
+      {/* Templates Grid */}
+      {templates.length === 0 ? (
+        <div className="p-10 rounded-3xl bg-white border border-dashed border-[#E9E1DC] text-center space-y-3">
+          <FileText className="w-10 h-10 text-wine-300 mx-auto" />
+          <div className="space-y-1">
+            <p className="font-serif text-base font-bold text-wine-950">
+              Belum ada template surat terdaftar
+            </p>
+            <p className="text-xs sm:text-sm text-neutral-dark max-w-md mx-auto">
+              Tambahkan tautan Google Docs/Drive template surat agar pengelola proker, Kakom, dan Kabid mudah menyalin format standar organisasi.
+            </p>
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          {templates.map((tpl) => (
+            <div
+              key={tpl.id}
+              className="p-5 rounded-3xl bg-white border border-[#E9E1DC] shadow-sm flex flex-col justify-between gap-4 hover:border-brand-burgundy/40 transition-colors"
             >
-              <option value="all">Semua Kategori</option>
-              <option value="Proposal">Proposal</option>
-              <option value="Surat">Surat</option>
-              <option value="LPJ">LPJ</option>
-              <option value="Dokumentasi">Dokumentasi</option>
-              <option value="Lainnya">Lainnya</option>
-            </select>
-          </div>
+              <div className="space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="w-9 h-9 rounded-xl bg-brand-burgundy/10 text-brand-burgundy flex items-center justify-center shrink-0">
+                    <FileText className="w-4 h-4" />
+                  </div>
+                  {canManage && (
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(tpl)}
+                        title="Edit template"
+                        aria-label={`Edit ${tpl.name}`}
+                        className="p-2 rounded-xl hover:bg-[#FCF8F6] text-wine-700 cursor-pointer"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(tpl)}
+                        title="Hapus template"
+                        aria-label={`Hapus ${tpl.name}`}
+                        className="p-2 rounded-xl hover:bg-rose-50 text-rose-700 cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+                </div>
 
-          <div className="rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm overflow-hidden">
-            {documents.length === 0 ? (
-              <div className="p-10 text-center text-xs text-neutral-dark">
-                Belum ada dokumen yang terdaftar.
+                <h2 className="font-serif text-base sm:text-lg font-bold text-wine-950 leading-snug">
+                  {tpl.name}
+                </h2>
+                <p className="text-xs sm:text-sm text-neutral-dark leading-relaxed">
+                  {tpl.description || "Belum ada deskripsi penggunaan."}
+                </p>
               </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse min-w-[700px]">
-                  <thead className="bg-[#FCF8F6] border-b border-[#E9E1DC]">
-                    <tr className="text-[11px] font-mono uppercase tracking-wider text-neutral-dark">
-                      <th className="py-3.5 px-4 sm:px-5 font-semibold">Judul Dokumen</th>
-                      <th className="py-3.5 px-4 font-semibold">Kategori</th>
-                      <th className="py-3.5 px-4 font-semibold">Proker Terkait</th>
-                      <th className="py-3.5 px-4 font-semibold">Versi &amp; Update</th>
-                      <th className="py-3.5 px-4 sm:px-5 text-right font-semibold">Aksi</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E9E1DC]/70 text-xs">
-                    {documents.map((doc) => {
-                      const proj = doc.related_project_id
-                        ? store.projects.find((p) => p.id === doc.related_project_id)
-                        : null;
-                      return (
-                        <tr
-                          key={doc.id}
-                          onClick={() => setSelectedDoc(doc)}
-                          className="hover:bg-[#FCF8F6]/70 transition-colors cursor-pointer"
-                        >
-                          <td className="py-3.5 px-4 sm:px-5 max-w-[260px]">
-                            <p className="font-serif font-bold text-sm text-wine-950 truncate">{doc.title}</p>
-                          </td>
-                          <td className="py-3.5 px-4 whitespace-nowrap">
-                            <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-brand-burgundy/10 text-brand-burgundy">
-                              {doc.category}
-                            </span>
-                          </td>
-                          <td className="py-3.5 px-4 text-neutral-dark max-w-[200px] truncate">
-                            {proj ? proj.name : "-"}
-                          </td>
-                          <td className="py-3.5 px-4 whitespace-nowrap">
-                            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] text-wine-950 mr-2">
-                              v{doc.version}.0
-                            </span>
-                            <span className="text-[11px] font-mono text-neutral-light">
-                              {new Date(doc.updated_at).toLocaleDateString("id-ID")}
-                            </span>
-                          </td>
-                          <td className="py-3.5 px-4 sm:px-5 text-right whitespace-nowrap">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setSelectedDoc(doc);
-                              }}
-                              className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 font-semibold text-brand-burgundy inline-flex items-center gap-1.5 transition-colors"
-                            >
-                              <History className="w-3.5 h-3.5" />
-                              <span>Riwayat Versi</span>
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
+
+              <a
+                href={tpl.template_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[42px] px-4 py-2 rounded-full bg-[#FCF8F6] hover:bg-brand-burgundy hover:text-white border border-[#E9E1DC] hover:border-brand-burgundy text-brand-burgundy text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
+              >
+                <span>Buka Template</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            </div>
+          ))}
         </div>
       )}
 
-      {/* TAB 2: LPJ 7-BAGIAN */}
-      {activeTab === "lpj" && (
-        <div className="rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm overflow-hidden">
-          {lpjs.length === 0 ? (
-            <div className="p-10 text-center text-xs text-neutral-dark">
-              Belum ada data LPJ yang tersedia.
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse min-w-[700px]">
-                <thead className="bg-[#FCF8F6] border-b border-[#E9E1DC]">
-                  <tr className="text-[11px] font-mono uppercase tracking-wider text-neutral-dark">
-                    <th className="py-3.5 px-4 sm:px-5 font-semibold">Judul LPJ 7-Bagian</th>
-                    <th className="py-3.5 px-4 font-semibold">Proker</th>
-                    <th className="py-3.5 px-4 font-semibold">Status</th>
-                    <th className="py-3.5 px-4 sm:px-5 text-right font-semibold">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E9E1DC]/70 text-xs">
-                  {lpjs.map((lpj) => {
-                    const proj = store.projects.find((p) => p.id === lpj.project_id);
-                    return (
-                      <tr key={lpj.id} className="hover:bg-[#FCF8F6]/70 transition-colors">
-                        <td className="py-3.5 px-4 sm:px-5 max-w-[280px]">
-                          <p className="font-serif font-bold text-sm text-wine-950 truncate">{lpj.title}</p>
-                          <p className="text-[11px] text-neutral-dark truncate">{lpj.section_2_summary}</p>
-                        </td>
-                        <td className="py-3.5 px-4 font-semibold text-wine-950 max-w-[200px] truncate">
-                          {proj ? proj.name : "-"}
-                        </td>
-                        <td className="py-3.5 px-4 whitespace-nowrap">
-                          <span className="text-[10px] font-mono font-bold uppercase px-2.5 py-1 rounded-full bg-brand-burgundy/10 text-brand-burgundy">
-                            {lpj.status}
-                          </span>
-                        </td>
-                        <td className="py-3.5 px-4 sm:px-5 text-right whitespace-nowrap">
-                          <Link
-                            href={`/organization/lpj/${lpj.id}`}
-                            className="min-h-[38px] px-4 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm transition-colors"
-                          >
-                            <span>Periksa 7 Bagian</span>
-                            <ArrowRight className="w-3.5 h-3.5" />
-                          </Link>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+      {/* Modal Tambah / Edit Template Surat */}
+      <EditorialModal
+        isOpen={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={editing ? "Edit Template Surat" : "Tambah Template Surat"}
+        subtitle="Template yang ditambahkan di sini akan tersedia pada pop-up Lihat Template Surat di menu Persuratan."
+      >
+        <form onSubmit={handleSave} className="space-y-4">
+          {errorMsg && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium">
+              {errorMsg}
             </div>
           )}
-        </div>
-      )}
 
-      {/* MODAL 1: Unggah Dokumen */}
-      <EditorialModal
-        isOpen={uploadOpen}
-        onClose={() => setUploadOpen(false)}
-        badge="Repositori Dokumen"
-        title="Unggah / Daftarkan Dokumen Baru"
-        subtitle="Simpan tautan dokumen resmi organisasi agar riwayat versinya tercatat rapi."
-        maxWidth="md"
-        footer={
-          <>
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-wine-950 block">
+              Nama Template Surat <span className="text-rose-600">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Contoh: Template Proposal Kegiatan Ditmawa 2027"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[#E9E1DC] text-sm focus:outline-none focus:border-brand-burgundy"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-wine-950 flex items-center gap-1.5">
+              <Link2 className="w-3.5 h-3.5 text-brand-burgundy" />
+              <span>Link Template (Google Docs / Drive / Canva) <span className="text-rose-600">*</span></span>
+            </label>
+            <input
+              type="url"
+              required
+              value={templateUrl}
+              onChange={(e) => setTemplateUrl(e.target.value)}
+              placeholder="https://docs.google.com/document/d/..."
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[#E9E1DC] text-sm focus:outline-none focus:border-brand-burgundy"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-wine-950 block">
+              Deskripsi
+            </label>
+            <textarea
+              rows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Jelaskan kegunaan template surat dan bagian yang harus diisi pengaju..."
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[#E9E1DC] text-sm focus:outline-none focus:border-brand-burgundy"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
-              onClick={() => setUploadOpen(false)}
-              className="px-4 py-2 rounded-full border border-[#E9E1DC] bg-white text-xs font-semibold text-wine-950"
+              onClick={() => setModalOpen(false)}
+              className="min-h-[44px] px-4 py-2 rounded-full border border-[#E9E1DC] text-xs font-semibold text-wine-800 cursor-pointer"
             >
               Batal
             </button>
             <button
               type="submit"
-              form="upload-doc-form"
-              className="px-5 py-2 rounded-full bg-brand-burgundy text-white text-xs font-semibold"
+              disabled={saving}
+              className="min-h-[44px] px-5 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
             >
-              Simpan Dokumen
+              {saving ? "Menyimpan..." : editing ? "Simpan Perubahan" : "Simpan Template"}
             </button>
-          </>
-        }
-      >
-        <form id="upload-doc-form" onSubmit={handleUploadDoc} className="space-y-3.5 text-xs">
-          <div className="space-y-1">
-            <label className="font-semibold text-wine-950">Judul Dokumen *</label>
-            <input
-              type="text"
-              required
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Contoh: Proposal Sponsorship Business Expo 2026"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm text-wine-950"
-            />
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label className="font-semibold text-wine-950">Kategori</label>
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value as DocumentItem["category"])}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm text-wine-950"
-              >
-                <option value="Proposal">Proposal</option>
-                <option value="Surat">Surat</option>
-                <option value="LPJ">LPJ</option>
-                <option value="Dokumentasi">Dokumentasi</option>
-                <option value="Lainnya">Lainnya</option>
-              </select>
-            </div>
-            <div className="space-y-1">
-              <label className="font-semibold text-wine-950">Proker Terkait</label>
-              <select
-                value={projectId}
-                onChange={(e) => setProjectId(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm text-wine-950"
-              >
-                <option value="">Dokumen Umum Organisasi</option>
-                {store.projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-          <FileUploadField
-            category="document_file"
-            entityId="new-doc"
-            label="Unggah Berkas ke Cloudflare R2 (maks. 5 MB)"
-            value={fileObjectKey || undefined}
-            isPrivate
-            onUploaded={(res) => {
-              setFileObjectKey(res.objectKey);
-              setFileName(res.fileName);
-              setMimeType(res.mimeType);
-              setSizeBytes(res.sizeBytes);
-            }}
-          />
-          <div className="space-y-1">
-            <label className="font-semibold text-wine-950">Atau Tautan URL Eksternal (Opsional)</label>
-            <input
-              type="url"
-              value={fileUrl}
-              onChange={(e) => setFileUrl(e.target.value)}
-              placeholder="https://drive.google.com/file/d/..."
-              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm text-wine-950"
-            />
           </div>
         </form>
-      </EditorialModal>
-
-      {/* MODAL 2: Detail & Riwayat Versi Dokumen */}
-      <EditorialModal
-        isOpen={!!selectedDoc}
-        onClose={() => setSelectedDoc(null)}
-        badge={selectedDoc?.category || "Dokumen"}
-        title={selectedDoc?.title || "Detail Dokumen"}
-        subtitle="Setiap perubahan dokumen final tetap mempertahankan versi sebelumnya yang digunakan untuk persetujuan."
-        maxWidth="md"
-        footer={
-          selectedDoc && (
-            <>
-              <button
-                type="button"
-                onClick={() => handleBumpVersion(selectedDoc.id)}
-                className="px-4 py-2 rounded-full border border-[#E9E1DC] bg-white hover:bg-[#FCF8F6] text-xs font-semibold text-wine-950"
-              >
-                Catat Versi Baru (v{selectedDoc.version + 1}.0)
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedDoc(null)}
-                className="px-5 py-2 rounded-full bg-brand-burgundy text-white text-xs font-semibold"
-              >
-                Tutup
-              </button>
-            </>
-          )
-        }
-      >
-        {selectedDoc && (
-          <div className="space-y-4 text-xs">
-            <div className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-2">
-              <span className="text-[10px] font-mono uppercase text-neutral-light block">
-                Tautan Dokumen Aktif (Versi {selectedDoc.version}.0)
-              </span>
-              <button
-                type="button"
-                onClick={() => void handleOpenResource(selectedDoc.file_or_url)}
-                className="text-brand-burgundy font-mono text-[11px] hover:underline inline-flex items-center gap-1.5 break-all text-left"
-              >
-                <span>{selectedDoc.file_or_url}</span>
-                <ExternalLink className="w-3 h-3 shrink-0" />
-              </button>
-            </div>
-
-            <div className="space-y-2">
-              <strong className="text-wine-950 block">Riwayat Versi Tersimpan</strong>
-              {Array.from({ length: selectedDoc.version }, (_, idx) => selectedDoc.version - idx).map(
-                (v) => (
-                  <div
-                    key={v}
-                    className="p-3 rounded-xl bg-white border border-[#E9E1DC] flex items-center justify-between"
-                  >
-                    <span className="font-mono font-bold text-wine-950">Versi {v}.0</span>
-                    <span className="text-[10px] text-neutral-dark">
-                      {v === selectedDoc.version ? "Versi Aktif Terbaru" : "Arsip Versi Sebelumnya"}
-                    </span>
-                  </div>
-                )
-              )}
-            </div>
-          </div>
-        )}
       </EditorialModal>
     </div>
   );

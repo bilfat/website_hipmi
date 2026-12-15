@@ -36,8 +36,9 @@ export default function FeedbackDetailTriagePage({
   );
 
   const [status, setStatus] = useState(feedback?.status || "submitted");
-  const [routedUnit, setRoutedUnit] = useState(feedback?.routed_to_unit || "Bidang 1: Kaderisasi & Organisasi");
+  const [routedUnit, setRoutedUnit] = useState(feedback?.routed_to_unit || "");
   const [followupNotes, setFollowupNotes] = useState(feedback?.followup_notes || "");
+  const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   if (!feedback) {
@@ -58,8 +59,17 @@ export default function FeedbackDetailTriagePage({
     );
   }
 
-  const handleSaveTriage = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const isClosed = status === "closed";
+
+  const handleSaveTriage = async (e?: React.FormEvent, nextClosed?: boolean) => {
+    e?.preventDefault();
+    setSaving(true);
+    const targetStatus =
+      typeof nextClosed === "boolean"
+        ? nextClosed
+          ? "closed"
+          : "submitted"
+        : status;
     try {
       const res = await apiFetch<{ feedback: Record<string, unknown> }>(
         `/api/v1/feedback/${encodeURIComponent(feedback.id)}`,
@@ -67,12 +77,13 @@ export default function FeedbackDetailTriagePage({
           method: "PATCH",
           skipGlobalMutationEvent: true,
           body: {
-            status,
-            routed_unit_name: routedUnit || null,
-            internal_notes: followupNotes || null,
+            status: targetStatus,
+            routed_unit_name: routedUnit.trim() || null,
+            internal_notes: followupNotes.trim() || null,
           },
         },
       );
+      setStatus(targetStatus);
       patchPayload((prev) => ({
         ...prev,
         feedbackSubmissions: upsertEntityInSlice(
@@ -83,10 +94,16 @@ export default function FeedbackDetailTriagePage({
           ),
         ),
       }));
-      setNotice("Tindak lanjut disposisi aspirasi berhasil disimpan!");
+      setNotice(
+        targetStatus === "closed"
+          ? "Aspirasi ditandai Selesai ditindaklanjuti (status internal)."
+          : "Catatan internal aspirasi berhasil disimpan!",
+      );
       setTimeout(() => setNotice(null), 3000);
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : "Gagal menyimpan disposisi.");
+      setNotice(err instanceof Error ? err.message : "Gagal menyimpan tindak lanjut.");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -124,15 +141,13 @@ export default function FeedbackDetailTriagePage({
                 {feedback.category}
               </span>
               <span
-                className={`px-2.5 py-0.5 rounded text-xs font-bold uppercase ${
-                  status === "closed"
+                className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                  isClosed
                     ? "bg-emerald-100 text-emerald-800"
-                    : status === "in_progress" || status === "routed_to_unit"
-                    ? "bg-blue-100 text-blue-800"
                     : "bg-amber-100 text-amber-800"
                 }`}
               >
-                {status}
+                {isClosed ? "Selesai" : "Review"}
               </span>
             </div>
 
@@ -161,65 +176,83 @@ export default function FeedbackDetailTriagePage({
             )}
           </div>
 
-          {/* Triage & Routing Action Form */}
-          <form onSubmit={handleSaveTriage} className="p-5 rounded-xl bg-wine-50/40 border border-wine-200/80 space-y-4">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-brand-burgundy" />
-              <h3 className="font-display font-bold text-xs uppercase tracking-wider text-wine-950">
-                Triage & Disposisi Tindak Lanjut Operator
-              </h3>
+          {/* Internal Follow-up Form (Not Visible to Submitter) */}
+          <form onSubmit={(e) => handleSaveTriage(e)} className="p-5 rounded-xl bg-wine-50/40 border border-wine-200/80 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-brand-burgundy" />
+                <h3 className="font-display font-bold text-xs uppercase tracking-wider text-wine-950">
+                  Tindak Lanjut Internal Pengurus
+                </h3>
+              </div>
+              <span className="text-[11px] text-wine-500">
+                Status hanya terlihat oleh pengurus berwenang
+              </span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
               <div className="space-y-1">
-                <label className="font-bold text-wine-900">Status Tindak Lanjut *</label>
+                <label className="font-bold text-wine-900">Status Internal</label>
                 <select
-                  value={status}
+                  value={isClosed ? "closed" : "submitted"}
                   onChange={(e) => setStatus(e.target.value as typeof status)}
                   className="w-full p-2.5 rounded-lg border border-wine-200 bg-white text-wine-900 font-medium"
                 >
-                  <option value="submitted">Masuk / Baru (submitted)</option>
-                  <option value="under_review">Sedang Ditelaah (under_review)</option>
-                  <option value="routed_to_unit">Diteruskan ke Unit (routed_to_unit)</option>
-                  <option value="in_progress">Dalam Tindak Lanjut (in_progress)</option>
-                  <option value="closed">Selesai / Ditutup (closed)</option>
+                  <option value="submitted">Review (Perlu Tindak Lanjut)</option>
+                  <option value="closed">Selesai (Sudah Tindak Lanjut)</option>
                 </select>
               </div>
 
               <div className="space-y-1">
-                <label className="font-bold text-wine-900">Disposisi ke Unit Terkait *</label>
-                <select
+                <label className="font-bold text-wine-900">Unit Terkait (Opsional)</label>
+                <input
+                  type="text"
+                  placeholder="Contoh: Bidang 1 / Sekjen / Kesekretariatan"
                   value={routedUnit}
                   onChange={(e) => setRoutedUnit(e.target.value)}
                   className="w-full p-2.5 rounded-lg border border-wine-200 bg-white text-wine-900"
-                >
-                  <option value="Bidang 1: Kaderisasi & Organisasi">Bidang 1: Kaderisasi & Organisasi</option>
-                  <option value="Bidang 2: Ekonomi Kreatif & Bisnis">Bidang 2: Ekonomi Kreatif & Bisnis</option>
-                  <option value="Kompartemen Media Komunikasi (Medkom)">Kompartemen Media Komunikasi (Medkom)</option>
-                  <option value="Sekretariat Jenderal">Sekretariat Jenderal</option>
-                  <option value="Bendahara Umum">Bendahara Umum</option>
-                </select>
+                />
               </div>
             </div>
 
             <div className="space-y-1 text-xs">
-              <label className="font-bold text-wine-900">Catatan Tindak Lanjut / Jawaban Resmi Operator</label>
+              <label className="font-bold text-wine-900">Catatan Tindak Lanjut Internal (Opsional)</label>
               <textarea
                 rows={3}
-                placeholder="Tuliskan langkah konkret yang diambil atau jawaban untuk pengirim..."
+                placeholder="Catat langkah internal yang sudah dilakukan tim..."
                 value={followupNotes}
                 onChange={(e) => setFollowupNotes(e.target.value)}
                 className="w-full p-2.5 rounded-lg border border-wine-200 bg-white text-wine-900"
               />
             </div>
 
-            <div className="pt-2 flex justify-end">
+            <div className="pt-2 flex flex-wrap items-center justify-end gap-2">
               <button
                 type="submit"
-                className="px-5 py-2.5 rounded-xl bg-brand-burgundy hover:bg-wine-900 text-white text-xs font-semibold inline-flex items-center gap-2 shadow-xs transition-all"
+                disabled={saving}
+                className="px-4 py-2.5 rounded-xl border border-wine-200 bg-white hover:bg-wine-50 text-wine-900 text-xs font-semibold inline-flex items-center gap-2 transition-all disabled:opacity-60"
               >
-                <Save className="w-4 h-4" /> Simpan Tindak Lanjut
+                <Save className="w-4 h-4" /> Simpan Catatan
               </button>
+              {!isClosed ? (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => handleSaveTriage(undefined, true)}
+                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-2 shadow-xs transition-all disabled:opacity-60"
+                >
+                  <CheckCircle2 className="w-4 h-4" /> Sudah Tindak Lanjut
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => handleSaveTriage(undefined, false)}
+                  className="px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-semibold inline-flex items-center gap-2 transition-all disabled:opacity-60"
+                >
+                  Kembalikan ke Review
+                </button>
+              )}
             </div>
           </form>
         </div>

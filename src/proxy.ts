@@ -7,7 +7,6 @@ const PROTECTED_PREFIXES = [
   "/organization",
   "/organisasi/dashboard",
   "/organisasi/keuangan",
-  "/organisasi/action-center",
   "/organisasi/cms",
   "/organisasi/direktori",
   "/organisasi/dokumen",

@@ -54,6 +54,7 @@ function TicketSearchResultContent() {
   const [reservations, setReservations] = useState<ApiClaimReservation[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [showPastHistory, setShowPastHistory] = useState(false);
 
   useEffect(() => {
     if (!nim) {
@@ -140,95 +141,134 @@ function TicketSearchResultContent() {
           </p>
         </div>
 
-        {/* Section 1: E-Tickets Issued */}
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-wine-950/80 font-mono flex items-center gap-2">
-              <Ticket className="w-4 h-4 text-brand-burgundy" />
-              <span>Tiket Resmi Diterbitkan ({tickets.length})</span>
-            </h2>
-          </div>
+        {/* Section 1: E-Tickets Issued (Split Active Upcoming vs Collapsible Past History) */}
+        {(() => {
+          const pastCutoffMs = Date.now() - 12 * 60 * 60 * 1000;
+          const isPastTicket = (t: ApiClaimTicket) => {
+            if (t.status === "cancelled" || t.is_checked_in) return true;
+            const start = t.events?.schedule_start ? new Date(t.events.schedule_start).getTime() : NaN;
+            return !Number.isNaN(start) && start < pastCutoffMs;
+          };
+          const activeTickets = tickets.filter((t) => !isPastTicket(t));
+          const pastTickets = tickets.filter((t) => isPastTicket(t));
 
-          {tickets.length > 0 ? (
-            <div className="grid grid-cols-1 gap-4">
-              {tickets.map((t) => {
-                const evt = t.events;
-                const ticketType = t.event_ticket_types;
+          const renderTicketCard = (t: ApiClaimTicket) => {
+            const evt = t.events;
+            const ticketType = t.event_ticket_types;
 
-                return (
-                  <div
-                    key={t.id}
-                    className="p-6 rounded-3xl bg-surface-card border border-wine-950/10 shadow-lg hover:border-brand-burgundy/40 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-6"
-                  >
-                    <div className="space-y-2 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-brand-burgundy/10 text-brand-burgundy">
-                          {t.ticket_token}
-                        </span>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-gold-400/20 text-wine-950">
-                          {ticketType?.name || "Regular"}
-                        </span>
-                        {t.status === "cancelled" ? (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-800">
-                            Dibatalkan
-                          </span>
-                        ) : t.is_checked_in ? (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-neutral-200 text-neutral-700">
-                            Sudah Check-In
-                          </span>
-                        ) : (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">
-                            Siap Digunakan
-                          </span>
-                        )}
-                      </div>
-
-                      <h3 className="font-serif text-xl font-bold text-wine-950">
-                        {evt?.title || "Agenda Organisasi"}
-                      </h3>
-
-                      <div className="flex flex-wrap items-center gap-4 text-xs text-neutral-dark pt-1">
-                        <span className="flex items-center gap-1.5 font-mono">
-                          <Calendar className="w-3.5 h-3.5 text-brand-burgundy" />
-                          <span>
-                            {evt?.schedule_start
-                              ? new Date(evt.schedule_start).toLocaleDateString("id-ID", {
-                                  day: "numeric",
-                                  month: "short",
-                                  year: "numeric",
-                                })
-                              : "-"}
-                          </span>
-                        </span>
-                        <span className="flex items-center gap-1.5">
-                          <MapPin className="w-3.5 h-3.5 text-gold-600" />
-                          <span>{evt?.location || "Telkom University"}</span>
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="shrink-0 flex items-center gap-3">
-                      <Link
-                        href={`/tiket/${encodeURIComponent(t.ticket_token)}`}
-                        className="px-6 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-md transition-all flex items-center gap-1.5"
-                      >
-                        <span>Lihat &amp; Cetak Tiket</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </Link>
-                    </div>
+            return (
+              <div
+                key={t.id}
+                className="p-6 rounded-3xl bg-surface-card border border-wine-950/10 shadow-lg hover:border-brand-burgundy/40 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-6"
+              >
+                <div className="space-y-2 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-brand-burgundy/10 text-brand-burgundy">
+                      {t.ticket_token}
+                    </span>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-gold-400/20 text-wine-950">
+                      {ticketType?.name || "Regular"}
+                    </span>
+                    {t.status === "cancelled" ? (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-800">
+                        Dibatalkan
+                      </span>
+                    ) : t.is_checked_in ? (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-neutral-200 text-neutral-700">
+                        Sudah Check-In
+                      </span>
+                    ) : (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">
+                        Siap Digunakan
+                      </span>
+                    )}
                   </div>
-                );
-              })}
+
+                  <h3 className="font-serif text-xl font-bold text-wine-950">
+                    {evt?.title || "Agenda Organisasi"}
+                  </h3>
+
+                  <div className="flex flex-wrap items-center gap-4 text-xs text-neutral-dark pt-1">
+                    <span className="flex items-center gap-1.5 font-mono">
+                      <Calendar className="w-3.5 h-3.5 text-brand-burgundy" />
+                      <span>
+                        {evt?.schedule_start
+                          ? new Date(evt.schedule_start).toLocaleDateString("id-ID", {
+                              day: "numeric",
+                              month: "short",
+                              year: "numeric",
+                            })
+                          : "-"}
+                      </span>
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <MapPin className="w-3.5 h-3.5 text-gold-600" />
+                      <span>{evt?.location || "Telkom University"}</span>
+                    </span>
+                  </div>
+                </div>
+
+                <div className="shrink-0 flex items-center gap-3">
+                  <Link
+                    href={`/tiket/${encodeURIComponent(t.ticket_token)}`}
+                    className="px-6 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-md transition-all flex items-center gap-1.5"
+                  >
+                    <span>Lihat &amp; Cetak Tiket</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+              </div>
+            );
+          };
+
+          return (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-semibold uppercase tracking-wider text-wine-950/80 font-mono flex items-center gap-2">
+                  <Ticket className="w-4 h-4 text-brand-burgundy" />
+                  <span>Tiket Aktif &amp; Mendatang ({activeTickets.length})</span>
+                </h2>
+              </div>
+
+              {activeTickets.length > 0 ? (
+                <div className="grid grid-cols-1 gap-4">
+                  {activeTickets.map(renderTicketCard)}
+                </div>
+              ) : (
+                <div className="p-8 rounded-3xl bg-surface-card border border-wine-950/10 text-center space-y-3">
+                  <Ticket className="w-10 h-10 text-neutral-300 mx-auto" />
+                  <p className="text-xs text-neutral-dark">
+                    {tickets.length > 0
+                      ? "Tidak ada tiket event mendatang saat ini. Buka riwayat di bawah untuk melihat event sebelumnya."
+                      : "Belum ada tiket aktif yang diterbitkan untuk NIM ini."}
+                  </p>
+                </div>
+              )}
+
+              {pastTickets.length > 0 && (
+                <div className="pt-2 space-y-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowPastHistory((v) => !v)}
+                    className="px-4 py-2 rounded-full bg-white border border-wine-950/15 hover:border-brand-burgundy/40 text-xs font-semibold text-wine-950 inline-flex items-center gap-2 cursor-pointer"
+                  >
+                    <Clock className="w-3.5 h-3.5 text-neutral-dark" />
+                    <span>
+                      {showPastHistory
+                        ? `Sembunyikan Riwayat Tiket Sebelumnya (${pastTickets.length})`
+                        : `Lihat Riwayat Tiket Event Sebelumnya (${pastTickets.length})`}
+                    </span>
+                  </button>
+                  {showPastHistory && (
+                    <div className="grid grid-cols-1 gap-4 opacity-90">
+                      {pastTickets.map(renderTicketCard)}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
-          ) : (
-            <div className="p-8 rounded-3xl bg-surface-card border border-wine-950/10 text-center space-y-3">
-              <Ticket className="w-10 h-10 text-neutral-300 mx-auto" />
-              <p className="text-xs text-neutral-dark">
-                Belum ada tiket aktif yang diterbitkan untuk NIM ini.
-              </p>
-            </div>
-          )}
-        </div>
+          );
+        })()}
 
         {/* Section 2: Pending Reservations / Payments */}
         {reservations.length > 0 && (

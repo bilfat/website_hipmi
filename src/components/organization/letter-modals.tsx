@@ -52,6 +52,7 @@ interface CreateLetterModalProps {
   currentUser?: User | null;
   defaultUnitName: string;
   lockedProjectId?: string;
+  unitOnly?: boolean;
   onSuccess?: (msg: string) => void;
 }
 
@@ -61,6 +62,7 @@ export function CreateLetterModal({
   store,
   defaultUnitName,
   lockedProjectId,
+  unitOnly = false,
   onSuccess,
 }: CreateLetterModalProps) {
   const { patchPayload } = useAppData();
@@ -125,7 +127,7 @@ export function CreateLetterModal({
     setIsSubmitting(true);
     try {
       const activeCab = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
-      const resolvedProjectId = lockedProjectId || projectId || null;
+      const resolvedProjectId = unitOnly ? null : lockedProjectId || projectId || null;
       const proj = resolvedProjectId
         ? store.projects.find((p) => p.id === resolvedProjectId)
         : undefined;
@@ -268,7 +270,7 @@ export function CreateLetterModal({
             </select>
           </div>
 
-          {!lockedProjectId && (
+          {!lockedProjectId && !unitOnly && (
             <div className="sm:col-span-2 space-y-1">
               <label className="font-semibold text-wine-950">Terkait Proker (Opsional)</label>
               <select

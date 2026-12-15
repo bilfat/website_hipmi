@@ -1,133 +1,355 @@
 "use client";
 
-import { Suspense, useState, useEffect } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { PublicShell } from "@/components/layout/public-shell";
 import { apiFetch, ClientApiError } from "@/lib/client/api";
+import { FileUploadField } from "@/components/shared/file-upload-field";
 import { BrandLoader } from "@/components/ui/brand-loader";
-import { Search, ArrowLeft, Mail, AlertCircle } from "lucide-react";
+import type {
+  MedpartDocumentStatus,
+  MedpartGateStatus,
+  MedpartRequirementProof,
+} from "@/types/domain";
+import {
+  AlertCircle,
+  ArrowLeft,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  FileWarning,
+  QrCode,
+  RefreshCw,
+  Search,
+  Send,
+} from "lucide-react";
 
 interface TrackedMedpartResult {
   tracking_code: string;
   applicant_name: string;
   organization: string;
+  event_instagram?: string;
   event_name: string;
-  package_type: string;
+  package_type: "Gratis" | "Berbayar";
   package_name_snapshot: string;
   amount: number;
   requested_publish_date: string;
+  proposal_link?: string;
+  poster_link?: string;
+  event_description?: string;
+  requirement_proofs?: MedpartRequirementProof[];
+  package_qris_image_url?: string | null;
+  package_qris_note?: string | null;
+  package_requirement_items?: string[];
+  payment_status: MedpartGateStatus;
+  payment_reject_reason: string | null;
+  requirement_status: MedpartGateStatus;
+  requirement_reject_reason: string | null;
+  document_status: MedpartDocumentStatus;
+  document_revision_reason: string | null;
   status: string;
   reviewer_notes: string | null;
+  resubmitted_at: string | null;
   published_at: string | null;
   created_at: string;
 }
 
-const STATUS_LABELS: Record<string, string> = {
-  submitted: "Diajukan",
-  payment_pending: "Menunggu Pembayaran",
-  payment_verified: "Pembayaran Terverifikasi",
-  pending_review: "Sedang Ditinjau",
-  revision_needed: "Perlu Revisi",
-  approved: "Disetujui",
-  published: "Sudah Tayang",
-  rejected: "Ditolak",
+const GATE_BADGE: Record<string, { label: string; cls: string }> = {
+  approved: { label: "ACC / Disetujui", cls: "bg-emerald-50 border-emerald-200 text-emerald-800" },
+  rejected: { label: "Ditolak", cls: "bg-rose-50 border-rose-200 text-rose-800" },
+  revision_needed: { label: "Perlu Revisi", cls: "bg-amber-50 border-amber-200 text-amber-900" },
+  pending: { label: "Menunggu Review", cls: "bg-stone-100 border-stone-200 text-stone-700" },
+  not_required: { label: "Tidak Perlu", cls: "bg-stone-50 border-stone-200 text-stone-500" },
 };
 
 function CheckMedpartContent() {
   const searchParams = useSearchParams();
   const initialCode = searchParams.get("code") || "";
+  const initialEventName = searchParams.get("event_name") || "";
   const initialEmail = searchParams.get("email") || "";
 
   const [trackingCode, setTrackingCode] = useState(initialCode);
-  const [contactEmail, setContactEmail] = useState(initialEmail);
+  const [eventNameQuery, setEventNameQuery] = useState(initialEventName);
   const [result, setResult] = useState<TrackedMedpartResult | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
 
-  const performTrack = async (code: string, email: string) => {
-    const cleanCode = code.trim();
-    const cleanEmail = email.trim();
-    if (!cleanCode || !cleanEmail) return;
+  // Resubmit states
+  const [resubmitBusy, setResubmitBusy] = useState(false);
+  const [newPaymentKey, setNewPaymentKey] = useState("");
+  const [editedReqProofs, setEditedReqProofs] = useState<Record<string, string>>({});
 
-    setIsLoading(true);
-    setErrorMsg(null);
-    setHasSearched(true);
+  // Document revision form state
+  const [revApplicantName, setRevApplicantName] = useState("");
+  const [revOrganization, setRevOrganization] = useState("");
+  const [revInstagram, setRevInstagram] = useState("");
+  const [revEventName, setRevEventName] = useState("");
+  const [revEventDate, setRevEventDate] = useState("");
+  const [revProposalLink, setRevProposalLink] = useState("");
+  const [revPosterLink, setRevPosterLink] = useState("");
+  const [revDescription, setRevDescription] = useState("");
+  const [revPhoneOptional, setRevPhoneOptional] = useState("");
+  const [revEmailOptional, setRevEmailOptional] = useState("");
 
-    try {
-      const res = await apiFetch<{ submission: TrackedMedpartResult }>(
-        `/api/v1/medpart/track?code=${encodeURIComponent(cleanCode)}&email=${encodeURIComponent(cleanEmail)}`,
-      );
-      setResult(res.submission);
-    } catch (err) {
-      setResult(null);
-      if (err instanceof ClientApiError) {
-        setErrorMsg(err.message);
-      } else {
-        setErrorMsg("Gagal memeriksa status pengajuan media partner.");
-      }
-    } finally {
-      setIsLoading(false);
+  const syncResubmitState = useCallback((sub: TrackedMedpartResult) => {
+    setNewPaymentKey("");
+    const reqMap: Record<string, string> = {};
+    const reqLabels =
+      sub.requirement_proofs && sub.requirement_proofs.length > 0
+        ? sub.requirement_proofs.map((r) => r.requirement_label)
+        : sub.package_requirement_items ?? [];
+    for (const label of reqLabels) {
+      const existing = sub.requirement_proofs?.find((r) => r.requirement_label === label);
+      reqMap[label] = existing?.proof_url ?? "";
     }
-  };
+    setEditedReqProofs(reqMap);
+
+    setRevApplicantName(sub.applicant_name || "");
+    setRevOrganization(sub.organization || "");
+    setRevInstagram(sub.event_instagram || "");
+    setRevEventName(sub.event_name || "");
+    setRevEventDate(sub.requested_publish_date || "");
+    setRevProposalLink(sub.proposal_link || "");
+    setRevPosterLink(sub.poster_link || "");
+    setRevDescription(sub.event_description || "");
+    setRevPhoneOptional("");
+    setRevEmailOptional("");
+  }, []);
+
+  const performTrack = useCallback(
+    async (code: string, evtName: string, fallbackEmail?: string) => {
+      const cleanCode = code.trim();
+      const cleanEvent = evtName.trim();
+      if (!cleanCode || (!cleanEvent && !fallbackEmail)) return;
+
+      setIsLoading(true);
+      setErrorMsg(null);
+      setHasSearched(true);
+
+      try {
+        const qs = new URLSearchParams({ code: cleanCode });
+        if (cleanEvent) qs.set("event_name", cleanEvent);
+        else if (fallbackEmail) qs.set("email", fallbackEmail);
+
+        const res = await apiFetch<{ submission: TrackedMedpartResult }>(
+          `/api/v1/medpart/track?${qs.toString()}`,
+        );
+        setResult(res.submission);
+        setTrackingCode(res.submission.tracking_code);
+        setEventNameQuery(res.submission.event_name);
+        syncResubmitState(res.submission);
+      } catch (err) {
+        setResult(null);
+        setErrorMsg(
+          err instanceof ClientApiError
+            ? err.message
+            : "Gagal memeriksa status pengajuan media partner.",
+        );
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [syncResubmitState],
+  );
 
   useEffect(() => {
-    if (initialCode && initialEmail) {
-      void performTrack(initialCode, initialEmail);
+    if (initialCode && (initialEventName || initialEmail)) {
+      void performTrack(initialCode, initialEventName, initialEmail);
     }
-  }, [initialCode, initialEmail]);
+  }, [initialCode, initialEmail, initialEventName, performTrack]);
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    void performTrack(trackingCode, contactEmail);
+    setActionNotice(null);
+    void performTrack(trackingCode, eventNameQuery);
   };
 
-  return (
-    <div className="max-w-3xl mx-auto px-6 space-y-8">
-      <Link
-        href="/aktivitas/media-partner"
-        className="inline-flex items-center gap-1.5 text-xs text-neutral-dark hover:text-brand-burgundy transition-colors"
-      >
-        <ArrowLeft className="w-3.5 h-3.5" />
-        <span>Kembali ke Informasi Media Partner</span>
-      </Link>
+  const reqLabelsList = useMemo(() => {
+    if (!result) return [];
+    const fromSaved = (result.requirement_proofs ?? []).map((r) => r.requirement_label);
+    const fromPkg = result.package_requirement_items ?? [];
+    return Array.from(new Set([...fromSaved, ...fromPkg])).filter(Boolean);
+  }, [result]);
 
-      <div className="p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-xl space-y-6">
-        <div className="space-y-2">
+  const handleResubmitPayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!result || !newPaymentKey) {
+      setErrorMsg("Unggah bukti pembayaran terbaru terlebih dahulu.");
+      return;
+    }
+    setResubmitBusy(true);
+    setErrorMsg(null);
+    try {
+      await apiFetch("/api/v1/medpart/resubmit", {
+        method: "POST",
+        skipGlobalMutationEvent: true,
+        body: {
+          tracking_code: result.tracking_code,
+          current_event_name: result.event_name,
+          resubmit_type: "payment",
+          payment_proof_key: newPaymentKey,
+        },
+      });
+      setActionNotice("Bukti pembayaran baru berhasil dikirim ulang! Status kembali menunggu verifikasi Medkom.");
+      await performTrack(result.tracking_code, result.event_name);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Gagal mengirim ulang bukti pembayaran.");
+    } finally {
+      setResubmitBusy(false);
+    }
+  };
+
+  const handleResubmitRequirements = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!result) return;
+    const proofs = reqLabelsList.map((label) => ({
+      requirement_label: label,
+      proof_url: (editedReqProofs[label] || "").trim(),
+    }));
+    if (proofs.some((p) => !p.proof_url)) {
+      setErrorMsg("Mohon lengkapi link bukti untuk semua persyaratan.");
+      return;
+    }
+    setResubmitBusy(true);
+    setErrorMsg(null);
+    try {
+      await apiFetch("/api/v1/medpart/resubmit", {
+        method: "POST",
+        skipGlobalMutationEvent: true,
+        body: {
+          tracking_code: result.tracking_code,
+          current_event_name: result.event_name,
+          resubmit_type: "requirement",
+          requirement_proofs: proofs,
+        },
+      });
+      setActionNotice("Perbaikan link bukti persyaratan berhasil dikirim ulang! Menunggu review Medkom.");
+      await performTrack(result.tracking_code, result.event_name);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Gagal mengirim ulang bukti persyaratan.");
+    } finally {
+      setResubmitBusy(false);
+    }
+  };
+
+  const handleResubmitDocument = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!result) return;
+    if (!revApplicantName.trim() || !revOrganization.trim() || !revEventName.trim() || !revEventDate) {
+      setErrorMsg("Nama PJ, instansi, nama event, dan tanggal event wajib diisi.");
+      return;
+    }
+    setResubmitBusy(true);
+    setErrorMsg(null);
+    try {
+      const nextEventName = revEventName.trim();
+      await apiFetch("/api/v1/medpart/resubmit", {
+        method: "POST",
+        skipGlobalMutationEvent: true,
+        body: {
+          tracking_code: result.tracking_code,
+          current_event_name: result.event_name,
+          resubmit_type: "document",
+          applicant_name: revApplicantName.trim(),
+          organization: revOrganization.trim(),
+          event_instagram: revInstagram.trim(),
+          event_name: nextEventName,
+          requested_publish_date: revEventDate,
+          proposal_link: revProposalLink.trim(),
+          poster_link: revPosterLink.trim(),
+          event_description: revDescription.trim(),
+          ...(revPhoneOptional.trim() ? { contact_phone: revPhoneOptional.trim() } : {}),
+          ...(revEmailOptional.trim() ? { contact_email: revEmailOptional.trim() } : {}),
+        },
+      });
+      setActionNotice(
+        nextEventName !== result.event_name
+          ? `Revisi diajukan kembali! Gunakan Nama Event terbaru "${nextEventName}" bersama ID ${result.tracking_code} untuk pelacakan berikutnya.`
+          : "Revisi formulir & dokumen berhasil diajukan kembali untuk ditinjau tim Medkom.",
+      );
+      await performTrack(result.tracking_code, nextEventName);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Gagal mengajukan kembali revisi dokumen.");
+    } finally {
+      setResubmitBusy(false);
+    }
+  };
+
+  const isPaid = result?.package_type === "Berbayar";
+  const gate1Status = result
+    ? isPaid
+      ? result.payment_status
+      : result.requirement_status
+    : "pending";
+  const gate1Reason = result
+    ? isPaid
+      ? result.payment_reject_reason
+      : result.requirement_reject_reason
+    : null;
+  const gate1Badge = GATE_BADGE[gate1Status] ?? GATE_BADGE.pending;
+  const docBadge = GATE_BADGE[result?.document_status ?? "pending"] ?? GATE_BADGE.pending;
+  const pubDone = result?.status === "published";
+  const pubReady = result?.status === "approved";
+
+  return (
+    <PublicShell>
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 pb-16">
+        <div className="pt-2">
+          <Link
+            href="/aktivitas/media-partner"
+            className="text-xs font-semibold text-brand-burgundy hover:underline inline-flex items-center gap-1"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" /> Kembali ke Layanan Media Partner
+          </Link>
+        </div>
+
+        <div className="space-y-2 text-center max-w-xl mx-auto">
           <span className="text-xs uppercase font-mono font-bold text-brand-burgundy px-3 py-1 rounded-full bg-gold-50 border border-gold-300">
-            Pelacakan Status
+            Pelacakan &amp; Tindak Lanjut Pengajuan
           </span>
-          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950">
-            Cek Status Pengajuan Media Partner
+          <h1 className="font-serif text-3xl sm:text-4xl font-bold text-wine-950">
+            Cek Status Media Partner
           </h1>
-          <p className="text-xs sm:text-sm text-neutral-dark leading-relaxed">
-            Masukkan kode tracking unik dan email PIC pendaftar untuk memverifikasi kepemilikan pengajuan Anda.
+          <p className="text-xs sm:text-sm text-neutral-dark font-sans">
+            Masukkan <strong>ID Pengajuan</strong> dan <strong>Nama Event</strong> yang diajukan untuk memantau proses ACC, membaca catatan penolakan/revisi, serta mengirim perbaikan.
           </p>
         </div>
 
-        <form onSubmit={handleFormSubmit} className="space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="relative">
-              <Search className="w-4 h-4 text-neutral-light absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+        {/* Search Card */}
+        <form
+          onSubmit={handleFormSubmit}
+          className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-sm space-y-4"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div className="space-y-1.5">
+              <label className="font-semibold text-wine-950 block">
+                ID Pengajuan (Kode Tracking) *
+              </label>
               <input
                 type="text"
                 required
+                placeholder="Contoh: MP-A1B2C3D4"
                 value={trackingCode}
                 onChange={(e) => setTrackingCode(e.target.value)}
-                placeholder="Kode Tracking (mis. MP-A1B2C3D4)"
-                className="w-full pl-10 pr-4 py-3 rounded-2xl bg-surface-ivory border border-neutral-light/40 text-xs sm:text-sm font-mono font-bold text-brand-burgundy placeholder-neutral-light/70 focus:outline-none focus:border-brand-burgundy"
+                className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white font-mono text-sm font-bold text-wine-950 uppercase"
               />
             </div>
-            <div className="relative">
-              <Mail className="w-4 h-4 text-neutral-light absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+
+            <div className="space-y-1.5">
+              <label className="font-semibold text-wine-950 block">
+                Nama Event yang Diajukan *
+              </label>
               <input
-                type="email"
+                type="text"
                 required
-                value={contactEmail}
-                onChange={(e) => setContactEmail(e.target.value)}
-                placeholder="Email PIC saat mengajukan"
-                className="w-full pl-10 pr-4 py-3 rounded-2xl bg-surface-ivory border border-neutral-light/40 text-xs sm:text-sm text-neutral-black placeholder-neutral-light/70 focus:outline-none focus:border-brand-burgundy"
+                placeholder="Contoh: Telkom Tech Summit 2026"
+                value={eventNameQuery}
+                onChange={(e) => setEventNameQuery(e.target.value)}
+                className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white text-sm text-wine-950"
               />
             </div>
           </div>
@@ -135,105 +357,410 @@ function CheckMedpartContent() {
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-brand-burgundy hover:bg-brand-darkWine disabled:opacity-50 text-white font-semibold text-xs sm:text-sm transition-colors shadow"
+            className="w-full min-h-[44px] py-3 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs sm:text-sm font-semibold shadow-sm inline-flex items-center justify-center gap-2 transition-all disabled:opacity-60"
           >
-            {isLoading ? "Memeriksa..." : "Lacak Pengajuan"}
+            <Search className="w-4 h-4" />
+            <span>{isLoading ? "Memeriksa Status..." : "Cek Status Pengajuan"}</span>
           </button>
         </form>
-      </div>
 
-      {hasSearched && !isLoading && (
-        <div className="space-y-6">
-          {!result ? (
-            <div className="p-8 rounded-3xl bg-surface-card border border-red-200 text-center space-y-2 text-xs text-red-800">
-              <AlertCircle className="w-6 h-6 text-red-600 mx-auto" />
-              <p className="font-semibold text-sm">Pengajuan Tidak Ditemukan</p>
-              <p>{errorMsg || "Mohon periksa kembali kode tracking dan email PIC yang Anda masukkan."}</p>
-            </div>
-          ) : (
-            <div className="p-8 rounded-3xl bg-surface-card border border-gold-500/40 shadow-xl space-y-6 animate-in fade-in duration-200">
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-6 border-b border-wine-950/10">
+        {actionNotice && (
+          <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{actionNotice}</span>
+          </div>
+        )}
+
+        {errorMsg && (
+          <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
+
+        {/* Result */}
+        {hasSearched && result && (
+          <div className="space-y-6">
+            {/* Summary + 3-Gate Cards */}
+            <div className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-sm space-y-6">
+              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-wine-100 pb-4">
                 <div>
-                  <span className="font-mono text-xs font-bold text-brand-burgundy px-2.5 py-0.5 rounded-full bg-gold-50 border border-gold-300">
-                    {result.tracking_code}
+                  <span className="text-[11px] font-mono font-bold text-brand-burgundy block">
+                    {result.tracking_code} • {result.package_type} ({result.package_name_snapshot})
                   </span>
-                  <h2 className="font-serif text-2xl font-bold text-wine-950 mt-1">
+                  <h2 className="font-serif text-xl sm:text-2xl font-bold text-wine-950 mt-0.5">
                     {result.event_name}
                   </h2>
-                  <p className="text-xs text-neutral-light mt-0.5">
-                    Pemohon: <strong className="text-neutral-black">{result.applicant_name}</strong> ({result.organization})
+                  <p className="text-xs text-neutral-dark mt-0.5">
+                    PJ: <strong className="text-wine-950">{result.applicant_name}</strong> ({result.organization}) • Tanggal Event:{" "}
+                    <strong className="font-mono text-wine-950">{result.requested_publish_date}</strong>
                   </p>
                 </div>
 
                 <span
-                  className={`px-3 py-1 rounded-full text-xs font-mono font-bold uppercase ${
-                    result.status === "published"
-                      ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
-                      : result.status === "approved" || result.status === "payment_verified"
-                      ? "bg-blue-100 text-blue-800 border border-blue-300"
-                      : result.status === "revision_needed" || result.status === "payment_pending"
-                      ? "bg-amber-100 text-amber-800 border border-amber-300"
-                      : result.status === "rejected"
-                      ? "bg-red-100 text-red-800 border border-red-300"
-                      : "bg-surface-ivory text-neutral-dark border"
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border ${
+                    pubDone
+                      ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                      : pubReady
+                        ? "bg-sky-50 border-sky-200 text-sky-800"
+                        : gate1Status === "rejected" || result.document_status === "rejected"
+                          ? "bg-rose-50 border-rose-200 text-rose-800"
+                          : result.document_status === "revision_needed"
+                            ? "bg-amber-50 border-amber-200 text-amber-900"
+                            : "bg-stone-100 border-stone-200 text-stone-700"
                   }`}
                 >
-                  {STATUS_LABELS[result.status] ?? result.status}
+                  {pubDone
+                    ? "Selesai Tayang (Done)"
+                    : pubReady
+                      ? "ACC • Masuk Antrian Publikasi"
+                      : gate1Status === "rejected"
+                        ? isPaid
+                          ? "Pembayaran Ditolak"
+                          : "Persyaratan Ditolak"
+                        : result.document_status === "revision_needed"
+                          ? "Dokumen Perlu Revisi"
+                          : "Sedang Diproses / Review"}
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-                <div className="p-4 rounded-2xl bg-surface-ivory border border-wine-950/10 space-y-1">
-                  <span className="text-neutral-light block">Paket:</span>
-                  <strong className="text-wine-950 text-sm">{result.package_name_snapshot}</strong>
+              {/* 3-Gate Stepper */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                <div className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-2">
+                  <span className="text-[10px] font-mono uppercase text-neutral-dark font-bold block">
+                    Tahap 1 • {isPaid ? "Pembayaran QRIS" : "Persyaratan Paket"}
+                  </span>
+                  <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${gate1Badge.cls}`}>
+                    {gate1Badge.label}
+                  </span>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-surface-ivory border border-wine-950/10 space-y-1">
-                  <span className="text-neutral-light block">Biaya:</span>
-                  <strong className="text-wine-950 text-sm font-mono">
-                    {result.amount === 0 ? "Gratis" : `Rp ${result.amount.toLocaleString("id-ID")}`}
-                  </strong>
+                <div className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-2">
+                  <span className="text-[10px] font-mono uppercase text-neutral-dark font-bold block">
+                    Tahap 2 • Dokumen &amp; Materi
+                  </span>
+                  <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${docBadge.cls}`}>
+                    {docBadge.label}
+                  </span>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-surface-ivory border border-wine-950/10 space-y-1">
-                  <span className="text-neutral-light block">Jadwal Diminta:</span>
-                  <strong className="text-wine-950 text-sm font-mono">{result.requested_publish_date}</strong>
+                <div className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-2">
+                  <span className="text-[10px] font-mono uppercase text-neutral-dark font-bold block">
+                    Tahap 3 • Antrian Publikasi
+                  </span>
+                  {pubDone ? (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 border border-emerald-200 text-emerald-800">
+                      <CheckCircle2 className="w-3 h-3" /> Sudah Dikerjakan
+                    </span>
+                  ) : pubReady ? (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-50 border border-sky-200 text-sky-800">
+                      <Clock className="w-3 h-3" /> Terjadwal Antrian
+                    </span>
+                  ) : (
+                    <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-stone-100 border border-stone-200 text-stone-600">
+                      Menunggu ACC Tahap 1 &amp; 2
+                    </span>
+                  )}
                 </div>
-              </div>
-
-              {result.reviewer_notes && (
-                <div className="p-4 rounded-2xl bg-amber-50/80 border border-amber-300/60 space-y-1 text-xs text-amber-950">
-                  <strong className="block text-amber-900 font-semibold">Catatan dari Redaksi Medkom:</strong>
-                  <p className="leading-relaxed">{result.reviewer_notes}</p>
-                </div>
-              )}
-
-              <div className="pt-4 border-t border-wine-950/10 flex justify-between items-center text-xs">
-                <span className="text-neutral-light">
-                  Diajukan pada: {new Date(result.created_at).toLocaleDateString("id-ID")}
-                </span>
-
-                <Link
-                  href="/aktivitas/media-partner"
-                  className="font-semibold text-brand-burgundy hover:text-brand-darkWine"
-                >
-                  Kembali ke Info Medpart
-                </Link>
               </div>
             </div>
-          )}
-        </div>
-      )}
-    </div>
+
+            {/* GATE 1A REJECTED: RE-UPLOAD PAYMENT PROOF */}
+            {isPaid && result.payment_status === "rejected" && (
+              <form
+                onSubmit={handleResubmitPayment}
+                className="p-6 sm:p-8 rounded-3xl bg-white border-2 border-rose-200 shadow-sm space-y-5"
+              >
+                <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 space-y-1">
+                  <div className="flex items-center gap-2 text-rose-800 font-bold text-xs uppercase tracking-wider">
+                    <FileWarning className="w-4 h-4" /> Pembayaran Ditolak oleh Pengelola
+                  </div>
+                  <p className="text-xs sm:text-sm text-rose-950 font-medium">
+                    Alasan: {gate1Reason || "Bukti pembayaran belum sesuai."}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+                  <div className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] text-center space-y-2">
+                    <span className="text-[11px] font-mono uppercase text-neutral-dark flex items-center justify-center gap-1">
+                      <QrCode className="w-3.5 h-3.5 text-brand-burgundy" />
+                      Nominal: Rp {Number(result.amount).toLocaleString("id-ID")}
+                    </span>
+                    {result.package_qris_image_url && (
+                      <img
+                        src={result.package_qris_image_url}
+                        alt="QRIS Paket"
+                        className="w-44 h-44 object-contain mx-auto rounded-xl border border-gold-300 bg-white p-2"
+                      />
+                    )}
+                    {result.package_qris_note && (
+                      <p className="text-[11px] text-wine-900">{result.package_qris_note}</p>
+                    )}
+                  </div>
+
+                  <div className="space-y-4">
+                    <FileUploadField
+                      category="medpart_submission"
+                      entityId={`repay-${result.tracking_code}`}
+                      label="Upload Ulang Bukti Pembayaran (Maks 5 MB → dikompres ≤ 1 MB) *"
+                      accept="image/jpeg,image/png,image/webp,application/pdf"
+                      required
+                      onUploaded={(res) => setNewPaymentKey(res.objectKey)}
+                    />
+                    <button
+                      type="submit"
+                      disabled={resubmitBusy || !newPaymentKey}
+                      className="w-full py-3 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50"
+                    >
+                      <RefreshCw className="w-4 h-4" />
+                      <span>{resubmitBusy ? "Mengirim..." : "Submit Ulang Pembayaran"}</span>
+                    </button>
+                  </div>
+                </div>
+              </form>
+            )}
+
+            {/* GATE 1B REJECTED: EDIT & RESUBMIT REQUIREMENT PROOFS */}
+            {!isPaid && result.requirement_status === "rejected" && (
+              <form
+                onSubmit={handleResubmitRequirements}
+                className="p-6 sm:p-8 rounded-3xl bg-white border-2 border-rose-200 shadow-sm space-y-5"
+              >
+                <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 space-y-1">
+                  <div className="flex items-center gap-2 text-rose-800 font-bold text-xs uppercase tracking-wider">
+                    <FileWarning className="w-4 h-4" /> Persyaratan Paket Gratis Ditolak
+                  </div>
+                  <p className="text-xs sm:text-sm text-rose-950 font-medium">
+                    Alasan: {gate1Reason || "Link bukti persyaratan belum lengkap/sesuai."}
+                  </p>
+                </div>
+
+                <div className="space-y-3">
+                  {reqLabelsList.map((label, idx) => (
+                    <div
+                      key={`${label}-${idx}`}
+                      className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-1.5"
+                    >
+                      <label className="text-xs font-bold text-wine-950 block">
+                        {idx + 1}. Link Bukti: {label} *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={editedReqProofs[label] || ""}
+                        onChange={(e) =>
+                          setEditedReqProofs((prev) => ({ ...prev, [label]: e.target.value }))
+                        }
+                        className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white text-xs text-wine-950"
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={resubmitBusy}
+                    className="px-6 py-3 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-2 disabled:opacity-50"
+                  >
+                    <Send className="w-4 h-4" />
+                    <span>{resubmitBusy ? "Mengirim..." : "Submit Ulang Persyaratan"}</span>
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* GATE 2 REVISION_NEEDED: EDIT FULL FORM & RESUBMIT */}
+            {result.document_status === "revision_needed" && (
+              <form
+                onSubmit={handleResubmitDocument}
+                className="p-6 sm:p-8 rounded-3xl bg-white border-2 border-amber-300 shadow-sm space-y-5"
+              >
+                <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-1">
+                  <div className="flex items-center gap-2 text-amber-900 font-bold text-xs uppercase tracking-wider">
+                    <FileWarning className="w-4 h-4" /> Dokumen / Formulir Perlu Revisi
+                  </div>
+                  <p className="text-xs sm:text-sm text-amber-950 font-medium">
+                    Catatan Revisi Pengelola: {result.document_revision_reason || result.reviewer_notes || "Periksa kembali materi atau informasi event Anda."}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                  <div className="space-y-1.5">
+                    <label className="font-semibold text-wine-950 block">Nama Lengkap PJ *</label>
+                    <input
+                      type="text"
+                      required
+                      value={revApplicantName}
+                      onChange={(e) => setRevApplicantName(e.target.value)}
+                      className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white text-wine-950"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="font-semibold text-wine-950 block">Asal Instansi / Organisasi *</label>
+                    <input
+                      type="text"
+                      required
+                      value={revOrganization}
+                      onChange={(e) => setRevOrganization(e.target.value)}
+                      className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white text-wine-950"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="font-semibold text-wine-950 block">Instagram Kegiatan</label>
+                    <input
+                      type="text"
+                      value={revInstagram}
+                      onChange={(e) => setRevInstagram(e.target.value)}
+                      className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white text-wine-950"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="font-semibold text-wine-950 block">Nama Kegiatan (Event) *</label>
+                    <input
+                      type="text"
+                      required
+                      value={revEventName}
+                      onChange={(e) => setRevEventName(e.target.value)}
+                      className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white text-wine-950"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="font-semibold text-wine-950 block">Tanggal Pelaksanaan Event *</label>
+                    <input
+                      type="date"
+                      required
+                      value={revEventDate}
+                      onChange={(e) => setRevEventDate(e.target.value)}
+                      className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white font-mono text-wine-950"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="font-semibold text-wine-950 block">Link Proposal / TOR</label>
+                    <input
+                      type="url"
+                      value={revProposalLink}
+                      onChange={(e) => setRevProposalLink(e.target.value)}
+                      className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white text-wine-950"
+                    />
+                  </div>
+                  <div className="sm:col-span-2 space-y-1.5">
+                    <label className="font-semibold text-wine-950 block">Link Poster Kegiatan</label>
+                    <input
+                      type="url"
+                      value={revPosterLink}
+                      onChange={(e) => setRevPosterLink(e.target.value)}
+                      className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white text-wine-950"
+                    />
+                  </div>
+                  <div className="sm:col-span-2 space-y-1.5">
+                    <label className="font-semibold text-wine-950 block">Deskripsi Kegiatan</label>
+                    <textarea
+                      rows={3}
+                      value={revDescription}
+                      onChange={(e) => setRevDescription(e.target.value)}
+                      className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white text-wine-950 resize-none"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="font-semibold text-wine-950 block">
+                      Ubah Email PJ (Opsional — kosongkan jika tetap)
+                    </label>
+                    <input
+                      type="email"
+                      placeholder="Kosongkan jika email tidak berubah"
+                      value={revEmailOptional}
+                      onChange={(e) => setRevEmailOptional(e.target.value)}
+                      className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white text-wine-950"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="font-semibold text-wine-950 block">
+                      Ubah No. HP/WA (Opsional — kosongkan jika tetap)
+                    </label>
+                    <input
+                      type="tel"
+                      placeholder="Kosongkan jika nomor WA tidak berubah"
+                      value={revPhoneOptional}
+                      onChange={(e) => setRevPhoneOptional(e.target.value)}
+                      className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white font-mono text-wine-950"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex justify-end pt-2">
+                  <button
+                    type="submit"
+                    disabled={resubmitBusy}
+                    className="px-6 py-3 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-50"
+                  >
+                    <Send className="w-4 h-4" />
+                    <span>{resubmitBusy ? "Mengirim Revisi..." : "Ajukan Kembali"}</span>
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* Read-only details snapshot if not currently in revision form */}
+            {result.document_status !== "revision_needed" && (
+              <div className="p-6 rounded-3xl bg-surface-card border border-wine-950/10 space-y-3 text-xs">
+                <span className="text-[11px] font-mono uppercase tracking-wider font-bold text-wine-900 block">
+                  Ringkasan Materi Terdaftar
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="p-3 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC]">
+                    <span className="text-neutral-dark block">Instagram Kegiatan</span>
+                    <strong className="text-wine-950">{result.event_instagram || "-"}</strong>
+                  </div>
+                  <div className="p-3 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC]">
+                    <span className="text-neutral-dark block">Jadwal Pelaksanaan</span>
+                    <strong className="text-wine-950 font-mono inline-flex items-center gap-1">
+                      <Calendar className="w-3.5 h-3.5 text-brand-burgundy" />
+                      {result.requested_publish_date}
+                    </strong>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {result.proposal_link && (
+                    <a
+                      href={result.proposal_link}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="px-3.5 py-2 rounded-xl bg-white border border-[#E2D7D0] text-brand-burgundy font-semibold inline-flex items-center gap-1.5 hover:bg-gold-50"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" /> Link Proposal / TOR
+                    </a>
+                  )}
+                  {result.poster_link && (
+                    <a
+                      href={result.poster_link}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="px-3.5 py-2 rounded-xl bg-white border border-[#E2D7D0] text-brand-burgundy font-semibold inline-flex items-center gap-1.5 hover:bg-gold-50"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" /> Link Poster Kegiatan
+                    </a>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </PublicShell>
   );
 }
 
-export default function CheckMedpartStatusPage() {
+export default function CheckMediaPartnerStatusPage() {
   return (
-    <PublicShell>
-      <Suspense fallback={<div className="flex justify-center p-12"><BrandLoader size="md" /></div>}>
-        <CheckMedpartContent />
-      </Suspense>
-    </PublicShell>
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-[#FAF6F3]">
+          <BrandLoader message="Memuat Pelacak Status Media Partner..." />
+        </div>
+      }
+    >
+      <CheckMedpartContent />
+    </Suspense>
   );
 }

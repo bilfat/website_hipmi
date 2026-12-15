@@ -120,7 +120,7 @@ export default function ProjectTeamRosterPage({
   };
 
   return (
-    <div className="max-w-5xl mx-auto space-y-8 pb-16">
+    <div className="space-y-8 pb-16">
       <Link
         href={`/workspace/projects/${project.id}`}
         className="inline-flex items-center gap-1.5 text-xs text-neutral-dark hover:text-brand-burgundy transition-colors"

@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { PublicShell } from "@/components/layout/public-shell";
 import { useAppData } from "@/lib/client/app-data";
-import { ArrowLeft, ArrowRight, Calendar, User, Share2, Clock, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, Calendar, ExternalLink, User, Share2, Clock, Sparkles } from "lucide-react";
 import { getArticleVisual } from "@/lib/ui/visuals";
 
 export default function ArticleDetailPage({
@@ -107,7 +107,7 @@ export default function ArticleDetailPage({
         </div>
 
         {/* Article Excerpt Lead */}
-        <p className="font-serif italic text-base sm:text-lg text-wine-900 border-l-4 border-brand-burgundy pl-4 leading-relaxed bg-surface-ivory p-4 rounded-r-2xl">
+        <p className="font-serif italic text-base sm:text-lg text-wine-900 border border-wine-950/10 leading-relaxed bg-surface-ivory p-4 sm:p-5 rounded-2xl">
           {article.excerpt}
         </p>
 
@@ -118,6 +118,28 @@ export default function ArticleDetailPage({
             Kegiatan dan publikasi ini merupakan bagian dari realisasi komitmen HIPMI Perguruan Tinggi Universitas Telkom dalam mendukung tridharma perguruan tinggi, pembinaan jiwa kepemimpinan mandiri, dan akselerasi wirausaha muda kampus menuju kemandirian ekonomi nasional.
           </p>
         </article>
+
+        {article.source_url && (
+          <div className="p-4 rounded-2xl bg-surface-ivory border border-wine-950/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-0.5 min-w-0">
+              <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-brand-burgundy block">
+                Referensi / Sumber Eksternal
+              </span>
+              <p className="text-xs text-neutral-dark truncate">
+                {article.source_url}
+              </p>
+            </div>
+            <a
+              href={article.source_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm shrink-0 self-start sm:self-center"
+            >
+              <span>Buka Sumber</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          </div>
+        )}
 
         {/* Related Articles */}
         <section className="pt-10 border-t border-wine-950/10 space-y-6">

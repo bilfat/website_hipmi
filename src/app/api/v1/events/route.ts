@@ -1,9 +1,11 @@
+import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import {
   assertCabinetActive,
   idParamSchema,
   nullableTrimmed,
   optionalNullableId,
+  safeHttpUrlSchema,
   throwMappedDbError,
 } from "@/lib/server/admin-domain";
 import {
@@ -23,6 +25,8 @@ const createEventSchema = z
   .object({
     cabinet_id: idParamSchema.optional(),
     project_id: optionalNullableId,
+    field_id: optionalNullableId,
+    compartment_id: optionalNullableId,
     title: z.string().trim().min(2).max(200),
     description: z.string().trim().max(4000).optional().default(""),
     organizer_unit: z.string().trim().min(2).max(200),
@@ -31,11 +35,18 @@ const createEventSchema = z
     schedule_end: z.string().trim().min(8),
     location: z.string().trim().max(300).optional().default(""),
     public_terms: z.string().trim().max(2000).optional().default(""),
+    benefits: z.array(z.string().trim().min(1).max(250)).optional().default([]),
+    whatsapp_group_url: safeHttpUrlSchema.optional(),
     visibility: z.enum(["public", "internal"]).optional().default("public"),
-    status: z.enum(["draft", "published", "cancelled", "completed"]).optional().default("draft"),
+    ticket_visibility: z.enum(["public", "private"]).optional().default("public"),
+    status: z.enum(["draft", "published", "cancelled", "completed"]).optional().default("published"),
     poster_key: nullableTrimmed(300).optional(),
     qris_image_key: nullableTrimmed(300).optional(),
     has_certificate: z.boolean().optional().default(true),
+    // Simplified 1-step ticket config (1 Event = 1 Jenis Tiket utama)
+    ticket_name: z.string().trim().min(2).max(150).optional(),
+    price: z.number().int().min(0).optional(),
+    quota_total: z.number().int().min(1).max(100_000).optional(),
   })
   .strict();
 
@@ -56,7 +67,9 @@ export async function GET(request: Request) {
       .order("schedule_start", { ascending: true });
 
     if (publicOnly) {
-      query = query.eq("visibility", "public").in("status", ["published", "ongoing", "completed"]);
+      query = query
+        .eq("visibility", "public")
+        .in("status", ["published", "ongoing", "completed"]);
     } else if (auth && !auth.perms.isSystemAdmin) {
       if (!auth.perms.activeCabinetId) {
         throw new ApiError(403, "Tidak ada kabinet aktif", "FORBIDDEN");
@@ -69,7 +82,9 @@ export async function GET(request: Request) {
       throwMappedDbError(error, { defaultMessage: "Gagal memuat daftar event" });
     }
 
-    const events = ((data ?? []) as Array<Record<string, unknown>>).map((ev) => {
+    const events = ((data ?? []) as Array<Record<string, unknown>>)
+      .filter((ev) => !publicOnly || ev.ticket_visibility !== "private")
+      .map((ev) => {
       const posterUrl = resolvePublicAssetUrl(ev.poster_key as string | null) ?? null;
       const qrisUrl = resolvePublicAssetUrl(ev.qris_image_key as string | null) ?? null;
       if (!publicOnly) return { ...ev, poster_url: posterUrl, qris_image_url: qrisUrl };
@@ -104,7 +119,10 @@ export async function GET(request: Request) {
         schedule_end: ev.schedule_end,
         location: ev.location,
         public_terms: ev.public_terms,
+        benefits: Array.isArray(ev.benefits) ? ev.benefits : [],
+        whatsapp_group_url: ev.whatsapp_group_url ?? null,
         visibility: ev.visibility,
+        ticket_visibility: ev.ticket_visibility ?? "public",
         status: ev.status,
         has_certificate: ev.has_certificate,
         event_ticket_types: ticketTypes,
@@ -134,11 +152,45 @@ export async function POST(request: Request) {
     const cabinet = await assertCabinetActive(admin, cabinetId);
     await assertCanCreateEvent(admin, auth.perms, cabinet.id, parsed.project_id ?? null);
 
+    let fieldId = parsed.field_id ?? auth.perms.managedFieldId ?? null;
+    let compartmentId =
+      parsed.compartment_id ?? auth.perms.managedCompartmentId ?? null;
+
+    if (parsed.project_id) {
+      const { data: proj } = await admin
+        .from("projects")
+        .select("field_id, compartment_id")
+        .eq("id", parsed.project_id)
+        .maybeSingle();
+      if (proj) {
+        fieldId = proj.field_id;
+        compartmentId = proj.compartment_id;
+      }
+    } else if (compartmentId && !fieldId) {
+      const { data: comp } = await admin
+        .from("compartments")
+        .select("field_id")
+        .eq("id", compartmentId)
+        .maybeSingle();
+      if (comp) fieldId = comp.field_id;
+    }
+
+    if (parsed.category === "berbayar" && (!parsed.price || parsed.price <= 0)) {
+      throw new ApiError(400, "Event berbayar wajib memiliki harga tiket > 0", "PRICE_REQUIRED");
+    }
+
+    const inviteToken =
+      parsed.ticket_visibility === "private"
+        ? randomBytes(9).toString("base64url")
+        : null;
+
     const { data, error } = await admin
       .from("events")
       .insert({
         cabinet_id: cabinet.id,
         project_id: parsed.project_id ?? null,
+        field_id: fieldId,
+        compartment_id: compartmentId,
         title: parsed.title,
         description: parsed.description,
         organizer_unit: parsed.organizer_unit,
@@ -148,7 +200,11 @@ export async function POST(request: Request) {
         schedule_end: parsed.schedule_end,
         location: parsed.location,
         public_terms: parsed.public_terms,
+        benefits: parsed.benefits,
+        whatsapp_group_url: parsed.whatsapp_group_url ?? null,
         visibility: parsed.visibility,
+        ticket_visibility: parsed.ticket_visibility,
+        invite_token: inviteToken,
         status: parsed.status,
         poster_key: parsed.poster_key ?? null,
         qris_image_key: parsed.qris_image_key ?? null,
@@ -161,7 +217,38 @@ export async function POST(request: Request) {
       throwMappedDbError(error, { defaultMessage: "Gagal membuat event baru" });
     }
 
-    const evRow = data as Record<string, unknown>;
+    const evRow = data as Record<string, unknown> & { id: string };
+    let createdTicketType: Record<string, unknown> | null = null;
+
+    if (parsed.ticket_name || parsed.quota_total !== undefined || parsed.price !== undefined) {
+      const salesStart = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+      const endMs = Math.max(
+        new Date(parsed.schedule_end).getTime() || Date.now(),
+        new Date(parsed.schedule_start).getTime() || Date.now(),
+        Date.now(),
+      );
+      const salesEnd = new Date(endMs + 7 * 24 * 60 * 60 * 1000).toISOString();
+      const { data: ttRow, error: ttErr } = await admin
+        .from("event_ticket_types")
+        .insert({
+          event_id: evRow.id,
+          name: parsed.ticket_name || "Tiket Reguler",
+          description: parsed.description || "",
+          price: parsed.category === "gratis" ? 0 : (parsed.price ?? 0),
+          quota_total: parsed.quota_total ?? 100,
+          sales_start: salesStart,
+          sales_end: salesEnd,
+          status: "open",
+        })
+        .select("*")
+        .single();
+
+      if (ttErr) {
+        throwMappedDbError(ttErr, { defaultMessage: "Event terbuat, namun gagal menyimpan tiket utama" });
+      }
+      createdTicketType = (ttRow as Record<string, unknown>) ?? null;
+    }
+
     return apiOk(
       {
         event: {
@@ -173,7 +260,9 @@ export async function POST(request: Request) {
           qris_image_url: resolvePublicAssetUrl(
             typeof evRow.qris_image_key === "string" ? evRow.qris_image_key : null,
           ),
+          event_ticket_types: createdTicketType ? [createdTicketType] : [],
         },
+        ticket_type: createdTicketType,
       },
       201,
     );

@@ -60,19 +60,19 @@ export default function AdminCabinetDashboardPage({
               Periode {cabinet.period || `${cabinet.period_start.slice(0, 4)}/${cabinet.period_end.slice(0, 4)}`}
             </span>
           </div>
-          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
+          <h1 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-bold text-wine-950 tracking-tight">
             Administrasi {cabinet.name}
           </h1>
-          <p className="text-xs text-neutral-dark max-w-2xl leading-relaxed">
+          <p className="text-sm text-neutral-dark max-w-3xl leading-relaxed">
             Ringkasan struktur kabinet, status distribusi 7 paket layanan khusus ke kompartemen, serta rekam jejak audit sistem.
           </p>
         </div>
 
         <Link
           href={`/admin/cabinets/${cabinet.id}/modules`}
-          className="min-h-[44px] sm:min-h-[40px] px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm inline-flex items-center justify-center gap-1.5 self-stretch sm:self-auto transition-colors whitespace-nowrap"
+          className="min-h-[44px] px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-sm font-semibold shadow-sm inline-flex items-center justify-center gap-2 self-stretch sm:self-auto transition-colors whitespace-nowrap"
         >
-          <Sliders className="w-3.5 h-3.5" />
+          <Sliders className="w-4 h-4" />
           <span>Atur 7 Layanan Khusus</span>
         </Link>
       </div>
@@ -161,7 +161,7 @@ export default function AdminCabinetDashboardPage({
       </div>
 
       {/* Balanced 3+2 Quick Administration Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 text-xs">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 text-sm">
         {[
           {
             title: "Struktur & Penempatan",
@@ -210,12 +210,12 @@ export default function AdminCabinetDashboardPage({
                 <div className="w-10 h-10 rounded-xl bg-[#F8EFF1] border border-[#EBD8DD] text-brand-burgundy flex items-center justify-center">
                   <Icon className="w-4 h-4" />
                 </div>
-                <strong className="font-serif text-base text-wine-950 group-hover:text-brand-burgundy block">
+                <strong className="font-serif text-lg text-wine-950 group-hover:text-brand-burgundy block">
                   {card.title}
                 </strong>
-                <p className="text-[11px] text-neutral-dark leading-relaxed">{card.desc}</p>
+                <p className="text-xs sm:text-sm text-neutral-dark leading-relaxed">{card.desc}</p>
               </div>
-              <span className="text-brand-burgundy font-semibold inline-flex items-center gap-1">
+              <span className="text-brand-burgundy font-semibold text-xs sm:text-sm inline-flex items-center gap-1.5">
                 <span>Buka Menu</span>
                 <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
               </span>
@@ -229,22 +229,22 @@ export default function AdminCabinetDashboardPage({
         <section className="lg:col-span-7 p-5 sm:p-6 rounded-3xl bg-white border border-[#E2D7D0] shadow-[0_6px_22px_rgba(61,15,22,0.05)] space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-[#E9E1DC]">
             <div>
-              <h2 className="font-serif text-lg font-bold text-wine-950">
+              <h2 className="font-serif text-lg sm:text-xl font-bold text-wine-950">
                 Peta Pengelola 7 Layanan Khusus
               </h2>
-              <p className="text-xs text-neutral-dark">
+              <p className="text-xs sm:text-sm text-neutral-dark">
                 Setiap paket dikelola penuh (All-in-One) oleh 1 kompartemen &amp; langsung tampil di Topbar mereka.
               </p>
             </div>
             <Link
               href={`/admin/cabinets/${cabinet.id}/modules`}
-              className="text-xs font-semibold text-brand-burgundy hover:underline shrink-0"
+              className="text-xs sm:text-sm font-semibold text-brand-burgundy hover:underline shrink-0"
             >
               Ubah Distribusi →
             </Link>
           </div>
 
-          <div className="space-y-2 text-xs">
+          <div className="space-y-2.5 text-sm">
             {SPECIAL_SERVICES_CATALOG.map((svc) => {
               const compId = serviceAssignment.service_owners[svc.key];
               const comp = store.compartments.find((c) => c.id === compId);

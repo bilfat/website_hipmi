@@ -1,113 +1,133 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
 import {
   normalizeEventFromApi,
-  normalizeTicketTypeFromApi,
   upsertEntityInSlice,
 } from "@/lib/client/app-data-patchers";
-import { EditorialModal } from "@/components/ui/editorial-modal";
-import { TicketCategory } from "@/types/domain";
+import { EventFormModal } from "@/components/organization/event-form-modal";
+import { EventPreviewModal } from "@/components/organization/event-preview-modal";
+import type { AppEvent, EventTicketType } from "@/types/domain";
 import {
   Calendar,
-  Search,
-  Plus,
+  CalendarCheck,
+  CheckCircle2,
+  Copy,
+  Database,
+  Edit3,
+  Eye,
+  Globe,
+  Lock,
   MapPin,
+  Plus,
+  QrCode,
+  Search,
   Ticket,
   Users,
-  QrCode,
-  Settings,
-  CheckCircle2,
-  ExternalLink,
-  CalendarCheck,
-  Info,
 } from "lucide-react";
 
 export default function OrganizationEventsPage() {
   const { store, permissions, patchPayload } = useAppData();
 
+  const myCompartment = store.compartments.find(
+    (c) => c.id === permissions?.managedCompartmentId,
+  );
+  const myField = store.fields.find(
+    (f) => f.id === permissions?.managedFieldId,
+  );
+
+  const isKakom = Boolean(permissions?.isKakom && !permissions?.isTopManagement && !permissions?.isSystemAdmin);
+  const isKabid = Boolean(permissions?.isKabid && !permissions?.isTopManagement && !permissions?.isSystemAdmin);
+  const isUnitScoped = isKakom || isKabid;
+  const myUnitName = myCompartment?.name || myField?.name || "";
+
+  const allEvents = useMemo(() => {
+    return store.events.filter((evt) => {
+      if (isKakom && permissions?.managedCompartmentId) {
+        return (
+          !evt.project_id &&
+          (evt.compartment_id === permissions.managedCompartmentId ||
+            (myCompartment?.name ? evt.organizer_unit === myCompartment.name : false))
+        );
+      }
+      if (isKabid && permissions?.managedFieldId) {
+        return (
+          !evt.project_id &&
+          (evt.field_id === permissions.managedFieldId ||
+            (myField?.name ? evt.organizer_unit === myField.name : false))
+        );
+      }
+      return true;
+    });
+  }, [store.events, isKakom, isKabid, permissions, myCompartment, myField]);
+
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
-  const [createOpen, setCreateOpen] = useState(false);
+  const [visibilityFilter, setVisibilityFilter] = useState("all");
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
 
-  // Create Event modal form states
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [category, setCategory] = useState<TicketCategory>("gratis");
-  const [dateStr, setDateStr] = useState(new Date().toISOString().split("T")[0]);
-  const [timeStr, setTimeStr] = useState("09:00");
-  const [location, setLocation] = useState("Auditorium Gedung Damar Telkom University");
-  const [projectId, setProjectId] = useState("");
-  const [price, setPrice] = useState("25000");
-  const [quota, setQuota] = useState("150");
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingEvent, setEditingEvent] = useState<AppEvent | null>(null);
+  const [previewEvent, setPreviewEvent] = useState<AppEvent | null>(null);
 
-  const allEvents = store.events || [];
-  const filteredEvents = allEvents.filter((e) => {
-    if (categoryFilter !== "all" && e.category !== categoryFilter) return false;
-    if (searchTerm.trim()) {
-      const q = searchTerm.trim().toLowerCase();
+  const filteredEvents = useMemo(() => {
+    return allEvents.filter((evt) => {
+      if (categoryFilter !== "all" && evt.category !== categoryFilter) return false;
       if (
-        !e.title.toLowerCase().includes(q) &&
-        !e.organizer_unit.toLowerCase().includes(q) &&
-        !e.location.toLowerCase().includes(q)
+        visibilityFilter !== "all" &&
+        (evt.ticket_visibility || "public") !== visibilityFilter
       ) {
         return false;
       }
-    }
-    return true;
-  });
+      if (searchTerm.trim()) {
+        const q = searchTerm.toLowerCase();
+        const tt = store.ticket_types.find((t) => t.event_id === evt.id);
+        const matches =
+          evt.title.toLowerCase().includes(q) ||
+          evt.organizer_unit.toLowerCase().includes(q) ||
+          evt.location.toLowerCase().includes(q) ||
+          (tt?.name || "").toLowerCase().includes(q);
+        if (!matches) return false;
+      }
+      return true;
+    });
+  }, [allEvents, categoryFilter, visibilityFilter, searchTerm, store.ticket_types]);
 
-  const totalIssuedTickets = store.tickets.length;
-  const totalCheckedIn = store.tickets.filter((t) => t.is_checked_in).length;
-  const pendingPayments = store.reservations.filter(
-    (r) => r.registration_status === "pending_verification"
+  const scopedEventIds = useMemo(
+    () => new Set(allEvents.map((e) => e.id)),
+    [allEvents],
+  );
+  const scopedTickets = isUnitScoped
+    ? store.tickets.filter((t) => scopedEventIds.has(t.event_id))
+    : store.tickets;
+  const scopedReservations = isUnitScoped
+    ? store.reservations.filter((r) => scopedEventIds.has(r.event_id))
+    : store.reservations;
+
+  const totalIssuedTickets = scopedTickets.length;
+  const totalCheckedIn = scopedTickets.filter((t) => t.is_checked_in).length;
+  const pendingPayments = scopedReservations.filter(
+    (r) => r.registration_status === "pending_verification",
   ).length;
 
-  const handleCreateEvent = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title.trim() || !dateStr) return;
+  const getPrimaryTicketType = (eventId: string): EventTicketType | null =>
+    store.ticket_types.find((t) => t.event_id === eventId) ?? null;
 
-    const startIso = `${dateStr}T${timeStr}:00+07:00`;
-    const activeCab = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
-    const proj = store.projects.find((p) => p.id === projectId);
-
+  const handleTogglePublish = async (evt: AppEvent) => {
+    const nextStatus = evt.status === "published" ? "draft" : "published";
+    setTogglingId(evt.id);
     try {
-      const created = await apiFetch<{ event: Record<string, unknown> & { id: string; title: string } }>(
-        "/api/v1/events",
+      const res = await apiFetch<{ event: Record<string, unknown> }>(
+        `/api/v1/events/${encodeURIComponent(evt.id)}`,
         {
-          method: "POST",
+          method: "PATCH",
           skipGlobalMutationEvent: true,
-          body: {
-            cabinet_id: activeCab?.id,
-            project_id: projectId || null,
-            title: title.trim(),
-            description: description.trim() || "Agenda resmi HIPMI Perguruan Tinggi Universitas Telkom.",
-            organizer_unit: proj ? proj.name : "HIPMI PT Telkom",
-            category,
-            schedule_start: startIso,
-            schedule_end: startIso,
-            location: location.trim() || "Universitas Telkom",
-            public_terms: "Terbuka untuk mahasiswa Telkom University & umum.",
-            visibility: "public",
-            status: "published",
-          },
-        },
-      );
-      const ttCreated = await apiFetch<{ ticket_type: Record<string, unknown> }>(
-        `/api/v1/events/${encodeURIComponent(created.event.id)}/ticket-types`,
-        {
-          method: "POST",
-          skipGlobalMutationEvent: true,
-          body: {
-            name: category === "gratis" ? "Tiket Gratis Mahasiswa" : "Tiket Reguler",
-            price: category === "gratis" ? 0 : Number(price) || 25000,
-            quota_total: Number(quota) || 100,
-            status: "open",
-          },
+          body: { status: nextStatus },
         },
       );
       patchPayload(
@@ -115,55 +135,69 @@ export default function OrganizationEventsPage() {
           ...prev,
           events: upsertEntityInSlice(
             prev.events,
-            normalizeEventFromApi(created.event),
-            "prepend",
-          ),
-          ticketTypes: upsertEntityInSlice(
-            prev.ticketTypes,
-            normalizeTicketTypeFromApi(ttCreated.ticket_type),
+            normalizeEventFromApi(
+              res.event,
+              prev.events.find((item) => item.id === evt.id),
+            ),
           ),
         }),
         { touchesPublicSlice: true },
       );
-      setTitle("");
-      setDescription("");
-      setProjectId("");
-      setCreateOpen(false);
-      setFeedback(`Event "${created.event.title}" berhasil dibuat dan tayang di portal publik.`);
+      setFeedback(
+        nextStatus === "published"
+          ? `Event "${evt.title}" kini aktif tayang.`
+          : `Event "${evt.title}" dinonaktifkan (Non-Aktif Tayang).`,
+      );
     } catch (err) {
-      setFeedback(err instanceof Error ? err.message : "Gagal membuat event baru.");
+      setFeedback(
+        err instanceof Error ? err.message : "Gagal mengubah status tayang event.",
+      );
+    } finally {
+      setTogglingId(null);
     }
   };
 
+  const canCreate =
+    Boolean(permissions?.canManageEvents) ||
+    (permissions?.managedProjectIds.length ?? 0) > 0 ||
+    Boolean(permissions?.isKakom) ||
+    Boolean(permissions?.isKabid);
+
   return (
     <div className="space-y-6 pb-12">
-      {/* Editorial Header */}
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-1">
           <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#AF7D66] font-bold">
-            Publikasi Event, Ticketing &amp; Presensi QR
+            {isUnitScoped
+              ? `Event ${myUnitName || "Unit"}`
+              : "Manajemen Event, Ticketing & Presensi QR"}
           </span>
           <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
-            Agenda &amp; Event Publik
+            {isUnitScoped ? `Event ${myUnitName || "Unit"}` : "Event"}
           </h1>
           <p className="text-xs text-neutral-dark max-w-2xl">
-            Kelola acara resmi gratis maupun berbayar yang tayang di portal publik, atur jenis tiket, verifikasi pembayaran, kirim ulang e-tiket, dan jalankan check-in QR / manual.
+            {isUnitScoped
+              ? `Kelola acara unit ${myUnitName || ""} beserta jenis tiket, link private, database transaksi, walk-in kasir, dan scan kehadiran.`
+              : "Kelola event gratis/berbayar (1 event = 1 jenis tiket utama), toggle status tayang, scan kehadiran, dan database tiket."}
           </p>
         </div>
 
-        {(Boolean(permissions?.canManageEvents) || (permissions?.managedProjectIds.length ?? 0) > 0 || Boolean(permissions?.isKakom)) && (
+        {canCreate && (
           <button
             type="button"
-            onClick={() => setCreateOpen(true)}
-            className="px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm inline-flex items-center gap-1.5 self-start sm:self-auto shrink-0 transition-colors"
+            onClick={() => {
+              setEditingEvent(null);
+              setFormOpen(true);
+            }}
+            className="min-h-[42px] px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm inline-flex items-center gap-1.5 self-start sm:self-auto shrink-0 transition-colors cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>Buat Event Baru</span>
+            <span>Tambah Event</span>
           </button>
         )}
       </div>
 
-      {/* Feedback */}
       {feedback && (
         <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
@@ -173,7 +207,7 @@ export default function OrganizationEventsPage() {
           <button
             type="button"
             onClick={() => setFeedback(null)}
-            className="text-[11px] font-semibold text-emerald-700 hover:underline"
+            className="text-[11px] font-semibold text-emerald-700 hover:underline cursor-pointer"
           >
             Tutup
           </button>
@@ -183,10 +217,34 @@ export default function OrganizationEventsPage() {
       {/* 4 KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {[
-          { label: "Total Event", val: allEvents.length, sub: "Tayang di portal publik", icon: CalendarCheck, tone: "bg-brand-burgundy/10 text-brand-burgundy" },
-          { label: "Tiket Terbit", val: totalIssuedTickets, sub: "E-Tiket resmi peserta", icon: Ticket, tone: "bg-[#E8B577]/25 text-[#8A5A2B]" },
-          { label: "Verifikasi Bayar", val: pendingPayments, sub: "Bukti bayar menunggu", icon: Users, tone: "bg-amber-500/12 text-amber-700" },
-          { label: "Presensi Hadir", val: totalCheckedIn, sub: "Check-in QR & manual", icon: QrCode, tone: "bg-emerald-500/12 text-emerald-700" },
+          {
+            label: "Total Event",
+            val: allEvents.length,
+            sub: `${allEvents.filter((e) => e.status === "published").length} sedang tayang`,
+            icon: CalendarCheck,
+            tone: "bg-brand-burgundy/10 text-brand-burgundy",
+          },
+          {
+            label: "Tiket Terbit",
+            val: totalIssuedTickets,
+            sub: "E-Tiket resmi peserta",
+            icon: Ticket,
+            tone: "bg-[#E8B577]/25 text-[#8A5A2B]",
+          },
+          {
+            label: "Menunggu Verifikasi",
+            val: pendingPayments,
+            sub: "Bukti bayar QRIS masuk",
+            icon: Users,
+            tone: "bg-amber-500/12 text-amber-700",
+          },
+          {
+            label: "Presensi Hadir",
+            val: totalCheckedIn,
+            sub: "Check-in QR & NIM manual",
+            icon: QrCode,
+            tone: "bg-emerald-500/12 text-emerald-700",
+          },
         ].map((k) => {
           const Icon = k.icon;
           return (
@@ -195,8 +253,12 @@ export default function OrganizationEventsPage() {
               className="p-4 sm:p-5 rounded-2xl bg-white/95 border border-[#E9E1DC] shadow-sm flex flex-col justify-between"
             >
               <div className="flex items-start justify-between gap-2 pb-2">
-                <span className="text-[11px] font-semibold text-neutral-dark">{k.label}</span>
-                <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${k.tone}`}>
+                <span className="text-[11px] font-semibold text-neutral-dark">
+                  {k.label}
+                </span>
+                <div
+                  className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${k.tone}`}
+                >
                   <Icon className="w-4 h-4" />
                 </div>
               </div>
@@ -204,7 +266,9 @@ export default function OrganizationEventsPage() {
                 <strong className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 leading-none block">
                   {k.val}
                 </strong>
-                <span className="text-[11px] text-neutral-light mt-1 block">{k.sub}</span>
+                <span className="text-[11px] text-neutral-light mt-1 block">
+                  {k.sub}
+                </span>
               </div>
             </div>
           );
@@ -219,18 +283,27 @@ export default function OrganizationEventsPage() {
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Cari judul event, unit penyelenggara, atau lokasi..."
-            className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] text-xs text-wine-950 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-burgundy/20"
+            placeholder="Cari nama event, jenis tiket, unit, atau lokasi..."
+            className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] text-xs text-wine-950 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-burgundy/20"
           />
         </div>
         <select
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value)}
-          className="px-3.5 py-2 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] text-xs text-wine-950"
+          className="px-3.5 py-2.5 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] text-xs text-wine-950"
         >
-          <option value="all">Semua Kategori Tiket</option>
+          <option value="all">Semua Tipe (Gratis/Berbayar)</option>
           <option value="gratis">Gratis</option>
           <option value="berbayar">Berbayar</option>
+        </select>
+        <select
+          value={visibilityFilter}
+          onChange={(e) => setVisibilityFilter(e.target.value)}
+          className="px-3.5 py-2.5 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC] text-xs text-wine-950"
+        >
+          <option value="all">Semua Visibilitas</option>
+          <option value="public">Public</option>
+          <option value="private">Private (/invite)</option>
         </select>
       </div>
 
@@ -238,87 +311,178 @@ export default function OrganizationEventsPage() {
       <div className="rounded-3xl bg-white/95 border border-[#E9E1DC] shadow-sm overflow-hidden">
         {filteredEvents.length === 0 ? (
           <div className="p-10 text-center text-xs text-neutral-dark">
-            Belum ada event yang sesuai dengan pencarian atau filter.
+            Belum ada event yang terdaftar. Klik <strong>Tambah Event</strong> untuk membuat event baru.
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[820px]">
+            <table className="w-full text-left border-collapse min-w-[940px]">
               <thead className="bg-[#FCF8F6] border-b border-[#E9E1DC]">
                 <tr className="text-[11px] font-mono uppercase tracking-wider text-neutral-dark">
-                  <th className="py-3.5 px-4 sm:px-5 font-semibold">Event &amp; Lokasi</th>
-                  <th className="py-3.5 px-4 font-semibold">Tanggal</th>
-                  <th className="py-3.5 px-4 font-semibold">Kategori &amp; Unit</th>
-                  <th className="py-3.5 px-4 font-semibold">Kehadiran</th>
+                  <th className="py-3.5 px-4 sm:px-5 font-semibold">Nama Event</th>
+                  <th className="py-3.5 px-4 font-semibold">Jenis Tiket</th>
+                  <th className="py-3.5 px-4 font-semibold">Kuota</th>
+                  <th className="py-3.5 px-4 font-semibold">Sisa Kuota</th>
+                  <th className="py-3.5 px-4 font-semibold">Status Tayang</th>
                   <th className="py-3.5 px-4 sm:px-5 text-right font-semibold">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E9E1DC]/70 text-xs">
                 {filteredEvents.map((evt) => {
-                  const evtTickets = store.tickets.filter((t) => t.event_id === evt.id);
-                  const checkedIn = evtTickets.filter((t) => t.is_checked_in).length;
+                  const tt = getPrimaryTicketType(evt.id);
+                  const totalQuota = tt?.quota_total ?? 0;
+                  const used = (tt?.quota_sold ?? 0) + (tt?.quota_reserved ?? 0);
+                  const remaining = Math.max(0, totalQuota - used);
+                  const isPublished = evt.status === "published";
+                  const isPrivate = evt.ticket_visibility === "private";
 
                   return (
-                    <tr key={evt.id} className="hover:bg-[#FCF8F6]/70 transition-colors">
-                      <td className="py-3.5 px-4 sm:px-5 max-w-[260px]">
-                        <p className="font-serif font-bold text-sm text-wine-950 truncate">{evt.title}</p>
-                        <span className="mt-0.5 flex items-center gap-1.5 text-[11px] text-neutral-dark truncate">
-                          <MapPin className="w-3.5 h-3.5 text-[#AF7D66] shrink-0" />
-                          <span className="truncate">{evt.location}</span>
-                        </span>
+                    <tr
+                      key={evt.id}
+                      className="hover:bg-[#FCF8F6]/70 transition-colors"
+                    >
+                      <td className="py-3.5 px-4 sm:px-5 max-w-[270px]">
+                        <div className="space-y-1">
+                          <p className="font-serif font-bold text-sm text-wine-950 truncate">
+                            {evt.title}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-2 text-[11px] text-neutral-dark">
+                            <span className="inline-flex items-center gap-1">
+                              <Calendar className="w-3 h-3 text-brand-burgundy" />
+                              {new Date(evt.schedule_start).toLocaleDateString("id-ID", {
+                                day: "numeric",
+                                month: "short",
+                                year: "numeric",
+                              })}
+                            </span>
+                            <span>•</span>
+                            <span className="inline-flex items-center gap-1 truncate max-w-[140px]">
+                              <MapPin className="w-3 h-3 text-[#AF7D66] shrink-0" />
+                              <span className="truncate">{evt.location}</span>
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                            <span
+                              className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border inline-flex items-center gap-1 ${
+                                isPrivate
+                                  ? "bg-amber-50 text-amber-800 border-amber-200"
+                                  : "bg-emerald-50 text-emerald-800 border-emerald-200"
+                              }`}
+                            >
+                              {isPrivate ? (
+                                <Lock className="w-2.5 h-2.5" />
+                              ) : (
+                                <Globe className="w-2.5 h-2.5" />
+                              )}
+                              {isPrivate ? "Private" : "Public"}
+                            </span>
+                            {isPrivate && evt.invite_token && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const link = `${window.location.origin}/invite/${evt.invite_token}`;
+                                  void navigator.clipboard.writeText(link);
+                                  setCopiedId(evt.id);
+                                  setTimeout(() => setCopiedId(null), 2000);
+                                }}
+                                className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-brand-burgundy inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <Copy className="w-2.5 h-2.5" />
+                                {copiedId === evt.id ? "Link Tersalin!" : "Salin Invite Link"}
+                              </button>
+                            )}
+                          </div>
+                        </div>
                       </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap font-mono text-[11px] text-neutral-dark">
-                        <span className="inline-flex items-center gap-1.5">
-                          <Calendar className="w-3.5 h-3.5 text-brand-burgundy shrink-0" />
-                          {new Date(evt.schedule_start).toLocaleDateString("id-ID", {
-                            day: "numeric",
-                            month: "short",
-                            year: "numeric",
-                          })}
-                        </span>
-                      </td>
+
                       <td className="py-3.5 px-4 whitespace-nowrap">
-                        <div className="flex flex-col items-start gap-1">
-                          <span
-                            className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${
-                              evt.category === "gratis"
-                                ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                                : "bg-brand-burgundy/10 text-brand-burgundy border-brand-burgundy/25"
-                            }`}
-                          >
-                            {evt.category === "gratis" ? "Gratis" : "Berbayar"}
+                        <div className="space-y-1">
+                          <span className="px-2.5 py-1 rounded-full bg-brand-burgundy/10 border border-brand-burgundy/25 text-brand-burgundy font-bold text-[11px] inline-block">
+                            {tt?.name || "Tiket Reguler"}
                           </span>
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#FCF8F6] border border-[#E9E1DC] text-neutral-dark">
-                            {evt.organizer_unit}
+                          <span className="block font-mono text-[11px] font-semibold text-wine-950">
+                            {evt.category === "berbayar" && (tt?.price ?? 0) > 0
+                              ? `Rp ${(tt?.price ?? 0).toLocaleString("id-ID")}`
+                              : "Gratis"}
                           </span>
                         </div>
                       </td>
-                      <td className="py-3.5 px-4 font-mono text-wine-950 font-semibold whitespace-nowrap">
-                        {checkedIn}/{evtTickets.length} hadir
+
+                      <td className="py-3.5 px-4 font-mono font-bold text-wine-950 whitespace-nowrap">
+                        {totalQuota} tiket
                       </td>
+
+                      <td className="py-3.5 px-4 font-mono whitespace-nowrap">
+                        <span
+                          className={`font-bold ${
+                            remaining === 0 ? "text-rose-700" : "text-emerald-700"
+                          }`}
+                        >
+                          {remaining} sisa
+                        </span>
+                        <span className="block text-[10px] text-neutral-light">
+                          {tt?.quota_sold ?? 0} terjual • {tt?.quota_reserved ?? 0} hold
+                        </span>
+                      </td>
+
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <button
+                          type="button"
+                          disabled={togglingId === evt.id}
+                          onClick={() => void handleTogglePublish(evt)}
+                          className={`min-h-[34px] px-3 py-1 rounded-full border text-[11px] font-semibold transition-colors cursor-pointer ${
+                            isPublished
+                              ? "bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100"
+                              : "bg-neutral-100 border-neutral-200 text-neutral-700 hover:bg-neutral-200"
+                          }`}
+                          title="Klik untuk ubah status Tayang / Non-Aktif Tayang"
+                        >
+                          {togglingId === evt.id
+                            ? "Menyimpan..."
+                            : isPublished
+                              ? "Tayang"
+                              : "Non-Aktif Tayang"}
+                        </button>
+                      </td>
+
                       <td className="py-3.5 px-4 sm:px-5 text-right whitespace-nowrap">
                         <div className="inline-flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setPreviewEvent(evt)}
+                            className="min-h-[36px] px-2.5 py-1.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 font-semibold inline-flex items-center gap-1 cursor-pointer"
+                            title="Lihat Informasi Event"
+                          >
+                            <Eye className="w-3.5 h-3.5 text-brand-burgundy" />
+                            <span>Lihat</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingEvent(evt);
+                              setFormOpen(true);
+                            }}
+                            className="min-h-[36px] px-2.5 py-1.5 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 font-semibold inline-flex items-center gap-1 cursor-pointer"
+                            title="Edit Event"
+                          >
+                            <Edit3 className="w-3.5 h-3.5 text-neutral-dark" />
+                            <span>Edit</span>
+                          </button>
+
+                          <Link
+                            href={`/organization/events/${evt.id}/scanner`}
+                            className="min-h-[36px] px-3 py-1.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white font-semibold inline-flex items-center gap-1 shadow-xs"
+                          >
+                            <QrCode className="w-3.5 h-3.5" />
+                            <span>Scan Kehadiran</span>
+                          </Link>
+
                           <Link
                             href={`/organization/events/${evt.id}`}
-                            className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white font-semibold inline-flex items-center gap-1.5 shadow-sm transition-colors"
+                            className="min-h-[36px] px-3 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white font-semibold inline-flex items-center gap-1 shadow-xs"
                           >
-                            <Settings className="w-3.5 h-3.5" />
-                            <span>Kelola</span>
-                          </Link>
-                          <Link
-                            href={`/organization/events/${evt.id}/check-in`}
-                            className="min-h-[38px] px-3 py-1.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] hover:border-brand-burgundy/40 text-wine-950 font-semibold inline-flex items-center gap-1.5 transition-colors"
-                          >
-                            <QrCode className="w-3.5 h-3.5 text-emerald-700" />
-                            <span>QR</span>
-                          </Link>
-                          <Link
-                            href={`/aktivitas/agenda/${evt.id}`}
-                            target="_blank"
-                            className="min-h-[38px] px-2.5 py-1.5 rounded-full text-neutral-dark hover:text-brand-burgundy hover:bg-[#FCF8F6] font-semibold inline-flex items-center gap-1 transition-colors"
-                            title="Lihat halaman publik"
-                          >
-                            <span>Publik</span>
-                            <ExternalLink className="w-3 h-3" />
+                            <Database className="w-3.5 h-3.5" />
+                            <span>Database Tiket</span>
                           </Link>
                         </div>
                       </td>
@@ -331,150 +495,34 @@ export default function OrganizationEventsPage() {
         )}
       </div>
 
-      {/* MODAL: Buat Event Baru (Auto-syncs to Kalender Organisasi!) */}
-      <EditorialModal
-        isOpen={createOpen}
-        onClose={() => setCreateOpen(false)}
-        badge="Agenda & Event Publik"
-        title="Buat Event Publik Baru"
-        subtitle="Event yang dibuat langsung tayang di portal Agenda & Tiket publik dan otomatis disinkronkan ke Kalender Organisasi."
-        maxWidth="lg"
-        footer={
-          <>
-            <button
-              type="button"
-              onClick={() => setCreateOpen(false)}
-              className="px-4 py-2 rounded-full border border-[#E9E1DC] bg-white text-xs font-semibold text-wine-950"
-            >
-              Batal
-            </button>
-            <button
-              type="submit"
-              form="create-event-modal-form"
-              className="px-6 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm"
-            >
-              Simpan &amp; Tayangkan Event
-            </button>
-          </>
+      {/* Unified Create / Edit Event Modal */}
+      <EventFormModal
+        isOpen={formOpen}
+        onClose={() => {
+          setFormOpen(false);
+          setEditingEvent(null);
+        }}
+        existingEvent={editingEvent}
+        existingTicketType={
+          editingEvent ? getPrimaryTicketType(editingEvent.id) : null
         }
-      >
-        <form id="create-event-modal-form" onSubmit={handleCreateEvent} className="space-y-3.5 text-xs">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div className="sm:col-span-2 space-y-1">
-              <label className="font-semibold text-wine-950">Nama Event *</label>
-              <input
-                type="text"
-                required
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="Contoh: Seminar Nasional Kewirausahaan Muda 2026"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm text-wine-950"
-              />
-            </div>
+        isUnitScoped={isUnitScoped}
+        unitName={myUnitName}
+        onSuccess={(msg) => setFeedback(msg)}
+      />
 
-            <div className="space-y-1">
-              <label className="font-semibold text-wine-950">Kategori Tiket</label>
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value as TicketCategory)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm text-wine-950"
-              >
-                <option value="gratis">Gratis</option>
-                <option value="berbayar">Berbayar</option>
-              </select>
-            </div>
-
-            <div className="space-y-1">
-              <label className="font-semibold text-wine-950">Program Kerja Terkait</label>
-              <select
-                value={projectId}
-                onChange={(e) => setProjectId(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm text-wine-950"
-              >
-                <option value="">Event Umum / Kompartemen</option>
-                {store.projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="space-y-1">
-              <label className="font-semibold text-wine-950">Tanggal Pelaksanaan *</label>
-              <input
-                type="date"
-                required
-                value={dateStr}
-                onChange={(e) => setDateStr(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label className="font-semibold text-wine-950">Jam Mulai</label>
-              <input
-                type="time"
-                value={timeStr}
-                onChange={(e) => setTimeStr(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950"
-              />
-            </div>
-
-            {category === "berbayar" && (
-              <div className="space-y-1">
-                <label className="font-semibold text-wine-950">Harga Tiket Awal (Rp)</label>
-                <input
-                  type="number"
-                  min={0}
-                  value={price}
-                  onChange={(e) => setPrice(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm text-wine-950 font-mono"
-                />
-              </div>
-            )}
-
-            <div className="space-y-1">
-              <label className="font-semibold text-wine-950">Kuota Tiket Awal</label>
-              <input
-                type="number"
-                min={1}
-                value={quota}
-                onChange={(e) => setQuota(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm text-wine-950 font-mono"
-              />
-            </div>
-
-            <div className="sm:col-span-2 space-y-1">
-              <label className="font-semibold text-wine-950">Lokasi Event</label>
-              <input
-                type="text"
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm text-wine-950"
-              />
-            </div>
-
-            <div className="sm:col-span-2 space-y-1">
-              <label className="font-semibold text-wine-950">Deskripsi Singkat</label>
-              <textarea
-                rows={2}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Ringkasan acara, pembicara, dan manfaat untuk peserta..."
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm text-wine-950 resize-none"
-              />
-            </div>
-          </div>
-
-          <div className="p-3 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] flex items-start gap-2 text-[11px] text-neutral-dark">
-            <Info className="w-4 h-4 text-brand-burgundy shrink-0 mt-0.5" />
-            <span>
-              Jenis tiket tambahan (Early Bird, VIP, dll.) dapat diatur lebih lanjut melalui tab <strong>Jenis Tiket</strong> di halaman 6-Tab Event.
-            </span>
-          </div>
-        </form>
-      </EditorialModal>
+      {/* Detail Preview Popup (Lihat) */}
+      <EventPreviewModal
+        event={previewEvent}
+        ticketType={previewEvent ? getPrimaryTicketType(previewEvent.id) : null}
+        onClose={() => setPreviewEvent(null)}
+        onEdit={() => {
+          if (previewEvent) {
+            setEditingEvent(previewEvent);
+            setFormOpen(true);
+          }
+        }}
+      />
     </div>
   );
 }

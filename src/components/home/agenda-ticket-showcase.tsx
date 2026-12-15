@@ -11,7 +11,12 @@ export const AgendaTicketShowcase: React.FC = () => {
   const { store } = useAppData();
 
   const publishedEvents = store.events
-    .filter((e) => e.status === "published")
+    .filter(
+      (e) =>
+        e.status === "published" &&
+        e.visibility === "public" &&
+        e.ticket_visibility !== "private",
+    )
     .slice(0, 4);
 
   return (
@@ -58,8 +63,15 @@ export const AgendaTicketShowcase: React.FC = () => {
         ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 lg:gap-7">
           {publishedEvents.map((evt) => {
+            const primaryTt = store.ticket_types.find((tt) => tt.event_id === evt.id);
             const visual = getEventVisual(evt.id);
-            const isFree = evt.category === "gratis";
+            const isFree = evt.category === "gratis" || primaryTt?.price === 0;
+            const badgeText = primaryTt?.name || visual.tag;
+            const priceText = isFree
+              ? "GRATIS"
+              : primaryTt?.price && primaryTt.price > 0
+                ? `Rp ${primaryTt.price.toLocaleString("id-ID")}`
+                : visual.priceDisplay;
             const dateObj = evt.schedule_start ? new Date(evt.schedule_start) : null;
             const dayStr = dateObj ? dateObj.getDate() : "28";
             const monthStr = dateObj
@@ -109,8 +121,8 @@ export const AgendaTicketShowcase: React.FC = () => {
                   </span>
 
                   {/* Floating Tag (Bottom-Left) */}
-                  <span className="absolute bottom-2 left-2.5 px-2 py-0.5 rounded bg-black/65 backdrop-blur-xs text-[10px] font-medium text-white/95 truncate max-w-[90%]">
-                    {visual.tag}
+                  <span className="absolute bottom-2 left-2.5 px-2.5 py-0.5 rounded-full bg-[#3D0F16]/90 border border-[#E8B577]/45 backdrop-blur-xs text-[10px] font-bold text-[#E8B577] truncate max-w-[90%]">
+                    {badgeText}
                   </span>
                 </div>
 
@@ -143,7 +155,7 @@ export const AgendaTicketShowcase: React.FC = () => {
                 {/* 4. Ticket Footer */}
                 <div className="p-3.5 sm:px-4 bg-surface-warm-white border-t border-wine-950/10 flex items-center justify-between gap-2">
                   <span className="text-xs font-mono font-bold text-brand-burgundy leading-tight truncate">
-                    {visual.priceDisplay}
+                    {priceText}
                   </span>
 
                   <Link

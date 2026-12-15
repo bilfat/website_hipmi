@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { PublicShell } from "@/components/layout/public-shell";
@@ -12,7 +12,19 @@ import {
 } from "@/lib/client/app-data-patchers";
 import { FileUploadField } from "@/components/shared/file-upload-field";
 import { BrandLoader } from "@/components/ui/brand-loader";
-import { Send, ArrowLeft, ArrowRight, CheckCircle2, Copy, AlertCircle, FileCheck } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  Calendar,
+  CheckCircle2,
+  Copy,
+  FileCheck,
+  QrCode,
+  Send,
+  Sparkles,
+  UserCheck,
+} from "lucide-react";
 
 function SubmitMedpartContent() {
   const searchParams = useSearchParams();
@@ -33,363 +45,743 @@ function SubmitMedpartContent() {
       initialPackageType ? p.type.toLowerCase() === initialPackageType.toLowerCase() : false,
     ) ||
     activePackages[0];
-  const isPaidPkg = Boolean(resolvedPkg && (resolvedPkg.price > 0 || resolvedPkg.type === "Berbayar"));
 
+  const isPaidPkg = Boolean(
+    resolvedPkg && (resolvedPkg.price > 0 || resolvedPkg.type === "Berbayar"),
+  );
+  const requirementItems = useMemo(() => {
+    if (!resolvedPkg || isPaidPkg) return [];
+    if (resolvedPkg.requirement_items && resolvedPkg.requirement_items.length > 0) {
+      return resolvedPkg.requirement_items;
+    }
+    if (resolvedPkg.requirements) {
+      return resolvedPkg.requirements
+        .split(/\r?\n|,/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+    }
+    return [];
+  }, [isPaidPkg, resolvedPkg]);
+
+  const [step, setStep] = useState<1 | 2 | 3>(initialPackageId ? 2 : 1);
+  const [uploadScopeId] = useState(() => `mp-${Date.now()}`);
+
+  // Section 1: Data Penanggung Jawab
   const [applicantName, setApplicantName] = useState("");
   const [organization, setOrganization] = useState("");
-  const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [eventName, setEventName] = useState("");
-  const [publishDate, setPublishDate] = useState("");
-  const [posterUrl, setPosterUrl] = useState("");
-  const [paymentProofKey, setPaymentProofKey] = useState("");
+  const [email, setEmail] = useState("");
+  const [eventInstagram, setEventInstagram] = useState("");
 
-  const [submittedCode, setSubmittedCode] = useState<string | null>(null);
+  // Section 2: Data Kegiatan
+  const [eventName, setEventName] = useState("");
+  const [eventDate, setEventDate] = useState("");
+  const [proposalLink, setProposalLink] = useState("");
+  const [posterLink, setPosterLink] = useState("");
+  const [eventDescription, setEventDescription] = useState("");
+
+  // Step 3: Pembayaran / Persyaratan
+  const [paymentProofKey, setPaymentProofKey] = useState("");
+  const [proofUrlsByLabel, setProofUrlsByLabel] = useState<Record<string, string>>({});
+
+  const [submitting, setSubmitting] = useState(false);
+  const [submittedResult, setSubmittedResult] = useState<{
+    trackingCode: string;
+    eventName: string;
+  } | null>(null);
   const [copied, setCopied] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const packageQrisUrl = resolvedPkg?.qris_image_url || medpartConfig.qris_url || "";
+
+  const handleContinueFromStep2 = (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    if (!resolvedPkg?.id) {
+      setErrorMsg("Silakan pilih paket media partner terlebih dahulu.");
+      return;
+    }
+    if (
+      !applicantName.trim() ||
+      !organization.trim() ||
+      !phone.trim() ||
+      !email.trim() ||
+      !eventInstagram.trim()
+    ) {
+      setErrorMsg("Mohon lengkapi seluruh data Penanggung Jawab.");
+      return;
+    }
+    if (
+      !eventName.trim() ||
+      !eventDate.trim() ||
+      !proposalLink.trim() ||
+      !posterLink.trim() ||
+      !eventDescription.trim()
+    ) {
+      setErrorMsg("Mohon lengkapi seluruh data Detail Kegiatan.");
+      return;
+    }
+    setStep(3);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleFinalSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
 
-    if (!applicantName.trim() || !organization.trim() || !email.trim() || !eventName.trim()) {
-      setErrorMsg("Mohon lengkapi seluruh formulir bertanda wajib.");
-      return;
-    }
-
     if (!resolvedPkg?.id) {
-      setErrorMsg("Paket media partner belum tersedia di sistem.");
+      setErrorMsg("Paket media partner belum dipilih.");
       return;
     }
 
     if (isPaidPkg && !paymentProofKey) {
-      setErrorMsg("Mohon unggah bukti pembayaran untuk paket media partner berbayar.");
+      setErrorMsg("Mohon unggah bukti pembayaran QRIS terlebih dahulu.");
       return;
     }
 
+    const reqProofs = !isPaidPkg
+      ? requirementItems.map((label) => ({
+          requirement_label: label,
+          proof_url: (proofUrlsByLabel[label] || "").trim(),
+        }))
+      : [];
+
+    if (!isPaidPkg && reqProofs.some((item) => !item.proof_url)) {
+      setErrorMsg("Mohon isi link bukti untuk seluruh poin persyaratan paket gratis.");
+      return;
+    }
+
+    setSubmitting(true);
     try {
-      const res = await apiFetch<{ submission: Record<string, unknown> & { tracking_code: string } }>(
-        "/api/v1/medpart/submissions",
-        {
-          method: "POST",
-          skipGlobalMutationEvent: true,
-          body: {
-            package_id: resolvedPkg.id,
-            organization_name: organization.trim(),
-            event_name: eventName.trim(),
-            contact_name: applicantName.trim(),
-            contact_email: email.trim(),
-            contact_phone: phone.trim(),
-            event_date: publishDate || null,
-            material_link: posterUrl || null,
-            payment_proof_key: isPaidPkg ? paymentProofKey || null : null,
-          },
-        }
-      );
-      if (data.authenticated) {
-        patchPayload((prev) => ({
-          ...prev,
-          medpartSubmissions: upsertEntityInSlice(
-            prev.medpartSubmissions,
-            normalizeMedpartSubmissionFromApi({
-              ...res.submission,
-              package_type: resolvedPkg.type,
-              package_name: resolvedPkg.name,
-              amount: resolvedPkg.price,
-            }),
-            "prepend",
-          ),
-        }));
-      }
-      setSubmittedCode(res.submission.tracking_code);
+      const res = await apiFetch<{
+        submission: Record<string, unknown> & { tracking_code: string; event_name?: string };
+      }>("/api/v1/medpart/submissions", {
+        method: "POST",
+        skipGlobalMutationEvent: true,
+        body: {
+          package_id: resolvedPkg.id,
+          applicant_name: applicantName.trim(),
+          organization: organization.trim(),
+          contact_phone: phone.trim(),
+          contact_email: email.trim(),
+          event_instagram: eventInstagram.trim(),
+          event_name: eventName.trim(),
+          requested_publish_date: eventDate,
+          proposal_link: proposalLink.trim(),
+          poster_link: posterLink.trim(),
+          event_description: eventDescription.trim(),
+          payment_proof_key: isPaidPkg ? paymentProofKey : null,
+          requirement_proofs: isPaidPkg ? [] : reqProofs,
+        },
+      });
+
+      patchPayload((prev) => ({
+        ...prev,
+        medpartSubmissions: upsertEntityInSlice(
+          prev.medpartSubmissions,
+          normalizeMedpartSubmissionFromApi(res.submission),
+          "prepend",
+        ),
+      }));
+
+      setSubmittedResult({
+        trackingCode: res.submission.tracking_code,
+        eventName: eventName.trim(),
+      });
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Gagal mengirim pengajuan media partner.");
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : "Gagal mengirim pengajuan media partner.",
+      );
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  const handleCopy = () => {
-    if (submittedCode) {
-      navigator.clipboard.writeText(submittedCode);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }
+  const handleCopyId = () => {
+    if (!submittedResult) return;
+    navigator.clipboard.writeText(submittedResult.trackingCode);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   };
 
   return (
-    <div className="max-w-3xl mx-auto px-6 space-y-8">
-      {/* Breadcrumb */}
-      <Link
-        href="/aktivitas/media-partner"
-        className="inline-flex items-center gap-1.5 text-xs text-neutral-dark hover:text-brand-burgundy transition-colors"
-      >
-        <ArrowLeft className="w-3.5 h-3.5" />
-        <span>Kembali ke Informasi Media Partner</span>
-      </Link>
+    <PublicShell>
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 pb-16">
+        {/* Back Link */}
+        <div className="pt-2">
+          <Link
+            href="/aktivitas/media-partner"
+            className="text-xs font-semibold text-brand-burgundy hover:underline inline-flex items-center gap-1"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" /> Kembali ke Layanan Media Partner
+          </Link>
+        </div>
 
-      {!submittedCode ? (
-        <div className="p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-xl space-y-6">
-          <div className="space-y-2">
-            <span className="text-xs uppercase font-mono font-bold text-brand-burgundy px-3 py-1 rounded-full bg-gold-50 border border-gold-300">
-              Formulir Pengajuan
+        {/* Header & Stepper */}
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold-50 border border-gold-300 text-[11px] font-mono font-bold uppercase text-brand-burgundy">
+              <Sparkles className="w-3.5 h-3.5 text-gold-600" />
+              <span>Formulir Pengajuan Media Partner</span>
             </span>
             <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950">
-              Pengajuan Kerjasama Media Partner
+              Ajukan Publikasi Kegiatan
             </h1>
-            <p className="text-xs sm:text-sm text-neutral-dark leading-relaxed">
-              Isi data lengkap kegiatan Anda. Setelah formulir dikirim, sistem akan menerbitkan tanda terima berisikan <strong>Kode Tracking Unik</strong> untuk memeriksa progres review.
+            <p className="text-xs sm:text-sm text-neutral-dark font-sans">
+              Lengkapi formulir di bawah dalam 3 langkah ringkas. Setelah dikirim, Anda langsung memperoleh ID Pengajuan untuk pelacakan status dan revisi.
             </p>
           </div>
 
-          {errorMsg && (
-            <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs flex items-center gap-2.5">
-              <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
-              <span>{errorMsg}</span>
+          {!submittedResult && (
+            <div className="grid grid-cols-3 gap-2 sm:gap-3">
+              {[
+                { num: 1, title: "Pilih Paket" },
+                { num: 2, title: "Data & Kegiatan" },
+                { num: 3, title: isPaidPkg ? "Pembayaran QRIS" : "Bukti Persyaratan" },
+              ].map((s) => {
+                const isCurrent = step === s.num;
+                const isDone = step > s.num;
+                return (
+                  <button
+                    key={s.num}
+                    type="button"
+                    disabled={s.num > step}
+                    onClick={() => {
+                      if (s.num < step) setStep(s.num as 1 | 2 | 3);
+                    }}
+                    className={`p-3 rounded-2xl border text-left transition-all ${
+                      isCurrent
+                        ? "bg-brand-burgundy text-white border-brand-burgundy shadow-sm"
+                        : isDone
+                          ? "bg-emerald-50 text-emerald-900 border-emerald-200 cursor-pointer hover:bg-emerald-100/70"
+                          : "bg-surface-card text-neutral-dark border-wine-950/10 opacity-70"
+                    }`}
+                  >
+                    <span className="text-[10px] font-mono uppercase tracking-wider font-bold block opacity-80">
+                      Langkah {s.num}
+                    </span>
+                    <span className="text-xs font-semibold block truncate mt-0.5">
+                      {s.title}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           )}
+        </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-neutral-black mb-1.5">
-                  Nama Lengkap Pemohon / PIC <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={applicantName}
-                  onChange={(e) => setApplicantName(e.target.value)}
-                  placeholder="Contoh: Dimas Pratama"
-                  className="w-full px-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-xs text-neutral-black focus:outline-none focus:border-brand-burgundy"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-neutral-black mb-1.5">
-                  Nama Organisasi / Komunitas <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={organization}
-                  onChange={(e) => setOrganization(e.target.value)}
-                  placeholder="Contoh: BEM Fakultas Teknik"
-                  className="w-full px-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-xs text-neutral-black focus:outline-none focus:border-brand-burgundy"
-                />
-              </div>
+        {/* Success Receipt Card */}
+        {submittedResult ? (
+          <div className="p-8 rounded-3xl bg-surface-card border border-emerald-300 shadow-lg text-center space-y-6">
+            <div className="w-16 h-16 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center mx-auto text-emerald-600">
+              <CheckCircle2 className="w-8 h-8" />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-neutral-black mb-1.5">
-                  Email Kontak PIC <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="pic@organisasi.test"
-                  className="w-full px-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-xs text-neutral-black focus:outline-none focus:border-brand-burgundy"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-neutral-black mb-1.5">
-                  Nomor WhatsApp PIC <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="tel"
-                  required
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="081234567890"
-                  className="w-full px-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-xs text-neutral-black focus:outline-none focus:border-brand-burgundy"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-neutral-black mb-1.5">
-                Nama Acara / Event <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                required
-                value={eventName}
-                onChange={(e) => setEventName(e.target.value)}
-                placeholder="Contoh: National Youth Summit 2026"
-                className="w-full px-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-xs text-neutral-black focus:outline-none focus:border-brand-burgundy"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-neutral-black mb-1.5">
-                  Pilihan Paket Media Partner <span className="text-red-500">*</span>
-                </label>
-                <select
-                  value={resolvedPkg?.id ?? ""}
-                  onChange={(e) => setSelectedPackageId(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-xs text-neutral-black focus:outline-none focus:border-brand-burgundy"
-                >
-                  {activePackages.length === 0 ? (
-                    <option value="">Belum ada paket aktif</option>
-                  ) : (
-                    activePackages.map((pkg) => (
-                      <option key={pkg.id} value={pkg.id}>
-                        {pkg.name} ({pkg.price === 0 ? "Gratis" : `Rp ${pkg.price.toLocaleString("id-ID")}`})
-                      </option>
-                    ))
-                  )}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-neutral-black mb-1.5">
-                  Tanggal Publikasi yang Diminta <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="date"
-                  required
-                  value={publishDate}
-                  onChange={(e) => setPublishDate(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-xs text-neutral-black focus:outline-none focus:border-brand-burgundy"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-neutral-black mb-1.5">
-                Tautan File Poster / Drive Desain Promosi <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="url"
-                required
-                value={posterUrl}
-                onChange={(e) => setPosterUrl(e.target.value)}
-                placeholder="https://drive.google.com/..."
-                className="w-full px-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-xs text-neutral-black focus:outline-none focus:border-brand-burgundy"
-              />
-              <span className="text-[10px] text-neutral-light mt-1 block">
-                Pastikan akses tautan Google Drive terbuka (anyone with the link can view).
+            <div className="space-y-2 max-w-lg mx-auto">
+              <span className="text-xs font-mono font-bold uppercase text-emerald-700 tracking-wider">
+                Status: Pending Review • Terkirim
               </span>
+              <h2 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950">
+                Pengajuan Media Partner Berhasil Dikirim
+              </h2>
+              <p className="text-xs sm:text-sm text-neutral-dark font-sans leading-relaxed">
+                Simpan <strong>ID Pengajuan</strong> dan <strong>Nama Event</strong> berikut untuk memantau proses verifikasi {isPaidPkg ? "pembayaran" : "persyaratan"} dan dokumen oleh tim Medkom.
+              </p>
             </div>
 
-            {isPaidPkg && (
-              <div className="space-y-4">
-                <div className="p-4 rounded-2xl bg-surface-ivory border border-gold-300/60 space-y-3 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-wine-950">Tagihan Paket {resolvedPkg?.name}</span>
-                    <span className="font-mono font-bold text-brand-burgundy text-sm">
-                      Rp {(resolvedPkg?.price ?? 0).toLocaleString("id-ID")}
+            <div className="p-5 rounded-2xl bg-surface-ivory border border-gold-300 max-w-md mx-auto space-y-3">
+              <div>
+                <span className="text-[11px] font-mono uppercase text-neutral-dark block">
+                  ID Pengajuan Anda
+                </span>
+                <div className="flex items-center justify-center gap-2 mt-1">
+                  <span className="font-mono text-2xl sm:text-3xl font-bold text-brand-burgundy tracking-wider">
+                    {submittedResult.trackingCode}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleCopyId}
+                    className="p-2 rounded-xl bg-white border border-wine-200 hover:bg-gold-50 text-wine-950 transition-all"
+                    title="Salin ID Pengajuan"
+                  >
+                    {copied ? (
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                    ) : (
+                      <Copy className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+              <div className="pt-2 border-t border-[#E9E1DC] text-xs text-wine-950">
+                <span className="text-neutral-dark">Nama Event: </span>
+                <strong>{submittedResult.eventName}</strong>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+              <Link
+                href={`/aktivitas/media-partner/cek-status?code=${encodeURIComponent(
+                  submittedResult.trackingCode,
+                )}&event_name=${encodeURIComponent(submittedResult.eventName)}`}
+                className="w-full sm:w-auto px-6 py-3 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm transition-all"
+              >
+                Pantau Status Pengajuan →
+              </Link>
+              <Link
+                href="/aktivitas/media-partner"
+                className="w-full sm:w-auto px-6 py-3 rounded-full bg-surface-ivory border border-wine-200 hover:bg-gold-50 text-wine-950 text-xs font-semibold transition-all"
+              >
+                Kembali ke Katalog Paket
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-6">
+            {errorMsg && (
+              <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
+            {/* STEP 1: PILIH PAKET */}
+            {step === 1 && (
+              <div className="space-y-5">
+                {activePackages.length === 0 ? (
+                  <div className="p-8 rounded-3xl bg-surface-card border border-wine-950/10 text-center text-xs text-neutral-dark">
+                    Belum ada paket media partner yang aktif saat ini.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {activePackages.map((pkg) => {
+                      const selected = resolvedPkg?.id === pkg.id;
+                      const pkgPaid = pkg.price > 0 || pkg.type === "Berbayar";
+                      return (
+                        <button
+                          key={pkg.id}
+                          type="button"
+                          onClick={() => setSelectedPackageId(pkg.id)}
+                          className={`p-5 rounded-3xl border text-left transition-all flex flex-col justify-between gap-4 ${
+                            selected
+                              ? "bg-white border-2 border-brand-burgundy shadow-md ring-2 ring-brand-burgundy/10"
+                              : "bg-surface-card border-wine-950/10 hover:border-brand-burgundy/40"
+                          }`}
+                        >
+                          <div className="space-y-2.5 w-full">
+                            <div className="flex items-center justify-between gap-2">
+                              <span
+                                className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase border ${
+                                  pkgPaid
+                                    ? "bg-gold-100 text-gold-900 border-gold-300"
+                                    : "bg-emerald-100 text-emerald-800 border-emerald-200"
+                                }`}
+                              >
+                                {pkg.type}
+                              </span>
+                              <span className="font-serif font-bold text-lg text-brand-burgundy">
+                                {pkg.price === 0 ? "Gratis" : `Rp ${pkg.price.toLocaleString("id-ID")}`}
+                              </span>
+                            </div>
+                            <h3 className="font-serif text-lg font-bold text-wine-950">
+                              {pkg.name}
+                            </h3>
+                            {pkg.description && (
+                              <p className="text-xs text-neutral-dark leading-relaxed">
+                                {pkg.description}
+                              </p>
+                            )}
+                            {pkg.benefits && pkg.benefits.length > 0 && (
+                              <ul className="space-y-1.5 pt-2 border-t border-wine-100 text-xs text-wine-900">
+                                {pkg.benefits.map((b, idx) => (
+                                  <li key={idx} className="flex items-start gap-1.5">
+                                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                                    <span>{b}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
+                          <span className="text-xs font-semibold text-brand-burgundy">
+                            {selected ? "✓ Paket Terpilih" : "Pilih Paket Ini →"}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    disabled={!resolvedPkg?.id}
+                    onClick={() => {
+                      setStep(2);
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    className="px-6 py-3 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs sm:text-sm font-semibold shadow-sm inline-flex items-center gap-2 disabled:opacity-50"
+                  >
+                    <span>Lanjut Isi Formulir</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* STEP 2: ISI FORM (2 SECTIONS) */}
+            {step === 2 && resolvedPkg && (
+              <form onSubmit={handleContinueFromStep2} className="space-y-6">
+                {/* Selected Package Banner */}
+                <div className="p-4 rounded-2xl bg-gold-50/70 border border-gold-300 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <span className="text-[10px] font-mono uppercase text-brand-burgundy font-bold block">
+                      Paket Dipilih • {resolvedPkg.type}
+                    </span>
+                    <strong className="font-serif text-base text-wine-950">
+                      {resolvedPkg.name}{" "}
+                      {resolvedPkg.price > 0
+                        ? `• Rp ${resolvedPkg.price.toLocaleString("id-ID")}`
+                        : "• Gratis"}
+                    </strong>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setStep(1)}
+                    className="px-3.5 py-1.5 rounded-full bg-white border border-gold-300 text-xs font-semibold text-brand-burgundy hover:bg-gold-50"
+                  >
+                    Ganti Paket
+                  </button>
+                </div>
+
+                {/* Section 1: Data Penanggung Jawab */}
+                <div className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-sm space-y-4">
+                  <div className="flex items-center gap-2 border-b border-wine-100 pb-3">
+                    <UserCheck className="w-4 h-4 text-brand-burgundy" />
+                    <h2 className="font-serif text-lg font-bold text-wine-950">
+                      1. Data Penanggung Jawab (PIC)
+                    </h2>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                    <div className="space-y-1.5">
+                      <label className="font-semibold text-wine-950 block">
+                        Nama Lengkap Penanggung Jawab <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="Nama lengkap penanggung jawab"
+                        value={applicantName}
+                        onChange={(e) => setApplicantName(e.target.value)}
+                        className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white text-wine-950"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="font-semibold text-wine-950 block">
+                        Asal Instansi / Organisasi <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="Contoh: HIMA Sistem Informasi / BEM Tel-U"
+                        value={organization}
+                        onChange={(e) => setOrganization(e.target.value)}
+                        className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white text-wine-950"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="font-semibold text-wine-950 block">
+                        Nomor HP / WhatsApp Aktif <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="tel"
+                        required
+                        placeholder="Contoh: 081234567890"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white font-mono text-wine-950"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="font-semibold text-wine-950 block">
+                        Email Penanggung Jawab <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="email"
+                        required
+                        placeholder="notifikasi@domain.ac.id"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white text-wine-950"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-2 space-y-1.5">
+                      <label className="font-semibold text-wine-950 block">
+                        Instagram Kegiatan <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="Contoh: @namakegiatan.telkom atau https://instagram.com/..."
+                        value={eventInstagram}
+                        onChange={(e) => setEventInstagram(e.target.value)}
+                        className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white text-wine-950"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Section 2: Detail Kegiatan */}
+                <div className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-sm space-y-4">
+                  <div className="flex items-center gap-2 border-b border-wine-100 pb-3">
+                    <Calendar className="w-4 h-4 text-brand-burgundy" />
+                    <h2 className="font-serif text-lg font-bold text-wine-950">
+                      2. Detail Kegiatan &amp; Materi Publikasi
+                    </h2>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                    <div className="space-y-1.5">
+                      <label className="font-semibold text-wine-950 block">
+                        Nama Kegiatan (Event) <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="Contoh: Telkom Tech Summit 2026"
+                        value={eventName}
+                        onChange={(e) => setEventName(e.target.value)}
+                        className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white text-wine-950"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="font-semibold text-wine-950 block">
+                        Tanggal Pelaksanaan Event <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="date"
+                        required
+                        value={eventDate}
+                        onChange={(e) => setEventDate(e.target.value)}
+                        className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white font-mono text-wine-950"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="font-semibold text-wine-950 block">
+                        Link Proposal / TOR <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="url"
+                        required
+                        placeholder="https://drive.google.com/..."
+                        value={proposalLink}
+                        onChange={(e) => setProposalLink(e.target.value)}
+                        className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white text-wine-950"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="font-semibold text-wine-950 block">
+                        Link Poster Kegiatan <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="url"
+                        required
+                        placeholder="https://drive.google.com/... (Pastikan akses publik/viewer)"
+                        value={posterLink}
+                        onChange={(e) => setPosterLink(e.target.value)}
+                        className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white text-wine-950"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-2 space-y-1.5">
+                      <label className="font-semibold text-wine-950 block">
+                        Deskripsi Kegiatan <span className="text-red-500">*</span>
+                      </label>
+                      <textarea
+                        rows={3}
+                        required
+                        placeholder="Jelaskan singkat latar belakang, sasaran peserta, dan agenda utama kegiatan..."
+                        value={eventDescription}
+                        onChange={(e) => setEventDescription(e.target.value)}
+                        className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white text-wine-950 resize-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setStep(1)}
+                    className="px-5 py-2.5 rounded-full bg-white border border-wine-200 hover:bg-gold-50 text-xs font-semibold text-wine-950 inline-flex items-center gap-1.5"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" /> Kembali
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-6 py-3 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs sm:text-sm font-semibold shadow-sm inline-flex items-center gap-2"
+                  >
+                    <span>
+                      {isPaidPkg ? "Lanjut ke Pembayaran" : "Lanjut Lampirkan Persyaratan"}
+                    </span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* STEP 3: PEMBAYARAN (BERBAYAR) ATAU PERSYARATAN (GRATIS) */}
+            {step === 3 && resolvedPkg && (
+              <form onSubmit={handleFinalSubmit} className="space-y-6">
+                <div className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-sm space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-wine-100 pb-3">
+                    <div className="flex items-center gap-2">
+                      {isPaidPkg ? (
+                        <QrCode className="w-4 h-4 text-brand-burgundy" />
+                      ) : (
+                        <FileCheck className="w-4 h-4 text-emerald-700" />
+                      )}
+                      <h2 className="font-serif text-lg font-bold text-wine-950">
+                        {isPaidPkg
+                          ? "3. Pembayaran QRIS & Upload Bukti"
+                          : "3. Lampirkan Link Bukti Persyaratan"}
+                      </h2>
+                    </div>
+                    <span className="text-xs font-semibold text-brand-burgundy">
+                      {resolvedPkg.name} • {eventName}
                     </span>
                   </div>
-                  {(resolvedPkg?.qris_image_url || medpartConfig.qris_url) ? (
-                    <div className="flex flex-col items-center gap-2 p-3 rounded-xl bg-white border border-wine-950/10">
-                      <img
-                        src={resolvedPkg?.qris_image_url || medpartConfig.qris_url}
-                        alt="QRIS Pembayaran Media Partner"
-                        className="w-44 h-44 object-contain"
-                      />
-                      <span className="text-[11px] text-neutral-dark text-center">
-                        {resolvedPkg?.qris_note || medpartConfig.bank_info || "Scan QRIS resmi HIPMI PT Universitas Telkom"}
-                      </span>
+
+                  {isPaidPkg ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+                      <div className="p-5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-3 text-center">
+                        <span className="text-[11px] font-mono uppercase text-neutral-dark block">
+                          Total Pembayaran Paket
+                        </span>
+                        <p className="font-serif text-2xl sm:text-3xl font-bold text-brand-burgundy">
+                          Rp {resolvedPkg.price.toLocaleString("id-ID")}
+                        </p>
+                        {packageQrisUrl ? (
+                          <div className="p-3 bg-white rounded-2xl border border-gold-300 inline-block shadow-xs">
+                            <img
+                              src={packageQrisUrl}
+                              alt={`QRIS ${resolvedPkg.name}`}
+                              className="w-52 h-52 object-contain mx-auto"
+                            />
+                          </div>
+                        ) : (
+                          <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+                            QRIS belum diunggah oleh admin pada paket ini. Silakan lihat catatan pembayaran di bawah.
+                          </div>
+                        )}
+                        {(resolvedPkg.qris_note || medpartConfig.bank_info) && (
+                          <p className="text-xs text-wine-900 font-medium">
+                            {resolvedPkg.qris_note || medpartConfig.bank_info}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="space-y-4">
+                        <FileUploadField
+                          category="medpart_submission"
+                          entityId={uploadScopeId}
+                          label="Upload Bukti Transfer / Screenshot QRIS (Maks 5 MB → dikompres ≤ 1 MB) *"
+                          accept="image/jpeg,image/png,image/webp,application/pdf"
+                          required
+                          onUploaded={(res) => setPaymentProofKey(res.objectKey)}
+                        />
+                        <p className="text-[11px] text-neutral-dark leading-relaxed">
+                          Pastikan nominal, tanggal transaksi, dan nama penerima terlihat jelas pada bukti transfer agar tim kami dapat langsung menyetujui pembayaran Anda.
+                        </p>
+                      </div>
                     </div>
                   ) : (
-                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900">
-                      QRIS pembayaran belum diunggah oleh pengelola Media Partner.{" "}
-                      {resolvedPkg?.qris_note || medpartConfig.bank_info
-                        ? `Info pembayaran: ${resolvedPkg?.qris_note || medpartConfig.bank_info}`
-                        : "Silakan konfirmasi kepada tim Medkom sebelum mengunggah bukti bayar."}
+                    <div className="space-y-4">
+                      {requirementItems.length === 0 ? (
+                        <div className="p-5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
+                          Paket gratis ini tidak memerlukan lampiran syarat tambahan. Anda dapat langsung mengirim pengajuan untuk ditinjau.
+                        </div>
+                      ) : (
+                        <>
+                          <p className="text-xs text-neutral-dark">
+                            Lampirkan tautan (link Google Drive / Instagram / bukti screenshot) sesuai masing-masing nama persyaratan di bawah ini:
+                          </p>
+                          <div className="space-y-3">
+                            {requirementItems.map((reqLabel, idx) => (
+                              <div
+                                key={`${reqLabel}-${idx}`}
+                                className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-1.5"
+                              >
+                                <label className="text-xs font-bold text-wine-950 block">
+                                  {idx + 1}. Link Bukti: {reqLabel}{" "}
+                                  <span className="text-red-500">*</span>
+                                </label>
+                                <input
+                                  type="text"
+                                  required
+                                  placeholder={`Masukkan link bukti untuk "${reqLabel}" (Google Drive / URL / Screenshot)`}
+                                  value={proofUrlsByLabel[reqLabel] || ""}
+                                  onChange={(e) =>
+                                    setProofUrlsByLabel((prev) => ({
+                                      ...prev,
+                                      [reqLabel]: e.target.value,
+                                    }))
+                                  }
+                                  className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white text-xs text-wine-950"
+                                />
+                              </div>
+                            ))}
+                          </div>
+                        </>
+                      )}
                     </div>
                   )}
                 </div>
 
-                <FileUploadField
-                  category="medpart_submission"
-                  entityId="medpart-new"
-                  label="Unggah Bukti Pembayaran Paket Berbayar (Maks 5 MB → dikompres ≤ 1 MB, R2 Private)"
-                  accept="image/jpeg,image/png,image/webp,application/pdf"
-                  isPrivate
-                  onUploaded={(res) => setPaymentProofKey(res.objectKey)}
-                />
-              </div>
+                <div className="flex items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setStep(2)}
+                    className="px-5 py-2.5 rounded-full bg-white border border-wine-200 hover:bg-gold-50 text-xs font-semibold text-wine-950 inline-flex items-center gap-1.5"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" /> Ubah Data
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="px-6 py-3 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs sm:text-sm font-semibold shadow-md inline-flex items-center gap-2 disabled:opacity-60"
+                  >
+                    <Send className="w-4 h-4" />
+                    <span>{submitting ? "Mengirim..." : "Kirim Pengajuan Media Partner"}</span>
+                  </button>
+                </div>
+              </form>
             )}
-
-            <button
-              type="submit"
-              className="w-full py-3.5 rounded-xl bg-brand-burgundy hover:bg-brand-darkWine text-white font-semibold text-xs sm:text-sm shadow-md transition-colors flex items-center justify-center gap-2 mt-4"
-            >
-              <span>Kirim Permohonan Media Partner</span>
-              <Send className="w-4 h-4" />
-            </button>
-          </form>
-        </div>
-      ) : (
-        /* Success Receipt View */
-        <div className="p-8 rounded-3xl bg-surface-card border border-gold-500/50 shadow-2xl space-y-6 text-center animate-in fade-in zoom-in-95 duration-200">
-          <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
-            <CheckCircle2 className="w-8 h-8" />
           </div>
-
-          <div className="space-y-2">
-            <h2 className="font-serif text-2xl font-bold text-wine-950">
-              Pengajuan Berhasil Dikirim!
-            </h2>
-            <p className="text-xs text-neutral-dark max-w-md mx-auto">
-              Simpan kode tracking unik di bawah ini untuk memeriksa status persetujuan redaksi dan jadwal publikasi acara Anda.
-            </p>
-          </div>
-
-          {/* Tracking Code Highlight Box */}
-          <div className="p-6 rounded-2xl bg-surface-ivory border border-gold-400/50 max-w-md mx-auto space-y-3">
-            <span className="text-[11px] font-mono text-neutral-light uppercase font-bold tracking-widest block">
-              Kode Tracking Pengajuan Anda:
-            </span>
-            <div className="flex items-center justify-center gap-3">
-              <span className="font-mono text-2xl sm:text-3xl font-extrabold text-brand-burgundy tracking-wider">
-                {submittedCode}
-              </span>
-              <button
-                type="button"
-                onClick={handleCopy}
-                className="p-2 rounded-xl bg-gold-50 hover:bg-gold-100 text-brand-burgundy border border-gold-300 transition-colors"
-                title="Salin Kode"
-              >
-                {copied ? <CheckCircle2 className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
-              </button>
-            </div>
-            {copied && <span className="text-[10px] text-emerald-700 font-semibold block">Kode disalin ke clipboard!</span>}
-          </div>
-
-          <div className="flex flex-col sm:flex-row justify-center gap-3 pt-4">
-            <Link
-              href={`/aktivitas/media-partner/cek-status?code=${encodeURIComponent(submittedCode)}&email=${encodeURIComponent(email.trim())}`}
-              className="px-6 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow transition-colors flex items-center justify-center gap-1.5"
-            >
-              <span>Periksa Status Pengajuan Ini</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-
-            <Link
-              href="/aktivitas/media-partner"
-              className="px-6 py-2.5 rounded-full bg-surface-ivory hover:bg-neutral-light/20 text-neutral-black border border-wine-950/10 text-xs font-medium transition-colors"
-            >
-              Selesai
-            </Link>
-          </div>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    </PublicShell>
   );
 }
 
-export default function SubmitMedpartPage() {
+export default function SubmitMediaPartnerPage() {
   return (
-    <PublicShell>
-      <Suspense fallback={<div className="flex justify-center p-12"><BrandLoader size="md" /></div>}>
-        <SubmitMedpartContent />
-      </Suspense>
-    </PublicShell>
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-[#FAF6F3]">
+          <BrandLoader message="Memuat Formulir Media Partner..." />
+        </div>
+      }
+    >
+      <SubmitMedpartContent />
+    </Suspense>
   );
 }

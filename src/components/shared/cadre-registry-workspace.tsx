@@ -23,6 +23,7 @@ import {
   ExternalLink,
   ShieldCheck,
   UserCheck,
+  Trophy,
 } from "lucide-react";
 
 interface RegistryTableEntry {
@@ -38,6 +39,7 @@ interface RegistryTableEntry {
   account_status: string | null;
   cadre_status: string | null;
   email: string | null;
+  achievement_count?: number;
   imported_at: string;
 }
 
@@ -461,6 +463,65 @@ export function CadreRegistryWorkspace({
     mode === "admin" && cabinetId
       ? `/admin/cabinets/${cabinetId}/users/${profileId}`
       : `/organization/directory/cadres/${profileId}`;
+
+  const liveAchIdsByProfile = useMemo(() => {
+    const map = new Map<string, Set<string>>();
+    for (const ach of store.achievements || []) {
+      for (const pid of ach.linked_cadre_ids ?? []) {
+        const set = map.get(pid) ?? new Set<string>();
+        set.add(ach.id);
+        map.set(pid, set);
+      }
+      for (const ref of ach.achievement_cadres ?? []) {
+        if (ref.profile_id) {
+          const set = map.get(ref.profile_id) ?? new Set<string>();
+          set.add(ach.id);
+          map.set(ref.profile_id, set);
+        }
+      }
+    }
+    return map;
+  }, [store.achievements]);
+
+  const liveAchIdsByNim = useMemo(() => {
+    const map = new Map<string, Set<string>>();
+    for (const ach of store.achievements || []) {
+      for (const nim of ach.cadre_nims ?? []) {
+        const key = nim.trim().toLowerCase();
+        if (!key) continue;
+        const set = map.get(key) ?? new Set<string>();
+        set.add(ach.id);
+        map.set(key, set);
+      }
+      for (const ref of ach.achievement_cadres ?? []) {
+        const key = (ref.cadre_nim_snapshot ?? "").trim().toLowerCase();
+        if (!key) continue;
+        const set = map.get(key) ?? new Set<string>();
+        set.add(ach.id);
+        map.set(key, set);
+      }
+    }
+    return map;
+  }, [store.achievements]);
+
+  const getEntryAchievementCount = useCallback(
+    (entry: RegistryTableEntry) => {
+      const matchedIds = new Set<string>();
+      if (entry.matched_profile_id) {
+        for (const id of liveAchIdsByProfile.get(entry.matched_profile_id) ?? []) {
+          matchedIds.add(id);
+        }
+      }
+      const nimKey = entry.nim.trim().toLowerCase();
+      if (nimKey) {
+        for (const id of liveAchIdsByNim.get(nimKey) ?? []) {
+          matchedIds.add(id);
+        }
+      }
+      return Math.max(entry.achievement_count ?? 0, matchedIds.size);
+    },
+    [liveAchIdsByNim, liveAchIdsByProfile],
+  );
 
   return (
     <div className="space-y-6 pb-12">
@@ -927,10 +988,17 @@ export function CadreRegistryWorkspace({
                       <span className="text-[10px] font-mono uppercase text-[#6B6260] block">Angkatan</span>
                       <strong className="font-mono text-wine-950">{entry.batch_year || "-"}</strong>
                     </div>
-                    <div className="col-span-2">
+                    <div>
                       <span className="text-[10px] font-mono uppercase text-[#6B6260] block">No. e-KTA</span>
                       <strong className="font-mono text-brand-burgundy">
                         {entry.member_id || "Otomatis saat akun aktif"}
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-mono uppercase text-[#6B6260] block">Prestasi</span>
+                      <strong className="inline-flex items-center gap-1 text-wine-950 font-semibold">
+                        <Trophy className="w-3 h-3 text-amber-600" />
+                        <span>{getEntryAchievementCount(entry)} Prestasi</span>
                       </strong>
                     </div>
                   </div>
@@ -996,19 +1064,20 @@ export function CadreRegistryWorkspace({
                 <th className="py-3.5 px-4">Angkatan</th>
                 <th className="py-3.5 px-4">Status</th>
                 <th className="py-3.5 px-4">No. e-KTA (Otomatis)</th>
+                <th className="py-3.5 px-4">Prestasi</th>
                 <th className="py-3.5 px-4 text-right">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E7DDD5] text-xs">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-neutral-dark">
+                  <td colSpan={8} className="py-12 text-center text-neutral-dark">
                     Memuat Database Kader...
                   </td>
                 </tr>
               ) : filteredEntries.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center space-y-1 text-neutral-dark">
+                  <td colSpan={8} className="py-12 text-center space-y-1 text-neutral-dark">
                     <p className="font-semibold text-wine-950">
                       {entries.length === 0
                         ? "Belum ada NIM kader yang dimasukkan."
@@ -1138,6 +1207,41 @@ export function CadreRegistryWorkspace({
                             Otomatis saat aktif
                           </span>
                         )}
+                      </td>
+
+                      {/* Prestasi */}
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        {(() => {
+                          const achCount = getEntryAchievementCount(entry);
+                          if (entry.matched_profile_id && mode === "organization") {
+                            return (
+                              <Link
+                                href={`${profileHref(entry.matched_profile_id)}?tab=prestasi`}
+                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-semibold transition-colors ${
+                                  achCount > 0
+                                    ? "bg-amber-50 border-amber-200 text-amber-900 hover:bg-amber-100"
+                                    : "bg-stone-50 border-stone-200 text-stone-600 hover:bg-stone-100"
+                                }`}
+                                title="Lihat Daftar Prestasi Kader"
+                              >
+                                <Trophy className="w-3 h-3 text-amber-600" />
+                                <span>{achCount} Prestasi</span>
+                              </Link>
+                            );
+                          }
+                          return (
+                            <span
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-semibold ${
+                                achCount > 0
+                                  ? "bg-amber-50 border-amber-200 text-amber-900"
+                                  : "bg-stone-50 border-stone-200 text-stone-600"
+                              }`}
+                            >
+                              <Trophy className="w-3 h-3 text-amber-600" />
+                              <span>{achCount} Prestasi</span>
+                            </span>
+                          );
+                        })()}
                       </td>
 
                       {/* Aksi */}

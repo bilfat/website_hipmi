@@ -257,12 +257,14 @@ export default function ProjectClosurePage({
             )}
             <div className="space-y-0.5">
               <strong className="text-wine-950 font-serif text-sm block">
-                3. Seluruh Pengajuan Dana Proker Berstatus settled / rejected
+                3. Administrasi Keuangan Proker Bersih
               </strong>
               <p className="text-neutral-dark">
                 {allFundsSettled
-                  ? `Seluruh ${readiness?.summary.total_fund_requests ?? 0} pengajuan dana proker telah dituntaskan Bendum.`
-                  : `${readiness?.summary.blocking_fund_requests_count} pengajuan dana belum ditandai tuntas (settled) oleh Bendum.`}
+                  ? readiness?.summary.total_fund_requests
+                    ? `Seluruh ${readiness.summary.total_fund_requests} catatan RAB lama telah dituntaskan.`
+                    : "Menggunakan Buku Kas Mandiri Proker (tanpa tanggungan pengajuan dana tertunda)."
+                  : `${readiness?.summary.blocking_fund_requests_count} tanggungan pencairan lama belum berstatus settled.`}
               </p>
             </div>
           </div>

@@ -8,8 +8,12 @@ export const dynamic = "force-dynamic";
 const updateCompanySchema = z
   .object({
     name: z.string().trim().min(2).max(160).optional(),
-    category: z.enum(["Sponsor", "Media Partner", "Instansi", "Mitra Strategis"]).optional(),
-    industry: z.string().trim().min(2).max(120).optional(),
+    category: z.string().trim().min(2).max(100).optional(),
+    industry: z.string().trim().max(120).optional(),
+    social_media_url: z.string().trim().max(300).optional(),
+    email: z.string().trim().max(180).optional(),
+    whatsapp_number: nullableTrimmed(60).optional(),
+    address: z.string().trim().max(500).optional(),
     official_contact: z.string().trim().max(300).optional(),
     pic_private_name: nullableTrimmed(150).optional(),
     pic_private_contact: nullableTrimmed(150).optional(),
@@ -71,6 +75,10 @@ export async function PATCH(
     if (parsed.name !== undefined) updatePayload.name = parsed.name;
     if (parsed.category !== undefined) updatePayload.category = parsed.category;
     if (parsed.industry !== undefined) updatePayload.industry = parsed.industry;
+    if (parsed.social_media_url !== undefined) updatePayload.social_media_url = parsed.social_media_url;
+    if (parsed.email !== undefined) updatePayload.email = parsed.email;
+    if (parsed.whatsapp_number !== undefined) updatePayload.whatsapp_number = parsed.whatsapp_number ?? "";
+    if (parsed.address !== undefined) updatePayload.address = parsed.address;
     if (parsed.official_contact !== undefined) updatePayload.official_contact = parsed.official_contact;
     if (parsed.pic_private_name !== undefined) updatePayload.pic_private_name = parsed.pic_private_name ?? "";
     if (parsed.pic_private_contact !== undefined) updatePayload.pic_private_contact = parsed.pic_private_contact ?? "";

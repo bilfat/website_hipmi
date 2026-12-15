@@ -61,8 +61,42 @@ const updateCorrespondenceSchema = z
     reviewer_notes: nullableTrimmed(2000).optional(),
     toggle_checklist_id: z.string().uuid().optional(),
     toggle_checklist_checked: z.boolean().optional(),
+    mark_all_checklists_done: z.boolean().optional(),
   })
   .strict();
+
+function canUnitUserAccessCorrespondence(
+  authPerms: {
+    isSystemAdmin: boolean;
+    isTopManagement: boolean;
+    isSekum: boolean;
+    managedProjectIds: string[];
+    managedCompartmentIds: string[];
+    managedFieldIds: string[];
+  },
+  row: {
+    submitter_user_id: string;
+    project_id?: string | null;
+    compartment_id?: string | null;
+    field_id?: string | null;
+  },
+  userId: string,
+): boolean {
+  if (authPerms.isSystemAdmin || authPerms.isTopManagement || authPerms.isSekum) {
+    return true;
+  }
+  if (row.submitter_user_id === userId) return true;
+  if (row.project_id && authPerms.managedProjectIds.includes(row.project_id)) {
+    return true;
+  }
+  if (row.compartment_id && authPerms.managedCompartmentIds.includes(row.compartment_id)) {
+    return true;
+  }
+  if (row.field_id && authPerms.managedFieldIds.includes(row.field_id)) {
+    return true;
+  }
+  return false;
+}
 
 export async function GET(
   request: Request,
@@ -86,14 +120,15 @@ export async function GET(
       throw new ApiError(404, "Pengajuan surat tidak ditemukan", "NOT_FOUND");
     }
 
-    const row = data as { cabinet_id: string; submitter_user_id: string; project_id: string | null };
+    const row = data as {
+      cabinet_id: string;
+      submitter_user_id: string;
+      project_id: string | null;
+      compartment_id?: string | null;
+      field_id?: string | null;
+    };
     assertActiveCabinetScope(auth.perms, row.cabinet_id);
-    const canRead =
-      auth.perms.isSystemAdmin ||
-      auth.perms.isTopManagement ||
-      auth.perms.isSekum ||
-      row.submitter_user_id === auth.userId ||
-      (row.project_id && auth.perms.managedProjectIds.includes(row.project_id));
+    const canRead = canUnitUserAccessCorrespondence(auth.perms, row, auth.userId);
     if (!canRead) {
       throw new ApiError(403, "Anda tidak memiliki akses ke surat ini", "FORBIDDEN");
     }
@@ -128,6 +163,9 @@ export async function PATCH(
     const row = existing as {
       id: string;
       cabinet_id: string;
+      project_id: string | null;
+      compartment_id?: string | null;
+      field_id?: string | null;
       submitter_user_id: string;
       title: string;
       status: string;
@@ -136,7 +174,15 @@ export async function PATCH(
     assertActiveCabinetScope(auth.perms, row.cabinet_id);
 
     const isReviewer = auth.perms.canReviewLetter;
-    const isSubmitter = row.submitter_user_id === auth.userId;
+    const isSubmitter =
+      row.submitter_user_id === auth.userId ||
+      (row.project_id ? auth.perms.managedProjectIds.includes(row.project_id) : false) ||
+      (row.compartment_id
+        ? auth.perms.managedCompartmentIds.includes(row.compartment_id)
+        : false) ||
+      (row.field_id ? auth.perms.managedFieldIds.includes(row.field_id) : false);
+
+    const patch: Record<string, unknown> = {};
 
     if (parsed.toggle_checklist_id) {
       if (!isReviewer) {
@@ -155,9 +201,52 @@ export async function PATCH(
         })
         .eq("id", parsed.toggle_checklist_id)
         .eq("correspondence_id", row.id);
+
+      if (parsed.status === undefined) {
+        const { data: currentChecklists } = await admin
+          .from("correspondence_checklists")
+          .select("id, is_checked")
+          .eq("correspondence_id", row.id);
+        const list = currentChecklists ?? [];
+        const allChecked = list.length > 0 && list.every((c) => Boolean(c.is_checked));
+        if (allChecked && row.status !== "completed") {
+          patch.status = "completed";
+          patch.reviewer_user_id = auth.userId;
+          patch.completed_at = new Date().toISOString();
+        } else if (!allChecked && row.status === "completed") {
+          patch.status = "in_review";
+          patch.reviewer_user_id = auth.userId;
+          patch.completed_at = null;
+        } else if (
+          parsed.toggle_checklist_checked &&
+          (row.status === "submitted" || row.status === "revision_needed")
+        ) {
+          patch.status = "in_review";
+          patch.reviewer_user_id = auth.userId;
+        }
+      }
     }
 
-    const patch: Record<string, unknown> = {};
+    if (parsed.mark_all_checklists_done) {
+      if (!isReviewer) {
+        throw new ApiError(
+          403,
+          "Hanya Sekretaris Umum yang dapat menyelesaikan ceklis surat",
+          "SEKUM_REQUIRED",
+        );
+      }
+      await admin
+        .from("correspondence_checklists")
+        .update({
+          is_checked: true,
+          checked_by: auth.userId,
+          checked_at: new Date().toISOString(),
+        })
+        .eq("correspondence_id", row.id);
+      patch.status = "completed";
+      patch.reviewer_user_id = auth.userId;
+      patch.completed_at = new Date().toISOString();
+    }
     const hasContentEdits =
       parsed.unit_name !== undefined ||
       parsed.title !== undefined ||
@@ -276,15 +365,27 @@ export async function PATCH(
       .eq("id", row.id)
       .single();
 
-    if (parsed.status && parsed.status !== row.status) {
+    const nextStatus = typeof patch.status === "string" ? patch.status : null;
+    if (nextStatus && nextStatus !== row.status) {
       const actorName = await resolveActorName(admin, auth.userId, auth.email);
+      const revNote =
+        typeof patch.reviewer_notes === "string" && patch.reviewer_notes.trim()
+          ? patch.reviewer_notes.trim()
+          : "";
+      const notifMessage =
+        nextStatus === "revision_needed" && revNote
+          ? `Surat membutuhkan revisi. Alasan Sekum: "${revNote}"`
+          : nextStatus === "completed"
+            ? `Seluruh kebutuhan surat "${row.title}" telah diverifikasi selesai oleh Sekum.`
+            : `Status pengajuan surat Anda kini: ${nextStatus}.`;
+
       await Promise.all([
         createUserNotification({
           userId: row.submitter_user_id,
           category: "correspondence",
           title: `Status Surat Diperbarui: ${row.title}`,
-          message: `Status pengajuan surat Anda kini: ${parsed.status}.`,
-          sourceRoute: `/organization/correspondence/${row.id}`,
+          message: notifMessage,
+          sourceRoute: `/organization/correspondence`,
         }),
         recordAuditLog({
           actorId: auth.userId,
@@ -293,13 +394,13 @@ export async function PATCH(
           resourceType: "CorrespondenceRequest",
           resourceId: row.id,
           beforeState: { status: row.status },
-          afterState: { status: parsed.status },
+          afterState: { status: nextStatus },
         }),
         recordActivityLog({
           actorUserId: auth.userId,
           actorName,
           action: "memperbarui status surat",
-          target: `${row.title} -> ${parsed.status}`,
+          target: `${row.title} -> ${nextStatus}`,
           module: "Persuratan",
         }),
       ]);
