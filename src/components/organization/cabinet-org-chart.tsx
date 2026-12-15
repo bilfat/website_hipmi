@@ -4,25 +4,38 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import {
+  Briefcase,
   Crown,
   DollarSign,
   ExternalLink,
   FileText,
+  GraduationCap,
   Network,
   Shield,
   Users,
 } from "lucide-react";
 import { useAppData } from "@/lib/client/app-data";
 import { InteractiveDiagramCanvas } from "@/components/ui/interactive-diagram-canvas";
+import { UserAvatar } from "@/components/ui/user-avatar";
+
+interface OfficeholderProfile {
+  name: string;
+  positionTitle: string;
+  photoUrl?: string;
+  isFullBodyPhoto?: boolean;
+  faculty?: string;
+  studyProgram?: string;
+  userId?: string;
+}
 
 interface NodeDetail {
   title: string;
   role: string;
   leader: string;
   code?: string;
-  description: string;
   href?: string;
   type: "top management" | "bidang" | "kompartemen" | "anggota";
+  holders: OfficeholderProfile[];
 }
 
 interface CompartmentSpec {
@@ -259,6 +272,141 @@ export const CabinetOrgChart: React.FC = () => {
   const isLeaderAssigned = (name: string) =>
     name.trim().length > 0 && name !== "Belum Ditunjuk";
 
+  const normalizeMatchName = (val?: string | null) =>
+    (val || "").trim().toLowerCase().replace(/\s+/g, " ");
+
+  const assignmentToProfile = (
+    assignment: (typeof activeAssignments)[number],
+    fallbackTitle: string
+  ): OfficeholderProfile | null => {
+    const name = resolveAssignmentDisplayName(assignment).trim();
+    if (!name) return null;
+
+    const linkedUser =
+      "user_id" in assignment && assignment.user_id
+        ? store.users.find((u) => u.id === assignment.user_id)
+        : store.users.find(
+            (u) => normalizeMatchName(u.name) === normalizeMatchName(name)
+          );
+
+    const avatarUrl =
+      ("avatar_url" in assignment && assignment.avatar_url) ||
+      linkedUser?.avatar_url ||
+      undefined;
+    const faculty =
+      ("faculty_name" in assignment && assignment.faculty_name) ||
+      store.faculties.find((f) => f.id === linkedUser?.faculty_id)?.name ||
+      undefined;
+    const studyProgram =
+      ("study_program_name" in assignment && assignment.study_program_name) ||
+      linkedUser?.study_program ||
+      undefined;
+
+    return {
+      name,
+      positionTitle: assignment.position_title || fallbackTitle,
+      photoUrl: avatarUrl || undefined,
+      faculty: faculty && faculty !== "-" ? faculty : undefined,
+      studyProgram:
+        studyProgram && studyProgram !== "-" ? studyProgram : undefined,
+      userId:
+        ("user_id" in assignment && assignment.user_id) || linkedUser?.id,
+    };
+  };
+
+  const resolveSingleRoleHolders = (
+    role: string,
+    fallbackTitle: string,
+    opts?: { deputy?: boolean }
+  ): OfficeholderProfile[] => {
+    if (role === "ketum" || role === "waketum") {
+      const lp = activeLeaders.find((p) => p.leader_role === role);
+      const linkedAsg = activeAssignments.find((a) => a.base_role === role);
+      if (lp) {
+        const asgProfile = linkedAsg
+          ? assignmentToProfile(linkedAsg, fallbackTitle)
+          : null;
+        return [
+          {
+            name: lp.display_name,
+            positionTitle:
+              lp.role_title && !/presidium/i.test(lp.role_title)
+                ? lp.role_title
+                : fallbackTitle,
+            photoUrl: lp.photo_url || asgProfile?.photoUrl,
+            isFullBodyPhoto: lp.is_full_body_photo,
+            faculty: lp.faculty_name || asgProfile?.faculty,
+            studyProgram: lp.study_program_name || asgProfile?.studyProgram,
+            userId: asgProfile?.userId,
+          },
+        ];
+      }
+    }
+
+    const matches = activeAssignments.filter((a) => {
+      if (a.base_role !== role) return false;
+      if (opts?.deputy === true) return isDeputyTitle(a.position_title);
+      if (opts?.deputy === false) return !isDeputyTitle(a.position_title);
+      return true;
+    });
+
+    return matches
+      .map((a) => assignmentToProfile(a, fallbackTitle))
+      .filter((p): p is OfficeholderProfile => Boolean(p));
+  };
+
+  const resolveUnitHolders = (
+    role: "kabid" | "kakom" | "staff",
+    unitId: string | undefined,
+    fallbackTitle: string,
+    fallbackLeaderName?: string
+  ): OfficeholderProfile[] => {
+    const matches = unitId
+      ? activeAssignments.filter((a) =>
+          role === "kabid"
+            ? a.base_role === "kabid" && a.field_id === unitId
+            : a.base_role === role && a.compartment_id === unitId
+        )
+      : [];
+
+    const profiles = matches
+      .map((a) => assignmentToProfile(a, fallbackTitle))
+      .filter((p): p is OfficeholderProfile => Boolean(p));
+
+    if (
+      profiles.length === 0 &&
+      role !== "staff" &&
+      fallbackLeaderName &&
+      isLeaderAssigned(fallbackLeaderName)
+    ) {
+      const matchedUser = store.users.find(
+        (u) => normalizeMatchName(u.name) === normalizeMatchName(fallbackLeaderName)
+      );
+      profiles.push({
+        name: fallbackLeaderName,
+        positionTitle: fallbackTitle,
+        photoUrl: matchedUser?.avatar_url || undefined,
+        faculty: store.faculties.find((f) => f.id === matchedUser?.faculty_id)
+          ?.name,
+        studyProgram: matchedUser?.study_program || undefined,
+        userId: matchedUser?.id,
+      });
+    }
+
+    return profiles;
+  };
+
+  const getBusinessesForHolder = (holder: OfficeholderProfile) => {
+    const targetName = normalizeMatchName(holder.name);
+    return store.businesses.filter((b) => {
+      if (b.publication_status !== "published") return false;
+      if (holder.userId && b.owner_user_id && b.owner_user_id === holder.userId) {
+        return true;
+      }
+      return Boolean(targetName && normalizeMatchName(b.owner_name) === targetName);
+    });
+  };
+
   const renderLeaderHighlight = (
     name: string,
     variant: "dark" | "light" | "compact" = "light"
@@ -454,9 +602,8 @@ export const CabinetOrgChart: React.FC = () => {
                     title: "Ketua Umum",
                     role: "Mandataris Utama",
                     leader: ketumName,
-                    description:
-                      "Pemegang otoritas tertinggi kebijakan strategis dan representasi kelembagaan HIPMI-PT Universitas Telkom.",
                     type: "top management",
+                    holders: resolveSingleRoleHolders("ketum", "Ketua Umum"),
                   })
                 }
                 className="w-60 px-4 py-3 rounded-2xl bg-brand-darkWine hover:bg-brand-burgundy text-white border-2 border-gold-400 shadow-lg transition-colors text-center cursor-pointer"
@@ -480,9 +627,8 @@ export const CabinetOrgChart: React.FC = () => {
                     title: "Wakil Ketua Umum",
                     role: "Pengarah Operasional",
                     leader: waketumName,
-                    description:
-                      "Pengendali operasional harian bidang-bidang dan penyelarasan eksekusi program kerja kabinet.",
                     type: "top management",
+                    holders: resolveSingleRoleHolders("waketum", "Wakil Ketua Umum"),
                   })
                 }
                 className="w-60 px-4 py-2.5 rounded-2xl bg-brand-burgundy hover:bg-brand-darkWine text-white border border-gold-400/70 shadow-md transition-colors text-center cursor-pointer"
@@ -504,9 +650,8 @@ export const CabinetOrgChart: React.FC = () => {
                     title: "Sekretaris Jenderal",
                     role: "Sekretaris Jenderal",
                     leader: sekjenName,
-                    description:
-                      "Pengendali tata kelola birokrasi, regulasi internal, kepatuhan AD/ART, dan koordinasi administratif lintas bidang.",
                     type: "top management",
+                    holders: resolveSingleRoleHolders("sekjen", "Sekretaris Jenderal"),
                   })
                 }
                 className={`w-60 px-4 py-2.5 rounded-2xl text-wine-950 transition-colors text-center cursor-pointer ${
@@ -548,9 +693,10 @@ export const CabinetOrgChart: React.FC = () => {
                         title: "Bendahara Umum",
                         role: "Kebendaharaan",
                         leader: bendumName,
-                        description:
-                          "Pengendali arus kas organisasi, perumus anggaran kabinet, dan penanggung jawab transparansi keuangan.",
                         type: "top management",
+                        holders: resolveSingleRoleHolders("bendum", "Bendahara Umum", {
+                          deputy: false,
+                        }),
                       })
                     }
                     className={`w-full px-4 py-2.5 rounded-2xl text-center cursor-pointer transition-colors ${
@@ -578,9 +724,12 @@ export const CabinetOrgChart: React.FC = () => {
                         title: "Wakil Bendahara Umum",
                         role: "Pendamping Kebendaharaan",
                         leader: wakabendumName,
-                        description:
-                          "Membantu pengelolaan administrasi keuangan, verifikasi bukti transaksi, dan pencairan dana program kerja (lingkup peran setara Bendahara Umum).",
                         type: "top management",
+                        holders: resolveSingleRoleHolders(
+                          "bendum",
+                          "Wakil Bendahara Umum",
+                          { deputy: true }
+                        ),
                       })
                     }
                     className={`w-full px-3 py-2.5 rounded-xl text-center cursor-pointer transition-colors ${
@@ -606,9 +755,10 @@ export const CabinetOrgChart: React.FC = () => {
                         title: "Sekretaris Umum",
                         role: "Kesekretariatan",
                         leader: sekumName,
-                        description:
-                          "Otoritas manajemen arsip legalitas, penomoran surat resmi, notulensi pleno, dan koordinasi Ditmawa.",
                         type: "top management",
+                        holders: resolveSingleRoleHolders("sekum", "Sekretaris Umum", {
+                          deputy: false,
+                        }),
                       })
                     }
                     className={`w-full px-4 py-2.5 rounded-2xl text-center cursor-pointer transition-colors ${
@@ -636,9 +786,12 @@ export const CabinetOrgChart: React.FC = () => {
                         title: "Wakil Sekretaris Umum",
                         role: "Pendamping Kesekretariatan",
                         leader: wakasekumName,
-                        description:
-                          "Membantu pencatatan agenda rapat, pengelolaan database surat menyurat, dan pengarsipan dokumen kabinet (lingkup peran setara Sekretaris Umum).",
                         type: "top management",
+                        holders: resolveSingleRoleHolders(
+                          "sekum",
+                          "Wakil Sekretaris Umum",
+                          { deputy: true }
+                        ),
                       })
                     }
                     className={`w-full px-3 py-2.5 rounded-xl text-center cursor-pointer transition-colors ${
@@ -690,11 +843,16 @@ export const CabinetOrgChart: React.FC = () => {
                           role: "Kepala Bidang",
                           leader: bidang.leader,
                           code: bidang.code,
-                          description: bidang.description,
                           href: bidang.storeId
                             ? `/organisasi/bidang/${bidang.storeId}`
                             : undefined,
                           type: "bidang",
+                          holders: resolveUnitHolders(
+                            "kabid",
+                            bidang.storeId,
+                            bidang.title,
+                            bidang.leader
+                          ),
                         })
                       }
                       className={`w-full min-h-[86px] px-3 py-3 rounded-2xl shadow-md transition-all flex flex-col items-center justify-center text-center cursor-pointer ${
@@ -756,8 +914,16 @@ export const CabinetOrgChart: React.FC = () => {
                                   title: `Ketua Kompartemen ${comp.name}`,
                                   role: "Kepala Kompartemen",
                                   leader: comp.leader,
-                                  description: comp.description,
+                                  href: comp.storeId
+                                    ? `/organisasi/kompartemen/${comp.storeId}`
+                                    : undefined,
                                   type: "kompartemen",
+                                  holders: resolveUnitHolders(
+                                    "kakom",
+                                    comp.storeId,
+                                    `Ketua Kompartemen ${comp.name}`,
+                                    comp.leader
+                                  ),
                                 })
                               }
                               className={`w-full min-h-[84px] px-1.5 py-2 rounded-xl shadow-xs transition-colors flex flex-col items-center justify-center text-center gap-1 cursor-pointer ${
@@ -777,15 +943,26 @@ export const CabinetOrgChart: React.FC = () => {
                             {/* Anggota Kompartemen */}
                             <button
                               type="button"
-                              onClick={() =>
+                              onClick={() => {
+                                const staffHolders = resolveUnitHolders(
+                                  "staff",
+                                  comp.storeId,
+                                  `Anggota Kompartemen ${comp.name}`
+                                );
                                 setSelectedNode({
                                   title: `Anggota Kompartemen ${comp.name}`,
-                                  role: "Fungsionaris / Staff Kompartemen",
-                                  leader: `Anggota Kompartemen ${comp.name}`,
-                                  description: `Tim pelaksana operasional pada Kompartemen ${comp.name}.`,
+                                  role: "Fungsionaris Kompartemen",
+                                  leader:
+                                    staffHolders.length > 0
+                                      ? `${staffHolders.length} Anggota Terdaftar`
+                                      : "Belum Ditunjuk",
+                                  href: comp.storeId
+                                    ? `/organisasi/kompartemen/${comp.storeId}`
+                                    : undefined,
                                   type: "anggota",
-                                })
-                              }
+                                  holders: staffHolders,
+                                });
+                              }}
                               className="w-full min-h-[64px] p-2 rounded-xl bg-white hover:bg-surface-ivory border border-wine-950/15 hover:border-brand-burgundy/50 transition-colors flex flex-col items-center justify-center text-center cursor-pointer"
                             >
                               <Users className="w-3 h-3 text-brand-burgundy/70 mb-0.5" />
@@ -805,7 +982,7 @@ export const CabinetOrgChart: React.FC = () => {
         </InteractiveDiagramCanvas>
       </div>
 
-      {/* Detail Modal when any node is clicked */}
+      {/* Detail Modal when any node is clicked: Pejabat Profile + Photo + Owned Businesses */}
       <AnimatePresence>
         {selectedNode && (
           <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-wine-950/60 backdrop-blur-sm">
@@ -814,62 +991,158 @@ export const CabinetOrgChart: React.FC = () => {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 15 }}
               transition={{ duration: 0.2 }}
-              className="bg-white rounded-3xl max-w-lg w-full border-2 border-gold-400 shadow-2xl overflow-hidden relative"
+              className="bg-white rounded-2xl sm:rounded-3xl max-w-lg w-full border-2 border-gold-400 shadow-2xl overflow-hidden relative flex flex-col max-h-[88vh]"
             >
-              <div className="p-6 bg-gradient-to-r from-brand-darkWine to-brand-burgundy text-white flex items-start justify-between">
-                <div className="space-y-1">
+              <div className="p-4 sm:p-6 bg-gradient-to-r from-brand-darkWine to-brand-burgundy text-white flex items-start justify-between gap-3 shrink-0">
+                <div className="space-y-1 min-w-0">
                   <span className="inline-block px-2.5 py-0.5 rounded bg-gold-500/20 text-gold-200 border border-gold-400/40 text-[10px] font-mono font-bold uppercase tracking-wider">
                     {selectedNode.code || "STRUKTUR KABINET"} •{" "}
                     {selectedNode.type.toUpperCase()}
                   </span>
-                  <h3 className="font-serif text-xl sm:text-2xl font-bold">
+                  <h3 className="font-serif text-lg sm:text-2xl font-bold leading-snug">
                     {selectedNode.title}
                   </h3>
                   <p className="text-xs text-gold-200/90 font-ui font-medium">
-                    {selectedNode.role}:{" "}
-                    <span className="font-bold text-white">
-                      {selectedNode.leader}
-                    </span>
+                    {selectedNode.holders.length > 0 ? (
+                      <>
+                        {selectedNode.role}:{" "}
+                        <span className="font-bold text-white">
+                          {selectedNode.leader}
+                        </span>
+                      </>
+                    ) : (
+                      <span>Belum ada pejabat yang ditunjuk</span>
+                    )}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSelectedNode(null)}
                   aria-label="Tutup detail"
-                  className="min-h-[36px] min-w-[36px] rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors flex items-center justify-center cursor-pointer"
+                  className="min-h-[40px] min-w-[40px] rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors flex items-center justify-center cursor-pointer shrink-0"
                 >
                   ✕
                 </button>
               </div>
 
-              <div className="p-6 space-y-4">
-                <div className="p-4 rounded-2xl bg-surface-ivory border border-gold-300/60">
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-brand-burgundy font-bold block mb-1">
-                    Deskripsi Tugas &amp; Tanggung Jawab
-                  </span>
-                  <p className="text-xs sm:text-sm text-wine-950 leading-relaxed font-ui">
-                    {selectedNode.description}
-                  </p>
-                </div>
+              <div className="p-4 sm:p-6 space-y-4 overflow-y-auto">
+                {selectedNode.holders.length === 0 ? (
+                  <div className="p-5 rounded-2xl bg-surface-ivory border border-dashed border-[#D4C7C2] text-center space-y-1.5">
+                    <Users className="w-6 h-6 text-brand-burgundy/60 mx-auto" />
+                    <p className="font-serif font-bold text-sm text-wine-950">
+                      Posisi Belum Ditunjuk
+                    </p>
+                    <p className="text-xs text-neutral-muted">
+                      Belum ada kader yang ditetapkan pada posisi ini untuk kabinet aktif.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3.5">
+                    {selectedNode.holders.map((holder, idx) => {
+                      const holderBusinesses = getBusinessesForHolder(holder);
+                      return (
+                        <div
+                          key={`${holder.name}-${idx}`}
+                          className="p-3.5 sm:p-4 rounded-2xl bg-surface-ivory border border-gold-300/70 space-y-3"
+                        >
+                          {/* Profile + Photo */}
+                          <div className="flex items-center gap-3.5">
+                            {holder.photoUrl && holder.isFullBodyPhoto ? (
+                              <img
+                                src={holder.photoUrl}
+                                alt={`Foto profil ${holder.name}`}
+                                className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover object-top shrink-0 border-2 border-gold-400/60 bg-white shadow-sm"
+                              />
+                            ) : (
+                              <UserAvatar
+                                src={holder.photoUrl}
+                                name={holder.name}
+                                className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl border-2 border-gold-400/60"
+                                textClassName="text-lg sm:text-xl font-serif"
+                              />
+                            )}
 
-                <div className="flex items-center justify-between pt-2">
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <span className="inline-block px-2 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy text-[10px] font-mono font-bold uppercase tracking-wide">
+                                {holder.positionTitle}
+                              </span>
+                              <h4 className="font-serif font-bold text-base sm:text-lg text-wine-950 leading-tight">
+                                {holder.name}
+                              </h4>
+                              {(holder.studyProgram || holder.faculty) && (
+                                <div className="flex items-start gap-1.5 text-xs text-neutral-dark font-ui pt-0.5">
+                                  <GraduationCap className="w-3.5 h-3.5 text-gold-600 shrink-0 mt-0.5" />
+                                  <span className="leading-snug">
+                                    {[holder.studyProgram, holder.faculty]
+                                      .filter(Boolean)
+                                      .join(" • ")}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Owned Businesses (if any) */}
+                          {holderBusinesses.length > 0 && (
+                            <div className="pt-2.5 border-t border-wine-950/10 space-y-2">
+                              <div className="flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-brand-burgundy">
+                                <Briefcase className="w-3.5 h-3.5 text-gold-600 shrink-0" />
+                                <span>Bisnis Kader ({holderBusinesses.length})</span>
+                              </div>
+                              <div className="space-y-2">
+                                {holderBusinesses.map((biz) => (
+                                  <Link
+                                    key={biz.id}
+                                    href={`/karya-kader/bisnis/${biz.id}`}
+                                    onClick={() => setSelectedNode(null)}
+                                    className="flex items-center gap-3 p-2.5 rounded-xl bg-white hover:bg-gold-50/70 border border-gold-300/60 hover:border-brand-burgundy/40 transition-colors group"
+                                  >
+                                    <img
+                                      src={
+                                        biz.image_url ||
+                                        "/assets/assets_logo/logo_hipmi.png"
+                                      }
+                                      alt={biz.name}
+                                      className="w-12 h-12 rounded-lg object-cover shrink-0 border border-wine-950/10 bg-surface-ivory"
+                                    />
+                                    <div className="min-w-0 flex-1">
+                                      <span className="text-[10px] font-mono font-bold uppercase text-brand-burgundy block truncate">
+                                        {biz.category}
+                                      </span>
+                                      <p className="font-serif font-bold text-xs sm:text-sm text-wine-950 group-hover:text-brand-burgundy truncate">
+                                        {biz.name}
+                                      </p>
+                                    </div>
+                                    <ExternalLink className="w-3.5 h-3.5 text-brand-burgundy shrink-0 opacity-75 group-hover:opacity-100" />
+                                  </Link>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between pt-2 border-t border-wine-950/10">
                   <button
                     type="button"
                     onClick={() => setSelectedNode(null)}
-                    className="px-4 py-2 rounded-full border border-wine-950/20 text-xs font-semibold text-neutral-dark hover:bg-neutral-50 transition-colors cursor-pointer"
+                    className="min-h-[40px] px-4 py-2 rounded-full border border-wine-950/20 text-xs font-semibold text-neutral-dark hover:bg-neutral-50 transition-colors cursor-pointer"
                   >
                     Tutup
                   </button>
                   {selectedNode.href ? (
                     <Link
                       href={selectedNode.href}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow transition-colors"
+                      className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow transition-colors"
                     >
-                      <span>Buka Halaman Detail</span>
+                      <span>Buka Halaman Unit</span>
                       <ExternalLink className="w-3.5 h-3.5" />
                     </Link>
                   ) : (
-                    <span className="text-xs text-brand-burgundy font-mono font-medium">
+                    <span className="text-[11px] text-brand-burgundy font-mono font-medium">
                       ARTHAKARSA LEADERSHIP
                     </span>
                   )}
