@@ -91,8 +91,8 @@ export const HeroSection: React.FC = () => {
       className="relative w-full min-h-[100dvh] lg:h-[100dvh] lg:min-h-[620px] lg:max-h-[860px] xl:max-h-[900px] bg-gradient-to-b from-[#FFFFFF] via-[#FCF8F6] to-[#F8EFF1] overflow-hidden flex flex-col justify-between pt-[64px] sm:pt-[76px] lg:pt-14 pb-0 select-none"
       aria-label="Hero ARTHAKARSA Editorial"
     >
-      {/* LAYER 1: Background Atmosphere Glows */}
-      <div className="absolute inset-0 pointer-events-none z-0 overflow-hidden">
+      {/* LAYER 1: Background Atmosphere Glows (desktop/tablet only for mobile GPU smoothness) */}
+      <div className="hidden sm:block absolute inset-0 pointer-events-none z-0 overflow-hidden">
         {/* Central warm glow */}
         <div className="absolute -top-20 left-1/2 -translate-x-1/2 w-[720px] sm:w-[980px] h-[450px] bg-gradient-to-b from-brand-burgundy/10 via-[#E8B577]/12 to-transparent rounded-full blur-3xl" />
         {/* Left mauve accent */}

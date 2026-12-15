@@ -272,7 +272,7 @@ export default function TicketDetailPage({
                   </span>
                 </div>
 
-                <h1 className="font-serif text-2xl sm:text-3xl font-bold tracking-tight text-white">
+                <h1 className="font-serif text-xl sm:text-3xl font-bold tracking-tight text-white">
                   {evt?.title || "Event Resmi HIPMI PT Telkom"}
                 </h1>
                 <p className="text-xs text-[#F4D9B6]">
@@ -294,7 +294,7 @@ export default function TicketDetailPage({
             </div>
 
             {/* Schedule & Venue Pill Strip */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3.5 rounded-2xl bg-black/25 border border-white/10 text-xs text-white/95">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3.5 rounded-xl sm:rounded-2xl bg-black/25 border border-white/10 text-xs text-white/95">
               <div className="flex items-center gap-2 min-w-0">
                 <Calendar className="w-4 h-4 text-[#E8B577] shrink-0" />
                 <span className="truncate font-medium">{dayDateStr}</span>
@@ -318,10 +318,10 @@ export default function TicketDetailPage({
           </div>
 
           {/* Lower Boarding-Pass Details + QR Box */}
-          <div className="p-6 sm:p-8 pt-4 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-            <div className="md:col-span-7 space-y-5">
+          <div className="p-4 sm:p-8 pt-4 grid grid-cols-1 md:grid-cols-12 gap-5 sm:gap-6 items-center">
+            <div className="md:col-span-7 space-y-4 sm:space-y-5">
               <div>
-                <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#E8B577]/80 block">
+                <span className="text-[11px] font-mono uppercase tracking-[0.18em] text-[#E8B577]/90 block">
                   Nama Peserta
                 </span>
                 <strong className="font-serif text-xl sm:text-2xl font-bold text-white block mt-0.5">
@@ -331,7 +331,7 @@ export default function TicketDetailPage({
 
               <div className="grid grid-cols-2 gap-4 text-xs">
                 <div>
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-white/60 block">
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-white/75 block">
                     NIM / Identitas
                   </span>
                   <strong className="font-mono text-sm text-white block mt-0.5">
@@ -339,7 +339,7 @@ export default function TicketDetailPage({
                   </strong>
                 </div>
                 <div>
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-white/60 block">
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-white/75 block">
                     Jumlah
                   </span>
                   <strong className="text-sm text-white block mt-0.5">
@@ -350,20 +350,20 @@ export default function TicketDetailPage({
 
               {(extendedTicket.participant_faculty || extendedTicket.participant_study_program) && (
                 <div className="text-xs">
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-white/60 block">
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-white/75 block">
                     Fakultas / Prodi
                   </span>
                   <strong className="text-white block mt-0.5">
                     {extendedTicket.participant_study_program || "-"}
                   </strong>
-                  <span className="text-white/75 block">
+                  <span className="text-white/80 block">
                     {extendedTicket.participant_faculty || ""}
                   </span>
                 </div>
               )}
 
               <div>
-                <span className="text-[10px] font-mono uppercase tracking-wider text-white/60 block mb-1.5">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-white/75 block mb-1.5">
                   Status Kehadiran (Check-In)
                 </span>
                 <div

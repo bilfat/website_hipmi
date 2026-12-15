@@ -85,7 +85,7 @@ export const AgendaTicketShowcase: React.FC = () => {
             return (
               <div
                 key={evt.id}
-                className="rounded-2xl sm:rounded-3xl bg-white border border-gold-400/40 hover:border-gold-400 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between overflow-hidden group hover:-translate-y-1 relative"
+                className="rounded-xl sm:rounded-3xl bg-white border border-gold-400/40 hover:border-gold-400 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between overflow-hidden group hover:-translate-y-1 relative"
               >
                 {/* 1. Top Image Header */}
                 <div className="relative h-40 sm:h-36 w-full overflow-hidden bg-wine-950/20 shrink-0">
@@ -100,28 +100,28 @@ export const AgendaTicketShowcase: React.FC = () => {
                   <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-black/30" />
 
                   {/* Floating Date Badge (Top-Left) */}
-                  <div className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-white/95 backdrop-blur-md shadow-xs border border-gold-400/50 flex items-center gap-1">
+                  <div className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-white/95 sm:backdrop-blur-md shadow-xs border border-gold-400/50 flex items-center gap-1">
                     <span className="font-serif font-black text-xs sm:text-sm text-brand-burgundy leading-none">
                       {dayStr} {monthStr}
                     </span>
-                    <span className="font-mono text-[10px] text-neutral-dark/80">
+                    <span className="font-mono text-[11px] text-neutral-dark">
                       {yearStr}
                     </span>
                   </div>
 
                   {/* Floating Category Badge (Top-Right) */}
                   <span
-                    className={`absolute top-2.5 right-2.5 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase tracking-wider backdrop-blur-md shadow-xs border ${
+                    className={`absolute top-2.5 right-2.5 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase tracking-wider sm:backdrop-blur-md shadow-xs border ${
                       isFree
-                        ? "bg-emerald-900/85 text-emerald-200 border-emerald-400/40"
-                        : "bg-wine-950/85 text-gold-200 border-gold-400/50"
+                        ? "bg-emerald-900/90 text-emerald-200 border-emerald-400/40"
+                        : "bg-wine-950/90 text-gold-200 border-gold-400/50"
                     }`}
                   >
                     {isFree ? "GRATIS" : "TERBUKA"}
                   </span>
 
                   {/* Floating Tag (Bottom-Left) */}
-                  <span className="absolute bottom-2 left-2.5 px-2.5 py-0.5 rounded-full bg-[#3D0F16]/90 border border-[#E8B577]/45 backdrop-blur-xs text-[10px] font-bold text-[#E8B577] truncate max-w-[90%]">
+                  <span className="absolute bottom-2 left-2.5 px-2.5 py-0.5 rounded-full bg-[#3D0F16]/95 border border-[#E8B577]/45 sm:backdrop-blur-xs text-[10px] font-bold text-[#E8B577] truncate max-w-[90%]">
                     {badgeText}
                   </span>
                 </div>
@@ -160,7 +160,7 @@ export const AgendaTicketShowcase: React.FC = () => {
 
                   <Link
                     href={`/aktivitas/agenda/${evt.id}`}
-                    className="min-h-[40px] sm:min-h-[36px] inline-flex items-center justify-center gap-1.5 px-4 py-2 sm:py-1.5 rounded-full bg-brand-burgundy hover:bg-wine-950 text-white text-xs font-semibold shadow-xs transition-all shrink-0"
+                    className="min-h-[42px] sm:min-h-[36px] inline-flex items-center justify-center gap-1.5 px-4 py-2 sm:py-1.5 rounded-full bg-brand-burgundy hover:bg-wine-950 text-white text-xs font-semibold shadow-xs transition-all shrink-0"
                   >
                     <Ticket className="w-3.5 h-3.5" />
                     <span>Pesan Tiket</span>

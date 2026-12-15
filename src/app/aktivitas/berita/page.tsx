@@ -65,23 +65,23 @@ export default function PublicArticlesPage() {
                 <Sparkles className="w-3.5 h-3.5 text-gold-600 animate-spin-slow" />
                 <span>WARTA &amp; PUBLIKASI RESMI • ARTHAKARSA</span>
               </span>
-              <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-bold text-wine-950 tracking-tight leading-[1.15]">
+              <h1 className="font-serif text-2xl sm:text-4xl lg:text-5xl font-bold text-wine-950 tracking-tight leading-[1.15]">
                 Berita &amp; Wawasan Bisnis Mahasiswa
               </h1>
-              <p className="text-sm sm:text-base text-neutral-dark leading-relaxed font-sans">
+              <p className="text-xs sm:text-base text-neutral-dark leading-relaxed font-sans">
                 Kumpulan liputan resmi kepengurusan, siaran pers, profil kader berprestasi, serta artikel edukasi praktis seputar ekosistem kewirausahaan kampus.
               </p>
             </div>
 
             {/* Search Input */}
             <div className="relative w-full md:w-80">
-              <Search className="w-4 h-4 text-neutral-light absolute left-4 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-neutral-muted absolute left-4 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 placeholder="Cari judul artikel atau topik..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-11 pr-10 py-2.5 rounded-2xl bg-surface-card border border-wine-950/15 text-xs sm:text-sm text-wine-950 placeholder:text-neutral-light focus:outline-none focus:border-brand-burgundy focus:ring-2 focus:ring-brand-burgundy/10 shadow-sm transition-all"
+                className="w-full min-h-[44px] pl-11 pr-10 py-2.5 rounded-xl sm:rounded-2xl bg-surface-card border border-wine-950/15 text-sm text-wine-950 placeholder:text-neutral-muted/80 focus:outline-none focus:border-brand-burgundy focus:ring-2 focus:ring-brand-burgundy/10 shadow-sm transition-all"
               />
               {searchQuery && (
                 <button
@@ -98,7 +98,7 @@ export default function PublicArticlesPage() {
 
         {/* ==================== 2. FEATURED ARTICLE SPOTLIGHT (HEADLINE) ==================== */}
         {featuredArticle && !searchQuery && selectedCategory === "all" && (
-          <section className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-surface-card border border-wine-950/15 shadow-lg sm:shadow-xl hover:shadow-2xl transition-all duration-500">
+          <section className="relative overflow-hidden rounded-xl sm:rounded-3xl bg-surface-card border border-wine-950/15 shadow-lg sm:shadow-xl hover:shadow-2xl transition-all duration-500">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 lg:gap-8 items-center p-4 sm:p-8 lg:p-10">
               
               {/* Left Column: Cover Photo */}
@@ -114,13 +114,13 @@ export default function PublicArticlesPage() {
                 <div className="absolute inset-0 bg-gradient-to-t from-wine-950/80 via-transparent to-transparent" />
 
                 <div className="absolute top-3 left-3 sm:top-4 sm:left-4">
-                  <span className="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-gold-400 text-wine-950 text-[10px] sm:text-xs font-mono font-bold uppercase shadow-sm">
+                  <span className="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-gold-400 text-wine-950 text-[11px] sm:text-xs font-mono font-bold uppercase shadow-sm">
                     ★ Berita Utama
                   </span>
                 </div>
 
                 <div className="absolute bottom-3 left-3 right-3 sm:bottom-4 sm:left-4 sm:right-4 flex items-center justify-between text-[11px] sm:text-xs text-white/90 font-mono">
-                  <span className="px-2 sm:px-2.5 py-0.5 rounded-lg bg-black/50 backdrop-blur-sm border border-white/20 text-gold-300">
+                  <span className="px-2 sm:px-2.5 py-0.5 rounded-lg bg-black/60 sm:backdrop-blur-sm border border-white/20 text-gold-300">
                     {featuredArticle.category}
                   </span>
                   <span>{getArticleVisual(featuredArticle.id).readTime}</span>
@@ -129,7 +129,7 @@ export default function PublicArticlesPage() {
 
               {/* Right Column: Editorial Text */}
               <div className="lg:col-span-5 space-y-2.5 sm:space-y-4">
-                <div className="flex items-center gap-2 text-[11px] sm:text-xs text-neutral-light font-mono">
+                <div className="flex items-center gap-2 text-[11px] sm:text-xs text-neutral-muted font-mono">
                   <Calendar className="w-3.5 h-3.5 text-brand-burgundy" />
                   <span>
                     {new Date(featuredArticle.created_at).toLocaleDateString("id-ID", {

@@ -50,9 +50,9 @@ export default function CabinetDetailPage({
         </Link>
 
         {/* Header Profile */}
-        <div className="p-8 rounded-3xl bg-surface-card border border-gold-400/40 shadow-xl space-y-6">
-          <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 text-center sm:text-left">
-            <div className="w-24 h-24 relative rounded-3xl bg-surface-ivory p-3 border border-gold-400/50 flex items-center justify-center shrink-0">
+        <div className="p-4 sm:p-8 rounded-xl sm:rounded-3xl bg-surface-card border border-gold-400/40 shadow-xl space-y-5 sm:space-y-6">
+          <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-6 text-center sm:text-left">
+            <div className="w-20 h-20 sm:w-24 sm:h-24 relative rounded-xl sm:rounded-3xl bg-surface-ivory p-2.5 sm:p-3 border border-gold-400/50 flex items-center justify-center shrink-0">
               <Image
                 src={cabinet.logo || "/assets/assets_logo/logo_hipmi.png"}
                 alt={cabinet.name}
@@ -66,11 +66,11 @@ export default function CabinetDetailPage({
                 <span className="px-3 py-1 rounded-full text-xs font-mono font-bold uppercase bg-emerald-100 text-emerald-800 border border-emerald-300">
                   {cabinet.status}
                 </span>
-                <span className="text-xs text-neutral-light font-mono">
+                <span className="text-xs text-neutral-muted font-mono">
                   {cabinet.period_start} — {cabinet.period_end}
                 </span>
               </div>
-              <h1 className="font-serif text-3xl sm:text-4xl font-bold text-wine-950">
+              <h1 className="font-serif text-2xl sm:text-4xl font-bold text-wine-950">
                 Kabinet {cabinet.name}
               </h1>
               <p className="text-xs sm:text-sm text-neutral-dark leading-relaxed italic max-w-3xl">
@@ -79,8 +79,8 @@ export default function CabinetDetailPage({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-6 border-t border-wine-950/10">
-            <div className="p-5 rounded-2xl bg-surface-ivory border border-wine-950/10 space-y-2 text-xs">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 pt-4 sm:pt-6 border-t border-wine-950/10">
+            <div className="p-4 sm:p-5 rounded-xl sm:rounded-2xl bg-surface-ivory border border-wine-950/10 space-y-2 text-xs">
               <div className="flex items-center gap-2 text-wine-950 font-bold">
                 <Target className="w-4 h-4 text-brand-burgundy" />
                 <span>Visi Kabinet</span>
@@ -88,7 +88,7 @@ export default function CabinetDetailPage({
               <p className="text-neutral-dark leading-relaxed">{cabinet.vision}</p>
             </div>
 
-            <div className="p-5 rounded-2xl bg-surface-ivory border border-wine-950/10 space-y-2 text-xs">
+            <div className="p-4 sm:p-5 rounded-xl sm:rounded-2xl bg-surface-ivory border border-wine-950/10 space-y-2 text-xs">
               <div className="flex items-center gap-2 text-wine-950 font-bold">
                 <ShieldCheck className="w-4 h-4 text-gold-600" />
                 <span>Misi Utama</span>
@@ -117,7 +117,7 @@ export default function CabinetDetailPage({
           </div>
 
           {/* Top Level Top Management */}
-          <div className="p-6 rounded-3xl bg-brand-darkWine text-white border border-gold-500/40 text-center space-y-4">
+          <div className="p-4 sm:p-6 rounded-xl sm:rounded-3xl bg-brand-darkWine text-white border border-gold-500/40 text-center space-y-4">
             <p className="text-xs font-mono font-bold text-gold-300 uppercase tracking-widest">
               Top Management Kabinet
             </p>

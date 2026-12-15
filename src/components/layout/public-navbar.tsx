@@ -141,7 +141,7 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
               <span className="font-serif font-bold text-xs text-wine-950 tracking-wider whitespace-nowrap">
                 HIPMI CENTRAL
               </span>
-              <span className="text-[9px] text-neutral-dark tracking-widest uppercase font-semibold whitespace-nowrap">
+              <span className="text-[11px] text-neutral-dark tracking-wider uppercase font-semibold whitespace-nowrap">
                 {cabinetLabel}
               </span>
             </div>
@@ -605,10 +605,10 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
 
         {/* Mobile Menu Dropdown Drawer: 6 Main Menus + Accordion Submenus with Official Assets */}
         {mobileMenuOpen && (
-          <div className="lg:hidden mt-2.5 p-3.5 rounded-3xl bg-[#FFFDFB]/98 backdrop-blur-xl shadow-2xl border border-gold-400/40 space-y-2.5 animate-in fade-in slide-in-from-top-2 duration-150 max-h-[calc(100dvh-5.5rem)] overflow-y-auto">
+          <div className="lg:hidden mt-2.5 p-3.5 rounded-2xl bg-[#FFFDFB] shadow-2xl border border-gold-400/40 space-y-2.5 animate-in fade-in slide-in-from-top-2 duration-150 max-h-[calc(100dvh-5.5rem)] overflow-y-auto">
             {/* User profile row */}
             {currentUser && (
-              <div className="p-2.5 rounded-2xl bg-surface-ivory border border-gold-500/20 flex items-center justify-between gap-2">
+              <div className="p-2.5 rounded-xl bg-surface-ivory border border-gold-500/20 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <UserAvatar
                     src={currentUser.avatar_url}
@@ -618,13 +618,13 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
                   />
                   <div className="min-w-0">
                     <p className="text-xs font-bold text-wine-950 truncate">{currentUser.name}</p>
-                    <p className="text-[10px] text-neutral-dark font-mono truncate capitalize">{currentUser.base_role.replace("_", " ")}</p>
+                    <p className="text-[11px] text-neutral-dark font-mono truncate capitalize">{currentUser.base_role.replace("_", " ")}</p>
                   </div>
                 </div>
                 <Link
                   href="/personal/dashboard"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="min-h-[38px] px-3 rounded-xl bg-brand-burgundy text-white text-xs font-semibold inline-flex items-center shrink-0"
+                  className="min-h-[44px] px-3.5 rounded-xl bg-brand-burgundy text-white text-xs font-semibold inline-flex items-center shrink-0"
                 >
                   Dasbor
                 </Link>

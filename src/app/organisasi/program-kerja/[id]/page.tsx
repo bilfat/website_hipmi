@@ -99,7 +99,7 @@ export default function ProjectDetailPage({
         <div className="pt-2">
           <Link
             href="/organisasi/program-kerja"
-            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface-card hover:bg-gold-50 text-xs text-neutral-dark hover:text-brand-burgundy border border-wine-950/10 transition-colors shadow-sm"
+            className="min-h-[40px] sm:min-h-0 inline-flex items-center gap-2 px-3.5 py-2 sm:py-1.5 rounded-full bg-surface-card hover:bg-gold-50 text-xs text-neutral-dark hover:text-brand-burgundy border border-wine-950/10 transition-colors shadow-sm"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Kembali ke Direktori Program Kerja</span>
@@ -107,9 +107,9 @@ export default function ProjectDetailPage({
         </div>
 
         {/* HERO BANNER PROFILE */}
-        <div className="overflow-hidden rounded-3xl bg-surface-card border border-wine-950/15 shadow-xl">
+        <div className="overflow-hidden rounded-xl sm:rounded-3xl bg-surface-card border border-wine-950/15 shadow-xl">
           {/* Cover Photo */}
-          <div className="relative aspect-[21/9] sm:aspect-[24/9] w-full bg-neutral-900 overflow-hidden">
+          <div className="relative aspect-[16/9] sm:aspect-[24/9] w-full bg-neutral-900 overflow-hidden">
             <Image
               src={visual.image}
               alt={proj.name}

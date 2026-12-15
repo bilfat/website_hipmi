@@ -301,17 +301,17 @@ function CheckMedpartContent() {
         <div className="pt-2">
           <Link
             href="/aktivitas/media-partner"
-            className="text-xs font-semibold text-brand-burgundy hover:underline inline-flex items-center gap-1"
+            className="min-h-[40px] sm:min-h-0 text-xs font-semibold text-brand-burgundy hover:underline inline-flex items-center gap-1"
           >
             <ArrowLeft className="w-3.5 h-3.5" /> Kembali ke Layanan Media Partner
           </Link>
         </div>
 
         <div className="space-y-2 text-center max-w-xl mx-auto">
-          <span className="text-xs uppercase font-mono font-bold text-brand-burgundy px-3 py-1 rounded-full bg-gold-50 border border-gold-300">
+          <span className="text-[11px] sm:text-xs uppercase font-mono font-bold text-brand-burgundy px-3 py-1 rounded-full bg-gold-50 border border-gold-300">
             Pelacakan &amp; Tindak Lanjut Pengajuan
           </span>
-          <h1 className="font-serif text-3xl sm:text-4xl font-bold text-wine-950">
+          <h1 className="font-serif text-2xl sm:text-4xl font-bold text-wine-950">
             Cek Status Media Partner
           </h1>
           <p className="text-xs sm:text-sm text-neutral-dark font-sans">
@@ -322,7 +322,7 @@ function CheckMedpartContent() {
         {/* Search Card */}
         <form
           onSubmit={handleFormSubmit}
-          className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-sm space-y-4"
+          className="p-4 sm:p-8 rounded-xl sm:rounded-3xl bg-surface-card border border-wine-950/10 shadow-sm space-y-4"
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div className="space-y-1.5">
@@ -335,7 +335,7 @@ function CheckMedpartContent() {
                 placeholder="Contoh: MP-A1B2C3D4"
                 value={trackingCode}
                 onChange={(e) => setTrackingCode(e.target.value)}
-                className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white font-mono text-sm font-bold text-wine-950 uppercase"
+                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#E9E1DC] bg-white font-mono text-sm font-bold text-wine-950 uppercase"
               />
             </div>
 
@@ -349,7 +349,7 @@ function CheckMedpartContent() {
                 placeholder="Contoh: Telkom Tech Summit 2026"
                 value={eventNameQuery}
                 onChange={(e) => setEventNameQuery(e.target.value)}
-                className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white text-sm text-wine-950"
+                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#E9E1DC] bg-white text-sm text-wine-950"
               />
             </div>
           </div>
@@ -382,7 +382,7 @@ function CheckMedpartContent() {
         {hasSearched && result && (
           <div className="space-y-6">
             {/* Summary + 3-Gate Cards */}
-            <div className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-sm space-y-6">
+            <div className="p-4 sm:p-8 rounded-xl sm:rounded-3xl bg-surface-card border border-wine-950/10 shadow-sm space-y-5 sm:space-y-6">
               <div className="flex flex-wrap items-start justify-between gap-4 border-b border-wine-100 pb-4">
                 <div>
                   <span className="text-[11px] font-mono font-bold text-brand-burgundy block">

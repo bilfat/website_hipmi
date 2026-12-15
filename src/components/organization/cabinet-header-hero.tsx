@@ -31,7 +31,7 @@ export const CabinetHeaderHero: React.FC<CabinetHeaderHeroProps> = ({ cabinet })
           transition={{ duration: 0.5 }}
           className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-gold-100/80 border border-gold-300 text-brand-burgundy text-xs font-semibold uppercase tracking-wider shadow-sm"
         >
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse motion-reduce:animate-none" />
           <span>Kabinet Aktif • {cabinet.period_start.slice(0, 4)} / {cabinet.period_end.slice(0, 4)}</span>
         </motion.div>
 
@@ -63,7 +63,7 @@ export const CabinetHeaderHero: React.FC<CabinetHeaderHeroProps> = ({ cabinet })
           transition={{ duration: 0.6, delay: 0.15, ease: [0.22, 0.8, 0.3, 1] }}
           className="space-y-3"
         >
-          <h1 className="font-serif text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-extrabold text-wine-950 tracking-tight">
+          <h1 className="font-serif text-2xl sm:text-4xl md:text-5xl lg:text-6xl font-extrabold text-wine-950 tracking-tight">
             KABINET <span className="text-brand-burgundy uppercase">ARTHAKARSA</span>
           </h1>
           <p className="font-ui text-sm sm:text-base text-neutral-dark font-medium max-w-2xl mx-auto leading-relaxed">
@@ -85,7 +85,7 @@ export const CabinetHeaderHero: React.FC<CabinetHeaderHeroProps> = ({ cabinet })
         className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 mt-10 max-w-6xl mx-auto"
       >
         {/* Visi Strategis Card */}
-        <div className="p-6 rounded-3xl bg-white border border-gold-400/40 shadow-sm hover:shadow-md transition-all flex flex-col justify-between relative overflow-hidden group">
+        <div className="p-4 sm:p-6 rounded-xl sm:rounded-3xl bg-white border border-gold-400/40 shadow-sm hover:shadow-md transition-all flex flex-col justify-between relative overflow-hidden group">
           <div className="absolute top-0 left-6 right-6 h-1 bg-gradient-to-r from-transparent via-gold-400 to-transparent" />
           <div className="space-y-3">
             <div className="flex items-center gap-2 text-brand-burgundy font-bold text-xs uppercase tracking-wider">
@@ -106,7 +106,7 @@ export const CabinetHeaderHero: React.FC<CabinetHeaderHeroProps> = ({ cabinet })
         </div>
 
         {/* 4 Misi Inti Card */}
-        <div className="p-6 rounded-3xl bg-white border border-gold-400/40 shadow-sm hover:shadow-md transition-all flex flex-col justify-between relative overflow-hidden group">
+        <div className="p-4 sm:p-6 rounded-xl sm:rounded-3xl bg-white border border-gold-400/40 shadow-sm hover:shadow-md transition-all flex flex-col justify-between relative overflow-hidden group">
           <div className="absolute top-0 left-6 right-6 h-1 bg-gradient-to-r from-transparent via-brand-burgundy to-transparent" />
           <div className="space-y-3">
             <div className="flex items-center gap-2 text-brand-burgundy font-bold text-xs uppercase tracking-wider">

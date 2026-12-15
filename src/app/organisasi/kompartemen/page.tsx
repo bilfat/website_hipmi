@@ -75,7 +75,7 @@ export default function CompartmentsListPage() {
               </div>
               <div className="px-3.5 py-1.5 rounded-xl bg-surface-ivory border border-wine-950/10 text-center">
                 <span className="block text-sm font-mono font-bold text-wine-950">4</span>
-                <span className="text-[10px] text-neutral-dark font-sans">Induk Bidang</span>
+                <span className="text-[11px] text-neutral-dark font-sans">Induk Bidang</span>
               </div>
             </div>
           </div>
@@ -87,13 +87,13 @@ export default function CompartmentsListPage() {
           {/* Search bar & count */}
           <div className="flex flex-col sm:flex-row gap-4 items-stretch sm:items-center justify-between">
             <div className="relative flex-1 max-w-md">
-              <Search className="w-4 h-4 text-neutral-light absolute left-4 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-neutral-muted absolute left-4 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Cari nama kompartemen atau nama kepala..."
-                className="w-full pl-11 pr-10 py-2.5 rounded-2xl bg-surface-card border border-wine-950/15 text-xs sm:text-sm text-wine-950 placeholder:text-neutral-light focus:outline-none focus:border-brand-burgundy focus:ring-2 focus:ring-brand-burgundy/10 shadow-sm transition-all"
+                className="w-full min-h-[44px] pl-11 pr-10 py-2.5 rounded-xl sm:rounded-2xl bg-surface-card border border-wine-950/15 text-sm text-wine-950 placeholder:text-neutral-muted/80 focus:outline-none focus:border-brand-burgundy focus:ring-2 focus:ring-brand-burgundy/10 shadow-sm transition-all"
               />
               {searchQuery && (
                 <button
@@ -133,7 +133,7 @@ export default function CompartmentsListPage() {
             <div className="flex flex-wrap gap-2">
               <button
                 onClick={() => setSelectedFieldFilter("all")}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all ${
+                className={`min-h-[40px] sm:min-h-0 px-3.5 py-2 sm:py-1.5 rounded-full text-xs font-medium transition-all ${
                   selectedFieldFilter === "all"
                     ? "bg-brand-burgundy text-white font-semibold shadow-sm"
                     : "bg-surface-card hover:bg-gold-50 text-neutral-dark border border-wine-950/10"
@@ -151,7 +151,7 @@ export default function CompartmentsListPage() {
                   <button
                     key={field.id}
                     onClick={() => setSelectedFieldFilter(field.id)}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs transition-all ${
+                    className={`min-h-[40px] sm:min-h-0 inline-flex items-center gap-1.5 px-3.5 py-2 sm:py-1.5 rounded-full text-xs transition-all ${
                       isSelected
                         ? "bg-brand-burgundy text-white font-semibold shadow-sm"
                         : "bg-surface-card hover:bg-gold-50 text-neutral-dark border border-wine-950/10"

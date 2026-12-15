@@ -128,10 +128,10 @@ export const PillarsSection: React.FC = () => {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.3, ease: [0.22, 0.8, 0.3, 1] }}
-                className="h-full rounded-2xl sm:rounded-3xl bg-white border-2 border-gold-400/60 shadow-lg sm:shadow-xl p-5 sm:p-8 lg:p-10 flex flex-col justify-between relative overflow-hidden group"
+                className="h-full rounded-xl sm:rounded-3xl bg-white border border-gold-400/60 sm:border-2 shadow-lg sm:shadow-xl p-4 sm:p-8 lg:p-10 flex flex-col justify-between relative overflow-hidden group"
               >
                 {/* Top Ambient Glow */}
-                <div className="absolute top-0 right-0 w-80 h-80 bg-gold-400/10 rounded-full blur-2xl pointer-events-none" />
+                <div className="hidden sm:block absolute top-0 right-0 w-80 h-80 bg-gold-400/10 rounded-full blur-2xl pointer-events-none" />
 
                 <div className="space-y-5 sm:space-y-6">
                   {/* Top Bar inside stage */}
@@ -194,7 +194,7 @@ export const PillarsSection: React.FC = () => {
                                   {comp.name.replace("Kompartemen ", "")}
                                 </span>
                               </div>
-                              <ArrowRight className="w-3.5 h-3.5 text-neutral-light group-hover/comp:text-brand-burgundy shrink-0" />
+                              <ArrowRight className="w-3.5 h-3.5 text-neutral-muted group-hover/comp:text-brand-burgundy shrink-0" />
                             </Link>
                           ))}
                         </div>

@@ -215,7 +215,7 @@ export const BenefitSection: React.FC = () => {
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[560px] h-[360px] rounded-full bg-[#E8B577]/10 blur-3xl"
+        className="hidden sm:block pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[560px] h-[360px] rounded-full bg-[#E8B577]/10 blur-3xl"
       />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 space-y-6 sm:space-y-12">
@@ -254,7 +254,7 @@ export const BenefitSection: React.FC = () => {
               setIsHoveredOrFocused(false);
             }
           }}
-          className="relative focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E8B577]/70 rounded-3xl"
+          className="relative focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E8B577]/70 rounded-2xl sm:rounded-3xl"
         >
           {/* Screen reader live announcement */}
           <div className="sr-only" aria-live="polite" aria-atomic="true">
@@ -267,13 +267,13 @@ export const BenefitSection: React.FC = () => {
             onPointerDown={handlePointerDown}
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerCancel}
-            className="relative min-h-[380px] sm:min-h-[450px] py-2 sm:py-4 flex items-center justify-center touch-pan-y select-none cursor-grab active:cursor-grabbing"
+            className="relative min-h-[340px] sm:min-h-[450px] py-2 sm:py-4 flex items-center justify-center touch-pan-y select-none cursor-grab active:cursor-grabbing"
             style={{ perspective: "1400px" }}
           >
             {BENEFITS.map((item, idx) => {
               const offset = getRelativeOffset(idx);
               const isCenter = offset === 0;
-              const spreadX = isDesktop ? "56%" : "22%";
+              const spreadX = isDesktop ? "56%" : "14%";
 
               return (
                 <motion.article
@@ -281,15 +281,15 @@ export const BenefitSection: React.FC = () => {
                   initial={false}
                   animate={{
                     x: isCenter ? "0%" : offset === 1 ? spreadX : `-${spreadX}`,
-                    scale: isCenter ? 1 : isDesktop ? 0.84 : 0.86,
-                    rotateY: isReducedMotion
+                    scale: isCenter ? 1 : isDesktop ? 0.84 : 0.9,
+                    rotateY: isReducedMotion || !isDesktop
                       ? 0
                       : isCenter
                       ? 0
                       : offset === 1
                       ? -14
                       : 14,
-                    opacity: isCenter ? 1 : 0.36,
+                    opacity: isCenter ? 1 : isDesktop ? 0.36 : 0.16,
                     zIndex: isCenter ? 30 : 10,
                   }}
                   transition={
@@ -307,9 +307,9 @@ export const BenefitSection: React.FC = () => {
                   }}
                   aria-hidden={!isCenter}
                   style={{
-                    filter: isCenter ? "blur(0px)" : "blur(2px)",
+                    filter: isDesktop && !isCenter ? "blur(2px)" : "none",
                   }}
-                  className={`absolute w-full max-w-[300px] sm:max-w-[560px] rounded-2xl p-4 sm:p-8 flex flex-col justify-between transition-colors ${
+                  className={`absolute w-full max-w-[330px] sm:max-w-[560px] rounded-xl sm:rounded-2xl p-4 sm:p-8 flex flex-col justify-between transition-colors ${
                     isCenter
                       ? "bg-[#FDF7F2] text-[#171313] shadow-[0_28px_70px_rgba(0,0,0,0.55)] cursor-default"
                       : "bg-[#2C0E16] text-[#FDF7F2]/60 shadow-[0_16px_40px_rgba(0,0,0,0.4)] cursor-pointer hover:opacity-60 flex"
@@ -328,7 +328,7 @@ export const BenefitSection: React.FC = () => {
                     </span>
 
                     <div
-                      className={`w-11 h-11 sm:w-14 sm:h-14 rounded-full border flex items-center justify-center text-center leading-[1.05] text-[7px] sm:text-[8px] font-bold uppercase tracking-wider p-1 sm:p-1.5 select-none ${
+                      className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full border flex items-center justify-center text-center leading-[1.05] text-[8.5px] sm:text-[9px] font-bold uppercase tracking-wider p-1 sm:p-1.5 select-none ${
                         isCenter
                           ? "border-[#5A1722]/30 text-[#5A1722]"
                           : "border-[#FDF7F2]/15 text-[#FDF7F2]/40"

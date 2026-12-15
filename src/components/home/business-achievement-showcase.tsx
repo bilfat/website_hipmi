@@ -151,7 +151,7 @@ export const BusinessAchievementShowcase: React.FC = () => {
 
           {/* Business Cards Grid (1 col mobile -> 2 col tablet -> 3 col desktop) */}
           {businesses.length === 0 ? (
-            <div className="p-8 sm:p-10 rounded-2xl sm:rounded-3xl bg-white border border-gold-400/40 text-center space-y-2">
+            <div className="p-6 sm:p-10 rounded-xl sm:rounded-3xl bg-white border border-gold-400/40 text-center space-y-2">
               <Briefcase className="w-8 h-8 text-gold-600/70 mx-auto" />
               <p className="font-serif text-base font-bold text-wine-950">
                 Belum ada profil bisnis kader yang dipublikasikan.
@@ -165,7 +165,7 @@ export const BusinessAchievementShowcase: React.FC = () => {
               {businesses.map((biz) => (
               <div
                 key={biz.id}
-                className="rounded-2xl sm:rounded-3xl bg-white border-2 border-gold-400/40 hover:border-gold-400 shadow-md hover:shadow-xl transition-all duration-300 flex flex-col justify-between overflow-hidden group hover:-translate-y-1"
+                className="rounded-xl sm:rounded-3xl bg-white border border-gold-400/40 sm:border-2 hover:border-gold-400 shadow-md hover:shadow-xl transition-all duration-300 flex flex-col justify-between overflow-hidden group hover:-translate-y-1"
               >
                 <div>
                   {/* Photo Container */}
@@ -180,7 +180,7 @@ export const BusinessAchievementShowcase: React.FC = () => {
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent pointer-events-none" />
                     
-                    <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-white/95 backdrop-blur-sm text-brand-burgundy border border-gold-400/50 text-[10px] sm:text-[11px] font-mono font-bold tracking-wide uppercase shadow-sm truncate max-w-[80%]">
+                    <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-white/95 sm:backdrop-blur-sm text-brand-burgundy border border-gold-400/50 text-[11px] font-mono font-bold tracking-wide uppercase shadow-sm truncate max-w-[80%]">
                       {biz.category}
                     </span>
 
@@ -251,7 +251,7 @@ export const BusinessAchievementShowcase: React.FC = () => {
 
           {/* Achievement Cards Grid (1 col mobile -> 2 col tablet -> 3 col desktop) */}
           {achievements.length === 0 ? (
-            <div className="p-8 sm:p-10 rounded-2xl sm:rounded-3xl bg-white border border-gold-400/40 text-center space-y-2">
+            <div className="p-6 sm:p-10 rounded-xl sm:rounded-3xl bg-white border border-gold-400/40 text-center space-y-2">
               <Award className="w-8 h-8 text-gold-600/70 mx-auto" />
               <p className="font-serif text-base font-bold text-wine-950">
                 Belum ada catatan prestasi kader yang dipublikasikan.
@@ -265,7 +265,7 @@ export const BusinessAchievementShowcase: React.FC = () => {
               {achievements.map((ach) => (
               <div
                 key={ach.id}
-                className="rounded-2xl sm:rounded-3xl bg-white border-2 border-gold-400/40 hover:border-gold-400 shadow-md hover:shadow-xl transition-all duration-300 flex flex-col justify-between overflow-hidden group hover:-translate-y-1"
+                className="rounded-xl sm:rounded-3xl bg-white border border-gold-400/40 sm:border-2 hover:border-gold-400 shadow-md hover:shadow-xl transition-all duration-300 flex flex-col justify-between overflow-hidden group hover:-translate-y-1"
               >
                 <div>
                   {/* Photo Documentation of Achievement */}
@@ -292,7 +292,7 @@ export const BusinessAchievementShowcase: React.FC = () => {
                       <span>{ach.level}</span>
                     </span>
 
-                    <span className="absolute bottom-3 right-3 px-2 py-0.5 rounded bg-black/65 backdrop-blur-sm text-white font-mono text-[11px] font-bold">
+                    <span className="absolute bottom-3 right-3 px-2 py-0.5 rounded bg-black/75 sm:backdrop-blur-sm text-white font-mono text-[11px] font-bold">
                       {ach.year}
                     </span>
                   </div>

@@ -72,18 +72,18 @@ export default function FieldDetailPage({
         </div>
 
         {/* HEADER PROFILE BANNER */}
-        <div className="overflow-hidden rounded-3xl bg-surface-card border border-wine-950/15 shadow-xl relative">
+        <div className="overflow-hidden rounded-xl sm:rounded-3xl bg-surface-card border border-wine-950/15 shadow-xl relative">
           <div
             className="h-2 w-full"
             style={{ backgroundColor: meta.themeColor.accent }}
           />
 
-          <div className="p-6 sm:p-8 lg:p-10 space-y-6">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+          <div className="p-4 sm:p-8 lg:p-10 space-y-5 sm:space-y-6">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 sm:gap-6">
               
-              <div className="flex items-center gap-5">
+              <div className="flex items-center gap-3.5 sm:gap-5">
                 {/* 3D Icon */}
-                <div className="relative w-20 h-20 sm:w-24 sm:h-24 p-3 rounded-3xl bg-gradient-to-br from-gold-50 via-white to-gold-100 border border-gold-300 shadow-md shrink-0 flex items-center justify-center">
+                <div className="relative w-16 h-16 sm:w-24 sm:h-24 p-2 sm:p-3 rounded-xl sm:rounded-3xl bg-gradient-to-br from-gold-50 via-white to-gold-100 border border-gold-300 shadow-md shrink-0 flex items-center justify-center">
                   <div className="relative w-full h-full">
                     <Image
                       src={meta.icon3D}
@@ -108,7 +108,7 @@ export default function FieldDetailPage({
               {/* Action: Langsung Lihat Proker */}
               <Link
                 href={`/organisasi/program-kerja?bidang=${field.id}`}
-                className="px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow flex items-center gap-2 shrink-0"
+                className="min-h-[44px] w-full sm:w-auto px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow inline-flex items-center justify-center gap-2 shrink-0"
               >
                 <FolderKanban className="w-4 h-4" />
                 <span>Lihat Proker Bidang ({projects.length})</span>
@@ -116,8 +116,8 @@ export default function FieldDetailPage({
             </div>
 
             {/* Mandat Tagline Box */}
-            <div className="p-4 rounded-2xl bg-surface-ivory border border-wine-950/10">
-              <span className="text-[10px] font-mono uppercase tracking-wider text-neutral-light block">
+            <div className="p-3.5 sm:p-4 rounded-xl sm:rounded-2xl bg-surface-ivory border border-wine-950/10">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-neutral-muted block">
                 Mandat Strategis Pilar:
               </span>
               <p className="text-sm sm:text-base font-serif font-bold text-wine-950 mt-1">
@@ -133,18 +133,18 @@ export default function FieldDetailPage({
             {/* Kabid Profile & Fokus Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
               {/* Leader Card */}
-              <div className="p-4 rounded-2xl bg-surface-ivory border border-wine-950/10 flex items-center gap-4">
-                <div className="w-12 h-12 rounded-2xl bg-brand-burgundy text-gold-200 flex items-center justify-center font-serif font-bold text-lg shrink-0 shadow-sm">
+              <div className="p-4 rounded-xl sm:rounded-2xl bg-surface-ivory border border-wine-950/10 flex items-center gap-4">
+                <div className="w-12 h-12 rounded-xl sm:rounded-2xl bg-brand-burgundy text-gold-200 flex items-center justify-center font-serif font-bold text-lg shrink-0 shadow-sm">
                   {field.leader_name.charAt(0)}
                 </div>
                 <div>
-                  <span className="text-[10px] font-mono uppercase text-brand-burgundy font-bold block">
+                  <span className="text-[11px] font-mono uppercase text-brand-burgundy font-bold block">
                     Kepala Bidang (Kabid):
                   </span>
                   <strong className="text-wine-950 text-sm font-serif block">
                     {field.leader_name}
                   </strong>
-                  <span className="text-xs text-neutral-light block mt-0.5">
+                  <span className="text-xs text-neutral-muted block mt-0.5">
                     {meta.leaderInfo.faculty}
                   </span>
                 </div>

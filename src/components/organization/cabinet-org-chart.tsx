@@ -375,7 +375,7 @@ export const CabinetOrgChart: React.FC = () => {
   return (
     <section className="relative w-full py-10 sm:py-14 select-none overflow-hidden">
       {/* Background surface */}
-      <div className="absolute inset-0 bg-gradient-to-b from-[#FFFDFC] via-[#FCF7F4] to-[#FAF2EE] rounded-3xl border border-gold-400/40 shadow-xl pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-b from-[#FFFDFC] via-[#FCF7F4] to-[#FAF2EE] rounded-xl sm:rounded-3xl border border-gold-400/40 shadow-xl pointer-events-none" />
 
       <div className="relative z-10 px-4 sm:px-8 max-w-7xl mx-auto space-y-8">
         {/* Header & Filter */}
@@ -398,7 +398,7 @@ export const CabinetOrgChart: React.FC = () => {
                 <span className="w-1.5 h-1.5 rounded-full bg-[#5A1722]" />
                 <span>Nama Pejabat Sudah Ditunjuk</span>
               </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-stone-100 border border-dashed border-stone-300 text-[#8C827F] italic">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-stone-100 border border-dashed border-stone-300 text-neutral-muted italic">
                 <span>Belum Ditunjuk (Kosong)</span>
               </span>
             </div>
@@ -408,7 +408,7 @@ export const CabinetOrgChart: React.FC = () => {
             <button
               type="button"
               onClick={() => setActiveFilter("all")}
-              className={`min-h-[38px] px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+              className={`min-h-[42px] sm:min-h-[38px] px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                 activeFilter === "all"
                   ? "bg-brand-burgundy text-white shadow-md"
                   : "bg-white text-wine-950 hover:bg-gold-50 border border-gold-300"
@@ -421,7 +421,7 @@ export const CabinetOrgChart: React.FC = () => {
                 key={b.code}
                 type="button"
                 onClick={() => setActiveFilter(b.code)}
-                className={`min-h-[38px] px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                className={`min-h-[42px] sm:min-h-[38px] px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                   activeFilter === b.code
                     ? "bg-brand-burgundy text-white shadow-md"
                     : "bg-white text-neutral-dark hover:bg-gold-50 border border-gold-300"

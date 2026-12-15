@@ -32,35 +32,35 @@ export default function FieldsListPage() {
           </div>
 
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-            <div className="max-w-3xl space-y-3">
-              <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-bold text-wine-950 tracking-tight leading-[1.15]">
+            <div className="max-w-3xl space-y-2.5 sm:space-y-3">
+              <h1 className="font-serif text-2xl sm:text-4xl lg:text-5xl font-bold text-wine-950 tracking-tight leading-[1.15]">
                 Empat Bidang Utama ARTHAKARSA
               </h1>
-              <p className="text-sm sm:text-base text-neutral-dark leading-relaxed font-sans">
+              <p className="text-xs sm:text-base text-neutral-dark leading-relaxed font-sans">
                 Empat pilar strategis kepengurusan HIPMI PT Universitas Telkom periode 2026/2027.
                 Setiap bidang menaungi kompartemen pelaksana operasional untuk merealisasikan visi kemandirian wirausaha muda.
               </p>
             </div>
 
             {/* Quick Metrics */}
-            <div className="grid grid-cols-3 sm:flex items-center gap-2.5 sm:gap-3 bg-surface-card/80 backdrop-blur-md p-2.5 rounded-2xl border border-wine-950/10 shadow-sm shrink-0 w-full sm:w-auto">
-              <div className="px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-gold-50/80 border border-gold-200 text-center">
+            <div className="grid grid-cols-3 sm:flex items-center gap-2 sm:gap-3 bg-surface-card sm:backdrop-blur-md p-2 sm:p-2.5 rounded-xl sm:rounded-2xl border border-wine-950/10 shadow-sm shrink-0 w-full sm:w-auto">
+              <div className="px-2 sm:px-3.5 py-1.5 rounded-lg sm:rounded-xl bg-gold-50/80 border border-gold-200 text-center">
                 <span className="block text-sm font-mono font-bold text-brand-burgundy">
                   {store.fields.length}
                 </span>
-                <span className="text-[10px] text-neutral-dark font-sans">Bidang Utama</span>
+                <span className="text-[11px] text-neutral-dark font-sans">Bidang Utama</span>
               </div>
-              <div className="px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-surface-ivory border border-wine-950/10 text-center">
+              <div className="px-2 sm:px-3.5 py-1.5 rounded-lg sm:rounded-xl bg-surface-ivory border border-wine-950/10 text-center">
                 <span className="block text-sm font-mono font-bold text-wine-950">
                   {store.compartments.length}
                 </span>
-                <span className="text-[10px] text-neutral-dark font-sans">Kompartemen</span>
+                <span className="text-[11px] text-neutral-dark font-sans">Kompartemen</span>
               </div>
-              <div className="px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-center">
+              <div className="px-2 sm:px-3.5 py-1.5 rounded-lg sm:rounded-xl bg-emerald-50 border border-emerald-200 text-center">
                 <span className="block text-sm font-mono font-bold text-emerald-800">
                   {store.projects.length}
                 </span>
-                <span className="text-[10px] text-emerald-700 font-sans">Program Kerja</span>
+                <span className="text-[11px] text-emerald-700 font-sans">Program Kerja</span>
               </div>
             </div>
           </div>
@@ -81,7 +81,7 @@ export default function FieldsListPage() {
             return (
               <div
                 key={field.id}
-                className="group relative rounded-3xl bg-surface-card border border-wine-950/10 shadow-sm hover:shadow-2xl hover:border-gold-400/50 transition-all duration-500 overflow-hidden flex flex-col justify-between"
+                className="group relative rounded-xl sm:rounded-3xl bg-surface-card border border-wine-950/10 shadow-sm hover:shadow-2xl hover:border-gold-400/50 transition-all duration-500 overflow-hidden flex flex-col justify-between"
               >
                 {/* Subtle Thematic Top Border Glow */}
                 <div
@@ -89,13 +89,13 @@ export default function FieldsListPage() {
                   style={{ backgroundColor: meta.themeColor.accent }}
                 />
 
-                <div className="p-6 sm:p-8 space-y-6">
+                <div className="p-4 sm:p-8 space-y-5 sm:space-y-6">
                   
                   {/* Top Header with 3D Mascot Icon & Code */}
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex items-center gap-4">
+                  <div className="flex items-start justify-between gap-3 sm:gap-4">
+                    <div className="flex items-center gap-3 sm:gap-4">
                       {/* 3D Mascot Image Container */}
-                      <div className="relative w-20 h-20 sm:w-24 sm:h-24 p-2.5 rounded-3xl bg-gradient-to-br from-gold-50 via-white to-gold-100/50 border border-gold-300 shadow-md group-hover:scale-105 group-hover:shadow-xl transition-all duration-500 shrink-0 flex items-center justify-center">
+                      <div className="relative w-16 h-16 sm:w-24 sm:h-24 p-2 sm:p-2.5 rounded-xl sm:rounded-3xl bg-gradient-to-br from-gold-50 via-white to-gold-100/50 border border-gold-300 shadow-md group-hover:scale-105 group-hover:shadow-xl transition-all duration-500 shrink-0 flex items-center justify-center">
                         <div className="relative w-full h-full">
                           <Image
                             src={meta.icon3D}

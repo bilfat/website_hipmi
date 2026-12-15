@@ -76,7 +76,7 @@ export default function PublicEventsPage() {
             {/* Cek Tiket Button */}
             <Link
               href="/aktivitas/agenda/cek-tiket"
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-surface-card hover:bg-gold-50 text-wine-950 border border-gold-400 text-xs sm:text-sm font-semibold shadow-sm hover:shadow transition-all shrink-0 self-start md:self-auto"
+              className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 sm:py-3 rounded-full bg-surface-card hover:bg-gold-50 text-wine-950 border border-gold-400 text-xs sm:text-sm font-semibold shadow-sm hover:shadow transition-all shrink-0 self-start md:self-auto"
             >
               <Ticket className="w-4 h-4 text-brand-burgundy" />
               <span>Cek Status E-Tiket Saya</span>
@@ -89,13 +89,13 @@ export default function PublicEventsPage() {
           <div className="flex flex-col sm:flex-row gap-4 items-stretch sm:items-center justify-between">
             {/* Search Input */}
             <div className="relative flex-1 max-w-md">
-              <Search className="w-4 h-4 text-neutral-light absolute left-4 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-neutral-muted absolute left-4 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Cari nama acara, topik, atau lokasi..."
-                className="w-full pl-11 pr-10 py-2.5 rounded-2xl bg-surface-card border border-wine-950/15 text-xs sm:text-sm text-wine-950 placeholder:text-neutral-light focus:outline-none focus:border-brand-burgundy focus:ring-2 focus:ring-brand-burgundy/10 shadow-sm transition-all"
+                className="w-full min-h-[44px] pl-11 pr-10 py-2.5 rounded-xl sm:rounded-2xl bg-surface-card border border-wine-950/15 text-sm text-wine-950 placeholder:text-neutral-muted/80 focus:outline-none focus:border-brand-burgundy focus:ring-2 focus:ring-brand-burgundy/10 shadow-sm transition-all"
               />
               {searchQuery && (
                 <button
@@ -137,7 +137,7 @@ export default function PublicEventsPage() {
               <button
                 key={tab.id}
                 onClick={() => setFilterCategory(tab.id)}
-                className={`px-4 py-2 rounded-full text-xs font-medium transition-all ${
+                className={`min-h-[40px] sm:min-h-0 px-4 py-2 rounded-full text-xs font-medium transition-all ${
                   filterCategory === tab.id
                     ? "bg-brand-burgundy text-white font-semibold shadow-sm"
                     : "bg-surface-card hover:bg-gold-50 text-neutral-dark border border-wine-950/10"
@@ -151,7 +151,7 @@ export default function PublicEventsPage() {
 
         {/* ==================== 3. COMPACT EVENT CARDS GRID ==================== */}
         {filteredEvents.length === 0 ? (
-          <div className="py-16 px-6 text-center rounded-3xl bg-surface-card border border-wine-950/10 space-y-4 max-w-lg mx-auto">
+          <div className="py-12 sm:py-16 px-5 sm:px-6 text-center rounded-xl sm:rounded-3xl bg-surface-card border border-wine-950/10 space-y-4 max-w-lg mx-auto">
             <div className="w-16 h-16 rounded-full bg-gold-50 border border-gold-200 flex items-center justify-center mx-auto text-brand-burgundy">
               <Calendar className="w-8 h-8 opacity-70" />
             </div>

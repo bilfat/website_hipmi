@@ -433,9 +433,9 @@ function SubmitMedpartContent() {
             {step === 2 && resolvedPkg && (
               <form onSubmit={handleContinueFromStep2} className="space-y-6">
                 {/* Selected Package Banner */}
-                <div className="p-4 rounded-2xl bg-gold-50/70 border border-gold-300 flex flex-wrap items-center justify-between gap-3">
+                <div className="p-4 rounded-xl sm:rounded-2xl bg-gold-50/70 border border-gold-300 flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <span className="text-[10px] font-mono uppercase text-brand-burgundy font-bold block">
+                    <span className="text-[11px] font-mono uppercase text-brand-burgundy font-bold block">
                       Paket Dipilih • {resolvedPkg.type}
                     </span>
                     <strong className="font-serif text-base text-wine-950">
@@ -448,14 +448,14 @@ function SubmitMedpartContent() {
                   <button
                     type="button"
                     onClick={() => setStep(1)}
-                    className="px-3.5 py-1.5 rounded-full bg-white border border-gold-300 text-xs font-semibold text-brand-burgundy hover:bg-gold-50"
+                    className="min-h-[40px] sm:min-h-0 px-3.5 py-2 sm:py-1.5 rounded-full bg-white border border-gold-300 text-xs font-semibold text-brand-burgundy hover:bg-gold-50"
                   >
                     Ganti Paket
                   </button>
                 </div>
 
                 {/* Section 1: Data Penanggung Jawab */}
-                <div className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-sm space-y-4">
+                <div className="p-4 sm:p-8 rounded-xl sm:rounded-3xl bg-surface-card border border-wine-950/10 shadow-sm space-y-4">
                   <div className="flex items-center gap-2 border-b border-wine-100 pb-3">
                     <UserCheck className="w-4 h-4 text-brand-burgundy" />
                     <h2 className="font-serif text-lg font-bold text-wine-950">
@@ -474,7 +474,7 @@ function SubmitMedpartContent() {
                         placeholder="Nama lengkap penanggung jawab"
                         value={applicantName}
                         onChange={(e) => setApplicantName(e.target.value)}
-                        className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white text-wine-950"
+                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#E9E1DC] bg-white text-sm text-wine-950"
                       />
                     </div>
 
@@ -488,7 +488,7 @@ function SubmitMedpartContent() {
                         placeholder="Contoh: HIMA Sistem Informasi / BEM Tel-U"
                         value={organization}
                         onChange={(e) => setOrganization(e.target.value)}
-                        className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white text-wine-950"
+                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#E9E1DC] bg-white text-sm text-wine-950"
                       />
                     </div>
 
@@ -502,7 +502,7 @@ function SubmitMedpartContent() {
                         placeholder="Contoh: 081234567890"
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
-                        className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white font-mono text-wine-950"
+                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#E9E1DC] bg-white text-sm font-mono text-wine-950"
                       />
                     </div>
 
@@ -516,7 +516,7 @@ function SubmitMedpartContent() {
                         placeholder="notifikasi@domain.ac.id"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white text-wine-950"
+                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#E9E1DC] bg-white text-sm text-wine-950"
                       />
                     </div>
 
@@ -530,14 +530,14 @@ function SubmitMedpartContent() {
                         placeholder="Contoh: @namakegiatan.telkom atau https://instagram.com/..."
                         value={eventInstagram}
                         onChange={(e) => setEventInstagram(e.target.value)}
-                        className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white text-wine-950"
+                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#E9E1DC] bg-white text-sm text-wine-950"
                       />
                     </div>
                   </div>
                 </div>
 
                 {/* Section 2: Detail Kegiatan */}
-                <div className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-sm space-y-4">
+                <div className="p-4 sm:p-8 rounded-xl sm:rounded-3xl bg-surface-card border border-wine-950/10 shadow-sm space-y-4">
                   <div className="flex items-center gap-2 border-b border-wine-100 pb-3">
                     <Calendar className="w-4 h-4 text-brand-burgundy" />
                     <h2 className="font-serif text-lg font-bold text-wine-950">
@@ -556,7 +556,7 @@ function SubmitMedpartContent() {
                         placeholder="Contoh: Telkom Tech Summit 2026"
                         value={eventName}
                         onChange={(e) => setEventName(e.target.value)}
-                        className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white text-wine-950"
+                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#E9E1DC] bg-white text-sm text-wine-950"
                       />
                     </div>
 
@@ -569,7 +569,7 @@ function SubmitMedpartContent() {
                         required
                         value={eventDate}
                         onChange={(e) => setEventDate(e.target.value)}
-                        className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white font-mono text-wine-950"
+                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#E9E1DC] bg-white text-sm font-mono text-wine-950"
                       />
                     </div>
 

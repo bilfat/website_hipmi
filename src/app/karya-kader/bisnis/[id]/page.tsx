@@ -77,7 +77,7 @@ export default function BusinessDetailPage({
         <div className="pt-2">
           <Link
             href="/karya-kader/bisnis"
-            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface-card hover:bg-gold-50 text-xs text-neutral-dark hover:text-brand-burgundy border border-wine-950/10 transition-colors shadow-sm"
+            className="min-h-[40px] sm:min-h-0 inline-flex items-center gap-2 px-3.5 py-2 sm:py-1.5 rounded-full bg-surface-card hover:bg-gold-50 text-xs text-neutral-dark hover:text-brand-burgundy border border-wine-950/10 transition-colors shadow-sm"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Kembali ke Katalog Bisnis Kader</span>
@@ -85,9 +85,9 @@ export default function BusinessDetailPage({
         </div>
 
         {/* Business Main Profile Header */}
-        <div className="overflow-hidden rounded-3xl bg-surface-card border border-wine-950/15 shadow-xl">
+        <div className="overflow-hidden rounded-xl sm:rounded-3xl bg-surface-card border border-wine-950/15 shadow-xl">
           {/* Cover Photo */}
-          <div className="relative aspect-[21/9] sm:aspect-[24/9] w-full bg-neutral-900 overflow-hidden">
+          <div className="relative aspect-[16/9] sm:aspect-[24/9] w-full bg-neutral-900 overflow-hidden">
             <Image
               src={biz.image_url}
               alt={biz.name}
@@ -98,24 +98,24 @@ export default function BusinessDetailPage({
             />
             <div className="absolute inset-0 bg-gradient-to-t from-wine-950 via-wine-950/30 to-transparent" />
 
-            <div className="absolute top-4 left-4 flex items-center gap-2">
-              <span className="px-3 py-1 rounded-full bg-gold-400 text-wine-950 text-xs font-mono font-bold uppercase shadow-sm">
+            <div className="absolute top-3 left-3 sm:top-4 sm:left-4 flex flex-wrap items-center gap-2">
+              <span className="px-2.5 sm:px-3 py-1 rounded-full bg-gold-400 text-wine-950 text-[11px] sm:text-xs font-mono font-bold uppercase shadow-sm">
                 {biz.category}
               </span>
-              <span className="px-3 py-1 rounded-full bg-emerald-600/90 text-white text-xs font-semibold backdrop-blur-md flex items-center gap-1">
+              <span className="px-2.5 sm:px-3 py-1 rounded-full bg-emerald-600/95 text-white text-[11px] sm:text-xs font-semibold sm:backdrop-blur-md flex items-center gap-1">
                 <ShieldCheck className="w-3.5 h-3.5" />
                 <span>Kader Terkurasi</span>
               </span>
             </div>
 
-            <div className="absolute bottom-4 left-4 right-4 text-white">
+            <div className="absolute bottom-3 left-3 right-3 sm:bottom-4 sm:left-4 sm:right-4 text-white">
               <span className="text-xs text-gold-200 font-mono block">
                 Owner: {biz.owner_name} • {biz.faculty}
               </span>
             </div>
           </div>
 
-          <div className="p-6 sm:p-8 space-y-6">
+          <div className="p-4 sm:p-8 space-y-5 sm:space-y-6">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div>
                 <h1 className="font-serif text-3xl sm:text-4xl font-bold text-wine-950">

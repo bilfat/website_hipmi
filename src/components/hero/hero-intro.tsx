@@ -39,25 +39,25 @@ export const HeroIntro: React.FC<HeroIntroProps> = ({
         }}
       >
         {/* Badge */}
-        <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-brand-burgundy/10 border border-brand-burgundy/20 text-brand-burgundy text-[10px] sm:text-[11px] font-semibold tracking-wider uppercase mb-1.5 sm:mb-2.5">
+        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 sm:px-3 rounded-full bg-brand-burgundy/10 border border-brand-burgundy/20 text-brand-burgundy text-[11px] font-semibold tracking-wider uppercase mb-1.5 sm:mb-2.5">
           <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-gold-600 shrink-0" aria-hidden="true" />
           <span>{badge}</span>
         </div>
 
         {/* Title (Main H1) */}
-        <h1 className="font-display text-[26px] xs:text-[29px] sm:text-4xl lg:text-2xl xl:text-[26px] font-extrabold text-neutral-black leading-[1.12] tracking-tight mb-1.5 sm:mb-2.5">
+        <h1 className="font-display text-2xl xs:text-[27px] sm:text-4xl lg:text-2xl xl:text-[26px] font-extrabold text-neutral-black leading-[1.15] tracking-tight mb-1.5 sm:mb-2.5">
           {title}
         </h1>
 
         {/* Description */}
-        <p className="font-ui text-[11.5px] sm:text-sm lg:text-[13px] text-neutral-dark leading-snug sm:leading-relaxed mb-1 lg:mb-5 font-normal">
+        <p className="font-ui text-xs sm:text-sm lg:text-[13px] text-neutral-dark leading-snug sm:leading-relaxed mb-2.5 lg:mb-5 font-normal">
           {description}
         </p>
       </motion.div>
 
-      {/* Main CTA Button (Desktop only; mobile hero focuses on intro, leaders, & live metrics) */}
+      {/* Main CTA Button (Visible across mobile & desktop) */}
       <motion.div
-        className="hidden lg:block"
+        className="mb-1 lg:mb-0"
         initial={isReducedMotion ? undefined : { opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{
@@ -68,7 +68,7 @@ export const HeroIntro: React.FC<HeroIntroProps> = ({
       >
         <Link
           href={ctaHref}
-          className="min-h-[44px] inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full bg-brand-burgundy hover:bg-wine-950 text-white font-ui text-xs sm:text-sm font-semibold shadow-sm hover:shadow-md transition-all duration-200 group focus-visible:ring-2 focus-visible:ring-gold-400 focus-visible:outline-none"
+          className="min-h-[42px] sm:min-h-[44px] inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-2 sm:py-2.5 rounded-full bg-brand-burgundy hover:bg-wine-950 text-white font-ui text-xs sm:text-sm font-semibold shadow-sm hover:shadow-md transition-all duration-200 group focus-visible:ring-2 focus-visible:ring-gold-400 focus-visible:outline-none"
         >
           <span>{ctaText}</span>
           <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />

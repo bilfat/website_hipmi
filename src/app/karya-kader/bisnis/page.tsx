@@ -99,11 +99,11 @@ export default function CadreBusinessesPage() {
                 <span>ETALASE USAHA RESMI • KADER ARTHAKARSA</span>
               </span>
 
-              <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-bold text-wine-950 tracking-tight leading-[1.15]">
+              <h1 className="font-serif text-2xl sm:text-4xl lg:text-5xl font-bold text-wine-950 tracking-tight leading-[1.15]">
                 Katalog Bisnis Kader HIPMI
               </h1>
 
-              <p className="text-sm sm:text-base text-neutral-dark leading-relaxed font-sans">
+              <p className="text-xs sm:text-base text-neutral-dark leading-relaxed font-sans">
                 Eksplorasi dan dukung produk karya mahasiswa kader HIPMI PT Universitas Telkom. Mulai dari kuliner nusantara, agensi digital, inovasi kemasan ramah lingkungan, konveksi apparel, hingga edutech anak.
               </p>
             </div>
@@ -112,7 +112,7 @@ export default function CadreBusinessesPage() {
             <div className="flex items-center gap-3 shrink-0">
               <Link
                 href="/personal/bisnis/baru"
-                className="px-6 py-3 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs sm:text-sm font-semibold shadow-md hover:shadow-lg transition-all flex items-center gap-2"
+                className="min-h-[44px] px-5 sm:px-6 py-2.5 sm:py-3 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs sm:text-sm font-semibold shadow-md hover:shadow-lg transition-all flex items-center gap-2"
               >
                 <Briefcase className="w-4 h-4" />
                 <span>Daftarkan Usaha Kader</span>
@@ -126,13 +126,13 @@ export default function CadreBusinessesPage() {
           <div className="flex flex-col sm:flex-row gap-4 items-stretch sm:items-center justify-between">
             {/* Search Bar */}
             <div className="relative flex-1 max-w-md">
-              <Search className="w-4 h-4 text-neutral-light absolute left-4 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-neutral-muted absolute left-4 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Cari nama brand, produk, atau pemilik..."
-                className="w-full pl-11 pr-10 py-2.5 rounded-2xl bg-surface-card border border-wine-950/15 text-xs sm:text-sm text-wine-950 placeholder:text-neutral-light focus:outline-none focus:border-brand-burgundy focus:ring-2 focus:ring-brand-burgundy/10 shadow-sm transition-all"
+                className="w-full min-h-[44px] pl-11 pr-10 py-2.5 rounded-xl sm:rounded-2xl bg-surface-card border border-wine-950/15 text-sm text-wine-950 placeholder:text-neutral-muted/80 focus:outline-none focus:border-brand-burgundy focus:ring-2 focus:ring-brand-burgundy/10 shadow-sm transition-all"
               />
               {searchQuery && (
                 <button

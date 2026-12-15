@@ -122,7 +122,7 @@ export default function PublicFeedbackPage() {
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="Contoh: Usulan kurasi tenant halal pada expo tahunan"
-                  className="w-full px-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-xs text-neutral-black focus:outline-none focus:border-brand-burgundy"
+                  className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-sm text-neutral-black placeholder:text-neutral-muted/80 focus:outline-none focus:border-brand-burgundy"
                 />
               </div>
 
@@ -136,7 +136,7 @@ export default function PublicFeedbackPage() {
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   placeholder="Tuliskan aspirasi, kritik, atau saran Anda secara santun dan konstruktif..."
-                  className="w-full px-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-xs text-neutral-black focus:outline-none focus:border-brand-burgundy"
+                  className="w-full px-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-sm text-neutral-black placeholder:text-neutral-muted/80 focus:outline-none focus:border-brand-burgundy"
                 />
               </div>
 
@@ -150,7 +150,7 @@ export default function PublicFeedbackPage() {
                     value={senderName}
                     onChange={(e) => setSenderName(e.target.value)}
                     placeholder="Kosongkan bila ingin anonim"
-                    className="w-full px-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-xs text-neutral-black focus:outline-none focus:border-brand-burgundy"
+                    className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-sm text-neutral-black placeholder:text-neutral-muted/80 focus:outline-none focus:border-brand-burgundy"
                   />
                 </div>
 
@@ -163,14 +163,14 @@ export default function PublicFeedbackPage() {
                     value={senderContact}
                     onChange={(e) => setSenderContact(e.target.value)}
                     placeholder="Diisi jika membutuhkan tindak lanjut balasan"
-                    className="w-full px-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-xs text-neutral-black focus:outline-none focus:border-brand-burgundy"
+                    className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-sm text-neutral-black placeholder:text-neutral-muted/80 focus:outline-none focus:border-brand-burgundy"
                   />
                 </div>
               </div>
 
               <button
                 type="submit"
-                className="w-full py-3.5 rounded-xl bg-brand-burgundy hover:bg-brand-darkWine text-white font-semibold text-xs sm:text-sm shadow-md transition-colors flex items-center justify-center gap-2 mt-4"
+                className="w-full min-h-[46px] py-3 rounded-xl bg-brand-burgundy hover:bg-brand-darkWine text-white font-semibold text-xs sm:text-sm shadow-md transition-colors flex items-center justify-center gap-2 mt-4"
               >
                 <span>Kirimkan Aspirasi Saya</span>
                 <Send className="w-4 h-4" />

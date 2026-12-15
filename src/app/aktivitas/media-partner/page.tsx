@@ -61,7 +61,7 @@ export default function MediaPartnerLandingPage() {
         </section>
 
         {/* ==================== 2. SOCIAL PROOF METRICS BAR ==================== */}
-        <section className="p-6 rounded-3xl bg-surface-card border border-wine-950/10 shadow-sm">
+        <section className="p-4 sm:p-6 rounded-xl sm:rounded-3xl bg-surface-card border border-wine-950/10 shadow-sm">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
             <div className="space-y-1">
               <span className="block font-serif font-bold text-2xl sm:text-3xl text-brand-burgundy">
@@ -108,21 +108,21 @@ export default function MediaPartnerLandingPage() {
           </div>
 
           {activePackages.length === 0 ? (
-            <div className="p-8 rounded-3xl bg-surface-card border border-wine-950/10 text-center space-y-2 text-xs text-neutral-dark">
+            <div className="p-6 sm:p-8 rounded-xl sm:rounded-3xl bg-surface-card border border-wine-950/10 text-center space-y-2 text-xs text-neutral-dark">
               <p className="font-serif text-base font-bold text-wine-950">
                 Belum ada paket kemitraan media partner aktif.
               </p>
               <p>Silakan hubungi tim Medkom atau periksa kembali beberapa saat lagi.</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8 items-stretch">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-8 items-stretch">
               {activePackages.map((pkg, idx) => {
                 const isPaid = pkg.price > 0 || pkg.type === "Berbayar";
                 const isFeatured = isPaid && idx === 1;
                 return (
                   <div
                     key={pkg.id}
-                    className={`relative p-6 sm:p-8 rounded-3xl bg-surface-card flex flex-col justify-between space-y-6 transition-all ${isFeatured
+                    className={`relative p-5 sm:p-8 rounded-xl sm:rounded-3xl bg-surface-card flex flex-col justify-between space-y-5 sm:space-y-6 transition-all ${isFeatured
                         ? "mt-3 md:mt-0 border-2 border-gold-400 shadow-xl ring-2 ring-gold-400/20 transform md:-translate-y-2"
                         : "border border-wine-950/10 shadow-sm hover:shadow-xl"
                       }`}

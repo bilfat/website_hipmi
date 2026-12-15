@@ -217,7 +217,7 @@ function TicketRegistrationContent({
         </div>
 
         {/* Ticket Summary Capsule */}
-        <div className="p-5 rounded-2xl bg-surface-card border border-wine-950/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="p-4 sm:p-5 rounded-xl sm:rounded-2xl bg-surface-card border border-wine-950/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <Ticket className="w-4 h-4 text-brand-burgundy" />
@@ -228,16 +228,16 @@ function TicketRegistrationContent({
             <h3 className="font-serif text-lg font-bold text-wine-950">
               {evt.title}
             </h3>
-            <p className="text-xs text-neutral-light">
+            <p className="text-xs text-neutral-muted">
               Venue: {evt.location}
             </p>
           </div>
 
           <div className="sm:text-right shrink-0 pt-3 sm:pt-0 border-t sm:border-t-0 border-wine-950/10">
-            <span className="text-[10px] text-neutral-light block uppercase font-mono">
+            <span className="text-[11px] text-neutral-muted block uppercase font-mono">
               Total Biaya
             </span>
-            <span className="font-serif text-2xl font-bold text-brand-burgundy">
+            <span className="font-serif text-xl sm:text-2xl font-bold text-brand-burgundy">
               {selectedTicket?.price === 0
                 ? "GRATIS"
                 : `Rp ${selectedTicket?.price.toLocaleString("id-ID")}`}
@@ -247,7 +247,7 @@ function TicketRegistrationContent({
 
         {/* Logged-in User Autofill Hint */}
         {currentUser && (
-          <div className="p-3.5 rounded-xl bg-gold-400/10 border border-gold-400/20 flex items-center justify-between text-xs text-wine-950">
+          <div className="p-3.5 rounded-xl bg-gold-400/10 border border-gold-400/20 flex flex-wrap items-center justify-between gap-2 text-xs text-wine-950">
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-gold-600 shrink-0" />
               <span>
@@ -257,7 +257,7 @@ function TicketRegistrationContent({
             <button
               type="button"
               onClick={handlePrefillCurrentUser}
-              className="px-3 py-1 rounded-lg bg-white border border-gold-500/30 text-wine-950 font-medium hover:bg-gold-50 transition-colors text-[11px]"
+              className="min-h-[38px] sm:min-h-0 px-3 py-1.5 sm:py-1 rounded-lg bg-white border border-gold-500/30 text-wine-950 font-medium hover:bg-gold-50 transition-colors text-[11px]"
             >
               Gunakan Data Akun Ini
             </button>
@@ -266,7 +266,7 @@ function TicketRegistrationContent({
 
         {/* Registration Form */}
         <form onSubmit={handleSubmit} className="space-y-6">
-          <div className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-lg space-y-6">
+          <div className="p-4 sm:p-8 rounded-xl sm:rounded-3xl bg-surface-card border border-wine-950/10 shadow-lg space-y-5 sm:space-y-6">
             <h2 className="text-sm font-semibold uppercase tracking-wider text-wine-950/80 font-mono">
               6 Kolom Identitas Peserta
             </h2>
@@ -336,7 +336,7 @@ function TicketRegistrationContent({
                   placeholder="Contoh: bintang@telkomuniversity.ac.id"
                   className="w-full px-4 py-2.5 rounded-xl bg-white border border-wine-950/15 focus:outline-none focus:ring-2 focus:ring-brand-burgundy/30 text-sm text-wine-950"
                 />
-                <span className="text-[11px] text-neutral-light">
+                <span className="text-[11px] text-neutral-muted block">
                   E-tiket dan konfirmasi pemesanan akan dikirimkan ke alamat email ini.
                 </span>
               </div>
@@ -409,10 +409,10 @@ function TicketRegistrationContent({
           </div>
 
           {/* Action Button */}
-          <div className="flex items-center justify-end gap-4">
+          <div className="flex flex-wrap items-center justify-end gap-3 sm:gap-4">
             <Link
               href={`/aktivitas/agenda/${evt.id}/tiket`}
-              className="px-6 py-2.5 rounded-full border border-wine-950/20 text-xs font-medium text-wine-950 hover:bg-wine-950/5 transition-colors"
+              className="min-h-[44px] inline-flex items-center justify-center px-6 py-2.5 rounded-full border border-wine-950/20 text-xs font-medium text-wine-950 hover:bg-wine-950/5 transition-colors"
             >
               Ubah Tiket
             </Link>

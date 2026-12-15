@@ -237,7 +237,7 @@ export default function AboutPage() {
                 transition={{ duration: 0.55 }}
                 className="lg:col-span-7 space-y-5"
               >
-                <h1 className="font-serif text-3xl sm:text-5xl lg:text-[3.25rem] font-extrabold text-wine-950 tracking-[-0.025em] leading-[1.1]">
+                <h1 className="font-serif text-2xl sm:text-5xl lg:text-[3.25rem] font-extrabold text-wine-950 tracking-[-0.025em] leading-[1.12]">
                   HIPMI Perguruan Tinggi{" "}
                   <span className="text-brand-burgundy italic">
                     Pertama di Indonesia
@@ -257,25 +257,25 @@ export default function AboutPage() {
                 </p>
 
                 {/* Key Historical Stats Strip */}
-                <div className="grid grid-cols-3 gap-3 sm:gap-4 pt-2 max-w-xl">
-                  <div className="p-3.5 sm:p-4 rounded-2xl bg-white border border-gold-300/70 shadow-sm">
-                    <span className="font-serif text-xl sm:text-3xl font-extrabold text-brand-burgundy tabular-nums block">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4 pt-2 max-w-xl">
+                  <div className="p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-white border border-gold-300/70 shadow-sm">
+                    <span className="font-serif text-lg sm:text-3xl font-extrabold text-brand-burgundy tabular-nums block">
                       2006
                     </span>
                     <span className="text-[11px] sm:text-xs font-medium text-neutral-dark">
                       Berdiri di IM Telkom
                     </span>
                   </div>
-                  <div className="p-3.5 sm:p-4 rounded-2xl bg-white border border-gold-300/70 shadow-sm">
-                    <span className="font-serif text-xl sm:text-3xl font-extrabold text-brand-burgundy tabular-nums block">
+                  <div className="p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-white border border-gold-300/70 shadow-sm">
+                    <span className="font-serif text-lg sm:text-3xl font-extrabold text-brand-burgundy tabular-nums block">
                       470→100
                     </span>
                     <span className="text-[11px] sm:text-xs font-medium text-neutral-dark">
                       Seleksi Ketat Kader
                     </span>
                   </div>
-                  <div className="p-3.5 sm:p-4 rounded-2xl bg-white border border-gold-300/70 shadow-sm">
-                    <span className="font-serif text-xl sm:text-3xl font-extrabold text-brand-burgundy tabular-nums block">
+                  <div className="col-span-2 sm:col-span-1 p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-white border border-gold-300/70 shadow-sm flex sm:block items-center justify-between gap-2">
+                    <span className="font-serif text-lg sm:text-3xl font-extrabold text-brand-burgundy tabular-nums block">
                       4 Tahun
                     </span>
                     <span className="text-[11px] sm:text-xs font-medium text-neutral-dark">
@@ -292,10 +292,10 @@ export default function AboutPage() {
                 transition={{ duration: 0.6, delay: 0.1 }}
                 className="lg:col-span-5"
               >
-                <div className="rounded-3xl bg-[#19060B] text-[#FDF7F2] p-6 sm:p-8 shadow-2xl border border-[#E8B577]/25 space-y-6 relative overflow-hidden">
+                <div className="rounded-xl sm:rounded-3xl bg-[#19060B] text-[#FDF7F2] p-4 sm:p-8 shadow-2xl border border-[#E8B577]/25 space-y-5 sm:space-y-6 relative overflow-hidden">
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute -top-12 -right-12 w-48 h-48 rounded-full bg-[#E8B577]/15 blur-2xl"
+                    className="hidden sm:block pointer-events-none absolute -top-12 -right-12 w-48 h-48 rounded-full bg-[#E8B577]/15 blur-2xl"
                   />
 
                   <div className="flex items-center justify-center gap-5 sm:gap-8 relative z-10">
@@ -406,7 +406,7 @@ export default function AboutPage() {
               animate={{ opacity: 1, y: 0 }}
               exit={shouldReduceMotion ? undefined : { opacity: 0, y: -12 }}
               transition={panelTransition}
-              className="rounded-3xl bg-white border border-gold-300/70 shadow-lg p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
+              className="rounded-xl sm:rounded-3xl bg-white border border-gold-300/70 shadow-lg p-4 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 items-start"
             >
               {/* Left: Narrative */}
               <div className="lg:col-span-7 space-y-5">
@@ -620,7 +620,7 @@ export default function AboutPage() {
                   animate={{ opacity: 1, y: 0 }}
                   exit={shouldReduceMotion ? undefined : { opacity: 0, y: -10 }}
                   transition={panelTransition}
-                  className="p-6 sm:p-8 rounded-3xl bg-[#FDF7F2] border border-gold-300/80 shadow-md space-y-4"
+                  className="p-4 sm:p-8 rounded-xl sm:rounded-3xl bg-[#FDF7F2] border border-gold-300/80 shadow-md space-y-4"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="px-3 py-1 rounded-full bg-brand-darkWine text-white text-xs font-semibold">
@@ -647,7 +647,7 @@ export default function AboutPage() {
               </AnimatePresence>
 
               {/* Bisnis Lahir dari Kader */}
-              <div className="p-6 rounded-3xl bg-white border border-gold-300/70 shadow-sm space-y-4">
+              <div className="p-4 sm:p-6 rounded-xl sm:rounded-3xl bg-white border border-gold-300/70 shadow-sm space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
                     <h3 className="font-serif font-bold text-lg text-wine-950">
@@ -695,7 +695,7 @@ export default function AboutPage() {
           className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-8"
         >
           {/* Filosofi Lambang */}
-          <div className="lg:col-span-6 rounded-3xl bg-white border border-gold-300/70 shadow-md p-6 sm:p-8 space-y-5">
+          <div className="lg:col-span-6 rounded-xl sm:rounded-3xl bg-white border border-gold-300/70 shadow-md p-4 sm:p-8 space-y-5">
             <div className="flex items-center gap-4 border-b border-wine-950/10 pb-4">
               <div className="w-16 h-16 relative rounded-2xl bg-surface-ivory border border-gold-300 p-2 shrink-0">
                 <Image
@@ -751,7 +751,7 @@ export default function AboutPage() {
           </div>
 
           {/* Peta Sinergi Kelembagaan */}
-          <div className="lg:col-span-6 rounded-3xl bg-white border border-gold-300/70 shadow-md p-6 sm:p-8 space-y-5 flex flex-col justify-between">
+          <div className="lg:col-span-6 rounded-xl sm:rounded-3xl bg-white border border-gold-300/70 shadow-md p-4 sm:p-8 space-y-5 flex flex-col justify-between">
             <div className="space-y-2">
               <h3 className="font-serif font-bold text-xl text-wine-950">
                 Sinergi Kelembagaan HIPMI
@@ -838,7 +838,7 @@ export default function AboutPage() {
           {...sectionReveal}
           className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
         >
-          <div className="rounded-3xl bg-gradient-to-r from-[#19060B] via-brand-darkWine to-brand-burgundy text-white p-8 sm:p-12 shadow-2xl border border-[#E8B577]/35 text-center space-y-5 relative overflow-hidden">
+          <div className="rounded-xl sm:rounded-3xl bg-gradient-to-r from-[#19060B] via-brand-darkWine to-brand-burgundy text-white p-5 sm:p-12 shadow-2xl border border-[#E8B577]/35 text-center space-y-4 sm:space-y-5 relative overflow-hidden">
             <h2 className="font-serif text-2xl sm:text-4xl font-extrabold tracking-tight leading-tight max-w-2xl mx-auto">
               Jelajahi Ekosistem{" "}
               <span className="text-[#E8B577] italic">

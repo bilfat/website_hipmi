@@ -67,7 +67,7 @@ export default function HomePage() {
 
           {/* Asymmetric 1 Major + 2 Stacked Grid (Compact on Mobile, Full Editorial on sm/lg+) */}
           {publishedArticles.length === 0 ? (
-            <div className="p-8 sm:p-10 rounded-2xl sm:rounded-3xl bg-white border border-gold-400/40 text-center space-y-2">
+            <div className="p-6 sm:p-10 rounded-xl sm:rounded-3xl bg-white border border-gold-400/40 text-center space-y-2">
               <Newspaper className="w-8 h-8 text-gold-600/70 mx-auto" />
               <p className="font-serif text-base font-bold text-wine-950">
                 Belum ada berita atau rilis pers yang dipublikasikan.
@@ -83,7 +83,7 @@ export default function HomePage() {
               <div className="lg:col-span-7">
                 <Link
                   href={`/aktivitas/berita/${mainArticle.id}`}
-                  className="h-full p-4 sm:p-8 rounded-2xl sm:rounded-3xl bg-white border-2 border-gold-400/40 hover:border-gold-400 shadow-sm sm:shadow-md hover:shadow-xl transition-all duration-300 flex flex-col justify-between group"
+                  className="h-full p-4 sm:p-8 rounded-xl sm:rounded-3xl bg-white border border-gold-400/40 sm:border-2 hover:border-gold-400 shadow-sm sm:shadow-md hover:shadow-xl transition-all duration-300 flex flex-col justify-between group"
                 >
                   <div className="space-y-2 sm:space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
@@ -126,7 +126,7 @@ export default function HomePage() {
                 <Link
                   key={art.id}
                   href={`/aktivitas/berita/${art.id}`}
-                  className="p-3.5 sm:p-6 rounded-2xl sm:rounded-3xl bg-white border border-gold-400/35 sm:border-2 sm:border-gold-400/30 hover:border-gold-400 shadow-xs sm:shadow-sm hover:shadow-lg transition-all duration-300 flex flex-col justify-between group"
+                  className="p-3.5 sm:p-6 rounded-xl sm:rounded-3xl bg-white border border-gold-400/35 sm:border-2 sm:border-gold-400/30 hover:border-gold-400 shadow-xs sm:shadow-sm hover:shadow-lg transition-all duration-300 flex flex-col justify-between group"
                 >
                   <div className="space-y-1.5 sm:space-y-2.5">
                     <div className="flex items-center justify-between gap-2">

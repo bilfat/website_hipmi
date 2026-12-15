@@ -82,38 +82,38 @@ export const LogoPhilosophySection: React.FC = () => {
     LOGO_SHARDS.find((s) => s.id === activeShardId) || LOGO_SHARDS[0];
 
   return (
-    <section className="py-20 md:py-28 bg-surface-warm-white relative overflow-hidden border-b border-wine-950/10">
-      {/* Background ambient accents */}
-      <div className="absolute top-1/2 left-0 w-96 h-96 bg-gold-400/8 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-0 right-0 w-[500px] h-[500px] bg-brand-burgundy/6 rounded-full blur-3xl pointer-events-none" />
+    <section className="py-10 sm:py-20 md:py-28 bg-surface-warm-white relative overflow-hidden border-b border-wine-950/10">
+      {/* Background ambient accents (hidden on mobile for GPU performance) */}
+      <div className="hidden sm:block absolute top-1/2 left-0 w-96 h-96 bg-gold-400/8 rounded-full blur-3xl pointer-events-none" />
+      <div className="hidden sm:block absolute bottom-0 right-0 w-[500px] h-[500px] bg-brand-burgundy/6 rounded-full blur-3xl pointer-events-none" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 relative z-10">
         {/* Header */}
-        <div className="text-center max-w-2xl mx-auto mb-14 space-y-3">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-gold-100/70 border border-gold-300/80 text-brand-burgundy text-xs font-semibold tracking-wider uppercase">
+        <div className="text-center max-w-2xl mx-auto mb-7 sm:mb-14 space-y-2.5 sm:space-y-3">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-gold-100/70 border border-gold-300/80 text-brand-burgundy text-[11px] sm:text-xs font-semibold tracking-wider uppercase">
             <Sparkles className="w-3.5 h-3.5 text-gold-600" />
             <span>Filosofi Lambang ARTHAKARSA</span>
           </div>
-          <h2 className="font-display text-3xl sm:text-4xl md:text-5xl font-extrabold text-neutral-black tracking-tight">
+          <h2 className="font-display text-2xl sm:text-4xl md:text-5xl font-extrabold text-neutral-black tracking-tight">
             Lima Elemen Penopang <span className="text-brand-burgundy italic">Visi</span>
           </h2>
-          <p className="font-ui text-sm sm:text-base text-neutral-muted leading-relaxed">
+          <p className="font-ui text-xs sm:text-base text-neutral-muted leading-relaxed">
             Setiap lengkung dan garis lambang ARTHAKARSA merepresentasikan nilai luhur serta komitmen kami dalam menggerakkan ekosistem wirausaha muda.
           </p>
         </div>
 
         {/* Shard Selector Navigation */}
-        <div className="flex flex-wrap justify-center gap-2.5 sm:gap-3 mb-10 max-w-4xl mx-auto">
+        <div className="flex flex-wrap justify-center gap-2 sm:gap-3 mb-6 sm:mb-10 max-w-4xl mx-auto">
           {LOGO_SHARDS.map((shard) => {
             const isActive = shard.id === activeShardId;
             return (
               <button
                 key={shard.id}
                 onClick={() => setActiveShardId(shard.id)}
-                className={`flex items-center gap-2.5 px-4 py-2.5 rounded-full font-ui text-xs sm:text-sm font-semibold transition-all duration-300 ${
+                className={`min-h-[42px] sm:min-h-0 flex items-center gap-2 sm:gap-2.5 px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-full font-ui text-xs sm:text-sm font-semibold transition-all duration-300 ${
                   isActive
                     ? "bg-brand-burgundy text-white shadow-[0_6px_20px_rgba(90,23,34,0.25)] scale-105"
-                    : "bg-white/80 hover:bg-white text-neutral-dark border border-brand-burgundy/15 hover:border-gold-400"
+                    : "bg-white hover:bg-white text-neutral-dark border border-brand-burgundy/15 hover:border-gold-400"
                 }`}
               >
                 <div className="w-5 h-5 relative flex-shrink-0">
@@ -139,16 +139,16 @@ export const LogoPhilosophySection: React.FC = () => {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -16 }}
               transition={{ duration: 0.35, ease: [0.22, 0.8, 0.3, 1] }}
-              className="p-6 sm:p-10 rounded-3xl bg-white/90 backdrop-blur-md border border-brand-burgundy/15 shadow-[0_12px_40px_rgba(61,15,22,0.06)] relative overflow-hidden"
+              className="p-4 sm:p-10 rounded-xl sm:rounded-3xl bg-white sm:bg-white/90 sm:backdrop-blur-md border border-brand-burgundy/15 shadow-[0_12px_40px_rgba(61,15,22,0.06)] relative overflow-hidden"
             >
               {/* Subtle accent bar */}
               <div className="absolute top-0 left-8 right-8 h-1 bg-gradient-to-r from-transparent via-gold-400 to-transparent" />
 
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-5 sm:gap-8 items-center">
                 {/* Visual Shard Asset */}
                 <div className="md:col-span-5 flex items-center justify-center">
-                  <div className="relative w-48 h-48 sm:w-56 sm:h-56 p-6 rounded-2xl bg-surface-ivory/80 border border-gold-300/40 flex items-center justify-center shadow-inner group">
-                    <div className="absolute inset-0 bg-gold-400/10 rounded-2xl blur-xl" />
+                  <div className="relative w-36 h-36 sm:w-56 sm:h-56 p-4 sm:p-6 rounded-xl sm:rounded-2xl bg-surface-ivory/80 border border-gold-300/40 flex items-center justify-center shadow-inner group">
+                    <div className="hidden sm:block absolute inset-0 bg-gold-400/10 rounded-2xl blur-xl" />
                     <div className="relative w-full h-full filter drop-shadow-[0_10px_20px_rgba(61,15,22,0.15)] transition-transform duration-500 group-hover:scale-110">
                       <Image
                         src={activeShard.asset}
@@ -166,7 +166,7 @@ export const LogoPhilosophySection: React.FC = () => {
                     {activeShard.tag}
                   </span>
 
-                  <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-neutral-black tracking-tight">
+                  <h3 className="font-display text-xl sm:text-3xl font-extrabold text-neutral-black tracking-tight">
                     {activeShard.name}
                   </h3>
 
@@ -181,7 +181,7 @@ export const LogoPhilosophySection: React.FC = () => {
                   <div className="pt-4 border-t border-brand-burgundy/10 flex flex-wrap items-center justify-center md:justify-start gap-4">
                     <Link
                       href="/tentang-kami"
-                      className="inline-flex items-center gap-2 text-xs font-semibold text-brand-burgundy hover:text-wine-950 transition-colors group"
+                      className="min-h-[44px] sm:min-h-0 inline-flex items-center gap-2 text-xs font-semibold text-brand-burgundy hover:text-wine-950 transition-colors group"
                     >
                       <span>Pelajari Profil & Visi Selengkapnya</span>
                       <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" />

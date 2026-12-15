@@ -167,18 +167,18 @@ export default function CekTiketPage() {
       <div className="max-w-3xl mx-auto px-4 sm:px-6 space-y-8 pb-16">
         <Link
           href="/aktivitas/agenda"
-          className="inline-flex items-center gap-1.5 text-xs text-neutral-dark hover:text-brand-burgundy transition-colors"
+          className="min-h-[40px] sm:min-h-0 inline-flex items-center gap-1.5 text-xs text-neutral-dark hover:text-brand-burgundy transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Kembali ke Daftar Agenda</span>
         </Link>
 
         {/* Header Section */}
-        <div className="text-center space-y-3">
-          <span className="text-[10px] px-3 py-1 rounded-full font-mono font-bold uppercase bg-gold-500/10 text-gold-700 border border-gold-400/20">
+        <div className="text-center space-y-2.5 sm:space-y-3">
+          <span className="text-[11px] px-3 py-1 rounded-full font-mono font-bold uppercase bg-gold-500/10 text-gold-700 border border-gold-400/20">
             Lacak Pesanan &amp; E-Ticket
           </span>
-          <h1 className="font-serif text-3xl sm:text-4xl font-bold text-wine-950">
+          <h1 className="font-serif text-2xl sm:text-4xl font-bold text-wine-950">
             Cek Status E-Tiket Saya
           </h1>
           <p className="text-xs sm:text-sm text-neutral-dark max-w-lg mx-auto">
@@ -214,7 +214,7 @@ export default function CekTiketPage() {
 
         {mode === "order_code" ? (
           <div className="space-y-6">
-            <div className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-wine-950/15 shadow-xl space-y-5">
+            <div className="p-4 sm:p-8 rounded-xl sm:rounded-3xl bg-surface-card border border-wine-950/15 shadow-xl space-y-5">
               {lookupError && (
                 <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-start gap-2">
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -266,7 +266,7 @@ export default function CekTiketPage() {
             </div>
 
             {orderResult && (
-              <div className="p-6 sm:p-7 rounded-3xl bg-white border border-[#E8B577] shadow-lg space-y-5 text-xs">
+              <div className="p-4 sm:p-7 rounded-xl sm:rounded-3xl bg-white border border-[#E8B577] shadow-lg space-y-5 text-xs">
                 <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[#E9E1DC]">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">

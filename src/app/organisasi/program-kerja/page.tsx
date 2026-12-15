@@ -111,34 +111,34 @@ export default function PublicProjectsDirectoryPage() {
             <span>DIREKTORI PROGRAM KERJA • KABINET ARTHAKARSA</span>
           </div>
 
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-            <div className="max-w-3xl space-y-3">
-              <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-bold text-wine-950 tracking-tight leading-[1.15]">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 sm:gap-6">
+            <div className="max-w-3xl space-y-2.5 sm:space-y-3">
+              <h1 className="font-serif text-2xl sm:text-4xl lg:text-5xl font-bold text-wine-950 tracking-tight leading-[1.15]">
                 Inisiatif Nyata & Program Kerja Unggulan
               </h1>
-              <p className="text-sm sm:text-base text-neutral-dark leading-relaxed font-sans">
+              <p className="text-xs sm:text-base text-neutral-dark leading-relaxed font-sans">
                 Eksplorasi seluruh agenda strategis, pelatihan kepemimpinan, pameran wirausaha mahasiswa,
                 serta kemitraan ekosistem bisnis yang diinisiasi oleh 4 Bidang Utama HIPMI Perguruan Tinggi Telkom University.
               </p>
             </div>
 
             {/* Quick Metrics */}
-            <div className="grid grid-cols-2 sm:flex items-center gap-2 sm:gap-3 bg-surface-card/80 backdrop-blur-md p-2 rounded-2xl border border-wine-950/10 shadow-sm shrink-0 w-full sm:w-auto">
-              <div className="px-3 py-1.5 rounded-xl bg-gold-50/80 border border-gold-200 text-center">
+            <div className="grid grid-cols-2 sm:flex items-center gap-2 sm:gap-3 bg-surface-card sm:backdrop-blur-md p-2 rounded-xl sm:rounded-2xl border border-wine-950/10 shadow-sm shrink-0 w-full sm:w-auto">
+              <div className="px-3 py-1.5 rounded-lg sm:rounded-xl bg-gold-50/80 border border-gold-200 text-center">
                 <span className="block text-xs font-mono font-bold text-brand-burgundy">{stats.total}</span>
-                <span className="text-[10px] text-neutral-dark font-sans">Total Proker</span>
+                <span className="text-[11px] text-neutral-dark font-sans">Total Proker</span>
               </div>
-              <div className="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-center">
+              <div className="px-3 py-1.5 rounded-lg sm:rounded-xl bg-emerald-50 border border-emerald-200 text-center">
                 <span className="block text-xs font-mono font-bold text-emerald-800">{stats.ongoing}</span>
-                <span className="text-[10px] text-emerald-700 font-sans">Berjalan</span>
+                <span className="text-[11px] text-emerald-700 font-sans">Berjalan</span>
               </div>
-              <div className="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-center">
+              <div className="px-3 py-1.5 rounded-lg sm:rounded-xl bg-amber-50 border border-amber-200 text-center">
                 <span className="block text-xs font-mono font-bold text-amber-800">{stats.planned}</span>
-                <span className="text-[10px] text-amber-700 font-sans">Terencana</span>
+                <span className="text-[11px] text-amber-700 font-sans">Terencana</span>
               </div>
-              <div className="px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-center">
+              <div className="px-3 py-1.5 rounded-lg sm:rounded-xl bg-blue-50 border border-blue-200 text-center">
                 <span className="block text-xs font-mono font-bold text-blue-800">{stats.completed}</span>
-                <span className="text-[10px] text-blue-700 font-sans">Selesai</span>
+                <span className="text-[11px] text-blue-700 font-sans">Selesai</span>
               </div>
             </div>
           </div>
@@ -146,15 +146,15 @@ export default function PublicProjectsDirectoryPage() {
 
         {/* ==================== 2. FEATURED FLAGSHIP SPOTLIGHT ==================== */}
         {flagshipProject && flagshipVisual && !searchQuery && fieldFilter === "all" && statusFilter === "all" && (
-          <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-darkWine via-brand-burgundy to-wine-950 text-white shadow-2xl border border-gold-400/30">
+          <section className="relative overflow-hidden rounded-xl sm:rounded-3xl bg-gradient-to-br from-brand-darkWine via-brand-burgundy to-wine-950 text-white shadow-2xl border border-gold-400/30">
             {/* Background Texture & Glow */}
-            <div className="absolute top-0 right-0 w-96 h-96 bg-gold-500/10 rounded-full blur-3xl pointer-events-none" />
-            <div className="absolute -bottom-20 -left-20 w-80 h-80 bg-brand-burgundy/40 rounded-full blur-2xl pointer-events-none" />
+            <div className="hidden sm:block absolute top-0 right-0 w-96 h-96 bg-gold-500/10 rounded-full blur-3xl pointer-events-none" />
+            <div className="hidden sm:block absolute -bottom-20 -left-20 w-80 h-80 bg-brand-burgundy/40 rounded-full blur-2xl pointer-events-none" />
 
-            <div className="relative grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center p-6 sm:p-8 lg:p-10">
+            <div className="relative grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 lg:gap-8 items-center p-4 sm:p-8 lg:p-10">
               
               {/* Left Column: Image Banner */}
-              <div className="lg:col-span-5 relative group overflow-hidden rounded-2xl aspect-[16/10] sm:aspect-[16/9] lg:aspect-[4/3] border border-gold-300/30 shadow-xl">
+              <div className="lg:col-span-5 relative group overflow-hidden rounded-xl sm:rounded-2xl aspect-[16/10] sm:aspect-[16/9] lg:aspect-[4/3] border border-gold-300/30 shadow-xl">
                 <Image
                   src={(flagshipProject as typeof flagshipProject & { cover_url?: string }).cover_url || flagshipProject.logo_url || flagshipVisual.image}
                   alt={flagshipProject.name}
@@ -167,8 +167,8 @@ export default function PublicProjectsDirectoryPage() {
                 
                 {/* Badges Over Image */}
                 <div className="absolute top-3 left-3 flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/90 backdrop-blur-md text-white text-[11px] font-mono font-bold shadow-md">
-                    <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-600/95 sm:backdrop-blur-md text-white text-[11px] font-mono font-bold shadow-md">
+                    <span className="w-2 h-2 rounded-full bg-white animate-pulse motion-reduce:animate-none" />
                     {flagshipProject.operational_status === "ongoing"
                       ? "Sedang Berjalan (Ongoing)"
                       : flagshipProject.operational_status === "planned"
@@ -228,7 +228,7 @@ export default function PublicProjectsDirectoryPage() {
                   <div className="flex items-center gap-2.5 p-3 rounded-xl bg-white/5 border border-white/10">
                     <Calendar className="w-4 h-4 text-gold-400 shrink-0" />
                     <div>
-                      <span className="text-[10px] text-white/60 block uppercase font-mono">Puncak Acara:</span>
+                      <span className="text-[11px] text-white/75 block uppercase font-mono">Puncak Acara:</span>
                       <strong>
                         {flagshipProject.hide_main_event_date_public || !flagshipProject.main_event_date
                           ? "Segera Diumumkan"
@@ -244,7 +244,7 @@ export default function PublicProjectsDirectoryPage() {
                   <div className="flex items-center gap-2.5 p-3 rounded-xl bg-white/5 border border-white/10">
                     <MapPin className="w-4 h-4 text-gold-400 shrink-0" />
                     <div>
-                      <span className="text-[10px] text-white/60 block uppercase font-mono">Lokasi Pelaksanaan:</span>
+                      <span className="text-[11px] text-white/75 block uppercase font-mono">Lokasi Pelaksanaan:</span>
                       <strong className="truncate block max-w-[220px]">{flagshipProject.location}</strong>
                     </div>
                   </div>
@@ -326,7 +326,7 @@ export default function PublicProjectsDirectoryPage() {
             <div className="flex flex-wrap gap-2">
               <button
                 onClick={() => setFieldFilter("all")}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all ${
+                className={`min-h-[40px] sm:min-h-0 px-3.5 py-2 sm:py-1.5 rounded-full text-xs font-medium transition-all ${
                   fieldFilter === "all"
                     ? "bg-brand-burgundy text-white font-semibold shadow-sm"
                     : "bg-surface-card hover:bg-gold-50 text-neutral-dark border border-wine-950/10"
@@ -343,7 +343,7 @@ export default function PublicProjectsDirectoryPage() {
                   <button
                     key={field.id}
                     onClick={() => setFieldFilter(field.id)}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs transition-all ${
+                    className={`min-h-[40px] sm:min-h-0 inline-flex items-center gap-1.5 px-3.5 py-2 sm:py-1.5 rounded-full text-xs transition-all ${
                       isSelected
                         ? "bg-brand-burgundy text-white font-semibold shadow-sm"
                         : "bg-surface-card hover:bg-gold-50 text-neutral-dark border border-wine-950/10"
@@ -378,7 +378,7 @@ export default function PublicProjectsDirectoryPage() {
                 <button
                   key={tab.id}
                   onClick={() => setStatusFilter(tab.id)}
-                  className={`px-3 py-1 rounded-full text-xs transition-all ${
+                  className={`min-h-[40px] sm:min-h-0 px-3.5 py-1.5 sm:py-1 rounded-full text-xs transition-all ${
                     statusFilter === tab.id
                       ? "bg-wine-950 text-gold-200 font-semibold shadow-sm"
                       : "bg-surface-card/60 hover:bg-gold-50/60 text-neutral-dark border border-wine-950/10"
@@ -395,7 +395,7 @@ export default function PublicProjectsDirectoryPage() {
         {/* ==================== 4. EDITORIAL PROJECTS GRID ==================== */}
         {filteredProjects.length === 0 ? (
           /* Empty State */
-          <div className="py-16 px-6 text-center rounded-3xl bg-surface-card border border-wine-950/10 space-y-4 max-w-lg mx-auto">
+          <div className="py-12 sm:py-16 px-5 sm:px-6 text-center rounded-xl sm:rounded-3xl bg-surface-card border border-wine-950/10 space-y-4 max-w-lg mx-auto">
             <div className="w-16 h-16 rounded-full bg-gold-50 border border-gold-200 flex items-center justify-center mx-auto text-brand-burgundy">
               <FolderKanban className="w-8 h-8 opacity-70" />
             </div>

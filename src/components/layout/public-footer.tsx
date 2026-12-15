@@ -130,14 +130,14 @@ export function PublicFooter() {
   };
 
   return (
-    <footer className="relative bg-brand-burgundy text-white rounded-t-[28px] sm:rounded-t-[44px] lg:rounded-t-[52px] border-t-2 border-gold-400/40 shadow-[0_-16px_40px_rgba(45,10,15,0.16)] overflow-hidden">
+    <footer className="relative bg-brand-burgundy text-white rounded-t-[28px] sm:rounded-t-[44px] lg:rounded-t-[52px] shadow-[0_-16px_40px_rgba(45,10,15,0.16)] overflow-hidden">
       {/* Top Center Gold Accent Glow Bar */}
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-44 sm:w-72 h-1 bg-gradient-to-r from-transparent via-gold-400/90 to-transparent rounded-full shadow-[0_0_16px_rgba(232,181,119,0.8)]" />
 
-      {/* Subtle Ambient Radial Lighting */}
-      <div className="absolute -top-24 left-1/2 -translate-x-1/2 w-[600px] h-48 bg-gold-400/15 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-gold-400/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-0 left-0 w-[450px] h-[450px] bg-wine-950/60 rounded-full blur-3xl pointer-events-none" />
+      {/* Subtle Ambient Radial Lighting (hidden on small mobile for GPU budget) */}
+      <div className="hidden sm:block absolute -top-24 left-1/2 -translate-x-1/2 w-[600px] h-48 bg-gold-400/15 rounded-full blur-3xl pointer-events-none" />
+      <div className="hidden sm:block absolute top-0 right-0 w-[500px] h-[500px] bg-gold-400/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="hidden sm:block absolute bottom-0 left-0 w-[450px] h-[450px] bg-wine-950/60 rounded-full blur-3xl pointer-events-none" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-16 pb-8 sm:pb-12 relative z-10 space-y-6 sm:space-y-10">
         
@@ -172,7 +172,7 @@ export function PublicFooter() {
                 href={item.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-wine-950/75 border border-gold-400/30 text-xs font-semibold text-gold-100 active:scale-95 transition-transform"
+                className="min-h-[44px] inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-wine-950/75 border border-gold-400/30 text-xs font-semibold text-gold-100 active:scale-95 transition-transform"
                 title={`${item.name} HIPMI PT Telkom (${item.handle})`}
               >
                 <span className={`w-6 h-6 rounded-lg ${item.badgeBg} flex items-center justify-center text-white shrink-0`}>
@@ -277,7 +277,7 @@ export function PublicFooter() {
               type="button"
               onClick={() => toggleSection("struktur")}
               aria-expanded={openSection === "struktur"}
-              className="w-full flex items-center justify-between md:pointer-events-none text-left pb-1 md:pb-1.5 md:border-b md:border-gold-400/25"
+              className="w-full min-h-[44px] md:min-h-0 flex items-center justify-between md:pointer-events-none text-left py-1.5 md:pb-1.5 md:pt-0 md:border-b md:border-gold-400/25"
             >
               <h4 className="font-serif font-bold text-sm text-gold-200 tracking-wide">
                 Struktur &amp; Profil
@@ -288,34 +288,34 @@ export function PublicFooter() {
                 }`}
               />
             </button>
-            <ul className={`${openSection === "struktur" ? "block" : "hidden"} md:block space-y-2 text-xs text-white/85 pt-1 md:pt-0`}>
+            <ul className={`${openSection === "struktur" ? "block" : "hidden"} md:block space-y-1 md:space-y-2 text-xs text-white/85 pt-1 md:pt-0`}>
               <li>
-                <Link href="/" className="hover:text-gold-200 transition-colors inline-block py-0.5">
+                <Link href="/" className="hover:text-gold-200 transition-colors inline-flex items-center min-h-[38px] md:min-h-0 py-1 md:py-0.5">
                   Beranda Utama
                 </Link>
               </li>
               <li>
-                <Link href="/tentang-kami" className="hover:text-gold-200 transition-colors inline-block py-0.5">
+                <Link href="/tentang-kami" className="hover:text-gold-200 transition-colors inline-flex items-center min-h-[38px] md:min-h-0 py-1 md:py-0.5">
                   Tentang Kami &amp; Sejarah
                 </Link>
               </li>
               <li>
-                <Link href="/organisasi/kabinet" className="hover:text-gold-200 transition-colors inline-block py-0.5">
+                <Link href="/organisasi/kabinet" className="hover:text-gold-200 transition-colors inline-flex items-center min-h-[38px] md:min-h-0 py-1 md:py-0.5">
                   Kabinet ARTHAKARSA
                 </Link>
               </li>
               <li>
-                <Link href="/organisasi/bidang" className="hover:text-gold-200 transition-colors inline-block py-0.5">
+                <Link href="/organisasi/bidang" className="hover:text-gold-200 transition-colors inline-flex items-center min-h-[38px] md:min-h-0 py-1 md:py-0.5">
                   4 Bidang Kepengurusan
                 </Link>
               </li>
               <li>
-                <Link href="/organisasi/kompartemen" className="hover:text-gold-200 transition-colors inline-block py-0.5">
+                <Link href="/organisasi/kompartemen" className="hover:text-gold-200 transition-colors inline-flex items-center min-h-[38px] md:min-h-0 py-1 md:py-0.5">
                   8 Kompartemen Kerja
                 </Link>
               </li>
               <li>
-                <Link href="/organisasi/program-kerja" className="hover:text-gold-200 transition-colors inline-block py-0.5">
+                <Link href="/organisasi/program-kerja" className="hover:text-gold-200 transition-colors inline-flex items-center min-h-[38px] md:min-h-0 py-1 md:py-0.5">
                   Direktori Program Kerja
                 </Link>
               </li>
@@ -328,7 +328,7 @@ export function PublicFooter() {
               type="button"
               onClick={() => toggleSection("layanan")}
               aria-expanded={openSection === "layanan"}
-              className="w-full flex items-center justify-between md:pointer-events-none text-left pb-1 md:pb-1.5 md:border-b md:border-gold-400/25"
+              className="w-full min-h-[44px] md:min-h-0 flex items-center justify-between md:pointer-events-none text-left py-1.5 md:pb-1.5 md:pt-0 md:border-b md:border-gold-400/25"
             >
               <h4 className="font-serif font-bold text-sm text-gold-200 tracking-wide">
                 Layanan &amp; Interaksi
@@ -339,44 +339,44 @@ export function PublicFooter() {
                 }`}
               />
             </button>
-            <ul className={`${openSection === "layanan" ? "block" : "hidden"} md:block space-y-2 text-xs text-white/85 pt-1 md:pt-0`}>
+            <ul className={`${openSection === "layanan" ? "block" : "hidden"} md:block space-y-1 md:space-y-2 text-xs text-white/85 pt-1 md:pt-0`}>
               <li>
-                <Link href="/aktivitas/agenda" className="hover:text-gold-200 transition-colors inline-block py-0.5">
+                <Link href="/aktivitas/agenda" className="hover:text-gold-200 transition-colors inline-flex items-center min-h-[38px] md:min-h-0 py-1 md:py-0.5">
                   Agenda &amp; Beli E-Tiket
                 </Link>
               </li>
               <li>
-                <Link href="/aktivitas/agenda/cek-tiket" className="hover:text-gold-200 transition-colors inline-block py-0.5">
+                <Link href="/aktivitas/agenda/cek-tiket" className="hover:text-gold-200 transition-colors inline-flex items-center min-h-[38px] md:min-h-0 py-1 md:py-0.5">
                   Cek Status E-Tiket (NIM)
                 </Link>
               </li>
               <li>
-                <Link href="/aktivitas/berita" className="hover:text-gold-200 transition-colors inline-block py-0.5">
+                <Link href="/aktivitas/berita" className="hover:text-gold-200 transition-colors inline-flex items-center min-h-[38px] md:min-h-0 py-1 md:py-0.5">
                   Portal Berita &amp; Artikel
                 </Link>
               </li>
               <li>
-                <Link href="/aktivitas/media-partner" className="hover:text-gold-200 transition-colors inline-block py-0.5">
+                <Link href="/aktivitas/media-partner" className="hover:text-gold-200 transition-colors inline-flex items-center min-h-[38px] md:min-h-0 py-1 md:py-0.5">
                   Layanan Media Partner
                 </Link>
               </li>
               <li>
-                <Link href="/aktivitas/media-partner/cek-status" className="hover:text-gold-200 transition-colors inline-block py-0.5">
+                <Link href="/aktivitas/media-partner/cek-status" className="hover:text-gold-200 transition-colors inline-flex items-center min-h-[38px] md:min-h-0 py-1 md:py-0.5">
                   Cek Status Pengajuan Medpart
                 </Link>
               </li>
               <li>
-                <Link href="/karya-kader/bisnis" className="hover:text-gold-200 transition-colors inline-block py-0.5">
+                <Link href="/karya-kader/bisnis" className="hover:text-gold-200 transition-colors inline-flex items-center min-h-[38px] md:min-h-0 py-1 md:py-0.5">
                   Etalase Bisnis Kader
                 </Link>
               </li>
               <li>
-                <Link href="/karya-kader/prestasi" className="hover:text-gold-200 transition-colors inline-block py-0.5">
+                <Link href="/karya-kader/prestasi" className="hover:text-gold-200 transition-colors inline-flex items-center min-h-[38px] md:min-h-0 py-1 md:py-0.5">
                   Galeri Prestasi Kader
                 </Link>
               </li>
               <li>
-                <Link href="/kotak-suara" className="hover:text-gold-200 transition-colors inline-block py-0.5">
+                <Link href="/kotak-suara" className="hover:text-gold-200 transition-colors inline-flex items-center min-h-[38px] md:min-h-0 py-1 md:py-0.5">
                   Kotak Suara Aspirasi
                 </Link>
               </li>
@@ -389,7 +389,7 @@ export function PublicFooter() {
               type="button"
               onClick={() => toggleSection("akun")}
               aria-expanded={openSection === "akun"}
-              className="w-full flex items-center justify-between md:pointer-events-none text-left pb-1 md:pb-1.5 md:border-b md:border-gold-400/25"
+              className="w-full min-h-[44px] md:min-h-0 flex items-center justify-between md:pointer-events-none text-left py-1.5 md:pb-1.5 md:pt-0 md:border-b md:border-gold-400/25"
             >
               <h4 className="font-serif font-bold text-sm text-gold-200 tracking-wide">
                 Area Akun &amp; Portal
@@ -400,30 +400,30 @@ export function PublicFooter() {
                 }`}
               />
             </button>
-            <ul className={`${openSection === "akun" ? "block" : "hidden"} md:block space-y-2 text-xs text-white/85 pt-1 md:pt-0`}>
+            <ul className={`${openSection === "akun" ? "block" : "hidden"} md:block space-y-1 md:space-y-2 text-xs text-white/85 pt-1 md:pt-0`}>
               <li>
-                <Link href="/masuk" className="hover:text-gold-200 transition-colors inline-flex items-center gap-1 py-0.5">
+                <Link href="/masuk" className="hover:text-gold-200 transition-colors inline-flex items-center gap-1 min-h-[38px] md:min-h-0 py-1 md:py-0.5">
                   <span>Masuk Akun Anggota</span>
                   <ArrowUpRight className="w-3 h-3 text-gold-300" />
                 </Link>
               </li>
               <li>
-                <Link href="/daftar" className="hover:text-gold-200 transition-colors inline-block py-0.5">
+                <Link href="/daftar" className="hover:text-gold-200 transition-colors inline-flex items-center min-h-[38px] md:min-h-0 py-1 md:py-0.5">
                   Daftar Akun Baru
                 </Link>
               </li>
               <li>
-                <Link href="/personal/dashboard" className="hover:text-gold-200 transition-colors inline-block py-0.5">
+                <Link href="/personal/dashboard" className="hover:text-gold-200 transition-colors inline-flex items-center min-h-[38px] md:min-h-0 py-1 md:py-0.5">
                   Dasbor Anggota Pribadi
                 </Link>
               </li>
               <li>
-                <Link href="/organization/dashboard" className="hover:text-gold-200 transition-colors inline-block py-0.5">
+                <Link href="/organization/dashboard" className="hover:text-gold-200 transition-colors inline-flex items-center min-h-[38px] md:min-h-0 py-1 md:py-0.5">
                   Area Tata Kelola Organisasi
                 </Link>
               </li>
               <li>
-                <Link href="/admin/cabinets" className="hover:text-gold-200 transition-colors inline-block py-0.5">
+                <Link href="/admin/cabinets" className="hover:text-gold-200 transition-colors inline-flex items-center min-h-[38px] md:min-h-0 py-1 md:py-0.5">
                   Pusat Kabinet (Pengelola Sistem)
                 </Link>
               </li>
@@ -448,7 +448,7 @@ export function PublicFooter() {
             <button
               type="button"
               onClick={scrollToTop}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-wine-950/80 hover:bg-gold-400/20 text-gold-300 hover:text-gold-100 border border-gold-400/30 transition-colors text-[11px] font-medium"
+              className="min-h-[40px] sm:min-h-0 inline-flex items-center gap-1.5 px-3.5 py-2 sm:px-2.5 sm:py-1 rounded-full bg-wine-950/80 hover:bg-gold-400/20 text-gold-300 hover:text-gold-100 border border-gold-400/30 transition-colors text-[11px] font-medium"
             >
               <ArrowUp className="w-3 h-3" />
               <span>Kembali ke Atas</span>
