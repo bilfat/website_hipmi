@@ -47,6 +47,11 @@ const brevoSchema = z.object({
   senderName: requiredString,
 });
 
+const geminiSchema = z.object({
+  apiKey: requiredString,
+  model: z.string().trim().min(1).default("gemini-3.5-flash-lite"),
+});
+
 function parseEnv<T extends z.ZodRawShape>(
   scope: string,
   schema: z.ZodObject<T>,
@@ -294,6 +299,24 @@ export function getBrevoEnv(): {
       apiKey: "BREVO_API_KEY",
       senderEmail: "BREVO_SENDER_EMAIL",
       senderName: "BREVO_SENDER_NAME",
+    },
+  );
+}
+
+export function getGeminiEnv(): {
+  apiKey: string;
+  model: string;
+} {
+  return parseEnv(
+    "Gemini AI",
+    geminiSchema,
+    {
+      apiKey: process.env.GEMINI_API_KEY,
+      model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
+    },
+    {
+      apiKey: "GEMINI_API_KEY",
+      model: "GEMINI_MODEL",
     },
   );
 }

@@ -8,6 +8,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useAppData } from "@/lib/client/app-data";
 import { buildUnifiedTopNav, buildAdminCabinetTopNav } from "@/lib/navigation/unified-nav";
 import { DashboardTopbar } from "@/components/layout/dashboard-topbar";
+import { OfficerAiAssistant } from "@/components/layout/officer-ai-assistant";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { X, ChevronRight, ChevronDown, Shield } from "lucide-react";
 
@@ -25,6 +26,7 @@ export function DashboardShell({
 }: DashboardShellProps) {
   const isAlreadyInsideShell = useContext(DashboardShellContext);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [aiAssistantOpen, setAiAssistantOpen] = useState(false);
   const [openDrawerGroups, setOpenDrawerGroups] = useState<Record<string, boolean>>({});
   const [currentSearch, setCurrentSearch] = useState("");
   const pathname = usePathname();
@@ -82,6 +84,12 @@ export function DashboardShell({
       ? buildAdminCabinetTopNav(cabId)
       : [{ id: "adm-cabinets", label: "Pusat Kabinet", href: "/admin/cabinets" }]
     : buildUnifiedTopNav(permissions);
+
+  const canShowAiAssistant = Boolean(
+    permissions.canAccessOrganization ||
+      permissions.isPureProjectManager ||
+      permissions.isSystemAdmin,
+  );
 
   const isDrawerLinkActive = (href: string) => {
     const [cleanHref, queryPart] = href.split("?");
@@ -331,6 +339,38 @@ export function DashboardShell({
                     );
                   })}
                 </div>
+
+                {canShowAiAssistant && (
+                  <div className="p-3 border-t border-white/10 bg-[#2C090F]/70 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileDrawerOpen(false);
+                        setAiAssistantOpen(true);
+                      }}
+                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-[#E8B577]/40 text-left transition-colors cursor-pointer"
+                    >
+                      <span className="w-9 h-9 rounded-lg bg-[#FFFDFB] p-1 border border-[#E8B577]/45 flex items-center justify-center shrink-0">
+                        <Image
+                          src="/assets/assest_navbar_dropdown/08-ai-assistant.png"
+                          alt=""
+                          width={30}
+                          height={30}
+                          className="w-full h-full object-contain"
+                        />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="text-xs font-semibold text-[#FFF6E8] block truncate">
+                          Asisten AI Pengurus
+                        </span>
+                        <span className="text-[11px] text-[#E8B577] block truncate">
+                          Tanya data &amp; panduan (Baca Saja)
+                        </span>
+                      </span>
+                      <ChevronRight className="w-4 h-4 text-[#E8B577] shrink-0" />
+                    </button>
+                  </div>
+                )}
               </motion.aside>
             </div>
           )}
@@ -340,6 +380,15 @@ export function DashboardShell({
         <main className="relative z-10 flex-1 w-full min-w-0 max-w-[1680px] mx-auto px-3 py-3.5 sm:px-6 sm:py-6 lg:px-8 xl:px-10 text-xs sm:text-sm overflow-x-clip">
           {children}
         </main>
+
+        {canShowAiAssistant && (
+          <OfficerAiAssistant
+            open={aiAssistantOpen}
+            onOpenChange={setAiAssistantOpen}
+            onOpenMobileMenu={() => setMobileDrawerOpen(true)}
+            permissions={permissions}
+          />
+        )}
       </div>
     </DashboardShellContext.Provider>
   );
