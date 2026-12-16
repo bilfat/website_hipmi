@@ -68,11 +68,7 @@ export default function EventDatabaseDetailPage({
           Boolean(
             event.compartment_id &&
               permissions.managedCompartmentIds.includes(event.compartment_id),
-          )) ||
-        (permissions?.isKabid &&
-          ((event.field_id && permissions.managedFieldIds.includes(event.field_id)) ||
-            (linkedProj?.field_id &&
-              permissions.managedFieldIds.includes(linkedProj.field_id))))),
+          ))),
   );
   const canScanThisEvent = Boolean(
     canManageThisEvent ||

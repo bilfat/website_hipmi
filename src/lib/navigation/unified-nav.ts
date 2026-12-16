@@ -147,6 +147,47 @@ export function buildAdminCabinetTopNav(cabinetId: string): TopNavItem[] {
   ];
 }
 
+function buildSpecialServiceTopNavItem(
+  permissions: ResolvedPermissions,
+  options: {
+    singleIdPrefix: string;
+    multiId: string;
+    singleLabel: string;
+    multiLabelPrefix: string;
+    description: (svcKey: (typeof SPECIAL_SERVICES_CATALOG)[number]["key"]) => string;
+  }
+): TopNavItem | null {
+  const ownedServices = SPECIAL_SERVICES_CATALOG.filter((s) =>
+    permissions.assignedSpecialServices.includes(s.key)
+  );
+  if (ownedServices.length === 0) return null;
+
+  if (ownedServices.length === 1) {
+    const svc = ownedServices[0];
+    return {
+      id: `${options.singleIdPrefix}-${svc.key}`,
+      label: options.singleLabel,
+      children: [
+        {
+          label: svc.shortLabel,
+          href: svc.href,
+          description: options.description(svc.key),
+        },
+      ],
+    };
+  }
+
+  return {
+    id: options.multiId,
+    label: `${options.multiLabelPrefix} (${ownedServices.length})`,
+    children: ownedServices.map((s) => ({
+      label: s.shortLabel,
+      href: s.href,
+      description: options.description(s.key),
+    })),
+  };
+}
+
 /**
  * Builds the 100% STABLE role-based Topbar navigation (Opsi A: CeLOE LMS x HIPMI Editorial).
  * Automatically reflects live Admin 7-Special-Service compartment assignments!
@@ -334,10 +375,23 @@ export function buildUnifiedTopNav(permissions: ResolvedPermissions): TopNavItem
     ];
   }
 
-  // 6. Kepala Bidang (Kabid) — Aligned clean structure (Unit Admin dropdown, Proker monitor, Event, Kegiatan & Kalender, Sponsor)
+  // 6. Kepala Bidang (Kabid) — Aligned clean structure (Unit Admin dropdown, inherited Layanan Bidang, Proker monitor, Event, Kegiatan & Kalender, Sponsor)
   if (profile === "kabid") {
     const fieldId = permissions.managedFieldId;
-    return [
+    const fieldServiceItem = buildSpecialServiceTopNavItem(permissions, {
+      singleIdPrefix: "svc-kabid",
+      multiId: "layanan-bidang-kabid",
+      singleLabel: "Layanan Bidang",
+      multiLabelPrefix: "Layanan Bidang",
+      description: (svcKey) => {
+        const owner = permissions.serviceOwnerLabels?.[svcKey];
+        return owner && owner !== "Belum ditetapkan"
+          ? `Layanan kompartemen bawahan (${owner}) • Pantau & kelola`
+          : "Fitur layanan khusus kompartemen di bawah naungan bidang";
+      },
+    });
+
+    const kabidItems: TopNavItem[] = [
       { id: "dashboard", label: "Dashboard", href: "/organization/dashboard" },
       {
         id: "pengelolaan-proker",
@@ -360,18 +414,31 @@ export function buildUnifiedTopNav(permissions: ResolvedPermissions): TopNavItem
           },
         ],
       },
+    ];
+
+    if (fieldServiceItem) {
+      kabidItems.push(fieldServiceItem);
+    }
+
+    kabidItems.push(
       { id: "event-bidang", label: "Event", href: "/organization/events?scope=unit" },
       { id: "kegiatan-kalender", label: "Kegiatan & Kalender", href: "/organization/calendar" },
-      { id: "sponsor", label: "Sponsor", href: "/organization/directory/companies" },
-    ];
+      { id: "sponsor", label: "Sponsor", href: "/organization/directory/companies" }
+    );
+
+    return kabidItems;
   }
 
   // 7. Kepala Kompartemen (Kakom — Cleanly separated Unit Admin vs Proker management + Admin-assigned Special Services)
   if (profile === "kakom") {
     const compId = permissions.managedCompartmentId;
-    const ownedServices = SPECIAL_SERVICES_CATALOG.filter((s) =>
-      permissions.assignedSpecialServices.includes(s.key)
-    );
+    const kakomServiceItem = buildSpecialServiceTopNavItem(permissions, {
+      singleIdPrefix: "svc",
+      multiId: "layanan-unit-kakom",
+      singleLabel: "Layanan Unit",
+      multiLabelPrefix: "Layanan Unit",
+      description: () => "Fitur layanan khusus yang diberikan akses oleh Admin",
+    });
 
     const kakomItems: TopNavItem[] = [
       { id: "dashboard", label: "Dashboard", href: "/organization/dashboard" },
@@ -398,28 +465,8 @@ export function buildUnifiedTopNav(permissions: ResolvedPermissions): TopNavItem
       },
     ];
 
-    if (ownedServices.length === 1) {
-      kakomItems.push({
-        id: `svc-${ownedServices[0].key}`,
-        label: "Layanan Unit",
-        children: [
-          {
-            label: ownedServices[0].shortLabel,
-            href: ownedServices[0].href,
-            description: "Fitur layanan khusus yang diberikan akses oleh Admin",
-          },
-        ],
-      });
-    } else if (ownedServices.length > 1) {
-      kakomItems.push({
-        id: "layanan-unit-kakom",
-        label: `Layanan Unit (${ownedServices.length})`,
-        children: ownedServices.map((s) => ({
-          label: s.shortLabel,
-          href: s.href,
-          description: "Fitur layanan khusus yang diberikan akses oleh Admin",
-        })),
-      });
+    if (kakomServiceItem) {
+      kakomItems.push(kakomServiceItem);
     }
 
     kakomItems.push(
@@ -433,9 +480,13 @@ export function buildUnifiedTopNav(permissions: ResolvedPermissions): TopNavItem
 
   // 8. Staff Organisasi (Mirrors Kakom's clean unit separation & syncs seamlessly with compartment data)
   const compId = permissions.managedCompartmentId;
-  const ownedServices = SPECIAL_SERVICES_CATALOG.filter((s) =>
-    permissions.assignedSpecialServices.includes(s.key)
-  );
+  const staffServiceItem = buildSpecialServiceTopNavItem(permissions, {
+    singleIdPrefix: "svc",
+    multiId: "layanan-unit-staff",
+    singleLabel: "Layanan Unit",
+    multiLabelPrefix: "Layanan Unit",
+    description: () => "Fitur layanan khusus kompartemen dari Admin",
+  });
 
   const staffItems: TopNavItem[] = [
     { id: "dashboard", label: "Dashboard", href: "/organization/dashboard" },
@@ -462,28 +513,8 @@ export function buildUnifiedTopNav(permissions: ResolvedPermissions): TopNavItem
     },
   ];
 
-  if (ownedServices.length === 1) {
-    staffItems.push({
-      id: `svc-${ownedServices[0].key}`,
-      label: "Layanan Unit",
-      children: [
-        {
-          label: ownedServices[0].shortLabel,
-          href: ownedServices[0].href,
-          description: "Fitur layanan khusus kompartemen dari Admin",
-        },
-      ],
-    });
-  } else if (ownedServices.length > 1) {
-    staffItems.push({
-      id: "layanan-unit-staff",
-      label: `Layanan Unit (${ownedServices.length})`,
-      children: ownedServices.map((s) => ({
-        label: s.shortLabel,
-        href: s.href,
-        description: "Fitur layanan khusus kompartemen dari Admin",
-      })),
-    });
+  if (staffServiceItem) {
+    staffItems.push(staffServiceItem);
   }
 
   staffItems.push(

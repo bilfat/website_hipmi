@@ -10,6 +10,8 @@ import { upsertEntityInSlice } from "@/lib/client/app-data-patchers";
 import { ProjectCardGrid } from "@/components/organization/project-card-grid";
 import { CreateProjectModal } from "@/components/organization/create-project-modal";
 import { ActivityCalendarPanel } from "@/components/organization/activity-calendar-panel";
+import { ActivityCorrespondencePanel } from "@/components/organization/activity-correspondence-panel";
+import { FieldSubordinateFinanceOverview } from "@/components/organization/field-subordinate-finance";
 import { UnitActivityFinancePanel } from "@/components/organization/unit-activity-finance-panel";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { CadreNimLookup } from "@/components/organization/cadre-nim-lookup";
@@ -194,8 +196,26 @@ export default function WorkspaceOverviewPage({
 
   const unitProjectIds = unitProjects.map((p) => p.id);
   const unitProjectSet = new Set(unitProjectIds);
-  const unitLetters = store.correspondence.filter(
-    (c) => c.project_id && unitProjectSet.has(c.project_id),
+  const fieldCompIdSet = new Set(fieldComps.map((c) => c.id));
+  const unitCorrespondenceActivities = (store.correspondence_activities || []).filter((a) =>
+    contextType === "field" && field
+      ? a.field_id === field.id ||
+        (a.compartment_id && fieldCompIdSet.has(a.compartment_id)) ||
+        (a.project_id && unitProjectSet.has(a.project_id))
+      : compartment
+        ? a.compartment_id === compartment.id ||
+          (a.project_id && unitProjectSet.has(a.project_id))
+        : false,
+  );
+  const unitLetters = store.correspondence.filter((c) =>
+    contextType === "field" && field
+      ? c.field_id === field.id ||
+        (c.compartment_id && fieldCompIdSet.has(c.compartment_id)) ||
+        (c.project_id && unitProjectSet.has(c.project_id))
+      : compartment
+        ? c.compartment_id === compartment.id ||
+          (c.project_id && unitProjectSet.has(c.project_id))
+        : false,
   );
   const unitLpjs = store.lpjs.filter(
     (l) => l.project_id && unitProjectSet.has(l.project_id),
@@ -205,7 +225,9 @@ export default function WorkspaceOverviewPage({
       (t.wallet_scope ?? "cabinet") === "unit" &&
       t.status !== "rejected" &&
       ((contextType === "compartment" && !t.project_id && (t.compartment_id === currentUnit?.id || t.unit_id === currentUnit?.id)) ||
-        (contextType === "field" && !t.project_id && !t.compartment_id && (t.field_id === currentUnit?.id || t.unit_id === currentUnit?.id)) ||
+        (contextType === "field" &&
+          ((!t.project_id && !t.compartment_id && (t.field_id === currentUnit?.id || t.unit_id === currentUnit?.id)) ||
+            (!t.project_id && t.compartment_id && fieldCompIdSet.has(t.compartment_id)))) ||
         (t.project_id && unitProjectSet.has(t.project_id))),
   );
   const unitEvents = store.events.filter(
@@ -218,7 +240,7 @@ export default function WorkspaceOverviewPage({
     (acc, p) => acc + (p.progress_notes?.length || 0),
     0,
   );
-  const unitLettersCount = unitLetters.length;
+  const unitLettersCount = unitCorrespondenceActivities.length + unitLetters.length;
   const unitFinanceCount = unitUnitTransactions.length;
 
   const unitTabs: {
@@ -230,7 +252,7 @@ export default function WorkspaceOverviewPage({
     { id: "proker", label: "Daftar Proker", icon: FolderKanban, count: unitProjects.length },
     { id: "progress", label: "Laporan Progres", icon: Sparkles, count: unitProgressCount },
     { id: "roster", label: "Tim & Roster", icon: Users, count: unitRoster.length },
-    { id: "letters", label: "Persuratan & LPJ", icon: Mail, count: unitLetters.length + unitLpjs.length },
+    { id: "letters", label: "Persuratan & LPJ", icon: Mail, count: unitLettersCount + unitLpjs.length },
     { id: "finance", label: "Keuangan Unit & Proker", icon: Wallet, count: unitFinanceCount },
     { id: "events", label: "Event Proker", icon: CalendarCheck, count: unitEvents.length },
     { id: "internal", label: "Kegiatan & Kalender", icon: Calendar },
@@ -753,70 +775,66 @@ export default function WorkspaceOverviewPage({
             </div>
           )}
 
-          {/* TAB 4: PERSURATAN & LPJ PROKER UNIT */}
+          {/* TAB 4: PERSURATAN & LPJ (UNIT, KOMPARTEMEN BAWAHAN & PROKER) */}
           {activeTab === "letters" && (
-            <div className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5">
-              <div className="pb-2.5 border-b border-[#EDE4DF]">
-                <h2 className="font-serif text-base sm:text-lg font-bold text-wine-950">
-                  Persuratan &amp; LPJ Proker Unit ({unitLetters.length + unitLpjs.length})
-                </h2>
-                <p className="text-xs text-[#5E524E]">
-                  Pantauan surat pengajuan dan LPJ seluruh program kerja di bawah {currentUnit.name}.
-                </p>
-              </div>
-              {unitLetters.length > 0 || unitLpjs.length > 0 ? (
-                <div className="divide-y divide-[#EDE4DF] text-xs">
-                  {unitLetters.map((l) => {
-                    const p = unitProjects.find((pr) => pr.id === l.project_id);
-                    return (
-                      <Link
-                        key={l.id}
-                        href={p ? `/workspace/projects/${p.id}?tab=letters` : "#"}
-                        className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 hover:text-brand-burgundy"
-                      >
-                        <div className="min-w-0">
-                          <span className="text-[11px] font-mono font-bold uppercase text-brand-burgundy">
-                            SURAT • {l.status}
-                          </span>
-                          <strong className="font-serif text-sm text-wine-950 block truncate">
-                            {l.title}
-                          </strong>
-                          <span className="text-[11px] text-[#5E524E]">
-                            {p?.name || l.unit_name}
-                          </span>
-                        </div>
-                        <ArrowRight className="w-4 h-4 text-brand-burgundy shrink-0" />
-                      </Link>
-                    );
-                  })}
-                  {unitLpjs.map((lpj) => {
-                    const p = unitProjects.find((pr) => pr.id === lpj.project_id);
-                    return (
-                      <Link
-                        key={lpj.id}
-                        href={`/organization/lpj/${lpj.id}`}
-                        className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 hover:text-brand-burgundy"
-                      >
-                        <div className="min-w-0">
-                          <span className="text-[11px] font-mono font-bold uppercase text-[#8C563E]">
-                            LPJ PROKER • {lpj.status}
-                          </span>
-                          <strong className="font-serif text-sm text-wine-950 block truncate">
-                            {lpj.title}
-                          </strong>
-                          <span className="text-[11px] text-[#5E524E]">
-                            {p?.name || "Program Kerja"}
-                          </span>
-                        </div>
-                        <FileText className="w-4 h-4 text-brand-burgundy shrink-0" />
-                      </Link>
-                    );
-                  })}
+            <div className="space-y-4">
+              <div className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5">
+                <div className="pb-2.5 border-b border-[#EDE4DF]">
+                  <h2 className="font-serif text-base sm:text-lg font-bold text-wine-950">
+                    Persuratan &amp; LPJ {currentUnit.name} ({unitLettersCount})
+                  </h2>
+                  <p className="text-xs text-[#5E524E]">
+                    {contextType === "field"
+                      ? `Pantauan terintegrasi Surat Utama (Proposal H-21, Justifikasi, LPJ/TAK H+5) & Surat Pendukung dari tingkat Bidang, Kompartemen bawahan, serta Program Kerja di bawah ${currentUnit.name}.`
+                      : `Kelola dan pantau Surat Utama (Proposal H-21, Justifikasi, LPJ/TAK H+5) & Surat Pendukung untuk ${currentUnit.name} beserta program kerjanya.`}
+                  </p>
                 </div>
-              ) : (
-                <p className="text-xs text-[#5E524E] p-4 rounded-lg bg-[#FAF6F3] text-center">
-                  Belum ada pengajuan surat atau LPJ dari proker unit ini.
-                </p>
+
+                <ActivityCorrespondencePanel
+                  mode="organization"
+                  scopedFieldId={contextType === "field" ? field?.id : undefined}
+                  scopedCompartmentId={contextType === "compartment" ? compartment?.id : undefined}
+                  canCreateActivity={
+                    contextType === "compartment"
+                      ? canManageCompartment || isCompartmentStaff
+                      : false
+                  }
+                />
+              </div>
+
+              {unitLpjs.length > 0 && (
+                <div className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5">
+                  <div className="pb-2.5 border-b border-[#EDE4DF]">
+                    <h3 className="font-serif text-base font-bold text-wine-950">
+                      Arsip LPJ Proker ({unitLpjs.length})
+                    </h3>
+                  </div>
+                  <div className="divide-y divide-[#EDE4DF] text-xs">
+                    {unitLpjs.map((lpj) => {
+                      const p = unitProjects.find((pr) => pr.id === lpj.project_id);
+                      return (
+                        <Link
+                          key={lpj.id}
+                          href={`/organization/lpj/${lpj.id}`}
+                          className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 hover:text-brand-burgundy"
+                        >
+                          <div className="min-w-0">
+                            <span className="text-[11px] font-mono font-bold uppercase text-[#8C563E]">
+                              LPJ PROKER • {lpj.status}
+                            </span>
+                            <strong className="font-serif text-sm text-wine-950 block truncate">
+                              {lpj.title}
+                            </strong>
+                            <span className="text-[11px] text-[#5E524E]">
+                              {p?.name || "Program Kerja"}
+                            </span>
+                          </div>
+                          <FileText className="w-4 h-4 text-brand-burgundy shrink-0" />
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
               )}
             </div>
           )}
@@ -845,6 +863,10 @@ export default function WorkspaceOverviewPage({
                   }
                 />
               </div>
+
+              {contextType === "field" && field && (
+                <FieldSubordinateFinanceOverview field={field} showProjectsSummary={false} />
+              )}
 
               <div className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5">
                 <div className="pb-2.5 border-b border-[#EDE4DF]">

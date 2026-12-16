@@ -10,6 +10,7 @@ import {
 } from "@/lib/client/app-data-patchers";
 import { RecordTransactionModal } from "@/components/organization/finance-modals";
 import { UnitActivityFinancePanel } from "@/components/organization/unit-activity-finance-panel";
+import { FieldSubordinateFinanceOverview } from "@/components/organization/field-subordinate-finance";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import type { FinanceTransaction } from "@/types/domain";
 import {
@@ -118,6 +119,10 @@ export default function FinanceMultiUnitPage() {
           fieldId={!myComp ? (myField?.id ?? null) : null}
           canWrite={true}
         />
+
+        {profile === "kabid" && myField && (
+          <FieldSubordinateFinanceOverview field={myField} showProjectsSummary={true} />
+        )}
       </div>
     );
   }

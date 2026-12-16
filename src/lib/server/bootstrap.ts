@@ -1369,6 +1369,7 @@ export async function buildAuthenticatedBootstrapPayload(
     !perms.isBendum &&
     (perms.isTopManagement ||
       perms.isSekum ||
+      perms.isKabid ||
       perms.canManageEvents ||
       perms.canVerifyTicketPayment ||
       perms.canScanAttendance);
@@ -1992,6 +1993,10 @@ export async function buildAuthenticatedBootstrapPayload(
     projectFieldMap.set(p.id, p.field_id);
     projectCompMap.set(p.id, p.compartment_id);
   }
+  const compFieldMap = new Map<string, string>();
+  for (const c of allCompartmentRows) {
+    compFieldMap.set(c.id, c.field_id);
+  }
 
   const visibleRawProjects = !canReadProjects
     ? []
@@ -2157,19 +2162,27 @@ export async function buildAuthenticatedBootstrapPayload(
     if (e.compartment_id && (perms.isKakom || perms.isStaff) && managedCompartmentSet.has(e.compartment_id)) {
       return true;
     }
-    if (e.field_id && perms.isKabid && managedFieldSet.has(e.field_id)) {
-      return true;
-    }
-    if (perms.isKabid && e.project_id) {
-      const fId = projectFieldMap.get(e.project_id);
-      if (fId && managedFieldSet.has(fId)) return true;
-    }
     if (
       (perms.isKakom || (perms.isStaff && perms.canScanAttendance)) &&
       e.project_id
     ) {
       const compId = projectCompMap.get(e.project_id);
       if (compId && managedCompartmentSet.has(compId)) return true;
+    }
+    return false;
+  };
+
+  const canViewEventOpsRow = (e: RawEventRow): boolean => {
+    if (canManageEventRow(e)) return true;
+    if (!isInActiveCabinet(e.cabinet_id) || !perms.isKabid) return false;
+    if (e.field_id && managedFieldSet.has(e.field_id)) return true;
+    if (e.compartment_id) {
+      const compField = compFieldMap.get(e.compartment_id);
+      if (compField && managedFieldSet.has(compField)) return true;
+    }
+    if (e.project_id) {
+      const projField = projectFieldMap.get(e.project_id);
+      if (projField && managedFieldSet.has(projField)) return true;
     }
     return false;
   };
@@ -2218,7 +2231,7 @@ export async function buildAuthenticatedBootstrapPayload(
       if (perms.isBendum) return false;
       if (!canReadOrgTicketOps) return false;
       const ev = eventById.get(r.event_id);
-      return ev ? canManageEventRow(ev) : false;
+      return ev ? canViewEventOpsRow(ev) : false;
     })
     .map(({ proof_object_key: _proofObjectKey, ...reservation }) => reservation);
 
@@ -2288,11 +2301,6 @@ export async function buildAuthenticatedBootstrapPayload(
     created_at: string;
     updated_at: string;
   };
-
-  const compFieldMap = new Map<string, string>();
-  for (const c of allCompartmentRows) {
-    compFieldMap.set(c.id, c.field_id);
-  }
 
   const canAccessCorrespondenceUnit = (row: {
     cabinet_id: string;
@@ -2520,7 +2528,7 @@ export async function buildAuthenticatedBootstrapPayload(
     if (perms.isBendum) return false;
     if (!canReadOrgTicketOps) return false;
     const ev = eventById.get(t.event_id);
-    return ev ? canManageEventRow(ev) : false;
+    return ev ? canViewEventOpsRow(ev) : false;
   });
 
   // Correspondence
@@ -2724,7 +2732,13 @@ export async function buildAuthenticatedBootstrapPayload(
             return true;
           }
           if (tx.recorded_by === perms.userId) return true;
-          if (perms.isKabid && tx.field_id && managedFieldSet.has(tx.field_id)) {
+          if (
+            perms.isKabid &&
+            ((tx.field_id && managedFieldSet.has(tx.field_id)) ||
+              (tx.compartment_id &&
+                compFieldMap.has(tx.compartment_id) &&
+                managedFieldSet.has(compFieldMap.get(tx.compartment_id)!)))
+          ) {
             return true;
           }
           if (

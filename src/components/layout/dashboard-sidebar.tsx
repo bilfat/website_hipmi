@@ -416,9 +416,56 @@ export function DashboardSidebar({
         ];
       }
 
+      const buildSpecialServiceNavItems = (): NavItem[] => {
+        const items: NavItem[] = [];
+        if (permissions.canManageCadres) {
+          items.push(
+            { label: "Database Kader", href: "/organization/directory/cadres", icon: Users },
+            { label: "Verifikasi Kader", href: "/organization/directory/cadres/verification", icon: UserCheck },
+          );
+        }
+        if (permissions.canManageBusinesses) {
+          items.push({
+            label: "Pengelolaan Bisnis Kader",
+            href: "/organization/directory/businesses",
+            icon: Store,
+          });
+        }
+        if (permissions.canReviewMedpart || permissions.canPublishMedpart) {
+          items.push({
+            label: "Media Partner",
+            href: "/organization/cms/medpart",
+            icon: Megaphone,
+          });
+        }
+        if (permissions.assignedSpecialServices.includes("articles")) {
+          items.push({
+            label: "Berita & Artikel",
+            href: "/organization/cms/articles",
+            icon: Newspaper,
+          });
+        }
+        if (permissions.assignedSpecialServices.includes("achievements")) {
+          items.push({
+            label: "Kader Berprestasi",
+            href: "/organization/cms/achievements",
+            icon: Award,
+          });
+        }
+        if (permissions.canManageFeedback) {
+          items.push({
+            label: "Kotak Suara",
+            href: "/organization/cms/feedback",
+            icon: MessageSquareHeart,
+          });
+        }
+        return items;
+      };
+
       if (profile === "kabid") {
         const fId = activeField?.id || permissions.managedFieldId || null;
-        return [
+        const kabidServices = buildSpecialServiceNavItems();
+        const kabidSections: NavSection[] = [
           {
             title: "Workspace Bidang",
             items: [
@@ -441,6 +488,15 @@ export function DashboardSidebar({
             ],
           },
         ];
+
+        if (kabidServices.length > 0) {
+          kabidSections.push({
+            title: "Layanan Khusus Bidang",
+            items: kabidServices,
+          });
+        }
+
+        return kabidSections;
       }
 
       if (profile === "kakom") {
@@ -457,48 +513,7 @@ export function DashboardSidebar({
           { label: "Sponsor", href: "/organization/directory/companies", icon: Handshake },
         ];
 
-        const kakomServices: NavItem[] = [];
-        if (permissions.canManageCadres) {
-          kakomServices.push(
-            { label: "Database Kader", href: "/organization/directory/cadres", icon: Users },
-            { label: "Verifikasi Kader", href: "/organization/directory/cadres/verification", icon: UserCheck },
-          );
-        }
-        if (permissions.canManageBusinesses) {
-          kakomServices.push({
-            label: "Pengelolaan Bisnis Kader",
-            href: "/organization/directory/businesses",
-            icon: Store,
-          });
-        }
-        if (permissions.canReviewMedpart || permissions.canPublishMedpart) {
-          kakomServices.push({
-            label: "Media Partner",
-            href: "/organization/cms/medpart",
-            icon: Megaphone,
-          });
-        }
-        if (permissions.assignedSpecialServices.includes("articles")) {
-          kakomServices.push({
-            label: "Berita & Artikel",
-            href: "/organization/cms/articles",
-            icon: Newspaper,
-          });
-        }
-        if (permissions.assignedSpecialServices.includes("achievements")) {
-          kakomServices.push({
-            label: "Kader Berprestasi",
-            href: "/organization/cms/achievements",
-            icon: Award,
-          });
-        }
-        if (permissions.canManageFeedback) {
-          kakomServices.push({
-            label: "Kotak Suara",
-            href: "/organization/cms/feedback",
-            icon: MessageSquareHeart,
-          });
-        }
+        const kakomServices = buildSpecialServiceNavItems();
 
         const kakomSections: NavSection[] = [
           {
@@ -550,48 +565,7 @@ export function DashboardSidebar({
         },
       ];
 
-      const staffServices: NavItem[] = [];
-      if (permissions.canManageCadres) {
-        staffServices.push(
-          { label: "Database Kader", href: "/organization/directory/cadres", icon: Users },
-          { label: "Verifikasi Kader", href: "/organization/directory/cadres/verification", icon: UserCheck },
-        );
-      }
-      if (permissions.canManageBusinesses) {
-        staffServices.push({
-          label: "Pengelolaan Bisnis Kader",
-          href: "/organization/directory/businesses",
-          icon: Store,
-        });
-      }
-      if (permissions.canReviewMedpart || permissions.canPublishMedpart) {
-        staffServices.push({
-          label: "Media Partner",
-          href: "/organization/cms/medpart",
-          icon: Megaphone,
-        });
-      }
-      if (permissions.assignedSpecialServices.includes("articles")) {
-        staffServices.push({
-          label: "Berita & Artikel",
-          href: "/organization/cms/articles",
-          icon: Newspaper,
-        });
-      }
-      if (permissions.assignedSpecialServices.includes("achievements")) {
-        staffServices.push({
-          label: "Kader Berprestasi",
-          href: "/organization/cms/achievements",
-          icon: Award,
-        });
-      }
-      if (permissions.canManageFeedback) {
-        staffServices.push({
-          label: "Kotak Suara",
-          href: "/organization/cms/feedback",
-          icon: MessageSquareHeart,
-        });
-      }
+      const staffServices = buildSpecialServiceNavItems();
 
       const staffSections: NavSection[] = [
         { title: "Workspace Kompartemen", items: staffCore },

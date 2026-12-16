@@ -55,6 +55,13 @@ export interface PermissionServiceAssignmentInput {
   cabinet_id?: string;
   service_key: SpecialServiceKey;
   compartment_id: string;
+  field_id?: string | null;
+}
+
+export interface PermissionCompartmentInput {
+  id: string;
+  cabinet_id?: string;
+  field_id?: string | null;
 }
 
 export interface PermissionContextInput {
@@ -67,6 +74,7 @@ export interface PermissionContextInput {
   assignments: PermissionAssignmentInput[];
   projectManagers: PermissionProjectManagerInput[];
   serviceAssignments: PermissionServiceAssignmentInput[];
+  compartments?: PermissionCompartmentInput[];
   lpjReviewerScope?: LpjReviewerScope | null;
 }
 
@@ -366,17 +374,39 @@ export function computeServerPermissions(
         );
 
   const managedCompartmentSet = new Set(managedCompartmentIds);
+  const managedFieldSet = new Set(managedFieldIds);
+  const compartmentFieldMap = new Map<string, string>();
+  for (const comp of input.compartments ?? []) {
+    if (
+      comp.field_id &&
+      (comp.cabinet_id === undefined || comp.cabinet_id === input.activeCabinetId)
+    ) {
+      compartmentFieldMap.set(comp.id, comp.field_id);
+    }
+  }
+
   const assignedSpecialServices: SpecialServiceKey[] =
-    input.activeCabinetId === null || managedCompartmentSet.size === 0
+    input.activeCabinetId === null ||
+    (managedCompartmentSet.size === 0 && (!isKabid || managedFieldSet.size === 0))
       ? []
       : SPECIAL_SERVICE_KEYS.filter((serviceKey) =>
-          input.serviceAssignments.some(
-            (sa) =>
-              sa.service_key === serviceKey &&
-              (sa.cabinet_id === undefined ||
-                sa.cabinet_id === input.activeCabinetId) &&
-              managedCompartmentSet.has(sa.compartment_id),
-          ),
+          input.serviceAssignments.some((sa) => {
+            if (sa.service_key !== serviceKey) return false;
+            if (sa.cabinet_id !== undefined && sa.cabinet_id !== input.activeCabinetId) {
+              return false;
+            }
+            if (managedCompartmentSet.has(sa.compartment_id)) {
+              return true;
+            }
+            if (isKabid && managedFieldSet.size > 0) {
+              const serviceFieldId =
+                sa.field_id ?? compartmentFieldMap.get(sa.compartment_id) ?? null;
+              if (serviceFieldId && managedFieldSet.has(serviceFieldId)) {
+                return true;
+              }
+            }
+            return false;
+          }),
         );
 
   const assignedServiceSet = new Set<SpecialServiceKey>(
@@ -471,13 +501,13 @@ export function computeServerPermissions(
     canApproveFundRequest: isBendum,
     canDisburseFund: isBendum,
     canManageEvents:
-      isKabid || isKakom || (isStaff && managedCompartmentIds.length > 0) || hasManagedProjects,
+      isKakom || (isStaff && managedCompartmentIds.length > 0) || hasManagedProjects,
     canVerifyTicketPayment:
       !isBendum &&
-      (isKabid || isKakom || (isStaff && managedCompartmentIds.length > 0) || hasManagedProjects),
+      (isKakom || (isStaff && managedCompartmentIds.length > 0) || hasManagedProjects),
     canScanAttendance:
       !isBendum &&
-      (isKabid || isKakom || (isStaff && managedCompartmentIds.length > 0) || hasManagedProjects),
+      (isKakom || (isStaff && managedCompartmentIds.length > 0) || hasManagedProjects),
     canReviewMedpart: ownsService("medpart") || isSystemAdmin,
     canPublishMedpart: ownsService("medpart") || isSystemAdmin,
     canCreateContent:
@@ -555,8 +585,29 @@ export async function resolveServerPermissions(
         assignments?: PermissionAssignmentInput[];
         project_managers?: PermissionProjectManagerInput[];
         service_assignments?: PermissionServiceAssignmentInput[];
+        compartments?: PermissionCompartmentInput[];
         policy?: { lpj_reviewer_scope?: LpjReviewerScope | null } | null;
       };
+      const rpcAssignments = input.assignments ?? [];
+      const rpcServices = input.service_assignments ?? [];
+      let rpcCompartments = input.compartments;
+      const rpcHasKabid = rpcAssignments.some(
+        (a) => a.base_role === "kabid" && (a.status ?? "active") === "active",
+      );
+      if (
+        rpcHasKabid &&
+        input.cabinet?.id &&
+        !rpcCompartments &&
+        rpcServices.length > 0 &&
+        !rpcServices.some((sa) => Boolean(sa.field_id))
+      ) {
+        const compRes = await admin
+          .from("compartments")
+          .select("id, cabinet_id, field_id")
+          .eq("cabinet_id", input.cabinet.id);
+        rpcCompartments = (assertQueryOk("compartments", compRes) ??
+          []) as PermissionCompartmentInput[];
+      }
       return computeServerPermissions({
         userId,
         email: input.profile?.email ?? null,
@@ -564,9 +615,10 @@ export async function resolveServerPermissions(
         cadreStatus: input.profile?.cadre_status ?? "not_verified",
         isSystemAdmin: Boolean(input.profile?.is_system_admin),
         activeCabinetId: input.cabinet?.id ?? null,
-        assignments: input.assignments ?? [],
+        assignments: rpcAssignments,
         projectManagers: input.project_managers ?? [],
-        serviceAssignments: input.service_assignments ?? [],
+        serviceAssignments: rpcServices,
+        compartments: rpcCompartments,
         lpjReviewerScope: input.policy?.lpj_reviewer_scope ?? "both",
       });
     }
@@ -660,6 +712,19 @@ export async function resolveServerPermissions(
     lpj_reviewer_scope?: LpjReviewerScope | null;
   } | null;
 
+  const hasKabidAssignment = assignments.some(
+    (a) => a.base_role === "kabid" && (a.status ?? "active") === "active",
+  );
+  let fallbackCompartments: PermissionCompartmentInput[] | undefined;
+  if (hasKabidAssignment && activeCabinet?.id && serviceAssignments.length > 0) {
+    const compRes = await admin
+      .from("compartments")
+      .select("id, cabinet_id, field_id")
+      .eq("cabinet_id", activeCabinet.id);
+    fallbackCompartments = (assertQueryOk("compartments", compRes) ??
+      []) as PermissionCompartmentInput[];
+  }
+
   return computeServerPermissions({
     userId,
     email: profile?.email ?? null,
@@ -670,6 +735,7 @@ export async function resolveServerPermissions(
     assignments,
     projectManagers,
     serviceAssignments,
+    compartments: fallbackCompartments,
     lpjReviewerScope: policy?.lpj_reviewer_scope ?? "both",
   });
 }

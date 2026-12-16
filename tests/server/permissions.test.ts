@@ -362,6 +362,46 @@ describe("computeServerPermissions — Pure All-in-One 7 Special Services", () =
     expect(kabidWithStrayComp.assignedSpecialServices).toEqual([]);
     expect(kabidWithStrayComp.canReviewMedpart).toBe(false);
   });
+
+  it("grants kabid special services assigned to compartments under their managed fields", () => {
+    const kabidWithFieldServices = computeServerPermissions(
+      makeContext({
+        assignments: [
+          {
+            cabinet_id: "cab-1",
+            base_role: "kabid",
+            field_id: "field-1",
+            compartment_id: null,
+          },
+        ],
+        compartments: [
+          { id: "comp-psdm", cabinet_id: "cab-1", field_id: "field-1" },
+          { id: "comp-bisnis", cabinet_id: "cab-1", field_id: "field-2" },
+        ],
+        serviceAssignments: [
+          { cabinet_id: "cab-1", service_key: "cadres", compartment_id: "comp-psdm" },
+          { cabinet_id: "cab-1", service_key: "feedback", compartment_id: "comp-psdm" },
+          {
+            cabinet_id: "cab-1",
+            service_key: "medpart",
+            compartment_id: "comp-medkom",
+            field_id: "field-1",
+          },
+          { cabinet_id: "cab-1", service_key: "businesses", compartment_id: "comp-bisnis" },
+        ],
+      }),
+    );
+
+    expect(kabidWithFieldServices.assignedSpecialServices).toEqual(
+      expect.arrayContaining(["cadres", "feedback", "medpart"]),
+    );
+    expect(kabidWithFieldServices.assignedSpecialServices).not.toContain("businesses");
+    expect(kabidWithFieldServices.canManageCadres).toBe(true);
+    expect(kabidWithFieldServices.canVerifyCadres).toBe(true);
+    expect(kabidWithFieldServices.canReadFeedback).toBe(true);
+    expect(kabidWithFieldServices.canReviewMedpart).toBe(true);
+    expect(kabidWithFieldServices.canManageBusinesses).toBe(false);
+  });
 });
 
 describe("computeServerPermissions — System Admin Segregation of Duties & 7 Special Services", () => {

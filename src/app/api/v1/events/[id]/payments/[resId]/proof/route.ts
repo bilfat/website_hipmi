@@ -1,5 +1,5 @@
 import { assertValidId } from "@/lib/server/admin-domain";
-import { assertCanManageEvent, fetchEventScope } from "@/lib/server/event-access";
+import { assertCanViewEventOps, fetchEventScope } from "@/lib/server/event-access";
 import { ApiError, apiError, apiOk, requireAuth } from "@/lib/server/http";
 import { createPresignedDownloadUrl } from "@/lib/server/r2";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
@@ -14,7 +14,12 @@ export async function GET(
     const auth = await requireAuth(request);
     if (
       auth.perms.isBendum ||
-      (!auth.perms.canVerifyTicketPayment && !auth.perms.canManageEvents && !auth.perms.isSystemAdmin)
+      (!auth.perms.isTopManagement &&
+        !auth.perms.isSekum &&
+        !auth.perms.isKabid &&
+        !auth.perms.canVerifyTicketPayment &&
+        !auth.perms.canManageEvents &&
+        !auth.perms.isSystemAdmin)
     ) {
       throw new ApiError(403, "Anda tidak memiliki izin melihat bukti pembayaran", "FORBIDDEN");
     }
@@ -24,7 +29,7 @@ export async function GET(
     assertValidId(resId, "Reservation ID");
 
     const admin = createSupabaseAdminClient();
-    assertCanManageEvent(auth.perms, await fetchEventScope(admin, id));
+    assertCanViewEventOps(auth.perms, await fetchEventScope(admin, id));
 
     const { data: reservation, error } = await admin
       .from("ticket_reservations")

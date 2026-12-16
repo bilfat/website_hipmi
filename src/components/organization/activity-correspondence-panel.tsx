@@ -46,6 +46,8 @@ interface ActivityCorrespondencePanelProps {
   mode: "organization" | "project";
   lockedProject?: Project;
   canCreateActivity?: boolean;
+  scopedFieldId?: string;
+  scopedCompartmentId?: string;
 }
 
 interface DocTypeConfig {
@@ -465,6 +467,8 @@ export function ActivityCorrespondencePanel({
   mode,
   lockedProject,
   canCreateActivity = true,
+  scopedFieldId,
+  scopedCompartmentId,
 }: ActivityCorrespondencePanelProps) {
   const { store, currentUser, permissions, patchPayload } = useAppData();
   const profile = permissions?.orgRoleProfile;
@@ -561,6 +565,12 @@ export function ActivityCorrespondencePanel({
   const unitProjects = useMemo(() => {
     const all = store.projects.filter((p) => p.cabinet_id === activeCabinetId);
     if (mode === "project" && lockedProject) return [lockedProject];
+    if (scopedFieldId) {
+      return all.filter((p) => p.field_id === scopedFieldId);
+    }
+    if (scopedCompartmentId) {
+      return all.filter((p) => p.compartment_id === scopedCompartmentId);
+    }
     if (isMonitorGlobal) return all;
     if (profile === "kabid" && permissions?.managedFieldId) {
       return all.filter((p) => p.field_id === permissions.managedFieldId);
@@ -574,6 +584,8 @@ export function ActivityCorrespondencePanel({
     activeCabinetId,
     mode,
     lockedProject,
+    scopedFieldId,
+    scopedCompartmentId,
     isMonitorGlobal,
     profile,
     permissions?.managedFieldId,
@@ -586,6 +598,28 @@ export function ActivityCorrespondencePanel({
     const all = store.correspondence_activities || [];
     if (mode === "project" && lockedProject) {
       return all.filter((a) => a.project_id === lockedProject.id);
+    }
+    if (scopedFieldId) {
+      const fieldCompIds = new Set(
+        store.compartments
+          .filter((c) => c.field_id === scopedFieldId)
+          .map((c) => c.id),
+      );
+      const fieldProjIds = new Set(unitProjects.map((p) => p.id));
+      return all.filter(
+        (a) =>
+          a.field_id === scopedFieldId ||
+          (a.compartment_id && fieldCompIds.has(a.compartment_id)) ||
+          (a.project_id && fieldProjIds.has(a.project_id)),
+      );
+    }
+    if (scopedCompartmentId) {
+      const compProjIds = new Set(unitProjects.map((p) => p.id));
+      return all.filter(
+        (a) =>
+          a.compartment_id === scopedCompartmentId ||
+          (a.project_id && compProjIds.has(a.project_id)),
+      );
     }
     if (isMonitorGlobal) {
       return all.filter((a) => !activeCabinetId || a.cabinet_id === activeCabinetId);
@@ -623,6 +657,8 @@ export function ActivityCorrespondencePanel({
     store.compartments,
     mode,
     lockedProject,
+    scopedFieldId,
+    scopedCompartmentId,
     isMonitorGlobal,
     activeCabinetId,
     profile,
@@ -651,10 +687,30 @@ export function ActivityCorrespondencePanel({
     if (mode === "project" && lockedProject) {
       return all.filter((c) => c.project_id === lockedProject.id);
     }
+    const unitProjIds = new Set(unitProjects.map((p) => p.id));
+    if (scopedFieldId) {
+      const fieldCompIds = new Set(
+        store.compartments
+          .filter((cp) => cp.field_id === scopedFieldId)
+          .map((cp) => cp.id),
+      );
+      return all.filter(
+        (c) =>
+          c.field_id === scopedFieldId ||
+          (c.compartment_id && fieldCompIds.has(c.compartment_id)) ||
+          (c.project_id && unitProjIds.has(c.project_id)),
+      );
+    }
+    if (scopedCompartmentId) {
+      return all.filter(
+        (c) =>
+          c.compartment_id === scopedCompartmentId ||
+          (c.project_id && unitProjIds.has(c.project_id)),
+      );
+    }
     if (isMonitorGlobal) {
       return all.filter((c) => !activeCabinetId || c.cabinet_id === activeCabinetId);
     }
-    const unitProjIds = new Set(unitProjects.map((p) => p.id));
     if (profile === "kabid" && permissions?.managedFieldId) {
       const fieldCompIds = new Set(
         store.compartments
@@ -688,6 +744,8 @@ export function ActivityCorrespondencePanel({
     store.compartments,
     mode,
     lockedProject,
+    scopedFieldId,
+    scopedCompartmentId,
     isMonitorGlobal,
     activeCabinetId,
     unitProjects,
@@ -1543,6 +1601,7 @@ export function ActivityCorrespondencePanel({
                 const docsByType = docsByActivityId.get(act.id) ?? {};
                 const summaryMeta = getActivitySummaryMeta(act, docsByType, todayIso);
                 const canMutateAct =
+                  canCreateActivity &&
                   !isSekum &&
                   !permissions?.isTopManagement &&
                   (act.created_by === currentUser?.id ||

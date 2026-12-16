@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAppData } from "@/lib/client/app-data";
+import { SPECIAL_SERVICES_CATALOG } from "@/lib/admin/service-catalog";
 import { ProjectCardGrid } from "@/components/organization/project-card-grid";
 import { CreateProjectModal } from "@/components/organization/create-project-modal";
 import { LetterDetailModal } from "@/components/organization/letter-modals";
@@ -46,7 +47,7 @@ interface TimelineEntry {
 
 export default function OrganizationDashboardPage() {
   const router = useRouter();
-  const { store, currentUser, permissions } = useAppData();
+  const { store, currentUser, permissions, uiPermissions } = useAppData();
   const profile = permissions?.orgRoleProfile;
 
   // Modals
@@ -687,6 +688,50 @@ export default function OrganizationDashboardPage() {
             </Link>
           ))}
         </div>
+      )}
+
+      {/* Inherited / Assigned 7 Special Services Quick Strip (Kabid, Kakom, Staff) */}
+      {isUnitRole && (permissions?.assignedSpecialServices?.length ?? 0) > 0 && (
+        <section className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-mono uppercase tracking-[0.14em] font-bold text-brand-burgundy">
+              {profile === "kabid"
+                ? `Layanan Khusus Bidang (${permissions?.assignedSpecialServices?.length ?? 0})`
+                : `Layanan Khusus Unit (${permissions?.assignedSpecialServices?.length ?? 0})`}
+            </span>
+            <span className="text-[11px] text-[#5E524E]">
+              {profile === "kabid"
+                ? "Terintegrasi dari kompartemen di bawah bidang • Pantau & Edit"
+                : "Akses layanan yang diberikan oleh Admin"}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            {SPECIAL_SERVICES_CATALOG.filter((svc) =>
+              permissions?.assignedSpecialServices?.includes(svc.key),
+            ).map((svc) => {
+              const ownerName = uiPermissions?.serviceOwnerLabels?.[svc.key];
+              return (
+                <Link
+                  key={svc.key}
+                  href={svc.href}
+                  className="group p-3.5 rounded-xl bg-white border border-[#E6DCD6] hover:border-brand-burgundy/45 flex items-center justify-between gap-2.5 transition-colors"
+                >
+                  <div className="min-w-0">
+                    <strong className="text-xs sm:text-sm font-bold text-wine-950 group-hover:text-brand-burgundy block truncate">
+                      {svc.shortLabel}
+                    </strong>
+                    <span className="text-[11px] text-[#5E524E] block truncate">
+                      {ownerName && ownerName !== "Belum ditetapkan"
+                        ? `Unit: ${ownerName}`
+                        : svc.title}
+                    </span>
+                  </div>
+                  <ArrowRight className="w-4 h-4 text-[#8C563E] group-hover:text-brand-burgundy shrink-0" />
+                </Link>
+              );
+            })}
+          </div>
+        </section>
       )}
 
       {/* Widescreen 2-Column Layout: Main Proker & Timeline (Left 8 cols) + Pengumuman Sticky Rail (Right 4 cols) */}

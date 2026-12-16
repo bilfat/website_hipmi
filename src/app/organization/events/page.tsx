@@ -49,6 +49,23 @@ export default function OrganizationEventsPage() {
   const myUnitName = myCompartment?.name || myField?.name || "";
 
   const allEvents = useMemo(() => {
+    const fieldCompIds =
+      isKabid && permissions?.managedFieldId
+        ? new Set(
+            store.compartments
+              .filter((c) => c.field_id === permissions.managedFieldId)
+              .map((c) => c.id),
+          )
+        : null;
+    const fieldCompNames =
+      isKabid && permissions?.managedFieldId
+        ? new Set(
+            store.compartments
+              .filter((c) => c.field_id === permissions.managedFieldId)
+              .map((c) => c.name),
+          )
+        : null;
+
     return store.events.filter((evt) => {
       if (isCompScoped && permissions?.managedCompartmentId) {
         return (
@@ -61,12 +78,14 @@ export default function OrganizationEventsPage() {
         return (
           !evt.project_id &&
           (evt.field_id === permissions.managedFieldId ||
+            (evt.compartment_id ? Boolean(fieldCompIds?.has(evt.compartment_id)) : false) ||
+            Boolean(fieldCompNames?.has(evt.organizer_unit)) ||
             (myField?.name ? evt.organizer_unit === myField.name : false))
         );
       }
       return true;
     });
-  }, [store.events, isCompScoped, isKabid, permissions, myCompartment, myField]);
+  }, [store.events, store.compartments, isCompScoped, isKabid, permissions, myCompartment, myField]);
 
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
@@ -189,14 +208,6 @@ export default function OrganizationEventsPage() {
     ) {
       return true;
     }
-    if (permissions?.isKabid) {
-      if (evt.field_id && permissions.managedFieldIds.includes(evt.field_id)) {
-        return true;
-      }
-      if (proj?.field_id && permissions.managedFieldIds.includes(proj.field_id)) {
-        return true;
-      }
-    }
     return false;
   };
 
@@ -214,10 +225,10 @@ export default function OrganizationEventsPage() {
 
   const canCreate =
     !permissions?.isTopManagement &&
+    !isKabid &&
     (Boolean(permissions?.canManageEvents) ||
       (permissions?.managedProjectIds.length ?? 0) > 0 ||
-      Boolean(permissions?.isKakom) ||
-      Boolean(permissions?.isKabid));
+      Boolean(permissions?.isKakom));
 
   return (
     <div className="space-y-6 pb-12">
@@ -225,21 +236,25 @@ export default function OrganizationEventsPage() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-1">
           <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#AF7D66] font-bold">
-            {isUnitScoped
-              ? `Event ${myUnitName || "Unit"}`
-              : !canCreate
-                ? "Pemantauan Event, Tiket & Kehadiran (Read-Only)"
-                : "Manajemen Event, Ticketing & Presensi QR"}
+            {isKabid
+              ? `Pantau Event ${myField?.name || "Bidang"} (View-Only)`
+              : isUnitScoped
+                ? `Event ${myUnitName || "Unit"}`
+                : !canCreate
+                  ? "Pemantauan Event, Tiket & Kehadiran (Read-Only)"
+                  : "Manajemen Event, Ticketing & Presensi QR"}
           </span>
           <h1 className="font-serif text-lg sm:text-2xl font-bold text-wine-950 tracking-tight">
             {isUnitScoped ? `Event ${myUnitName || "Unit"}` : "Event"}
           </h1>
           <p className="text-xs text-[#5E524E] max-w-2xl">
-            {isUnitScoped
-              ? `Kelola acara unit ${myUnitName || ""} beserta jenis tiket, link private, database transaksi, walk-in kasir, dan scan kehadiran.`
-              : !canCreate
-                ? "Pantau seluruh event gratis/berbayar lintas Proker dan Unit beserta kuota, status tayang, dan rekap database tiket peserta."
-                : "Kelola event gratis/berbayar (1 event = 1 jenis tiket utama), toggle status tayang, scan kehadiran, dan database tiket."}
+            {isKabid
+              ? `Pantau seluruh event kompartemen di bawah ${myField?.name || "bidang Anda"} beserta kuota, status tayang, keuangan tiket, dan database pendaftar secara view-only.`
+              : isUnitScoped
+                ? `Kelola acara unit ${myUnitName || ""} beserta jenis tiket, link private, database transaksi, walk-in kasir, dan scan kehadiran.`
+                : !canCreate
+                  ? "Pantau seluruh event gratis/berbayar lintas Proker dan Unit beserta kuota, status tayang, dan rekap database tiket peserta."
+                  : "Kelola event gratis/berbayar (1 event = 1 jenis tiket utama), toggle status tayang, scan kehadiran, dan database tiket."}
           </p>
         </div>
 

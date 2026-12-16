@@ -1,7 +1,7 @@
 import { assertValidId, throwMappedDbError } from "@/lib/server/admin-domain";
 import { ApiError, apiError, apiOk, requireAuth } from "@/lib/server/http";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
-import { assertCanManageEvent, fetchEventScope } from "@/lib/server/event-access";
+import { assertCanViewEventOps, fetchEventScope } from "@/lib/server/event-access";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +13,12 @@ export async function GET(
     const auth = await requireAuth(request);
     if (
       auth.perms.isBendum ||
-      (!auth.perms.canManageEvents && !auth.perms.canVerifyTicketPayment && !auth.perms.isSystemAdmin)
+      (!auth.perms.isTopManagement &&
+        !auth.perms.isSekum &&
+        !auth.perms.isKabid &&
+        !auth.perms.canManageEvents &&
+        !auth.perms.canVerifyTicketPayment &&
+        !auth.perms.isSystemAdmin)
     ) {
       throw new ApiError(403, "Anda tidak memiliki izin melihat log pengiriman e-tiket", "FORBIDDEN");
     }
@@ -22,7 +27,7 @@ export async function GET(
     assertValidId(eventId, "Event ID");
 
     const admin = createSupabaseAdminClient();
-    assertCanManageEvent(auth.perms, await fetchEventScope(admin, eventId));
+    assertCanViewEventOps(auth.perms, await fetchEventScope(admin, eventId));
 
     const { data: tickets, error: tErr } = await admin
       .from("issued_tickets")

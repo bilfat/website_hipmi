@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { canManageEvent, canScanEvent, type EventScope } from "@/lib/server/event-access";
+import {
+  canManageEvent,
+  canScanEvent,
+  canViewEventOps,
+  type EventScope,
+} from "@/lib/server/event-access";
 import {
   issueReservationAccess,
   verifyReservationAccess,
@@ -60,6 +65,39 @@ describe("Poin 1: identitas, kabinet, dan kepemilikan", () => {
     };
     expect(canManageEvent(staff, compEvent)).toBe(true);
     expect(canManageEvent(staff, { ...compEvent, compartment_id: "comp-2" })).toBe(false);
+  });
+
+  it("keeps kabid strictly view-only on field and subordinate compartment event ops", () => {
+    const kabid = permissions({
+      assignments: [
+        { cabinet_id: "cab-current", base_role: "kabid", field_id: "field-1" },
+      ],
+    });
+    const fieldEvent: EventScope = {
+      id: "event-field-1",
+      cabinet_id: "cab-current",
+      project_id: null,
+      field_id: "field-1",
+      compartment_id: "comp-1",
+      lead_organizer_user_id: "kakom-user",
+      project_compartment_id: null,
+    };
+    const otherFieldEvent: EventScope = {
+      id: "event-field-2",
+      cabinet_id: "cab-current",
+      project_id: null,
+      field_id: "field-2",
+      compartment_id: "comp-9",
+      lead_organizer_user_id: "other-user",
+      project_compartment_id: null,
+    };
+
+    expect(kabid.canManageEvents).toBe(false);
+    expect(kabid.canVerifyTicketPayment).toBe(false);
+    expect(kabid.canScanAttendance).toBe(false);
+    expect(canManageEvent(kabid, fieldEvent)).toBe(false);
+    expect(canViewEventOps(kabid, fieldEvent)).toBe(true);
+    expect(canViewEventOps(kabid, otherFieldEvent)).toBe(false);
   });
 
   it("enforces the active cabinet before service-role mutations", () => {

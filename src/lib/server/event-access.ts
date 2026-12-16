@@ -28,13 +28,36 @@ export function canManageEvent(perms: ServerPermissions, event: EventScope): boo
     (perms.isStaff &&
       event.project_id === null &&
       Boolean(event.compartment_id) &&
-      perms.managedCompartmentIds.includes(event.compartment_id as string)) ||
-    (perms.isKabid &&
-      ((Boolean(event.field_id) &&
-        perms.managedFieldIds.includes(event.field_id as string)) ||
-        (Boolean(event.project_field_id) &&
-          perms.managedFieldIds.includes(event.project_field_id as string))))
+      perms.managedCompartmentIds.includes(event.compartment_id as string))
   );
+}
+
+/**
+ * View-only event operations (participant list, payment proof preview, ticket delivery log, CSV).
+ * Kabid has read-only visibility across events of their field, subordinate compartments, and projects.
+ */
+export function canViewEventOps(perms: ServerPermissions, event: EventScope): boolean {
+  if (perms.accountStatus !== "active" || perms.isBendum) return false;
+  if (perms.isSystemAdmin) return true;
+  if (!perms.activeCabinetId || event.cabinet_id !== perms.activeCabinetId) return false;
+  if (perms.isTopManagement || perms.isSekum) return true;
+  if (canManageEvent(perms, event)) return true;
+  if (
+    perms.isKabid &&
+    ((Boolean(event.field_id) &&
+      perms.managedFieldIds.includes(event.field_id as string)) ||
+      (Boolean(event.project_field_id) &&
+        perms.managedFieldIds.includes(event.project_field_id as string)))
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function assertCanViewEventOps(perms: ServerPermissions, event: EventScope): void {
+  if (!canViewEventOps(perms, event)) {
+    throw new ApiError(403, "Anda tidak berwenang melihat data operasional event ini", "EVENT_FORBIDDEN");
+  }
 }
 
 export function canScanEvent(perms: ServerPermissions, event: EventScope): boolean {
@@ -96,12 +119,27 @@ export async function fetchEventScope(
     projectFieldId = project.field_id;
   }
 
+  let resolvedFieldId = (event as { field_id?: string | null }).field_id ?? projectFieldId;
+  const resolvedCompartmentId =
+    (event as { compartment_id?: string | null }).compartment_id ?? projectCompartmentId;
+
+  if (!resolvedFieldId && resolvedCompartmentId) {
+    const { data: comp } = await admin
+      .from("compartments")
+      .select("field_id")
+      .eq("id", resolvedCompartmentId)
+      .maybeSingle();
+    if (comp) {
+      resolvedFieldId = (comp as { field_id?: string | null }).field_id ?? null;
+    }
+  }
+
   return {
     id: event.id,
     cabinet_id: event.cabinet_id,
     project_id: event.project_id,
-    field_id: (event as { field_id?: string | null }).field_id ?? projectFieldId,
-    compartment_id: (event as { compartment_id?: string | null }).compartment_id ?? projectCompartmentId,
+    field_id: resolvedFieldId,
+    compartment_id: resolvedCompartmentId,
     lead_organizer_user_id: event.lead_organizer_user_id,
     project_compartment_id: projectCompartmentId,
     project_field_id: projectFieldId,
@@ -121,7 +159,7 @@ export async function assertCanCreateEvent(
   ) {
     throw new ApiError(403, "Anda tidak berwenang membuat event di kabinet ini", "EVENT_FORBIDDEN");
   }
-  if (!projectId && (perms.isSystemAdmin || perms.isKakom || perms.isStaff || perms.isKabid)) return;
+  if (!projectId && (perms.isSystemAdmin || perms.isKakom || perms.isStaff)) return;
   if (!projectId) throw new ApiError(403, "Event pengelola proker harus terkait proker", "EVENT_PROJECT_REQUIRED");
 
   const { data: project, error } = await admin.from("projects")
@@ -133,8 +171,7 @@ export async function assertCanCreateEvent(
   if (perms.isSystemAdmin) return;
   if (
     !perms.managedProjectIds.includes(projectId) &&
-    !(perms.isKakom && perms.managedCompartmentIds.includes(project.compartment_id)) &&
-    !(perms.isKabid && perms.managedFieldIds.includes(project.field_id))
+    !(perms.isKakom && perms.managedCompartmentIds.includes(project.compartment_id))
   ) {
     throw new ApiError(403, "Anda tidak mengelola proker event ini", "EVENT_PROJECT_FORBIDDEN");
   }
