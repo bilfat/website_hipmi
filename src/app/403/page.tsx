@@ -12,7 +12,7 @@ export default function ForbiddenPage() {
 
         <div className="space-y-2">
           <span className="font-mono text-xs font-bold px-2.5 py-1 rounded-full bg-red-100 text-red-800 border border-red-200">
-            HTTP 403 • FORBIDDEN
+            HTTP 403 • FORBIDDEN!
           </span>
           <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 pt-2">
             Akses Ditolak
