@@ -17,6 +17,10 @@ import {
   Sparkles,
 } from "lucide-react";
 import { getEventVisual } from "@/lib/ui/visuals";
+import {
+  formatEventDateWib,
+  formatEventTimeRangeWib,
+} from "@/components/public/public-event-detail-modal";
 
 export default function EventDetailPage({
   params,
@@ -50,7 +54,11 @@ export default function EventDetailPage({
     );
   }
 
-  const eventDate = new Date(evt.schedule_start);
+  const eventDateLabel = formatEventDateWib(evt.schedule_start);
+  const eventTimeLabel = formatEventTimeRangeWib(
+    evt.schedule_start,
+    evt.schedule_end,
+  );
 
   return (
     <PublicShell>
@@ -147,12 +155,7 @@ export default function EventDetailPage({
                 <strong className="text-wine-950 text-sm flex items-center gap-1.5 font-mono">
                   <Calendar className="w-4 h-4 text-brand-burgundy shrink-0" />
                   <span>
-                    {eventDate.toLocaleDateString("id-ID", {
-                      weekday: "long",
-                      day: "numeric",
-                      month: "long",
-                      year: "numeric",
-                    })} • {eventDate.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })} WIB
+                    {eventDateLabel} • {eventTimeLabel}
                   </span>
                 </strong>
               </div>

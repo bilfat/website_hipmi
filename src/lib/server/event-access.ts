@@ -20,6 +20,11 @@ export function canManageEvent(perms: ServerPermissions, event: EventScope): boo
   return (
     event.lead_organizer_user_id === perms.userId ||
     (event.project_id !== null && perms.managedProjectIds.includes(event.project_id)) ||
+    (perms.isKabid &&
+      event.project_id === null &&
+      !event.compartment_id &&
+      Boolean(event.field_id) &&
+      perms.managedFieldIds.includes(event.field_id as string)) ||
     (perms.isKakom &&
       ((Boolean(event.compartment_id) &&
         perms.managedCompartmentIds.includes(event.compartment_id as string)) ||
@@ -159,7 +164,7 @@ export async function assertCanCreateEvent(
   ) {
     throw new ApiError(403, "Anda tidak berwenang membuat event di kabinet ini", "EVENT_FORBIDDEN");
   }
-  if (!projectId && (perms.isSystemAdmin || perms.isKakom || perms.isStaff)) return;
+  if (!projectId && (perms.isSystemAdmin || perms.isKabid || perms.isKakom || perms.isStaff)) return;
   if (!projectId) throw new ApiError(403, "Event pengelola proker harus terkait proker", "EVENT_PROJECT_REQUIRED");
 
   const { data: project, error } = await admin.from("projects")

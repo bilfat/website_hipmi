@@ -67,13 +67,22 @@ describe("Poin 1: identitas, kabinet, dan kepemilikan", () => {
     expect(canManageEvent(staff, { ...compEvent, compartment_id: "comp-2" })).toBe(false);
   });
 
-  it("keeps kabid strictly view-only on field and subordinate compartment event ops", () => {
+  it("lets kabid create and manage own field-level events while keeping subordinate compartment and proker events view-only", () => {
     const kabid = permissions({
       assignments: [
         { cabinet_id: "cab-current", base_role: "kabid", field_id: "field-1" },
       ],
     });
-    const fieldEvent: EventScope = {
+    const ownFieldEvent: EventScope = {
+      id: "event-own-field-1",
+      cabinet_id: "cab-current",
+      project_id: null,
+      field_id: "field-1",
+      compartment_id: null,
+      lead_organizer_user_id: "other-kabid-or-co",
+      project_compartment_id: null,
+    };
+    const subordinateCompEvent: EventScope = {
       id: "event-field-1",
       cabinet_id: "cab-current",
       project_id: null,
@@ -81,6 +90,16 @@ describe("Poin 1: identitas, kabinet, dan kepemilikan", () => {
       compartment_id: "comp-1",
       lead_organizer_user_id: "kakom-user",
       project_compartment_id: null,
+    };
+    const subordinateProkerEvent: EventScope = {
+      id: "event-proker-1",
+      cabinet_id: "cab-current",
+      project_id: "project-9",
+      field_id: "field-1",
+      compartment_id: "comp-1",
+      lead_organizer_user_id: "pm-user",
+      project_compartment_id: "comp-1",
+      project_field_id: "field-1",
     };
     const otherFieldEvent: EventScope = {
       id: "event-field-2",
@@ -92,11 +111,20 @@ describe("Poin 1: identitas, kabinet, dan kepemilikan", () => {
       project_compartment_id: null,
     };
 
-    expect(kabid.canManageEvents).toBe(false);
-    expect(kabid.canVerifyTicketPayment).toBe(false);
-    expect(kabid.canScanAttendance).toBe(false);
-    expect(canManageEvent(kabid, fieldEvent)).toBe(false);
-    expect(canViewEventOps(kabid, fieldEvent)).toBe(true);
+    expect(kabid.canManageEvents).toBe(true);
+    expect(kabid.canVerifyTicketPayment).toBe(true);
+    expect(kabid.canScanAttendance).toBe(true);
+
+    expect(canManageEvent(kabid, ownFieldEvent)).toBe(true);
+    expect(canScanEvent(kabid, ownFieldEvent)).toBe(true);
+
+    expect(canManageEvent(kabid, subordinateCompEvent)).toBe(false);
+    expect(canScanEvent(kabid, subordinateCompEvent)).toBe(false);
+    expect(canViewEventOps(kabid, subordinateCompEvent)).toBe(true);
+
+    expect(canManageEvent(kabid, subordinateProkerEvent)).toBe(false);
+    expect(canViewEventOps(kabid, subordinateProkerEvent)).toBe(true);
+
     expect(canViewEventOps(kabid, otherFieldEvent)).toBe(false);
   });
 

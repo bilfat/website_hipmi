@@ -501,13 +501,13 @@ export function computeServerPermissions(
     canApproveFundRequest: isBendum,
     canDisburseFund: isBendum,
     canManageEvents:
-      isKakom || (isStaff && managedCompartmentIds.length > 0) || hasManagedProjects,
+      isKabid || isKakom || (isStaff && managedCompartmentIds.length > 0) || hasManagedProjects,
     canVerifyTicketPayment:
       !isBendum &&
-      (isKakom || (isStaff && managedCompartmentIds.length > 0) || hasManagedProjects),
+      (isKabid || isKakom || (isStaff && managedCompartmentIds.length > 0) || hasManagedProjects),
     canScanAttendance:
       !isBendum &&
-      (isKakom || (isStaff && managedCompartmentIds.length > 0) || hasManagedProjects),
+      (isKabid || isKakom || (isStaff && managedCompartmentIds.length > 0) || hasManagedProjects),
     canReviewMedpart: ownsService("medpart") || isSystemAdmin,
     canPublishMedpart: ownsService("medpart") || isSystemAdmin,
     canCreateContent:

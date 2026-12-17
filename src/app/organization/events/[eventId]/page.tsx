@@ -58,6 +58,12 @@ export default function EventDatabaseDetailPage({
       (permissions?.isSystemAdmin ||
         (currentUser?.id && event.lead_organizer_user_id === currentUser.id) ||
         (event.project_id && permissions?.managedProjectIds.includes(event.project_id)) ||
+        (permissions?.isKabid &&
+          !event.project_id &&
+          !event.compartment_id &&
+          Boolean(
+            event.field_id && permissions.managedFieldIds.includes(event.field_id),
+          )) ||
         (permissions?.isKakom &&
           ((event.compartment_id &&
             permissions.managedCompartmentIds.includes(event.compartment_id)) ||

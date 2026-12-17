@@ -192,6 +192,21 @@ export default function OrganizationEventsPage() {
     if (evt.project_id && permissions?.managedProjectIds.includes(evt.project_id)) {
       return true;
     }
+    if (permissions?.isKabid && !evt.project_id && !evt.compartment_id) {
+      const compNames = new Set(
+        store.compartments
+          .filter((c) => c.field_id === permissions.managedFieldId)
+          .map((c) => c.name),
+      );
+      if (
+        !compNames.has(evt.organizer_unit) &&
+        (evt.field_id
+          ? permissions.managedFieldIds.includes(evt.field_id)
+          : myField?.name === evt.organizer_unit)
+      ) {
+        return true;
+      }
+    }
     if (permissions?.isKakom) {
       if (evt.compartment_id && permissions.managedCompartmentIds.includes(evt.compartment_id)) {
         return true;
@@ -225,10 +240,10 @@ export default function OrganizationEventsPage() {
 
   const canCreate =
     !permissions?.isTopManagement &&
-    !isKabid &&
     (Boolean(permissions?.canManageEvents) ||
       (permissions?.managedProjectIds.length ?? 0) > 0 ||
-      Boolean(permissions?.isKakom));
+      Boolean(permissions?.isKakom) ||
+      Boolean(isKabid));
 
   return (
     <div className="space-y-6 pb-12">
@@ -237,7 +252,7 @@ export default function OrganizationEventsPage() {
         <div className="space-y-1">
           <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#AF7D66] font-bold">
             {isKabid
-              ? `Pantau Event ${myField?.name || "Bidang"} (View-Only)`
+              ? `Event & Pemantauan ${myField?.name || "Bidang"}`
               : isUnitScoped
                 ? `Event ${myUnitName || "Unit"}`
                 : !canCreate
@@ -249,7 +264,7 @@ export default function OrganizationEventsPage() {
           </h1>
           <p className="text-xs text-[#5E524E] max-w-2xl">
             {isKabid
-              ? `Pantau seluruh event kompartemen di bawah ${myField?.name || "bidang Anda"} beserta kuota, status tayang, keuangan tiket, dan database pendaftar secara view-only.`
+              ? `Buat dan kelola event tingkat ${myField?.name || "bidang Anda"}, sekaligus pantau event kompartemen bawahan secara view-only (event proker tampil di Pengelolaan Proker).`
               : isUnitScoped
                 ? `Kelola acara unit ${myUnitName || ""} beserta jenis tiket, link private, database transaksi, walk-in kasir, dan scan kehadiran.`
                 : !canCreate
@@ -452,6 +467,12 @@ export default function OrganizationEventsPage() {
                               )}
                               {isPrivate ? "Private" : "Public"}
                             </span>
+                            {isKabid && !canManageRow && (
+                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#FAF6F3] text-[#8C563E] border border-[#E6DCD6] inline-flex items-center gap-1">
+                                <Eye className="w-2.5 h-2.5" />
+                                Pantau Kompartemen (View-Only)
+                              </span>
+                            )}
                             {isPrivate && evt.invite_token && (
                               <button
                                 type="button"

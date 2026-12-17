@@ -156,6 +156,17 @@ export async function POST(request: Request) {
     let compartmentId =
       parsed.compartment_id ?? auth.perms.managedCompartmentId ?? null;
 
+    if (
+      !parsed.project_id &&
+      auth.perms.isKabid &&
+      !auth.perms.isKakom &&
+      !auth.perms.isStaff &&
+      !auth.perms.isSystemAdmin
+    ) {
+      fieldId = auth.perms.managedFieldId ?? fieldId;
+      compartmentId = null;
+    }
+
     if (parsed.project_id) {
       const { data: proj } = await admin
         .from("projects")

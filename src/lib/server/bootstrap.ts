@@ -2159,6 +2159,15 @@ export async function buildAuthenticatedBootstrapPayload(
     if (perms.isTopManagement || perms.isSekum) return true;
     if (e.lead_organizer_user_id === perms.userId) return true;
     if (e.project_id && managedProjectSet.has(e.project_id)) return true;
+    if (
+      perms.isKabid &&
+      !e.project_id &&
+      !e.compartment_id &&
+      e.field_id &&
+      managedFieldSet.has(e.field_id)
+    ) {
+      return true;
+    }
     if (e.compartment_id && (perms.isKakom || perms.isStaff) && managedCompartmentSet.has(e.compartment_id)) {
       return true;
     }
