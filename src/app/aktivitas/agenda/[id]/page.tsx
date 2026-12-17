@@ -17,6 +17,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { getEventVisual } from "@/lib/ui/visuals";
+import { ShareEventIconButton } from "@/components/public/share-event-icon-button";
 import {
   formatEventDateWib,
   formatEventTimeRangeWib,
@@ -126,23 +127,26 @@ export default function EventDetailPage({
                 </h1>
               </div>
 
-              {evt.category === "berbayar" ? (
-                <Link
-                  href={`/aktivitas/agenda/${evt.id}/daftar`}
-                  className="px-6 py-3 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs sm:text-sm font-semibold shadow-lg hover:shadow-brand-burgundy/20 transition-all flex items-center gap-2 shrink-0 self-start sm:self-auto"
-                >
-                  <Ticket className="w-4 h-4" />
-                  <span>Beli / Pesan E-Tiket</span>
-                </Link>
-              ) : (
-                <Link
-                  href={`/aktivitas/agenda/${evt.id}/daftar`}
-                  className="px-6 py-3 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-semibold shadow-lg transition-all flex items-center gap-2 shrink-0 self-start sm:self-auto"
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Daftar Gratis Mahasiswa</span>
-                </Link>
-              )}
+              <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-auto">
+                <ShareEventIconButton eventId={evt.id} eventTitle={evt.title} />
+                {evt.category === "berbayar" ? (
+                  <Link
+                    href={`/aktivitas/agenda/${evt.id}/daftar`}
+                    className="px-6 py-3 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs sm:text-sm font-semibold shadow-lg hover:shadow-brand-burgundy/20 transition-all flex items-center gap-2"
+                  >
+                    <Ticket className="w-4 h-4" />
+                    <span>Beli / Pesan E-Tiket</span>
+                  </Link>
+                ) : (
+                  <Link
+                    href={`/aktivitas/agenda/${evt.id}/daftar`}
+                    className="px-6 py-3 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-semibold shadow-lg transition-all flex items-center gap-2"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>Daftar Gratis Mahasiswa</span>
+                  </Link>
+                )}
+              </div>
             </div>
 
             <p className="text-sm text-neutral-dark leading-relaxed font-sans pt-2 border-t border-wine-950/10">

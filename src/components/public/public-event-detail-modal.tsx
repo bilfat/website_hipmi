@@ -3,6 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { EditorialModal } from "@/components/ui/editorial-modal";
+import { ShareEventIconButton } from "@/components/public/share-event-icon-button";
 import { getEventVisual } from "@/lib/ui/visuals";
 import type { AppEvent, EventTicketType } from "@/types/domain";
 import {
@@ -99,6 +100,7 @@ export function PublicEventDetailModal({
           >
             Tutup
           </button>
+          <ShareEventIconButton eventId={event.id} eventTitle={event.title} />
           <Link
             href={`/aktivitas/agenda/${event.id}`}
             onClick={onClose}
