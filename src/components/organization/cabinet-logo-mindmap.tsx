@@ -114,70 +114,12 @@ export const CabinetLogoMindmap: React.FC = () => {
         </p>
       </div>
 
-      {/* MOBILE (< md): Compact interactive card list without pinch-zoom friction */}
-      <div className="md:hidden relative z-20 space-y-3">
-        <div className="flex items-center gap-3 p-3.5 rounded-xl bg-white border border-gold-400/50 shadow-sm">
-          <div className="relative w-12 h-12 shrink-0">
-            <Image
-              src="/assets/assets_logo/logo_ARTHAKARSA.PNG"
-              alt="Logo Master ARTHAKARSA"
-              fill
-              className="object-contain"
-            />
-          </div>
-          <div className="min-w-0">
-            <span className="block font-serif font-extrabold text-sm text-brand-burgundy uppercase">
-              Kabinet ARTHAKARSA (2026/2027)
-            </span>
-            <p className="font-ui text-[11px] text-neutral-muted leading-snug">
-              Ketuk salah satu dari 6 elemen di bawah untuk membaca filosofinya.
-            </p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-2.5">
-          {SHARD_ITEMS.map((shard) => {
-            const isSelected = selectedId === shard.id;
-            return (
-              <button
-                key={shard.id}
-                type="button"
-                onClick={() => setSelectedId(isSelected ? null : shard.id)}
-                className={`w-full min-h-[56px] p-3 rounded-xl bg-white border text-left flex items-center gap-3 transition-all ${
-                  isSelected
-                    ? "border-brand-burgundy ring-2 ring-brand-burgundy/15 shadow-md"
-                    : "border-gold-300/60 hover:border-gold-400 shadow-xs"
-                }`}
-              >
-                <div className="w-10 h-10 relative shrink-0 p-1 rounded-lg bg-surface-ivory border border-gold-300/40 flex items-center justify-center">
-                  <Image
-                    src={shard.asset}
-                    alt={shard.name}
-                    width={32}
-                    height={32}
-                    className="object-contain"
-                  />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <h4 className="font-display font-bold text-sm text-neutral-black leading-tight">
-                    {shard.name}
-                  </h4>
-                  <p className="font-ui text-[11px] text-neutral-muted line-clamp-2 mt-0.5 leading-snug">
-                    {shard.description}
-                  </p>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* INTERACTIVE RADIAL MINDMAP CANVAS (Tablet & Desktop md+) */}
-      <div className="hidden md:block relative z-20 max-w-6xl mx-auto">
+      {/* INTERACTIVE RADIAL MINDMAP CANVAS (Mobile, Tablet & Desktop) */}
+      <div className="relative z-20 max-w-6xl mx-auto">
         <InteractiveDiagramCanvas
           contentWidth={1020}
           contentHeight={496}
-          viewportClassName="h-[260px] xs:h-[290px] sm:h-[400px] lg:h-[520px]"
+          viewportClassName="h-[250px] sm:h-[380px] lg:h-[520px]"
           hintText="Cubit / klik + − untuk zoom filosofi • Geser kanvas • Ketuk elemen untuk detail"
         >
           <div className="relative w-[1000px] h-[480px] mx-2.5 my-2">
