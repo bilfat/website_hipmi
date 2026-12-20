@@ -240,7 +240,7 @@ export default function AdminAccessPermissionsPage({
                 Pemegang Akses Admin Sistem ({systemAdmins.length})
               </h2>
               <p className="text-[11px] text-neutral-dark">
-                Setiap penambahan atau pencabutan izin langsung tercatat permanen di Log Audit.
+                Setiap penambahan atau pencabutan izin admin langsung berlaku real-time.
               </p>
             </div>
           </div>
@@ -438,7 +438,7 @@ export default function AdminAccessPermissionsPage({
       >
         <p className="text-xs text-neutral-dark leading-relaxed">
           Tindakan ini akan mencabut izin <strong className="font-mono text-wine-950">system:superadmin</strong> dari akun{" "}
-          <strong className="text-wine-950">{revokeTarget?.name}</strong> (NIM: {revokeTarget?.nim || "-"}) dan mencatatnya pada Log Audit Sistem.
+          <strong className="text-wine-950">{revokeTarget?.name}</strong> (NIM: {revokeTarget?.nim || "-"}).
         </p>
       </EditorialModal>
     </div>

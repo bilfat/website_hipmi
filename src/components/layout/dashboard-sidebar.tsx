@@ -601,7 +601,6 @@ export function DashboardSidebar({
           items: [
             { label: "Manajemen Pengguna", href: `/admin/cabinets/${cabId}/users`, icon: Users },
             { label: "Hak Akses Admin", href: `/admin/cabinets/${cabId}/permissions`, icon: Shield },
-            { label: "Log Audit Sistem", href: `/admin/cabinets/${cabId}/audit`, icon: ShieldAlert },
             { label: "Validasi Arsip", href: `/admin/cabinets/${cabId}/archive`, icon: Building },
           ],
         },

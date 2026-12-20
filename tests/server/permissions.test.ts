@@ -421,7 +421,7 @@ describe("computeServerPermissions — System Admin Segregation of Duties & 7 Sp
     expect(adminPerms.canManageCabinets).toBe(true);
     expect(adminPerms.canAssignLeadership).toBe(true);
     expect(adminPerms.canManageMasterPositions).toBe(true);
-    expect(adminPerms.canViewAuditLogs).toBe(true);
+    expect(adminPerms.canViewAuditLogs).toBe(false);
     expect(adminPerms.canManageUsers).toBe(true);
 
     // Full CRUD across all 7 special services (Opsi B)

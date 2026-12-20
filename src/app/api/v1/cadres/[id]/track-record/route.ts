@@ -49,7 +49,6 @@ export async function GET(
       achCadresByNimRes,
       corrRes,
       fundsRes,
-      activityRes,
     ] = await Promise.all([
       admin
         .from("cabinet_assignments")
@@ -94,12 +93,6 @@ export async function GET(
         .from("fund_requests")
         .select("id, status")
         .eq("submitter_user_id", id),
-      admin
-        .from("activity_logs")
-        .select("id, actor_user_id, actor_name, action, target, module, created_at")
-        .eq("actor_user_id", id)
-        .order("created_at", { ascending: false })
-        .limit(50),
     ]);
 
     const queryChecks: Array<[{ error: SupabaseLikeError | null }, string]> = [
@@ -113,7 +106,6 @@ export async function GET(
       [achCadresByNimRes, "Gagal memuat prestasi kader berdasarkan NIM"],
       [corrRes, "Gagal memuat ringkasan persuratan kader"],
       [fundsRes, "Gagal memuat ringkasan pengajuan dana kader"],
-      [activityRes, "Gagal memuat riwayat aktivitas kader"],
     ];
 
     for (const [result, defaultMessage] of queryChecks) {
@@ -259,9 +251,6 @@ export async function GET(
       id: string;
       status: string;
     }>;
-    const activities = (activityRes.data ?? []) as Array<
-      Record<string, unknown>
-    >;
 
     return apiOk({
       profile,
@@ -280,7 +269,7 @@ export async function GET(
       summary: {
         correspondence_submitted_count: corrRows.length,
         fund_requests_submitted_count: fundRows.length,
-        activity_logs: activities,
+        activity_logs: [],
       },
     });
   } catch (error) {

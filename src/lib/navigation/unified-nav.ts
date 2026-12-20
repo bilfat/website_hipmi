@@ -127,7 +127,6 @@ export function buildAdminCabinetTopNav(cabinetId: string): TopNavItem[] {
         },
       ],
     },
-    { id: "adm-audit", label: "Audit", href: `/admin/cabinets/${cabinetId}/audit` },
     {
       id: "adm-system",
       label: "Sistem",

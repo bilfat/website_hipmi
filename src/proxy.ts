@@ -19,7 +19,6 @@ const PROTECTED_PREFIXES = [
   "/workspace",
   "/admin",
   "/approvals",
-  "/activity",
   "/notifications",
   "/search",
   "/system",

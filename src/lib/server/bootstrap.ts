@@ -1361,7 +1361,6 @@ export async function buildAuthenticatedBootstrapPayload(
   const canReadCompanies =
     perms.canAccessOrganization || perms.canManagePartnerships || perms.isSystemAdmin;
   const canReadFeedback = perms.canReadFeedback;
-  const canReadAuditLogs = perms.canViewAuditLogs;
   const canReadCadreRegistry = perms.canVerifyCadres || perms.isSystemAdmin;
   const canReadMedpartSubmissions =
     perms.canReviewMedpart || perms.isTopManagement || perms.isBendum;
@@ -1726,22 +1725,8 @@ export async function buildAuthenticatedBootstrapPayload(
       .or(`user_id.is.null,user_id.eq.${perms.userId}`)
       .order("created_at", { ascending: false })
       .limit(100),
-    admin
-      .from("activity_logs")
-      .select(
-        "id, actor_user_id, actor_name, action, target, module, project_id, created_at",
-      )
-      .order("created_at", { ascending: false })
-      .limit(100),
-    canReadAuditLogs
-      ? admin
-          .from("audit_logs")
-          .select(
-            "id, actor_id, actor_name, action, resource_type, resource_id, before_state, after_state, created_at",
-          )
-          .order("created_at", { ascending: false })
-          .limit(100)
-      : emptyResult([]),
+    emptyResult([]),
+    emptyResult([]),
     canReadCadreRegistry
       ? admin
           .from("cadre_registry")
@@ -3300,70 +3285,8 @@ export async function buildAuthenticatedBootstrapPayload(
       created_at: n.created_at,
     }));
 
-  // Activity logs
-  const activityLogs: ActivityHistory[] = (
-    assertDbOk("activity_logs", activityLogsRes) as Array<{
-      id: string;
-      actor_user_id: string | null;
-      actor_name: string;
-      action: string;
-      target: string;
-      module: string;
-      project_id: string | null;
-      created_at: string;
-    }>
-  )
-    .filter((al) => {
-      if (perms.isSystemAdmin || al.actor_user_id === perms.userId) return true;
-      return al.project_id !== null && visibleRawProjects.some((project) => project.id === al.project_id);
-    })
-    .map((al) => ({
-      id: al.id,
-      actor_user_id: al.actor_user_id,
-      project_id: al.project_id,
-      actor_name: al.actor_name,
-      action: al.action,
-      target: al.target,
-      module: al.module,
-      timestamp: al.created_at,
-    }));
-
-  // Audit logs (STRICT SoD: ONLY perms.canViewAuditLogs === true)
-  const auditLogs: AuditEvent[] = !canReadAuditLogs
-    ? []
-    : (
-        assertDbOk("audit_logs", auditLogsRes) as Array<{
-          id: string;
-          actor_id: string | null;
-          actor_name: string;
-          action: string;
-          resource_type: string;
-          resource_id: string;
-          before_state: unknown;
-          after_state: unknown;
-          created_at: string;
-        }>
-      ).map((au) => ({
-        id: au.id,
-        actor_id: au.actor_id ?? "",
-        actor_name: au.actor_name,
-        action: au.action,
-        resource_type: au.resource_type,
-        resource_id: au.resource_id,
-        before_state:
-          au.before_state === null || au.before_state === undefined
-            ? undefined
-            : typeof au.before_state === "string"
-              ? au.before_state
-              : JSON.stringify(au.before_state),
-        after_state:
-          au.after_state === null || au.after_state === undefined
-            ? undefined
-            : typeof au.after_state === "string"
-              ? au.after_state
-              : JSON.stringify(au.after_state),
-        timestamp: au.created_at,
-      }));
+  const activityLogs: ActivityHistory[] = [];
+  const auditLogs: AuditEvent[] = [];
 
   // Cadre registry (STRICT SoD: ONLY perms.canVerifyCadres || perms.isSystemAdmin)
   const cadreRegistry: CadreRegistryEntry[] = !canReadCadreRegistry

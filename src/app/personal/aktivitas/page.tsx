@@ -58,9 +58,6 @@ function MyActivitiesContent() {
   const userRosters = currentUser
     ? store.roster.filter((r) => r.user_id === currentUser.id)
     : [];
-  const userActivities = currentUser
-    ? store.activity_history.filter((activity) => activity.actor_user_id === currentUser.id)
-    : [];
 
   // Can view Proker tab only if verified cadre or explicitly assigned to a roster
   const showProkerTab = permissions.canAccessKeanggotaan || userRosters.length > 0;
@@ -710,50 +707,6 @@ function MyActivitiesContent() {
           )}
         </div>
       )}
-
-      {/* Recent Personal Activity Log */}
-      <section className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3">
-        <div className="flex items-center justify-between pb-2.5 border-b border-[#EDE4DF]">
-          <h2 className="font-serif text-base font-bold text-wine-950 flex items-center gap-2">
-            <Clock className="w-4 h-4 text-[#8C563E]" />
-            <span>Catatan Aktivitas Akun Terbaru</span>
-          </h2>
-          <span className="text-[11px] font-medium text-[#5E524E]">
-            {Math.min(userActivities.length, 5)} terakhir
-          </span>
-        </div>
-
-        {userActivities.length > 0 ? (
-          <div className="divide-y divide-[#EDE4DF]">
-            {userActivities.slice(0, 5).map((act) => (
-              <div
-                key={act.id}
-                className="py-2.5 first:pt-0 last:pb-0 flex flex-col xs:flex-row xs:items-center justify-between gap-1.5 xs:gap-3 text-xs"
-              >
-                <div className="min-w-0 space-y-0.5">
-                  <span className="text-wine-950 block line-clamp-2 leading-snug">
-                    Anda <strong className="text-brand-burgundy">{act.action}</strong>: {act.target}
-                  </span>
-                  <span className="text-[11px] font-mono text-[#5E524E] block">{act.module}</span>
-                </div>
-                <span className="text-[11px] font-mono text-[#5E524E] shrink-0 self-end xs:self-center">
-                  {new Date(act.timestamp).toLocaleDateString("id-ID", {
-                    day: "numeric",
-                    month: "short",
-                  })}{" "}
-                  •{" "}
-                  {new Date(act.timestamp).toLocaleTimeString("id-ID", {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </span>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className="text-xs text-[#6B6260]">Belum ada catatan aktivitas akun terbaru.</p>
-        )}
-      </section>
 
       {/* MODAL 1: E-Tiket & QR Code */}
       <TicketQrModal

@@ -489,7 +489,7 @@ export function computeServerPermissions(
     canManageCabinets: isSystemAdmin,
     canAssignLeadership: isSystemAdmin,
     canManageMasterPositions: isSystemAdmin,
-    canViewAuditLogs: isSystemAdmin,
+    canViewAuditLogs: false,
     canManageUsers: isSystemAdmin,
     canManageLetters: isSekum,
     canCreateLetter:

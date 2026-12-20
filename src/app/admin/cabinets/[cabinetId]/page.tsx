@@ -16,7 +16,6 @@ import {
   Sliders,
   ShieldCheck,
   Archive,
-  History,
   CheckCircle2,
   Award,
 } from "lucide-react";
@@ -38,8 +37,6 @@ export default function AdminCabinetDashboardPage({
   const assignedServicesCount = SPECIAL_SERVICES_CATALOG.filter((svc) =>
     Boolean(serviceAssignment.service_owners[svc.key])
   ).length;
-
-  const recentAudits = (store.audit_events || []).slice(0, 5);
 
   return (
     <div className="space-y-6 sm:space-y-7 pb-14">
@@ -64,7 +61,7 @@ export default function AdminCabinetDashboardPage({
             Administrasi {cabinet.name}
           </h1>
           <p className="text-xs sm:text-sm text-[#5E524E] max-w-3xl leading-relaxed">
-            Ringkasan struktur kabinet, status distribusi 7 paket layanan khusus ke kompartemen, serta rekam jejak audit sistem.
+            Ringkasan struktur kabinet serta status distribusi 7 paket layanan khusus ke kompartemen.
           </p>
         </div>
 
@@ -224,103 +221,60 @@ export default function AdminCabinetDashboardPage({
         })}
       </div>
 
-      {/* Live 7 Special Services Assignment Overview + Recent Audit */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 min-w-0">
-        <section className="lg:col-span-7 min-w-0 p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E9E1DC]">
-            <div className="min-w-0">
-              <h2 className="font-serif text-lg sm:text-xl font-bold text-wine-950">
-                Peta Pengelola 7 Layanan Khusus
-              </h2>
-              <p className="text-xs sm:text-sm text-neutral-dark">
-                Setiap paket dikelola penuh (All-in-One) oleh 1 kompartemen &amp; langsung tampil di Topbar mereka.
-              </p>
-            </div>
-            <Link
-              href={`/admin/cabinets/${cabinet.id}/modules`}
-              className="text-xs sm:text-sm font-semibold text-brand-burgundy hover:underline shrink-0"
-            >
-              Ubah Distribusi →
-            </Link>
+      {/* Live 7 Special Services Assignment Overview */}
+      <section className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5 min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E9E1DC]">
+          <div className="min-w-0">
+            <h2 className="font-serif text-lg sm:text-xl font-bold text-wine-950">
+              Peta Pengelola 7 Layanan Khusus
+            </h2>
+            <p className="text-xs sm:text-sm text-neutral-dark">
+              Setiap paket dikelola penuh (All-in-One) oleh 1 kompartemen &amp; langsung tampil di Topbar mereka.
+            </p>
           </div>
+          <Link
+            href={`/admin/cabinets/${cabinet.id}/modules`}
+            className="text-xs sm:text-sm font-semibold text-brand-burgundy hover:underline shrink-0"
+          >
+            Ubah Distribusi →
+          </Link>
+        </div>
 
-          <div className="space-y-2.5 text-sm">
-            {SPECIAL_SERVICES_CATALOG.map((svc) => {
-              const compId = serviceAssignment.service_owners[svc.key];
-              const comp = store.compartments.find((c) => c.id === compId);
-              return (
-                <div
-                  key={svc.key}
-                  className={`p-3 rounded-2xl border flex items-center justify-between gap-3 ${
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-sm">
+          {SPECIAL_SERVICES_CATALOG.map((svc) => {
+            const compId = serviceAssignment.service_owners[svc.key];
+            const comp = store.compartments.find((c) => c.id === compId);
+            return (
+              <div
+                key={svc.key}
+                className={`p-3 rounded-2xl border flex items-center justify-between gap-3 ${
+                  comp
+                    ? "bg-[#FAF6F3] border-[#E7DDD5]"
+                    : "bg-amber-50/60 border-amber-200"
+                }`}
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <CheckCircle2
+                    className={`w-4 h-4 shrink-0 ${
+                      comp ? "text-emerald-600" : "text-amber-600"
+                    }`}
+                  />
+                  <strong className="text-wine-950 truncate">{svc.shortLabel}</strong>
+                </div>
+                <span
+                  className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border shrink-0 max-w-[140px] sm:max-w-none truncate ${
                     comp
-                      ? "bg-[#FAF6F3] border-[#E7DDD5]"
-                      : "bg-amber-50/60 border-amber-200"
+                      ? "bg-white border-[#E2D7D0] text-brand-burgundy"
+                      : "bg-amber-100 border-amber-300 text-amber-900"
                   }`}
                 >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <CheckCircle2
-                      className={`w-4 h-4 shrink-0 ${
-                        comp ? "text-emerald-600" : "text-amber-600"
-                      }`}
-                    />
-                    <strong className="text-wine-950 truncate">{svc.shortLabel}</strong>
-                  </div>
-                  <span
-                    className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border shrink-0 max-w-[140px] sm:max-w-none truncate ${
-                      comp
-                        ? "bg-white border-[#E2D7D0] text-brand-burgundy"
-                        : "bg-amber-100 border-amber-300 text-amber-900"
-                    }`}
-                  >
-                    {comp?.name || "Belum ditetapkan"}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
-        <section className="lg:col-span-5 min-w-0 p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5">
-          <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E9E1DC]">
-            <h2 className="font-serif text-lg font-bold text-wine-950 flex items-center gap-2 min-w-0">
-              <History className="w-4 h-4 text-brand-burgundy shrink-0" />
-              <span className="truncate">Audit Terbaru</span>
-            </h2>
-            <Link
-              href={`/admin/cabinets/${cabinet.id}/audit`}
-              className="text-xs font-semibold text-brand-burgundy hover:underline shrink-0"
-            >
-              Semua Log →
-            </Link>
-          </div>
-
-          <div className="space-y-2.5 text-xs min-w-0">
-            {recentAudits.length > 0 ? (
-              recentAudits.map((aud) => (
-                <div
-                  key={aud.id}
-                  className="p-3 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] space-y-1 min-w-0"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[10px] font-mono font-bold uppercase text-brand-burgundy break-all">
-                      {aud.action.replace(/_/g, " ")}
-                    </span>
-                    <span className="text-[10px] font-mono text-[#6B6260] shrink-0">
-                      {new Date(aud.timestamp).toLocaleDateString("id-ID")}
-                    </span>
-                  </div>
-                  <p className="text-wine-950 break-words [overflow-wrap:anywhere]">
-                    <strong>{aud.actor_name}</strong>{" "}
-                    {aud.after_state ? `→ ${aud.after_state}` : `(${aud.resource_type})`}
-                  </p>
-                </div>
-              ))
-            ) : (
-              <p className="text-neutral-dark text-center p-6">Belum ada log audit tercatat.</p>
-            )}
-          </div>
-        </section>
-      </div>
+                  {comp?.name || "Belum ditetapkan"}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </section>
     </div>
   );
 }

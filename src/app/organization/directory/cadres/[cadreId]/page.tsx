@@ -17,14 +17,13 @@ import {
   FolderKanban,
   CalendarCheck,
   Store,
-  History,
   Trophy,
   CheckCircle2,
   AlertCircle,
   Save,
 } from "lucide-react";
 
-type CadreTab = "identitas" | "keanggotaan" | "jabatan" | "proker" | "agenda" | "prestasi" | "bisnis" | "riwayat";
+type CadreTab = "identitas" | "keanggotaan" | "jabatan" | "proker" | "agenda" | "prestasi" | "bisnis";
 
 export default function CadreDetailPage({
   params,
@@ -48,8 +47,7 @@ export default function CadreDetailPage({
       requested === "proker" ||
       requested === "agenda" ||
       requested === "prestasi" ||
-      requested === "bisnis" ||
-      requested === "riwayat"
+      requested === "bisnis"
     ) {
       setActiveTab(requested);
     }
@@ -99,9 +97,6 @@ export default function CadreDetailPage({
             (ref.cadre_nim_snapshot ?? "").trim().toLowerCase() === userNimLower),
       ),
   );
-  const userActivities = store.activity_history.filter((a) =>
-    a.actor_user_id === user.id
-  );
 
   const tabs: { id: CadreTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
     { id: "identitas", label: "1. Identitas", icon: UserIcon },
@@ -111,7 +106,6 @@ export default function CadreDetailPage({
     { id: "agenda", label: "5. Agenda", icon: CalendarCheck },
     { id: "prestasi", label: `6. Prestasi (${userAchievements.length})`, icon: Trophy },
     { id: "bisnis", label: "7. Bisnis", icon: Store },
-    { id: "riwayat", label: "8. Riwayat", icon: History },
   ];
 
   const handleSaveMembership = async () => {
@@ -490,34 +484,6 @@ export default function CadreDetailPage({
             ) : (
               <p className="text-neutral-dark p-6 rounded-2xl bg-[#FCF8F6] text-center">
                 Kader ini belum mendaftarkan usaha / bisnis.
-              </p>
-            )}
-          </div>
-        )}
-
-        {activeTab === "riwayat" && (
-          <div className="space-y-3">
-            <h2 className="font-serif text-base font-bold text-wine-950">
-              Riwayat Aktivitas Sistem ({userActivities.length})
-            </h2>
-            {userActivities.length > 0 ? (
-              userActivities.map((a) => (
-                <div
-                  key={a.id}
-                  className="p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] flex items-center justify-between gap-3"
-                >
-                  <span>
-                    <strong>{a.actor_name}</strong> {a.action}{" "}
-                    <span className="text-brand-burgundy font-semibold">{a.target}</span>
-                  </span>
-                  <span className="text-[10px] font-mono text-neutral-light shrink-0">
-                    {new Date(a.timestamp).toLocaleDateString("id-ID")}
-                  </span>
-                </div>
-              ))
-            ) : (
-              <p className="text-neutral-dark p-6 rounded-2xl bg-[#FCF8F6] text-center">
-                Belum ada riwayat aktivitas terekam.
               </p>
             )}
           </div>

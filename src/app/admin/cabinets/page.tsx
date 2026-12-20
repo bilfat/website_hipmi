@@ -172,7 +172,7 @@ export default function CabinetCenterPage() {
             Pilih Kabinet Kepengurusan
           </h1>
           <p className="text-xs text-neutral-dark max-w-2xl">
-            Pilih salah satu kabinet untuk mengatur struktur bidang &amp; kompartemen, penempatan pengurus, distribusi 7 layanan khusus, dan audit sistem.
+            Pilih salah satu kabinet untuk mengatur struktur bidang &amp; kompartemen, penempatan pengurus, dan distribusi 7 layanan khusus.
           </p>
         </div>
 

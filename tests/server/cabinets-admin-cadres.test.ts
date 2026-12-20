@@ -471,7 +471,6 @@ import {
   DELETE as revokeSystemAdminHandler,
 } from "@/app/api/v1/admin/system-admins/route";
 import { PATCH as adminUpdateUserHandler } from "@/app/api/v1/admin/users/[id]/route";
-import { GET as adminAuditHandler } from "@/app/api/v1/admin/audit/route";
 import { GET as listCadresHandler, POST as createCadreHandler } from "@/app/api/v1/cadres/route";
 import { GET as getCadreHandler, PATCH as patchCadreHandler } from "@/app/api/v1/cadres/[id]/route";
 import { GET as cadreTrackRecordHandler } from "@/app/api/v1/cadres/[id]/track-record/route";
@@ -1129,8 +1128,8 @@ describe("Task 2 — Cabinets, Structure, Tiered Assignments, Admin & Cadres API
         ),
       ).toBe(true);
       expect(
-        recordedMutations.some((m) => m.table === "audit_logs" && m.op === "insert"),
-      ).toBe(true);
+        recordedMutations.some((m) => m.table === "audit_logs"),
+      ).toBe(false);
     });
 
     it("GET/PATCH /api/v1/cabinets/[id] updates allowed cabinet metadata for Admin and rejects non-Admin", async () => {
@@ -1681,8 +1680,8 @@ describe("Task 2 — Cabinets, Structure, Tiered Assignments, Admin & Cadres API
         recordedMutations.some((m) => m.table === "notifications" && m.op === "insert"),
       ).toBe(true);
       expect(
-        recordedMutations.some((m) => m.table === "audit_logs" && m.op === "insert"),
-      ).toBe(true);
+        recordedMutations.some((m) => m.table === "audit_logs"),
+      ).toBe(false);
 
       // Reverse Bendum/Sekum conflict: assigning bendum to user-kader (now active sekum) -> 409 ROLE_CONFLICT
       const reverseConflict = await assignLeadershipHandler(
@@ -1755,8 +1754,8 @@ describe("Task 2 — Cabinets, Structure, Tiered Assignments, Admin & Cadres API
       expect(staffBody.data.assignment.base_role).toBe("staff");
       expect(staffBody.data.assignment.compartment_id).toBe("comp-psdm");
       expect(
-        recordedMutations.some((m) => m.table === "activity_logs" && m.op === "insert"),
-      ).toBe(true);
+        recordedMutations.some((m) => m.table === "activity_logs"),
+      ).toBe(false);
     });
 
     it("POST /api/v1/assignments/[id]/end & GET /api/v1/assignments enforce tiered ownership", async () => {
@@ -1892,33 +1891,6 @@ describe("Task 2 — Cabinets, Structure, Tiered Assignments, Admin & Cadres API
       );
       expect(validPatch.status).toBe(200);
       expect((await validPatch.json()).data.user.nim).toBe("1301259999");
-    });
-
-    it("GET /api/v1/admin/audit?format=csv denies non-Admin (403) and returns escaped + formula-neutralized CSV for Admin", async () => {
-      setAuthUser("user-ketum");
-      const deniedRes = await adminAuditHandler(
-        new NextRequest("http://localhost:3000/api/v1/admin/audit?format=csv"),
-      );
-      expect(deniedRes.status).toBe(403);
-
-      setAuthUser("user-admin");
-      const jsonRes = await adminAuditHandler(
-        new NextRequest("http://localhost:3000/api/v1/admin/audit?resource_type=Cabinet"),
-      );
-      expect(jsonRes.status).toBe(200);
-      expect((await jsonRes.json()).data.logs).toHaveLength(1);
-
-      const csvRes = await adminAuditHandler(
-        new NextRequest("http://localhost:3000/api/v1/admin/audit?format=csv"),
-      );
-      expect(csvRes.status).toBe(200);
-      expect(csvRes.headers.get("content-type")).toBe("text/csv; charset=utf-8");
-      const csvText = await csvRes.text();
-      expect(csvText).toContain('"\'=CMD(""calc"")"');
-      expect(csvText).toContain('"\'+INJECT"');
-      expect(csvText).toContain('"\'@user-1"');
-      expect(csvText).toContain('"\'-1+1"');
-      expect(csvText).toContain('"He said ""hi"""');
     });
   });
 

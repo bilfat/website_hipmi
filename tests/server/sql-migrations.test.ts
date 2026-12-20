@@ -706,4 +706,17 @@ describe("0004 phase 1.5 ticket token and RLS fixes", () => {
     );
     expect(sql).not.toMatch(/GRANT\s+EXECUTE\s+ON\s+FUNCTION\s+public\.reserve_event_ticket\b[^;]*\b(anon|authenticated)\b/i);
   });
+
+  it("drops audit_logs and activity_logs tables in 20261220010000 migration and cleans purge function", () => {
+    const sql = fs.readFileSync(
+      path.join(
+        process.cwd(),
+        "supabase/migrations/20261220010000_drop_audit_and_activity_logs.sql",
+      ),
+      "utf8",
+    );
+    expect(sql).toMatch(/DROP\s+TABLE\s+IF\s+EXISTS\s+public\.audit_logs\s+CASCADE/i);
+    expect(sql).toMatch(/DROP\s+TABLE\s+IF\s+EXISTS\s+public\.activity_logs\s+CASCADE/i);
+    expect(sql).not.toMatch(/DELETE\s+FROM\s+public\.activity_logs/i);
+  });
 });

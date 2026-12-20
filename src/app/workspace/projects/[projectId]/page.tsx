@@ -200,16 +200,6 @@ function Project360Content({ project }: { project: Project }) {
   const projectLpj = store.lpjs.find((l) => l.project_id === project?.id);
   const progressNotes = project?.progress_notes || [];
 
-  const projectAudits = (store.audit_events || []).filter(
-    (a) =>
-      a.resource_id === project?.id ||
-      projectLetters.some((l) => l.id === a.resource_id) ||
-      projectFunds.some((f) => f.id === a.resource_id)
-  );
-  const projectActivities = (store.activity_history || []).filter(
-    (act) => project !== null && project !== undefined && act.project_id === project.id
-  );
-
   const activeManagers = (project?.managers || []).filter((m) => m.status === "active");
   const verifiedCadres = store.users.filter(
     (u) => u.account_status === "active" && u.cadre_status === "verified"

@@ -84,8 +84,6 @@ describe("isProtectedPath", () => {
     "/admin/cabinets",
     "/approvals",
     "/approvals/pending",
-    "/activity",
-    "/activity/recent",
     "/notifications",
     "/notifications/unread",
     "/search",
@@ -270,7 +268,6 @@ describe("proxy", () => {
 
   it.each([
     "/approvals",
-    "/activity",
     "/notifications",
     "/search",
     "/system",

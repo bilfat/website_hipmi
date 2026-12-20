@@ -44,27 +44,6 @@ export async function purgeExpiredUnverifiedAccountById(
     // ignore non-fatal pre-unlink error
   }
 
-  try {
-    const activityTable = admin.from("activity_logs") as unknown as {
-      delete?: () => {
-        eq: (
-          col: string,
-          val: unknown,
-        ) => {
-          in: (col: string, vals: unknown[]) => Promise<unknown>;
-        };
-      };
-    };
-    if (typeof activityTable.delete === "function") {
-      await activityTable
-        .delete()
-        .eq("actor_user_id", userId)
-        .in("action", ["mendaftarkan akun baru", "REGISTRASI_AKUN"]);
-    }
-  } catch {
-    // ignore non-fatal activity log cleanup error
-  }
-
   const adminAuth = admin.auth?.admin as
     | {
         deleteUser?: (

@@ -23,7 +23,7 @@ import {
   Save,
 } from "lucide-react";
 
-type DetailTab = "identitas" | "keanggotaan" | "jabatan" | "proker" | "agenda" | "bisnis_prestasi" | "riwayat";
+type DetailTab = "identitas" | "keanggotaan" | "jabatan" | "proker" | "agenda" | "bisnis_prestasi";
 
 export default function AdminUserTrackRecordPage({
   params,
@@ -76,9 +76,6 @@ export default function AdminUserTrackRecordPage({
   const userBusinesses = store.businesses.filter((b) => b.owner_user_id === user.id);
   const userAchievements = store.achievements.filter(
     (achievement) => achievement.linked_cadre_ids.includes(user.id)
-  );
-  const userActivities = store.activity_history.filter((a) =>
-    a.actor_user_id === user.id
   );
 
   const handleSaveCadreVerification = async () => {
@@ -152,7 +149,6 @@ export default function AdminUserTrackRecordPage({
     { id: "proker", label: `Proker (${userRoster.length})`, icon: FolderKanban },
     { id: "agenda", label: `Kegiatan (${userTickets.length})`, icon: CalendarCheck },
     { id: "bisnis_prestasi", label: `Bisnis & Prestasi (${userBusinesses.length + userAchievements.length})`, icon: Store },
-    { id: "riwayat", label: "Riwayat", icon: History },
   ];
 
   return (
@@ -405,26 +401,6 @@ export default function AdminUserTrackRecordPage({
                 <p className="text-neutral-dark p-4 rounded-2xl bg-[#FCF8F6]">Belum ada prestasi tercatat.</p>
               )}
             </div>
-          </div>
-        )}
-
-        {activeTab === "riwayat" && (
-          <div className="space-y-2.5">
-            {userActivities.length > 0 ? (
-              userActivities.map((a) => (
-                <div key={a.id} className="p-3.5 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] flex items-center justify-between gap-2">
-                  <span>
-                    <strong>{a.actor_name}</strong> {a.action}{" "}
-                    <span className="text-brand-burgundy font-semibold">{a.target}</span>
-                  </span>
-                  <span className="text-[10px] font-mono text-[#6B6260] shrink-0">
-                    {new Date(a.timestamp).toLocaleDateString("id-ID")}
-                  </span>
-                </div>
-              ))
-            ) : (
-              <p className="text-neutral-dark p-6 rounded-2xl bg-[#FCF8F6] text-center">Belum ada riwayat aktivitas sistem.</p>
-            )}
           </div>
         )}
       </section>

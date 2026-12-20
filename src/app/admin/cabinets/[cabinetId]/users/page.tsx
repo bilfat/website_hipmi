@@ -498,7 +498,7 @@ export default function AdminUsersAndCadresPage({
         }
       >
         <p className="text-xs text-neutral-dark">
-          Penghapusan akun akan dicatat secara permanen pada Log Audit Sistem.
+          Tindakan ini akan menghapus akun secara permanen dari sistem.
         </p>
       </EditorialModal>
     </div>

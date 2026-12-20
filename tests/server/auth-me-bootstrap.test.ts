@@ -1467,7 +1467,7 @@ describe("Task 1 — Logging, Bootstrap SoD Isolation, Auth & Me APIs", () => {
   });
 
   describe("logging helpers (src/lib/server/logging.ts)", () => {
-    it("recordAuditLog inserts into audit_logs and throws if Supabase returns an error", async () => {
+    it("recordAuditLog and recordActivityLog are disabled no-ops that never write to DB", async () => {
       await recordAuditLog({
         actorId: "user-admin",
         actorName: "Admin",
@@ -1477,35 +1477,6 @@ describe("Task 1 — Logging, Bootstrap SoD Isolation, Auth & Me APIs", () => {
         beforeState: { name: "Old" },
         afterState: { name: "New" },
       });
-
-      expect(recordedMutations).toHaveLength(1);
-      expect(recordedMutations[0]).toMatchObject({
-        op: "insert",
-        table: "audit_logs",
-        payload: {
-          actor_id: "user-admin",
-          actor_name: "Admin",
-          action: "UPDATE_PROFILE",
-          resource_type: "Profile",
-          resource_id: "user-1",
-          before_state: { name: "Old" },
-          after_state: { name: "New" },
-        },
-      });
-
-      setTableError("audit_logs", { message: "db write failed" });
-      await expect(
-        recordAuditLog({
-          actorId: "user-admin",
-          actorName: "Admin",
-          action: "FAIL_TEST",
-          resourceType: "Profile",
-          resourceId: "user-1",
-        }),
-      ).rejects.toThrow(/audit log/i);
-    });
-
-    it("recordActivityLog and createUserNotification insert cleanly and do not throw on DB error", async () => {
       await recordActivityLog({
         actorUserId: "user-1",
         actorName: "Raka",
@@ -1513,6 +1484,11 @@ describe("Task 1 — Logging, Bootstrap SoD Isolation, Auth & Me APIs", () => {
         target: "Akun",
         module: "Auth",
       });
+
+      expect(recordedMutations).toHaveLength(0);
+    });
+
+    it("createUserNotification inserts cleanly and does not throw on DB error", async () => {
       await createUserNotification({
         userId: "user-1",
         category: "system",
@@ -1521,9 +1497,8 @@ describe("Task 1 — Logging, Bootstrap SoD Isolation, Auth & Me APIs", () => {
         sourceRoute: "/personal/dashboard",
       });
 
-      expect(recordedMutations).toHaveLength(2);
-      expect(recordedMutations[0]?.table).toBe("activity_logs");
-      expect(recordedMutations[1]).toMatchObject({
+      expect(recordedMutations).toHaveLength(1);
+      expect(recordedMutations[0]).toMatchObject({
         op: "insert",
         table: "notifications",
         payload: {
@@ -1537,17 +1512,8 @@ describe("Task 1 — Logging, Bootstrap SoD Isolation, Auth & Me APIs", () => {
       });
 
       const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-      setTableError("activity_logs", { message: "non-critical failure" });
       setTableError("notifications", { message: "non-critical failure" });
 
-      await expect(
-        recordActivityLog({
-          actorName: "Raka",
-          action: "act",
-          target: "t",
-          module: "m",
-        }),
-      ).resolves.toBeUndefined();
       await expect(
         createUserNotification({
           userId: "user-1",
@@ -1558,7 +1524,7 @@ describe("Task 1 — Logging, Bootstrap SoD Isolation, Auth & Me APIs", () => {
         }),
       ).resolves.toBeUndefined();
 
-      expect(consoleSpy).toHaveBeenCalledTimes(2);
+      expect(consoleSpy).toHaveBeenCalledTimes(1);
       consoleSpy.mockRestore();
     });
   });
@@ -1643,7 +1609,7 @@ describe("Task 1 — Logging, Bootstrap SoD Isolation, Auth & Me APIs", () => {
       expect(payload.users).toEqual([]);
     });
 
-    it("pure isSystemAdmin receives auditLogs, cadreRegistry & all 7 special services while receiving ZERO operational finance/letter/ticket data", async () => {
+    it("pure isSystemAdmin receives cadreRegistry & all 7 special services while receiving ZERO operational finance/letter/ticket data and ZERO audit/activity logs", async () => {
       const adminPerms = makePerms({
         userId: "user-admin",
         email: "admin@hipmitelkom.org",
@@ -1656,7 +1622,8 @@ describe("Task 1 — Logging, Bootstrap SoD Isolation, Auth & Me APIs", () => {
       expect(payload.feedbackSubmissions).toHaveLength(1);
       expect(payload.companies).toHaveLength(1);
       expect(payload.companies[0]?.pic_private_name).not.toBeNull();
-      expect(payload.auditLogs).toHaveLength(1);
+      expect(payload.auditLogs).toEqual([]);
+      expect(payload.activityLogs).toEqual([]);
       expect(payload.cadreRegistry).toHaveLength(1);
       expect(payload.correspondenceRequests).toEqual([]);
       expect(payload.fundRequests).toEqual([]);
@@ -1698,7 +1665,7 @@ describe("Task 1 — Logging, Bootstrap SoD Isolation, Auth & Me APIs", () => {
       expect(payload.fundRequests).toHaveLength(1);
       expect(payload.transactions).toHaveLength(1);
       expect(payload.medpartSubmissions).toHaveLength(1);
-      expect(payload.activityLogs.map((activity) => activity.id)).toEqual(["act-bendum"]);
+      expect(payload.activityLogs).toEqual([]);
 
       const notifQuery = recordedQueries.find((q) => q.table === "notifications");
       expect(notifQuery?.filters).toContainEqual({
@@ -1723,7 +1690,7 @@ describe("Task 1 — Logging, Bootstrap SoD Isolation, Auth & Me APIs", () => {
       expect(payload.currentUser?.id).toBe("user-kader");
       expect(payload.users.map((u) => u.id)).toEqual(["user-kader"]);
       expect(payload.notifications.map((n) => n.id)).toEqual(["notif-kader"]);
-      expect(payload.activityLogs.map((activity) => activity.id)).toEqual(["act-kader"]);
+      expect(payload.activityLogs).toEqual([]);
       expect(payload.projectRoster.map((r) => r.id)).toEqual(["ros-kader"]);
       expect(payload.cabinetAssignments.map((a) => a.id)).toEqual(["asg-kader-old"]);
       expect(payload.businesses.map((b) => b.id)).toEqual(["biz-pub", "biz-kader-draft"]);

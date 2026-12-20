@@ -49,53 +49,23 @@ function normalizeJsonbState(value: unknown): unknown {
 }
 
 /**
- * Insert an immutable audit trail entry into `public.audit_logs`.
- * Throws if the database write fails so privileged mutations never proceed silently without an audit record.
+ * Audit logs have been disabled and the `public.audit_logs` table dropped;
+ * kept as a no-op helper only so legacy imports remain non-writing until removed.
  */
 export async function recordAuditLog(
-  input: RecordAuditLogInput,
+  _input: RecordAuditLogInput,
 ): Promise<void> {
-  const admin = createSupabaseAdminClient();
-  const { error } = await admin.from("audit_logs").insert({
-    actor_id: input.actorId || null,
-    actor_name: input.actorName,
-    action: input.action,
-    resource_type: input.resourceType,
-    resource_id: input.resourceId,
-    before_state: normalizeJsonbState(input.beforeState),
-    after_state: normalizeJsonbState(input.afterState),
-  });
-
-  if (error) {
-    console.error("[logging] Failed to insert audit log:", error.message);
-    throw new Error(`Failed to record audit log: ${error.message}`);
-  }
+  return;
 }
 
 /**
- * Record a non-critical operational activity log entry into `public.activity_logs`.
- * Failures are logged via `console.error` without breaking the primary workflow.
+ * Activity logs have been disabled and the `public.activity_logs` table dropped;
+ * kept as a no-op helper only so primary workflows never write to activity_logs.
  */
 export async function recordActivityLog(
-  input: RecordActivityLogInput,
+  _input: RecordActivityLogInput,
 ): Promise<void> {
-  try {
-    const admin = createSupabaseAdminClient();
-    const { error } = await admin.from("activity_logs").insert({
-      actor_user_id: input.actorUserId ?? null,
-      actor_name: input.actorName,
-      action: input.action,
-      target: input.target,
-      module: input.module,
-      project_id: input.projectId ?? null,
-    });
-
-    if (error) {
-      console.error("[logging] Failed to insert activity log:", error.message);
-    }
-  } catch (err) {
-    console.error("[logging] Unexpected activity log error:", err);
-  }
+  return;
 }
 
 /**

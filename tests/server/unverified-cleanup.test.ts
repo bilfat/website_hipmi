@@ -90,7 +90,6 @@ describe("30-minute unverified account auto-purge & deployment email URLs", () =
       },
     }));
     const cadreUpdateEq = vi.fn(async () => ({ error: null }));
-    const activityDeleteIn = vi.fn(async () => ({ error: null }));
 
     const adminMock = {
       rpc: vi.fn(async () => ({ data: null, error: { message: "rpc unavailable" } })),
@@ -118,13 +117,6 @@ describe("30-minute unverified account auto-purge & deployment email URLs", () =
         if (table === "cadre_registry") {
           return {
             update: () => ({ eq: cadreUpdateEq }),
-          };
-        }
-        if (table === "activity_logs") {
-          return {
-            delete: () => ({
-              eq: () => ({ in: activityDeleteIn }),
-            }),
           };
         }
         return {};

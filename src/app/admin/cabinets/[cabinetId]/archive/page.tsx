@@ -422,7 +422,7 @@ export default function CabinetArchivePage({
             </>
           ) : (
             <p className="leading-relaxed">
-              Mengaktifkan kembali <strong>Kabinet {cab.name}</strong> akan mengembalikan statusnya menjadi <strong>Periode Aktif</strong> dan mencatat tindakan ini pada Log Audit Sistem.
+              Mengaktifkan kembali <strong>Kabinet {cab.name}</strong> akan mengembalikan statusnya menjadi <strong>Periode Aktif</strong>.
             </p>
           )}
         </div>
