@@ -11,6 +11,7 @@ import {
   requireAuth,
 } from "@/lib/server/http";
 import { recordActivityLog, recordAuditLog } from "@/lib/server/logging";
+import { cleanupReplacedR2Object } from "@/lib/server/r2";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 import {
   assertCanManageProjectOperations,
@@ -146,6 +147,21 @@ export async function PATCH(
 
     if (updateErr || !updated) {
       throwMappedDbError(updateErr, { defaultMessage: "Gagal memperbarui program kerja" });
+    }
+
+    if (parsed.logo_key !== undefined) {
+      await cleanupReplacedR2Object({
+        bucketType: "public",
+        oldKey: existing.logo_key,
+        newKey: (patch.logo_key as string | null | undefined) ?? null,
+      });
+    }
+    if (parsed.cover_key !== undefined) {
+      await cleanupReplacedR2Object({
+        bucketType: "public",
+        oldKey: existing.cover_key,
+        newKey: (patch.cover_key as string | null | undefined) ?? null,
+      });
     }
 
     const row = updated as ProjectDbRow;

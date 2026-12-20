@@ -19,6 +19,7 @@ import {
   requireAuth,
 } from "@/lib/server/http";
 import { recordActivityLog, recordAuditLog } from "@/lib/server/logging";
+import { cleanupReplacedR2Object } from "@/lib/server/r2";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 
 export const dynamic = "force-dynamic";
@@ -180,6 +181,14 @@ export async function PATCH(
       });
     }
 
+    if ("icon_key" in updates) {
+      await cleanupReplacedR2Object({
+        bucketType: "public",
+        oldKey: existing.icon_key,
+        newKey: (updates.icon_key as string | null | undefined) ?? null,
+      });
+    }
+
     const updatedRow = updated as FieldDbRow;
     const actorName = await resolveActorName(admin, auth.userId, auth.email);
 
@@ -234,6 +243,11 @@ export async function DELETE(
         inUseCode: "FIELD_IN_USE",
       });
     }
+
+    await cleanupReplacedR2Object({
+      bucketType: "public",
+      oldKey: existing.icon_key,
+    });
 
     const actorName = await resolveActorName(admin, auth.userId, auth.email);
 

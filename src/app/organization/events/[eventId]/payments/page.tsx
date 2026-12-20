@@ -8,6 +8,7 @@ import { apiFetch } from "@/lib/client/api";
 import {
   normalizeFinanceTxFromApi,
   patchEntityInSlice,
+  removeEntityFromSlice,
   upsertEntityInSlice,
 } from "@/lib/client/app-data-patchers";
 import {
@@ -123,10 +124,7 @@ export default function EventPaymentsVerificationPage({
       patchPayload(
         (prev) => ({
           ...prev,
-          reservations: patchEntityInSlice(prev.reservations, reservationId, {
-            payment_status: "rejected",
-            registration_status: "rejected",
-          }),
+          reservations: removeEntityFromSlice(prev.reservations, reservationId),
           ticketTypes: targetRes
             ? patchEntityInSlice(prev.ticketTypes, targetRes.ticket_type_id, (tt) => ({
                 ...tt,
@@ -138,7 +136,7 @@ export default function EventPaymentsVerificationPage({
       );
       setRejectId(null);
       setRejectReason("");
-      setActionNotice("Pembayaran ditolak. Kuota telah dikembalikan.");
+      setActionNotice("Pembayaran ditolak. Bukti transfer & reservasi dihapus, kuota telah dikembalikan.");
       setTimeout(() => setActionNotice(null), 3000);
     } catch (err) {
       setActionNotice(err instanceof Error ? err.message : "Gagal menolak pembayaran.");

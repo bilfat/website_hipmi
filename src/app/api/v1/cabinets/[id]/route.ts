@@ -19,6 +19,7 @@ import {
   requireAuth,
 } from "@/lib/server/http";
 import { recordActivityLog, recordAuditLog } from "@/lib/server/logging";
+import { cleanupReplacedR2Object } from "@/lib/server/r2";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 
 export const dynamic = "force-dynamic";
@@ -135,6 +136,14 @@ export async function PATCH(
     if (updateError || !updated) {
       throwMappedDbError(updateError, {
         defaultMessage: "Gagal memperbarui data kabinet",
+      });
+    }
+
+    if (parsed.logo_key !== undefined) {
+      await cleanupReplacedR2Object({
+        bucketType: "public",
+        oldKey: existing.logo_key,
+        newKey: (updates.logo_key as string | null | undefined) ?? null,
       });
     }
 

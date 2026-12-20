@@ -16,6 +16,7 @@ import {
   assertCanWriteScope,
   serializeFinanceTransaction,
 } from "@/lib/server/finance-sync";
+import { cleanupReplacedR2Object } from "@/lib/server/r2";
 import { recordAuditLog } from "@/lib/server/logging";
 import {
   assertActiveCabinetScope,
@@ -60,7 +61,7 @@ export async function PATCH(
     const { data: existing } = await admin
       .from("finance_transactions")
       .select(
-        "id, cabinet_id, status, recorded_by, tranche_id, event_id, linked_transaction_id, wallet_scope, transfer_kind, project_id, compartment_id, field_id",
+        "id, cabinet_id, status, recorded_by, tranche_id, event_id, linked_transaction_id, wallet_scope, transfer_kind, project_id, compartment_id, field_id, proof_object_key",
       )
       .eq("id", id)
       .maybeSingle();
@@ -82,6 +83,7 @@ export async function PATCH(
       project_id: string | null;
       compartment_id: string | null;
       field_id: string | null;
+      proof_object_key: string | null;
     };
     await assertCabinetActive(admin, row.cabinet_id);
     assertActiveCabinetScope(auth.perms, row.cabinet_id);
@@ -197,6 +199,14 @@ export async function PATCH(
 
     if (error || !data) {
       throwMappedDbError(error, { defaultMessage: "Gagal memperbarui status transaksi" });
+    }
+
+    if (parsed.proof_object_key !== undefined) {
+      await cleanupReplacedR2Object({
+        bucketType: "private",
+        oldKey: row.proof_object_key,
+        newKey: parsed.proof_object_key,
+      });
     }
 
     // Keep linked two-wallet partner synchronized when rejecting/confirming transfer

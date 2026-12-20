@@ -5,6 +5,7 @@ import {
   resolveAchievementCadres,
 } from "@/lib/server/achievement-cadre-sync";
 import { ApiError, apiError, apiOk, parseJsonBody, requireAuth } from "@/lib/server/http";
+import { cleanupReplacedR2Object } from "@/lib/server/r2";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 
 export const dynamic = "force-dynamic";
@@ -75,6 +76,12 @@ export async function PATCH(
     }
 
     const admin = createSupabaseAdminClient();
+    const { data: beforeRow } = await admin
+      .from("achievements")
+      .select("documentation_key")
+      .eq("id", id)
+      .maybeSingle();
+
     const { data, error } = await admin
       .from("achievements")
       .update(updatePayload)
@@ -83,6 +90,14 @@ export async function PATCH(
       .single();
 
     if (error || !data) throwMappedDbError(error, { defaultMessage: "Gagal memperbarui prestasi" });
+
+    if ("documentation_key" in updatePayload) {
+      await cleanupReplacedR2Object({
+        bucketType: "public",
+        oldKey: (beforeRow as { documentation_key?: string | null } | null)?.documentation_key,
+        newKey: (updatePayload.documentation_key as string | null | undefined) ?? null,
+      });
+    }
 
     if (
       parsed.cadre_ids !== undefined ||
@@ -138,8 +153,19 @@ export async function DELETE(
     const { id } = await context.params;
     assertValidId(id, "Achievement ID");
     const admin = createSupabaseAdminClient();
+    const { data: beforeRow } = await admin
+      .from("achievements")
+      .select("documentation_key")
+      .eq("id", id)
+      .maybeSingle();
+
     const { error } = await admin.from("achievements").delete().eq("id", id);
     if (error) throwMappedDbError(error, { defaultMessage: "Gagal menghapus prestasi" });
+
+    await cleanupReplacedR2Object({
+      bucketType: "public",
+      oldKey: (beforeRow as { documentation_key?: string | null } | null)?.documentation_key,
+    });
     return apiOk({ deleted: true, id });
   } catch (error) {
     return apiError(error);

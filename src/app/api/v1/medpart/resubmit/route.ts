@@ -8,6 +8,7 @@ import {
   trySendMedpartNotificationEmail,
 } from "@/lib/server/medpart-sync";
 import { enforcePublicRateLimit } from "@/lib/server/rate-limit";
+import { cleanupReplacedR2Object } from "@/lib/server/r2";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 
 export const dynamic = "force-dynamic";
@@ -153,6 +154,14 @@ export async function POST(request: Request) {
 
     if (updateErr || !updated) {
       throwMappedDbError(updateErr, { defaultMessage: "Gagal mengirim ulang pengajuan medpart" });
+    }
+
+    if (parsed.resubmit_type === "payment" && parsed.payment_proof_key) {
+      await cleanupReplacedR2Object({
+        bucketType: "private",
+        oldKey: typeof row.payment_proof_key === "string" ? row.payment_proof_key : null,
+        newKey: parsed.payment_proof_key,
+      });
     }
 
     const updatedRow = updated as {

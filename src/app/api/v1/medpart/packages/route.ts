@@ -2,6 +2,7 @@ import { z } from "zod";
 import { assertValidId, nullableTrimmed, throwMappedDbError } from "@/lib/server/admin-domain";
 import { ApiError, apiError, apiOk, parseJsonBody, requireAuth } from "@/lib/server/http";
 import { parseRequirementItems, serializeMedpartPackage } from "@/lib/server/medpart-sync";
+import { cleanupReplacedR2Object } from "@/lib/server/r2";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 
 export const dynamic = "force-dynamic";
@@ -112,6 +113,12 @@ export async function PATCH(request: Request) {
     const reqText = reqItems.length > 0 ? reqItems.join("\n") : parsed.requirements;
 
     const admin = createSupabaseAdminClient();
+    const { data: beforePkg } = await admin
+      .from("medpart_packages")
+      .select("qris_image_key")
+      .eq("id", parsed.id)
+      .maybeSingle();
+
     const updates: Record<string, unknown> = {
       name: parsed.name,
       type: parsed.type,
@@ -138,6 +145,13 @@ export async function PATCH(request: Request) {
       .single();
 
     if (error || !data) throwMappedDbError(error, { defaultMessage: "Gagal memperbarui paket medpart" });
+    if ("qris_image_key" in updates) {
+      await cleanupReplacedR2Object({
+        bucketType: "public",
+        oldKey: (beforePkg as { qris_image_key?: string | null } | null)?.qris_image_key,
+        newKey: (updates.qris_image_key as string | null | undefined) ?? null,
+      });
+    }
     return apiOk({ package: serializeMedpartPackage(data as Record<string, unknown>) });
   } catch (error) {
     return apiError(error);
@@ -156,8 +170,19 @@ export async function DELETE(request: Request) {
     assertValidId(id, "Package ID");
 
     const admin = createSupabaseAdminClient();
+    const { data: beforePkg } = await admin
+      .from("medpart_packages")
+      .select("qris_image_key")
+      .eq("id", id)
+      .maybeSingle();
+
     const { error } = await admin.from("medpart_packages").delete().eq("id", id);
     if (error) throwMappedDbError(error, { defaultMessage: "Gagal menghapus paket medpart" });
+
+    await cleanupReplacedR2Object({
+      bucketType: "public",
+      oldKey: (beforePkg as { qris_image_key?: string | null } | null)?.qris_image_key,
+    });
     return apiOk({ deleted: true, id });
   } catch (error) {
     return apiError(error);

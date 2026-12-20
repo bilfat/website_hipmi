@@ -1179,6 +1179,58 @@ export async function deletePrivateObject(objectKey: string): Promise<void> {
 }
 
 /**
+ * Best-effort deletion of a public R2 CDN object (only allows keys inside public prefixes).
+ */
+export async function deletePublicObject(objectKey: string): Promise<void> {
+  try {
+    const sanitizedKey = sanitizePrivateObjectKey(objectKey);
+    if (!isPublicStorageObjectKey(sanitizedKey)) {
+      return;
+    }
+    const env = getR2Env();
+    const client = createR2Client(env);
+    await client.send(
+      new DeleteObjectCommand({
+        Bucket: env.publicBucket,
+        Key: sanitizedKey,
+      }),
+    );
+  } catch (err) {
+    console.warn(
+      "[r2] best-effort deletePublicObject skipped:",
+      err instanceof Error ? err.message : String(err),
+    );
+  }
+}
+
+/**
+ * Removes an obsolete R2 object when a DB record's key is replaced, cleared, or deleted.
+ * Safely skips URLs, local `/assets/...` paths, empty strings, or unchanged keys.
+ */
+export async function cleanupReplacedR2Object(input: {
+  bucketType: BucketType;
+  oldKey: string | null | undefined;
+  newKey?: string | null | undefined;
+}): Promise<void> {
+  const prev = input.oldKey?.trim() ?? "";
+  const next = input.newKey?.trim() ?? "";
+  if (!prev || prev === next) return;
+  if (
+    prev.startsWith("/") ||
+    prev.startsWith("http://") ||
+    prev.startsWith("https://")
+  ) {
+    return;
+  }
+
+  if (input.bucketType === "public") {
+    await deletePublicObject(prev);
+  } else {
+    await deletePrivateObject(prev);
+  }
+}
+
+/**
  * Resolve a stored R2 object key or URL into a usable public URL.
  * Rewrites blocked `*.r2.dev` URLs to `/api/v1/storage/public?key=...` so Indonesian ISPs never block media.
  * Preserves custom HTTPS CDN domains and root-relative URLs; returns null if empty or public R2 base URL is unset.

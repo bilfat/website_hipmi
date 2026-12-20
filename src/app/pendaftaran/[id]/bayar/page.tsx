@@ -59,10 +59,7 @@ export default function PaymentQRISPage({
         );
         if (!active) return;
         setReservation(res.reservation);
-        if (res.reservation.payment_status === "rejected") {
-          setTimeLeft(300);
-          setIsExpired(false);
-        } else if (res.reservation.reservation_expires_at) {
+        if (res.reservation.reservation_expires_at) {
           const diff = Math.floor(
             (new Date(res.reservation.reservation_expires_at).getTime() - Date.now()) / 1000,
           );
@@ -128,8 +125,10 @@ export default function PaymentQRISPage({
   const resolvedEventTitle = reservation.event_title || evt?.title || "Pembayaran Tiket";
   const resolvedQrisUrl =
     reservation.event_qris_url || evt?.qris_image_url || evt?.qris_demo_image || null;
-  const isRejectedReupload = reservation.payment_status === "rejected";
-  const uploadBlocked = isExpired && !isRejectedReupload;
+  const isRejectedOrder =
+    reservation.payment_status === "rejected" ||
+    reservation.registration_status === "rejected";
+  const uploadBlocked = isExpired || isRejectedOrder;
 
   const mins = Math.floor(timeLeft / 60);
   const secs = timeLeft % 60;
@@ -198,7 +197,7 @@ export default function PaymentQRISPage({
             </p>
           </div>
 
-          {!isRejectedReupload && (
+          {!isRejectedOrder && (
             <div
               className={`px-4 py-2.5 rounded-2xl border font-mono text-sm font-bold inline-flex items-center gap-2 shrink-0 ${
                 uploadBlocked
@@ -212,14 +211,22 @@ export default function PaymentQRISPage({
           )}
         </div>
 
-        {isRejectedReupload && (
-          <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1">
-            <strong className="block">Unggah Ulang Bukti Pembayaran</strong>
-            <p>
-              {reservation.rejection_reason
-                ? `Alasan penolakan sebelumnya: ${reservation.rejection_reason}`
-                : "Bukti sebelumnya ditolak. Silakan unggah ulang bukti transfer yang jelas."}
-            </p>
+        {isRejectedOrder && (
+          <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1">
+              <strong className="block">Pembayaran Ditolak &amp; Reservasi Dibatalkan</strong>
+              <p>
+                {reservation.rejection_reason
+                  ? `Alasan: ${reservation.rejection_reason}. Silakan pesan tiket ulang dari awal.`
+                  : "Bukti sebelumnya ditolak dan kuota telah dikembalikan. Silakan beli tiket ulang."}
+              </p>
+            </div>
+            <Link
+              href={`/aktivitas/agenda/${reservation.event_id}/tiket`}
+              className="min-h-[40px] px-4 py-2 rounded-full bg-brand-burgundy text-white font-semibold inline-flex items-center justify-center shrink-0"
+            >
+              Beli Tiket Ulang
+            </Link>
           </div>
         )}
 

@@ -8,6 +8,7 @@ import {
   serializeMedpartSubmission,
   trySendMedpartNotificationEmail,
 } from "@/lib/server/medpart-sync";
+import { cleanupReplacedR2Object } from "@/lib/server/r2";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 import type { MedpartDocumentStatus, MedpartGateStatus, MedpartStatus } from "@/types/domain";
 
@@ -261,6 +262,11 @@ export async function PATCH(
       nextOverallStatus = parsed.status;
     }
 
+    const oldPaymentProofKey =
+      typeof existing.payment_proof_key === "string" ? existing.payment_proof_key : null;
+    const clearPaymentProof = parsed.action === "reject_payment";
+    const effectiveHasProof = clearPaymentProof ? false : Boolean(oldPaymentProofKey);
+
     const computedStatus =
       nextOverallStatus ??
       computeOverallMedpartStatus({
@@ -269,7 +275,7 @@ export async function PATCH(
         requirement_status: requirementStatus,
         document_status: documentStatus,
         current_status: existing.status as MedpartStatus,
-        has_payment_proof: Boolean(existing.payment_proof_key),
+        has_payment_proof: effectiveHasProof,
       });
 
     const updatePayload: Record<string, unknown> = {
@@ -282,6 +288,7 @@ export async function PATCH(
       status: computedStatus,
       published_at: publishedAt,
       reviewer_user_id: auth.userId,
+      ...(clearPaymentProof ? { payment_proof_key: null } : {}),
     };
 
     if (parsed.reviewer_notes !== undefined) {
@@ -299,6 +306,13 @@ export async function PATCH(
 
     if (error || !data) {
       throwMappedDbError(error, { defaultMessage: "Gagal memperbarui pengajuan medpart" });
+    }
+
+    if (clearPaymentProof && oldPaymentProofKey) {
+      await cleanupReplacedR2Object({
+        bucketType: "private",
+        oldKey: oldPaymentProofKey,
+      });
     }
 
     if (emailHeading && emailMessage) {

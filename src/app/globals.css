@@ -191,3 +191,27 @@ body {
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* Continuous portfolio poster marquee (seamless GPU track) */
+@keyframes benefitMarqueeScroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.benefit-marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: benefitMarqueeScroll 60s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .benefit-marquee-track {
+    animation: none;
+    transform: none;
+  }
+}

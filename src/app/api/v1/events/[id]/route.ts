@@ -13,7 +13,7 @@ import {
   parseJsonBody,
   requireAuth,
 } from "@/lib/server/http";
-import { resolvePublicAssetUrl } from "@/lib/server/r2";
+import { cleanupReplacedR2Object, resolvePublicAssetUrl } from "@/lib/server/r2";
 import { assertCanManageEvent, fetchEventScope } from "@/lib/server/event-access";
 import { syncEventRevenueToUnitWallet } from "@/lib/server/finance-sync";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
@@ -178,13 +178,26 @@ export async function PATCH(
     } = parsed;
 
     const eventPatch: Record<string, unknown> = { ...eventFields };
-    if (parsed.ticket_visibility === "private") {
+    let prevMedia: { poster_key?: string | null; qris_image_key?: string | null } | null = null;
+    if (
+      parsed.poster_key !== undefined ||
+      parsed.qris_image_key !== undefined ||
+      parsed.ticket_visibility === "private"
+    ) {
       const { data: currEv } = await admin
         .from("events")
-        .select("invite_token")
+        .select("invite_token, poster_key, qris_image_key")
         .eq("id", id)
         .single();
-      if (!(currEv as { invite_token?: string | null } | null)?.invite_token) {
+      prevMedia = (currEv as {
+        invite_token?: string | null;
+        poster_key?: string | null;
+        qris_image_key?: string | null;
+      } | null) ?? null;
+      if (
+        parsed.ticket_visibility === "private" &&
+        !(currEv as { invite_token?: string | null } | null)?.invite_token
+      ) {
         eventPatch.invite_token = randomBytes(9).toString("base64url");
       }
     }
@@ -196,6 +209,20 @@ export async function PATCH(
         .eq("id", id);
       if (updateErr) {
         throwMappedDbError(updateErr, { defaultMessage: "Gagal memperbarui event" });
+      }
+      if (parsed.poster_key !== undefined) {
+        await cleanupReplacedR2Object({
+          bucketType: "public",
+          oldKey: prevMedia?.poster_key,
+          newKey: parsed.poster_key,
+        });
+      }
+      if (parsed.qris_image_key !== undefined) {
+        await cleanupReplacedR2Object({
+          bucketType: "public",
+          oldKey: prevMedia?.qris_image_key,
+          newKey: parsed.qris_image_key,
+        });
       }
     }
 

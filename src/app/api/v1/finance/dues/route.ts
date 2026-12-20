@@ -23,7 +23,7 @@ import {
   requireAuth,
 } from "@/lib/server/http";
 import { recordActivityLog, recordAuditLog } from "@/lib/server/logging";
-import { sanitizePrivateObjectKey } from "@/lib/server/r2";
+import { cleanupReplacedR2Object, sanitizePrivateObjectKey } from "@/lib/server/r2";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 import { resolveActorName } from "@/lib/server/workspace-domain";
 
@@ -288,6 +288,14 @@ export async function PUT(request: Request) {
         upsertErr?.message || "Gagal menyimpan konfigurasi kas",
         "DUES_CONFIG_SAVE_FAILED",
       );
+    }
+
+    if (parsed.qris_image_key !== undefined) {
+      await cleanupReplacedR2Object({
+        bucketType: "public",
+        oldKey: prevConfig.qris_image_key,
+        newKey: nextQrisKey,
+      });
     }
 
     const resultConfig = serializeDuesConfig(

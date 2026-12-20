@@ -280,22 +280,22 @@ export default function RegistrationStatusPage({
                 <div className="w-12 h-12 rounded-xl sm:rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
                   <XCircle className="w-6 h-6" />
                 </div>
-                <div>
+              <div>
                   <h2 className="font-serif text-lg sm:text-xl font-bold text-wine-950">
-                    Pembayaran Ditolak
+                    Pembayaran Ditolak &amp; Reservasi Dibatalkan
                   </h2>
                   <p className="text-xs text-neutral-dark">
                     {reservation.rejection_reason
-                      ? `Alasan: ${reservation.rejection_reason}`
-                      : "Bukti transfer tidak sesuai atau tidak dapat dibaca oleh tim verifikator."}
+                      ? `Alasan: ${reservation.rejection_reason}. Silakan pesan tiket kembali dari awal dan unggah bukti pembayaran yang sesuai.`
+                      : "Bukti transfer tidak sesuai atau tidak dapat dibaca. Kuota telah dikembalikan dan silakan beli tiket ulang."}
                   </p>
                 </div>
               </div>
               <Link
-                href={`/pendaftaran/${reservation.id}/bayar`}
+                href={`/aktivitas/agenda/${reservation.event_id}/tiket`}
                 className="min-h-[44px] inline-flex items-center justify-center px-6 py-2.5 rounded-full bg-brand-burgundy text-white text-xs font-semibold shrink-0 text-center"
               >
-                Unggah Ulang Bukti
+                Beli Tiket Ulang
               </Link>
             </div>
           </div>

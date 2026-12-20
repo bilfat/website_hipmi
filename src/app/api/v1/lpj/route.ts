@@ -13,6 +13,7 @@ import {
   requireAuth,
 } from "@/lib/server/http";
 import { recordActivityLog } from "@/lib/server/logging";
+import { cleanupReplacedR2Object } from "@/lib/server/r2";
 import { assertActiveCabinetScope } from "@/lib/server/scope-access";
 import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/server/supabase";
 import { resolveActorName } from "@/lib/server/workspace-domain";
@@ -98,7 +99,7 @@ export async function POST(request: Request) {
       throw new ApiError(403, "Anda tidak mengelola proker LPJ ini", "PROJECT_FORBIDDEN");
     }
     const { data: existingLpj, error: existingError } = await admin.from("lpj_reports")
-      .select("id, submitter_user_id, status")
+      .select("id, submitter_user_id, status, attachment_key")
       .eq("project_id", parsed.project_id).maybeSingle();
     if (existingError) throwMappedDbError(existingError, { defaultMessage: "Gagal memeriksa LPJ" });
     if (existingLpj && !["draft", "revision_needed"].includes(existingLpj.status)) {
@@ -130,6 +131,14 @@ export async function POST(request: Request) {
 
     if (error || !data) {
       throwMappedDbError(error, { defaultMessage: "Gagal menyimpan LPJ" });
+    }
+
+    if (parsed.attachment_key !== undefined) {
+      await cleanupReplacedR2Object({
+        bucketType: "private",
+        oldKey: (existingLpj as { attachment_key?: string | null } | null)?.attachment_key,
+        newKey: parsed.attachment_key ?? null,
+      });
     }
 
     const actorName = await resolveActorName(admin, auth.userId, auth.email);

@@ -564,13 +564,25 @@ export default function OrganizationDashboardPage() {
           </h1>
         </div>
 
-        <Link
-          href="/organization/calendar"
-          className="min-h-[38px] inline-flex items-center justify-center gap-2 px-4 py-1.5 rounded-full bg-white border border-[#E6DCD6] hover:border-brand-burgundy/40 text-xs sm:text-sm font-semibold text-wine-950 hover:text-brand-burgundy self-start sm:self-auto transition-colors"
-        >
-          <Calendar className="w-4 h-4 text-brand-burgundy" />
-          <span>Kegiatan &amp; Kalender</span>
-        </Link>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          {profile === "sekum" && (
+            <div className="min-h-[38px] inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FCF8F6] border border-[#E6DCD6] text-xs sm:text-sm text-wine-950">
+              <Wallet className="w-4 h-4 text-brand-burgundy shrink-0" />
+              <span className="text-[#5E524E] font-medium">Kas Kabinet:</span>
+              <strong className="font-mono font-bold text-brand-burgundy tabular-nums">
+                Rp {cashBalance.toLocaleString("id-ID")}
+              </strong>
+            </div>
+          )}
+
+          <Link
+            href="/organization/calendar"
+            className="min-h-[38px] inline-flex items-center justify-center gap-2 px-4 py-1.5 rounded-full bg-white border border-[#E6DCD6] hover:border-brand-burgundy/40 text-xs sm:text-sm font-semibold text-wine-950 hover:text-brand-burgundy transition-colors"
+          >
+            <Calendar className="w-4 h-4 text-brand-burgundy" />
+            <span>Kegiatan &amp; Kalender</span>
+          </Link>
+        </div>
       </div>
 
       {toastMsg && (

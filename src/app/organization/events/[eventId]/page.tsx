@@ -8,6 +8,7 @@ import {
   normalizeEventFromApi,
   normalizeFinanceTxFromApi,
   patchEntityInSlice,
+  removeEntityFromSlice,
   upsertEntityInSlice,
 } from "@/lib/client/app-data-patchers";
 import { EditorialModal } from "@/components/ui/editorial-modal";
@@ -412,11 +413,7 @@ export default function EventDatabaseDetailPage({
       patchPayload(
         (prev) => ({
           ...prev,
-          reservations: patchEntityInSlice(prev.reservations, rejectRes.id, {
-            payment_status: "rejected",
-            registration_status: "rejected",
-            rejection_reason: rejectReason.trim(),
-          }),
+          reservations: removeEntityFromSlice(prev.reservations, rejectRes.id),
           ticketTypes: patchEntityInSlice(
             prev.ticketTypes,
             rejectRes.ticket_type_id,
@@ -429,7 +426,7 @@ export default function EventDatabaseDetailPage({
         { touchesPublicSlice: true },
       );
       setNotice(
-        `Bukti bayar ${rejectRes.order_code || rejectRes.participant_name} ditolak dan kuota dikembalikan otomatis.`,
+        `Pesanan ${rejectRes.order_code || rejectRes.participant_name} ditolak, foto bukti & reservasi dihapus otomatis, serta kuota dikembalikan.`,
       );
       setRejectRes(null);
       setRejectReason("");

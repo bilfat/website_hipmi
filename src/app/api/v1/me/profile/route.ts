@@ -12,6 +12,7 @@ import {
   isAuthorizedSyncedAvatarKey,
   syncLeadershipFromProfileUpdate,
 } from "@/lib/server/leadership-sync";
+import { cleanupReplacedR2Object } from "@/lib/server/r2";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 
 const emptyStringToNull = (val: unknown) =>
@@ -47,6 +48,13 @@ export async function PATCH(request: Request) {
     const rawBody = await parseJsonBody(request);
     const parsed = profilePatchSchema.parse(rawBody);
     const admin = createSupabaseAdminClient();
+
+    const { data: beforeProfile } = await admin
+      .from("profiles")
+      .select("avatar_key")
+      .eq("id", auth.userId)
+      .maybeSingle();
+    const oldAvatarKey = (beforeProfile as { avatar_key?: string | null } | null)?.avatar_key ?? null;
 
     const updates: Record<string, string | null> = {};
     if (parsed.name !== undefined) updates.name = parsed.name;
@@ -97,6 +105,25 @@ export async function PATCH(request: Request) {
     }
 
     await syncLeadershipFromProfileUpdate(admin, auth.userId);
+
+    if (
+      parsed.avatar_key !== undefined &&
+      oldAvatarKey &&
+      oldAvatarKey !== parsed.avatar_key
+    ) {
+      const { data: stillUsed } = await admin
+        .from("cabinet_leadership_profiles")
+        .select("id")
+        .eq("photo_key", oldAvatarKey)
+        .limit(1);
+      if (!stillUsed || stillUsed.length === 0) {
+        await cleanupReplacedR2Object({
+          bucketType: "public",
+          oldKey: oldAvatarKey,
+          newKey: parsed.avatar_key,
+        });
+      }
+    }
 
     const profile = await fetchMappedUserProfile(auth.userId);
     if (!profile) {

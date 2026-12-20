@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { throwMappedDbError } from "@/lib/server/admin-domain";
 import { ApiError, apiError, apiOk, parseJsonBody, requireAuth } from "@/lib/server/http";
-import { resolvePublicAssetUrl } from "@/lib/server/r2";
+import { cleanupReplacedR2Object, resolvePublicAssetUrl } from "@/lib/server/r2";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 
 export const dynamic = "force-dynamic";
@@ -98,8 +98,19 @@ export async function DELETE(request: Request) {
     }
 
     const admin = createSupabaseAdminClient();
+    const { data: existingAsset } = await admin
+      .from("media_assets")
+      .select("object_key")
+      .eq("id", id)
+      .maybeSingle();
+
     const { error } = await admin.from("media_assets").delete().eq("id", id);
     if (error) throwMappedDbError(error, { defaultMessage: "Gagal menghapus aset media" });
+
+    await cleanupReplacedR2Object({
+      bucketType: "public",
+      oldKey: (existingAsset as { object_key?: string | null } | null)?.object_key,
+    });
 
     return apiOk({ deleted: true, id });
   } catch (error) {

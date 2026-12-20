@@ -590,3 +590,56 @@ export async function sendPasswordResetEmail(
     htmlContent,
   });
 }
+
+export interface SendTicketRejectionEmailInput {
+  toEmail: string;
+  participantName: string;
+  eventTitle: string;
+  orderCode?: string | null;
+  rejectionReason: string;
+  rebuyUrl: string;
+  cabinetName?: string;
+  hipmiLogoUrl?: string | null;
+  cabinetLogoUrl?: string | null;
+}
+
+/**
+ * Notifies a buyer via Brevo when a ticket payment proof is rejected and the reservation is cancelled.
+ */
+export async function sendTicketRejectionEmail(
+  input: SendTicketRejectionEmailInput,
+): Promise<{ messageId: string }> {
+  const safeName = escapeHtml(input.participantName.trim() || "Peserta");
+  const safeEvent = escapeHtml(input.eventTitle.trim() || "Event HIPMI PT");
+  const safeReason = escapeHtml(input.rejectionReason.trim());
+  const orderLine = input.orderCode
+    ? ` (ID Order: <strong style="font-family:monospace;color:#5A1722;">${escapeHtml(input.orderCode)}</strong>)`
+    : "";
+
+  const bodyHtml = [
+    `      <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#3B3331;">Halo <strong>${safeName}</strong>,</p>`,
+    `      <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#3B3331;">Bukti pembayaran Anda untuk pendaftaran <strong>${safeEvent}</strong>${orderLine} belum dapat disetujui oleh panitia dan data reservasi tersebut telah dibatalkan otomatis.</p>`,
+    `      <div style="margin:16px 0;padding:14px 16px;background:#FFF5F6;border:1px solid #F2C9CF;border-radius:12px;font-size:13px;line-height:1.6;color:#7A1D29;"><strong>Alasan Penolakan:</strong><br/>${safeReason}</div>`,
+    `      <p style="margin:0;font-size:13px;line-height:1.6;color:#5C524F;">Silakan lakukan pemesanan tiket kembali dari awal dan unggah bukti transfer yang sesuai melalui tombol di bawah ini.</p>`,
+  ].join("\n");
+
+  const htmlContent = buildBrandedAuthEmailLayout({
+    badgeText: "Pembayaran Ditolak",
+    headingText: `Pemesanan ${safeEvent} Dibatalkan`,
+    cabinetName: input.cabinetName,
+    hipmiLogoUrl: input.hipmiLogoUrl,
+    cabinetLogoUrl: input.cabinetLogoUrl,
+    bodyHtml,
+    ctaLabel: "Beli Tiket Ulang",
+    ctaUrl: input.rebuyUrl,
+    footnoteText:
+      "Kuota tiket dari reservasi yang ditolak telah dikembalikan ke sistem. Abaikan jika Anda sudah melakukan pemesanan baru.",
+  });
+
+  return sendBrevoEmail({
+    toEmail: input.toEmail,
+    toName: input.participantName,
+    subject: `Pembayaran Ditolak — ${input.eventTitle} (Beli Ulang Tiket)`,
+    htmlContent,
+  });
+}

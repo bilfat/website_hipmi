@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { assertValidId, nullableTrimmed, throwMappedDbError } from "@/lib/server/admin-domain";
 import { ApiError, apiError, apiOk, parseJsonBody, requireAuth } from "@/lib/server/http";
+import { cleanupReplacedR2Object } from "@/lib/server/r2";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 
 export const dynamic = "force-dynamic";
@@ -44,7 +45,7 @@ export async function PATCH(
     const admin = createSupabaseAdminClient();
     const { data: existing, error: fetchErr } = await admin
       .from("cadre_businesses")
-      .select("id, owner_user_id, review_status, publication_status")
+      .select("id, owner_user_id, review_status, publication_status, image_key")
       .eq("id", id)
       .maybeSingle();
 
@@ -60,6 +61,7 @@ export async function PATCH(
       owner_user_id: string;
       review_status: string;
       publication_status: string;
+      image_key: string | null;
     };
     const isOwner = row.owner_user_id === auth.userId;
     const isCurator = auth.perms.canManageBusinesses;
@@ -133,6 +135,13 @@ export async function PATCH(
       .single();
 
     if (error || !data) throwMappedDbError(error, { defaultMessage: "Gagal memperbarui bisnis kader" });
+    if (parsed.image_key !== undefined) {
+      await cleanupReplacedR2Object({
+        bucketType: "public",
+        oldKey: row.image_key,
+        newKey: parsed.image_key,
+      });
+    }
     return apiOk({ business: data });
   } catch (error) {
     return apiError(error);
@@ -151,7 +160,7 @@ export async function DELETE(
     const admin = createSupabaseAdminClient();
     const { data: existing } = await admin
       .from("cadre_businesses")
-      .select("id, owner_user_id")
+      .select("id, owner_user_id, image_key")
       .eq("id", id)
       .maybeSingle();
 
@@ -159,13 +168,18 @@ export async function DELETE(
       throw new ApiError(404, "Bisnis kader tidak ditemukan", "NOT_FOUND");
     }
 
-    const row = existing as { id: string; owner_user_id: string };
+    const row = existing as { id: string; owner_user_id: string; image_key: string | null };
     if (row.owner_user_id !== auth.userId && !auth.perms.canManageBusinesses) {
       throw new ApiError(403, "Anda tidak memiliki izin menghapus bisnis kader", "FORBIDDEN");
     }
 
     const { error } = await admin.from("cadre_businesses").delete().eq("id", id);
     if (error) throwMappedDbError(error, { defaultMessage: "Gagal menghapus bisnis kader" });
+
+    await cleanupReplacedR2Object({
+      bucketType: "public",
+      oldKey: row.image_key,
+    });
     return apiOk({ deleted: true, id });
   } catch (error) {
     return apiError(error);

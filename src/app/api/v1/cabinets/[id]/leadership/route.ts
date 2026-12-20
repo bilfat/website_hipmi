@@ -25,6 +25,7 @@ import {
   resolveLinkedLeadershipUserId,
   syncProfileFromLeadershipUpdate,
 } from "@/lib/server/leadership-sync";
+import { cleanupReplacedR2Object } from "@/lib/server/r2";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 
 export const dynamic = "force-dynamic";
@@ -227,6 +228,22 @@ export async function PUT(
         studyProgramName: parsed.study_program_name,
         photoKey,
       });
+    }
+
+    const prevPhotoKey = beforeRow?.photo_key ?? null;
+    if (prevPhotoKey && prevPhotoKey !== photoKey) {
+      const { data: stillUsedProfile } = await admin
+        .from("profiles")
+        .select("id")
+        .eq("avatar_key", prevPhotoKey)
+        .limit(1);
+      if (!stillUsedProfile || stillUsedProfile.length === 0) {
+        await cleanupReplacedR2Object({
+          bucketType: "public",
+          oldKey: prevPhotoKey,
+          newKey: photoKey,
+        });
+      }
     }
     const actorName = await resolveActorName(admin, auth.userId, auth.email);
 

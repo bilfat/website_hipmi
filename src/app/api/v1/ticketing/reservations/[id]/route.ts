@@ -116,15 +116,11 @@ export async function PATCH(
       row.payment_status === "unpaid" &&
       row.registration_status === "reserved" &&
       new Date(row.reservation_expires_at).getTime() > Date.now();
-    const canReuploadRejected =
-      row.payment_status === "rejected" &&
-      row.registration_status !== "expired" &&
-      row.registration_status !== "cancelled";
 
-    if (!canUploadInitial && !canReuploadRejected) {
+    if (!canUploadInitial) {
       throw new ApiError(
         409,
-        "Bukti pembayaran tidak dapat diunggah untuk status reservasi saat ini",
+        "Bukti pembayaran tidak dapat diunggah untuk status reservasi saat ini. Silakan lakukan pemesanan tiket ulang.",
         "INVALID_RESERVATION_STATUS",
       );
     }
@@ -140,7 +136,7 @@ export async function PATCH(
         rejection_reason: null,
       })
       .eq("id", row.id)
-      .in("payment_status", ["unpaid", "rejected"])
+      .eq("payment_status", "unpaid")
       .select("id, payment_status, registration_status, proof_file_name, proof_submitted_at")
       .single();
 

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { assertValidId, nullableTrimmed, safeHttpUrlSchema, throwMappedDbError } from "@/lib/server/admin-domain";
 import { ApiError, apiError, apiOk, parseJsonBody, requireAuth } from "@/lib/server/http";
-import { resolvePublicAssetUrl } from "@/lib/server/r2";
+import { cleanupReplacedR2Object, resolvePublicAssetUrl } from "@/lib/server/r2";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 
 export const dynamic = "force-dynamic";
@@ -54,6 +54,12 @@ export async function PATCH(
     }
 
     const admin = createSupabaseAdminClient();
+    const { data: existingArticle } = await admin
+      .from("articles")
+      .select("cover_key")
+      .eq("id", id)
+      .maybeSingle();
+
     const { data, error } = await admin
       .from("articles")
       .update(updatePayload)
@@ -62,6 +68,14 @@ export async function PATCH(
       .single();
 
     if (error || !data) throwMappedDbError(error, { defaultMessage: "Gagal memperbarui artikel" });
+
+    if (parsed.cover_key !== undefined) {
+      await cleanupReplacedR2Object({
+        bucketType: "public",
+        oldKey: (existingArticle as { cover_key?: string | null } | null)?.cover_key,
+        newKey: parsed.cover_key,
+      });
+    }
     const row = data as Record<string, unknown>;
     return apiOk({
       article: {
@@ -90,8 +104,19 @@ export async function DELETE(
     const { id } = await context.params;
     assertValidId(id, "Article ID");
     const admin = createSupabaseAdminClient();
+    const { data: existingArticle } = await admin
+      .from("articles")
+      .select("cover_key")
+      .eq("id", id)
+      .maybeSingle();
+
     const { error } = await admin.from("articles").delete().eq("id", id);
     if (error) throwMappedDbError(error, { defaultMessage: "Gagal menghapus artikel" });
+
+    await cleanupReplacedR2Object({
+      bucketType: "public",
+      oldKey: (existingArticle as { cover_key?: string | null } | null)?.cover_key,
+    });
     return apiOk({ deleted: true, id });
   } catch (error) {
     return apiError(error);
