@@ -12,9 +12,16 @@ import {
   parseJsonBody,
   requireAuth,
 } from "@/lib/server/http";
-import { serializeFinanceTransaction } from "@/lib/server/finance-sync";
+import {
+  assertCanWriteScope,
+  serializeFinanceTransaction,
+} from "@/lib/server/finance-sync";
 import { recordAuditLog } from "@/lib/server/logging";
-import { assertActiveCabinetScope } from "@/lib/server/scope-access";
+import {
+  assertActiveCabinetScope,
+  assertWritableProjectScope,
+} from "@/lib/server/scope-access";
+import type { FinanceTransferKind, FinanceWalletScope } from "@/types/domain";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 import { resolveActorName } from "@/lib/server/workspace-domain";
 
@@ -52,7 +59,9 @@ export async function PATCH(
     const admin = createSupabaseAdminClient();
     const { data: existing } = await admin
       .from("finance_transactions")
-      .select("id, cabinet_id, status, recorded_by, tranche_id, linked_transaction_id")
+      .select(
+        "id, cabinet_id, status, recorded_by, tranche_id, event_id, linked_transaction_id, wallet_scope, transfer_kind, project_id, compartment_id, field_id",
+      )
       .eq("id", id)
       .maybeSingle();
 
@@ -66,7 +75,13 @@ export async function PATCH(
       status: string;
       recorded_by: string;
       tranche_id: string | null;
+      event_id: string | null;
       linked_transaction_id: string | null;
+      wallet_scope: FinanceWalletScope | null;
+      transfer_kind: FinanceTransferKind | null;
+      project_id: string | null;
+      compartment_id: string | null;
+      field_id: string | null;
     };
     await assertCabinetActive(admin, row.cabinet_id);
     assertActiveCabinetScope(auth.perms, row.cabinet_id);
@@ -94,14 +109,58 @@ export async function PATCH(
       parsed.proof_external_url !== undefined;
 
     if (isContentEdit) {
-      if (!auth.perms.isBendum && row.recorded_by !== auth.userId) {
-        throw new ApiError(403, "Anda tidak berwenang mengubah transaksi ini", "FORBIDDEN");
-      }
       if (row.tranche_id) {
-        throw new ApiError(409, "Transaksi pencairan termin otomatis tidak dapat diubah manual", "TRANCHE_TX_LOCKED");
+        throw new ApiError(
+          409,
+          "Transaksi pencairan termin otomatis tidak dapat diubah manual",
+          "TRANCHE_TX_LOCKED",
+        );
       }
-      if (!auth.perms.isBendum && row.status === "posted") {
-        throw new ApiError(409, "Transaksi yang sudah posted tidak dapat diubah oleh non-Bendum", "POSTED_TX_LOCKED");
+      if (row.event_id) {
+        throw new ApiError(
+          409,
+          "Pemasukan otomatis dari tiket event tidak dapat diubah manual",
+          "EVENT_TX_LOCKED",
+        );
+      }
+      if (row.status === "rejected") {
+        throw new ApiError(
+          409,
+          "Transaksi yang sudah ditolak tidak dapat diubah lagi",
+          "REJECTED_TX_LOCKED",
+        );
+      }
+
+      const effectiveScope: FinanceWalletScope = row.wallet_scope ?? "cabinet";
+      const effectiveTransferKind: FinanceTransferKind = row.transfer_kind ?? "standard";
+
+      if (effectiveTransferKind !== "standard" || row.linked_transaction_id) {
+        throw new ApiError(
+          409,
+          "Transaksi transfer antar-dompet Bendum terkunci dan tidak dapat diedit langsung",
+          "LINKED_TX_LOCKED",
+        );
+      }
+
+      if (effectiveScope === "unit") {
+        if (row.project_id) {
+          await assertWritableProjectScope(admin, auth.perms, row.cabinet_id, row.project_id);
+        } else {
+          assertCanWriteScope(auth.perms, {
+            wallet_scope: "unit",
+            transfer_kind: "standard",
+            project_id: row.project_id,
+            compartment_id: row.compartment_id,
+            field_id: row.field_id,
+          });
+        }
+      } else {
+        if (!auth.perms.isBendum && row.recorded_by !== auth.userId) {
+          throw new ApiError(403, "Anda tidak berwenang mengubah transaksi ini", "FORBIDDEN");
+        }
+        if (!auth.perms.isBendum && row.status === "posted") {
+          throw new ApiError(409, "Transaksi yang sudah posted tidak dapat diubah oleh non-Bendum", "POSTED_TX_LOCKED");
+        }
       }
     }
 

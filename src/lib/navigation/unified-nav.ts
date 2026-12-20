@@ -524,3 +524,109 @@ export function buildUnifiedTopNav(permissions: ResolvedPermissions): TopNavItem
 
   return staffItems;
 }
+
+/**
+ * Resolves the single best-matching navigation href so parent routes like
+ * `/organization/finance` never remain highlighted alongside child routes
+ * like `/organization/finance/kas`.
+ */
+export function resolveActiveNavHref(
+  items: TopNavItem[],
+  pathname: string,
+  search = "",
+  options?: { adminCabinetId?: string | null },
+): string | null {
+  const cabId = options?.adminCabinetId ?? null;
+  const currentParams = new URLSearchParams(
+    search.startsWith("?") ? search.slice(1) : search,
+  );
+  const currentTab = currentParams.get("tab");
+
+  const candidates: string[] = [];
+  for (const item of items) {
+    if (item.href) candidates.push(item.href);
+    if (item.children) {
+      for (const child of item.children) {
+        candidates.push(child.href);
+      }
+    }
+  }
+
+  let bestHref: string | null = null;
+  let bestScore = -1;
+
+  for (const href of candidates) {
+    const [cleanHref, queryPart] = href.split("?");
+    let score = -1;
+
+    if (queryPart) {
+      const expected = new URLSearchParams(queryPart);
+      let allMatch = true;
+      for (const [k, v] of expected.entries()) {
+        if (currentParams.get(k) !== v) {
+          allMatch = false;
+          break;
+        }
+      }
+      if (!allMatch) continue;
+      if (pathname === cleanHref) {
+        score = 2000 + cleanHref.length + queryPart.length;
+      } else if (pathname.startsWith(cleanHref + "/")) {
+        score = 500 + cleanHref.length + queryPart.length;
+      }
+    } else {
+      if (cabId && cleanHref === `/admin/cabinets/${cabId}/structure`) {
+        if (pathname === cleanHref && currentTab !== "positions") {
+          score = 1000 + cleanHref.length;
+        }
+      } else if (pathname === cleanHref) {
+        score = 1000 + cleanHref.length;
+      } else if (
+        cleanHref === "/personal/dashboard" &&
+        pathname === "/personal"
+      ) {
+        score = 1000 + cleanHref.length;
+      } else if (
+        cabId &&
+        cleanHref === `/admin/cabinets/${cabId}/cadres` &&
+        (pathname.startsWith(`/admin/cabinets/${cabId}/services/cadres`) ||
+          pathname.startsWith("/organization/directory/cadres"))
+      ) {
+        score = 600 + cleanHref.length;
+      } else if (
+        cleanHref === "/organization/finance" &&
+        pathname.startsWith("/organization/finance/transactions")
+      ) {
+        score = 500 + cleanHref.length;
+      } else if (
+        cleanHref === "/organization/dashboard" ||
+        cleanHref === "/personal/dashboard" ||
+        cleanHref === "/admin/cabinets" ||
+        (cabId && cleanHref === `/admin/cabinets/${cabId}`) ||
+        (cabId && cleanHref === `/admin/cabinets/${cabId}/structure`)
+      ) {
+        score = -1;
+      } else if (
+        cleanHref.startsWith("/workspace/projects/") &&
+        pathname.startsWith("/workspace/projects/")
+      ) {
+        score = 400 + cleanHref.length;
+      } else if (
+        cleanHref.startsWith("/workspace/") &&
+        !cleanHref.startsWith("/workspace/projects/") &&
+        pathname.startsWith("/workspace/projects/")
+      ) {
+        score = 200 + cleanHref.length;
+      } else if (pathname.startsWith(cleanHref + "/")) {
+        score = 300 + cleanHref.length;
+      }
+    }
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestHref = href;
+    }
+  }
+
+  return bestHref;
+}

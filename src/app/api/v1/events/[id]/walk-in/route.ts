@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { assertValidId, throwMappedDbError } from "@/lib/server/admin-domain";
 import { assertCanManageEvent, fetchEventScope } from "@/lib/server/event-access";
+import { syncEventRevenueToUnitWallet } from "@/lib/server/finance-sync";
 import {
   ApiError,
   apiError,
@@ -92,6 +93,8 @@ export async function POST(
       ticket: { id: string; ticket_token: string };
     };
 
+    const syncedFinanceTx = await syncEventRevenueToUnitWallet(admin, eventId);
+
     let emailDelivery: { status: string; error: string | null } | null = null;
     if (result.ticket?.id && result.ticket?.ticket_token) {
       try {
@@ -140,6 +143,7 @@ export async function POST(
         reservation: result.reservation,
         ticket: result.ticket,
         email_delivery: emailDelivery,
+        synced_transaction: syncedFinanceTx,
       },
       201,
     );

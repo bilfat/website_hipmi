@@ -7,7 +7,12 @@ import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
-import { buildUnifiedTopNav, buildAdminCabinetTopNav, TopNavItem } from "@/lib/navigation/unified-nav";
+import {
+  buildUnifiedTopNav,
+  buildAdminCabinetTopNav,
+  resolveActiveNavHref,
+  TopNavItem,
+} from "@/lib/navigation/unified-nav";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import {
   User,
@@ -234,29 +239,8 @@ export function DashboardTopbar({
     router.push("/masuk");
   };
 
-  const isRouteActive = (href: string) => {
-    const cleanHref = href.split("?")[0];
-    if (pathname === cleanHref) return true;
-    if (cleanHref === "/organization/dashboard") return pathname === "/organization/dashboard";
-    if (cleanHref === "/personal/dashboard") return pathname === "/personal/dashboard" || pathname === "/personal";
-    if (cleanHref === "/organization/finance") {
-      // For Bendum & Top Management where Buku Kas Kabinet, Kas Pengurus, Audit Event, Audit Medpart, Keuangan Unit are separate links
-      if (
-        permissions.orgRoleProfile === "bendum" ||
-        permissions.orgRoleProfile === "top_management"
-      ) {
-        return pathname === "/organization/finance" || pathname.startsWith("/organization/finance/transactions");
-      }
-      return pathname.startsWith("/organization/finance");
-    }
-    if (cleanHref.startsWith("/workspace/projects/")) {
-      return pathname.startsWith("/workspace/projects/");
-    }
-    if (cleanHref.startsWith("/workspace/")) {
-      return pathname === cleanHref || pathname.startsWith("/workspace/projects/");
-    }
-    return pathname.startsWith(cleanHref + "/");
-  };
+  const activeTopHref = resolveActiveNavHref(navItems, pathname, currentSearch);
+  const isRouteActive = (href: string) => activeTopHref === href;
 
   const isNavItemActive = (item: TopNavItem) => {
     if (item.href) return isRouteActive(item.href);
@@ -295,29 +279,13 @@ export function DashboardTopbar({
     const cabId = activeCab?.id || "";
     const adminNavItems = cabId ? buildAdminCabinetTopNav(cabId) : [];
 
-    const isAdminRouteActive = (href: string) => {
-      const [cleanHref, queryPart] = href.split("?");
-      const currentTab = new URLSearchParams(currentSearch).get("tab");
-      if (queryPart) {
-        const expectedTab = new URLSearchParams(queryPart).get("tab");
-        if (expectedTab) return pathname === cleanHref && currentTab === expectedTab;
-      }
-      if (cleanHref === `/admin/cabinets/${cabId}/structure`) {
-        return pathname === cleanHref && currentTab !== "positions";
-      }
-      if (pathname === cleanHref) return true;
-      if (cleanHref === `/admin/cabinets/${cabId}` || cleanHref === "/admin/cabinets") {
-        return pathname === cleanHref;
-      }
-      if (
-        cleanHref === `/admin/cabinets/${cabId}/cadres` &&
-        (pathname.startsWith(`/admin/cabinets/${cabId}/services/cadres`) ||
-          pathname.startsWith("/organization/directory/cadres"))
-      ) {
-        return true;
-      }
-      return pathname.startsWith(cleanHref + "/");
-    };
+    const activeAdminHref = resolveActiveNavHref(
+      adminNavItems,
+      pathname,
+      currentSearch,
+      { adminCabinetId: cabId },
+    );
+    const isAdminRouteActive = (href: string) => activeAdminHref === href;
 
     const getCompactAdminLabel = (item: TopNavItem) => {
       return <span>{item.label}</span>;

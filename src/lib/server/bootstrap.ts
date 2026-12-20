@@ -1622,7 +1622,7 @@ export async function buildAuthenticatedBootstrapPayload(
       ? admin
           .from("finance_transactions")
           .select(
-            "id, cabinet_id, field_id, compartment_id, project_id, tx_date, type, wallet_scope, transfer_kind, activity_name, category, amount, description, source_account, destination_account, status, reference_code, linked_transaction_id, proof_object_key, proof_file_name, proof_external_url, rejection_reason, recorded_by",
+            "id, cabinet_id, field_id, compartment_id, project_id, event_id, tranche_id, tx_date, type, wallet_scope, transfer_kind, activity_name, category, amount, description, source_account, destination_account, status, reference_code, linked_transaction_id, proof_object_key, proof_file_name, proof_external_url, rejection_reason, recorded_by",
           )
           .order("tx_date", { ascending: false })
       : emptyResult([]),
@@ -2700,6 +2700,8 @@ export async function buildAuthenticatedBootstrapPayload(
           field_id: string | null;
           compartment_id: string | null;
           project_id: string | null;
+          event_id?: string | null;
+          tranche_id?: string | null;
           tx_date: string;
           type: FinanceTransaction["type"];
           wallet_scope?: FinanceTransaction["wallet_scope"] | null;
@@ -2759,6 +2761,8 @@ export async function buildAuthenticatedBootstrapPayload(
             field_id: tx.field_id ?? undefined,
             compartment_id: tx.compartment_id ?? undefined,
             project_id: tx.project_id ?? undefined,
+            event_id: tx.event_id ?? undefined,
+            tranche_id: tx.tranche_id ?? undefined,
             date: tx.tx_date,
             type: tx.type,
             wallet_scope: inferredScope,

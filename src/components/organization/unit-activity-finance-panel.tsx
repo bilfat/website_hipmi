@@ -23,6 +23,7 @@ import {
   FileSpreadsheet,
   FolderPlus,
   Image as ImageIcon,
+  Pencil,
   Plus,
   TrendingDown,
   TrendingUp,
@@ -107,8 +108,9 @@ export function UnitActivityFinancePanel({
   const [activityModalOpen, setActivityModalOpen] = useState(false);
   const [newActivityInput, setNewActivityInput] = useState("");
 
-  // Transaction form modal
+  // Transaction create / edit modal
   const [txModalOpen, setTxModalOpen] = useState(false);
+  const [editingTx, setEditingTx] = useState<FinanceTransaction | null>(null);
   const [txActivityMode, setTxActivityMode] = useState<"existing" | "new">("existing");
   const [txActivityName, setTxActivityName] = useState("");
   const [txNewActivityName, setTxNewActivityName] = useState("");
@@ -120,6 +122,7 @@ export function UnitActivityFinancePanel({
   const [txDescription, setTxDescription] = useState("");
   const [txProofKey, setTxProofKey] = useState("");
   const [txProofName, setTxProofName] = useState("");
+  const [txProofExternalUrl, setTxProofExternalUrl] = useState("");
   const [txSubmitting, setTxSubmitting] = useState(false);
 
   // Excel import modal
@@ -168,6 +171,7 @@ export function UnitActivityFinancePanel({
 
   const openTxModalForActivity = (prefillActivity?: string) => {
     const fallbackActivity = prefillActivity || allActivityNames[0] || "";
+    setEditingTx(null);
     setTxActivityMode(fallbackActivity ? "existing" : "new");
     setTxActivityName(fallbackActivity);
     setTxNewActivityName("");
@@ -179,6 +183,25 @@ export function UnitActivityFinancePanel({
     setTxDescription("");
     setTxProofKey("");
     setTxProofName("");
+    setTxProofExternalUrl("");
+    setTxModalOpen(true);
+  };
+
+  const openEditTxModal = (tx: FinanceTransaction) => {
+    const actName = (tx.activity_name || "").trim() || "Catatan Umum Unit";
+    setEditingTx(tx);
+    setTxActivityMode(allActivityNames.includes(actName) ? "existing" : "new");
+    setTxActivityName(actName);
+    setTxNewActivityName(actName);
+    setTxType(tx.type === "income" ? "income" : "expense");
+    setTxTransferMode("standard");
+    setTxTargetText(tx.category || "");
+    setTxDate(tx.date || new Date().toISOString().slice(0, 10));
+    setTxAmount(String(tx.amount || ""));
+    setTxDescription(tx.description || "");
+    setTxProofKey(tx.proof_object_key || "");
+    setTxProofName(tx.proof_file_name || "");
+    setTxProofExternalUrl(tx.proof_external_url || "");
     setTxModalOpen(true);
   };
 
@@ -194,7 +217,7 @@ export function UnitActivityFinancePanel({
     setBannerMsg({ type: "ok", text: `Kegiatan "${clean}" siap diisi pemasukan & pengeluaran.` });
   };
 
-  const handleCreateTransaction = async (e: React.FormEvent) => {
+  const handleSaveTransaction = async (e: React.FormEvent) => {
     e.preventDefault();
     const resolvedActivity =
       txActivityMode === "new" ? txNewActivityName.trim() : txActivityName.trim();
@@ -207,6 +230,68 @@ export function UnitActivityFinancePanel({
     const numericAmount = Number(txAmount);
     if (!numericAmount || numericAmount <= 0) {
       setBannerMsg({ type: "err", text: "Nominal harus lebih dari 0." });
+      return;
+    }
+
+    const cleanExternalUrl = txProofExternalUrl.trim();
+
+    if (editingTx) {
+      const categoryLabel = txTargetText.trim();
+      if (!categoryLabel) {
+        setBannerMsg({ type: "err", text: "Tujuan atau sumber dana wajib diisi." });
+        return;
+      }
+      if (!txProofKey && !cleanExternalUrl) {
+        setBannerMsg({
+          type: "err",
+          text: "Sertakan foto bukti atau link bukti transaksi.",
+        });
+        return;
+      }
+
+      setTxSubmitting(true);
+      try {
+        const res = await apiFetch<{ transaction: Record<string, unknown> }>(
+          `/api/v1/finance/transactions/${encodeURIComponent(editingTx.id)}`,
+          {
+            method: "PATCH",
+            skipGlobalMutationEvent: true,
+            body: {
+              tx_date: txDate,
+              type: txType,
+              activity_name: resolvedActivity,
+              category: categoryLabel,
+              amount: Math.round(numericAmount),
+              description: txDescription.trim(),
+              proof_object_key: txProofKey || null,
+              proof_file_name: txProofKey ? txProofName || "bukti-transaksi.webp" : null,
+              proof_external_url: cleanExternalUrl || null,
+            },
+          },
+        );
+
+        patchPayload((prev) => ({
+          ...prev,
+          transactions: upsertEntityInSlice(
+            prev.transactions,
+            normalizeFinanceTxFromApi(res.transaction),
+          ),
+        }));
+
+        setTxModalOpen(false);
+        setEditingTx(null);
+        setBannerMsg({
+          type: "ok",
+          text: `Catatan "${categoryLabel}" pada kegiatan "${resolvedActivity}" berhasil diperbarui.`,
+        });
+      } catch (err) {
+        setBannerMsg({
+          type: "err",
+          text: err instanceof Error ? err.message : "Gagal memperbarui transaksi.",
+        });
+      } finally {
+        setTxSubmitting(false);
+      }
       return;
     }
 
@@ -603,12 +688,13 @@ export function UnitActivityFinancePanel({
                           <th className="py-3 px-4 text-right">Nominal</th>
                           <th className="py-3 px-4">Keterangan</th>
                           <th className="py-3 px-4 text-right">Bukti</th>
+                          {canWrite && <th className="py-3 px-4 text-right">Aksi</th>}
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#EFE7E2] text-xs">
                         {group.rows.length === 0 ? (
                           <tr>
-                            <td colSpan={6} className="py-6 text-center text-neutral-dark">
+                            <td colSpan={canWrite ? 7 : 6} className="py-6 text-center text-neutral-dark">
                               Belum ada transaksi untuk kegiatan ini. Klik <strong>+ Catat</strong> di kanan atas kegiatan.
                             </td>
                           </tr>
@@ -617,7 +703,15 @@ export function UnitActivityFinancePanel({
                             const isInc = tx.type === "income";
                             const isRejected = tx.status === "rejected";
                             const isTransfer =
-                              tx.transfer_kind && tx.transfer_kind !== "standard";
+                              (tx.transfer_kind && tx.transfer_kind !== "standard") ||
+                              Boolean(tx.linked_transaction_id);
+                            const isEventAuto = Boolean(tx.event_id);
+                            const isEditable =
+                              canWrite &&
+                              !isEventAuto &&
+                              !tx.tranche_id &&
+                              !isTransfer &&
+                              !isRejected;
                             return (
                               <tr
                                 key={tx.id}
@@ -654,6 +748,11 @@ export function UnitActivityFinancePanel({
                                   {isTransfer && (
                                     <span className="ml-1 inline-block px-2 py-0.5 rounded-full text-[10px] font-mono bg-gold-100 text-gold-900 border border-gold-300">
                                       ↔ Bendum
+                                    </span>
+                                  )}
+                                  {isEventAuto && (
+                                    <span className="ml-1 inline-block px-2 py-0.5 rounded-full text-[10px] font-mono bg-sky-50 text-sky-900 border border-sky-200">
+                                      Otomatis Event
                                     </span>
                                   )}
                                 </td>
@@ -706,6 +805,23 @@ export function UnitActivityFinancePanel({
                                     )}
                                   </div>
                                 </td>
+                                {canWrite && (
+                                  <td className="py-3 px-4 text-right whitespace-nowrap">
+                                    {isEditable ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => openEditTxModal(tx)}
+                                        className="px-2.5 py-1 rounded-full bg-white border border-[#E2D7D0] hover:border-brand-burgundy/40 text-wine-950 hover:text-brand-burgundy text-[11px] font-semibold inline-flex items-center gap-1"
+                                      >
+                                        <Pencil className="w-3 h-3" /> Edit
+                                      </button>
+                                    ) : (
+                                      <span className="text-[10px] font-mono text-neutral-light">
+                                        {isEventAuto ? "Sinkron Tiket" : "Terkunci"}
+                                      </span>
+                                    )}
+                                  </td>
+                                )}
                               </tr>
                             );
                           })
@@ -758,15 +874,22 @@ export function UnitActivityFinancePanel({
         </form>
       </EditorialModal>
 
-      {/* MODAL RECORD TRANSACTION */}
+      {/* MODAL RECORD / EDIT TRANSACTION */}
       <EditorialModal
         isOpen={txModalOpen}
-        onClose={() => setTxModalOpen(false)}
-        title="Catat Pemasukan / Pengeluaran"
+        onClose={() => {
+          setTxModalOpen(false);
+          setEditingTx(null);
+        }}
+        title={
+          editingTx
+            ? "Edit Catatan Pemasukan / Pengeluaran"
+            : "Catat Pemasukan / Pengeluaran"
+        }
         subtitle={`Buku Kas ${unitLabel}`}
         maxWidth="lg"
       >
-        <form onSubmit={handleCreateTransaction} className="space-y-4 text-xs">
+        <form onSubmit={handleSaveTransaction} className="space-y-4 text-xs">
           {/* Nama Kegiatan */}
           <div className="p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-2">
             <div className="flex items-center justify-between">
@@ -832,52 +955,54 @@ export function UnitActivityFinancePanel({
             ))}
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-2">
-            <label className="font-semibold text-wine-950 block">
-              {txType === "income" ? "Sumber Pemasukan" : "Jalur Pengeluaran"}
-            </label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setTxTransferMode("standard")}
-                className={`p-2.5 rounded-xl border text-left transition-all ${
-                  txTransferMode === "standard"
-                    ? "bg-white border-brand-burgundy ring-1 ring-brand-burgundy/30"
-                    : "bg-white/60 border-[#E9E1DC]"
-                }`}
-              >
-                <strong className="block text-wine-950">
-                  {txType === "income" ? "Pemasukan Internal / Sponsor" : "Pengeluaran Kegiatan"}
-                </strong>
-                <span className="text-[10px] text-neutral-dark">
-                  Hanya memengaruhi saldo unit/proker ini
-                </span>
-              </button>
+          {!editingTx && (
+            <div className="p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-2">
+              <label className="font-semibold text-wine-950 block">
+                {txType === "income" ? "Sumber Pemasukan" : "Jalur Pengeluaran"}
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setTxTransferMode("standard")}
+                  className={`p-2.5 rounded-xl border text-left transition-all ${
+                    txTransferMode === "standard"
+                      ? "bg-white border-brand-burgundy ring-1 ring-brand-burgundy/30"
+                      : "bg-white/60 border-[#E9E1DC]"
+                  }`}
+                >
+                  <strong className="block text-wine-950">
+                    {txType === "income" ? "Pemasukan Internal / Sponsor" : "Pengeluaran Kegiatan"}
+                  </strong>
+                  <span className="text-[10px] text-neutral-dark">
+                    Hanya memengaruhi saldo unit/proker ini
+                  </span>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => setTxTransferMode("bendum_transfer")}
-                className={`p-2.5 rounded-xl border text-left transition-all ${
-                  txTransferMode === "bendum_transfer"
-                    ? "bg-gold-50 border-brand-burgundy ring-1 ring-brand-burgundy/30"
-                    : "bg-white/60 border-[#E9E1DC]"
-                }`}
-              >
-                <strong className="block text-brand-burgundy">
-                  {txType === "income"
-                    ? "Terima Dana dari Bendum"
-                    : "Setor / Kirim Dana ke Bendum"}
-                </strong>
-                <span className="text-[10px] text-neutral-dark">
-                  {txType === "income"
-                    ? "Otomatis masuk cashflow Bendum (dicek anti-dobel)"
-                    : "Saldo unit berkurang & langsung masuk Kas Kabinet"}
-                </span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setTxTransferMode("bendum_transfer")}
+                  className={`p-2.5 rounded-xl border text-left transition-all ${
+                    txTransferMode === "bendum_transfer"
+                      ? "bg-gold-50 border-brand-burgundy ring-1 ring-brand-burgundy/30"
+                      : "bg-white/60 border-[#E9E1DC]"
+                  }`}
+                >
+                  <strong className="block text-brand-burgundy">
+                    {txType === "income"
+                      ? "Terima Dana dari Bendum"
+                      : "Setor / Kirim Dana ke Bendum"}
+                  </strong>
+                  <span className="text-[10px] text-neutral-dark">
+                    {txType === "income"
+                      ? "Otomatis masuk cashflow Bendum (dicek anti-dobel)"
+                      : "Saldo unit berkurang & langsung masuk Kas Kabinet"}
+                  </span>
+                </button>
+              </div>
             </div>
-          </div>
+          )}
 
-          {txTransferMode === "standard" && (
+          {(editingTx || txTransferMode === "standard") && (
             <div className="space-y-1">
               <label className="font-semibold text-wine-950 block">
                 {txType === "income" ? "Pemasukan Dari Mana? *" : "Bayar Untuk Apa? *"}
@@ -936,20 +1061,47 @@ export function UnitActivityFinancePanel({
           <FileUploadField
             category="finance_tx_proof"
             entityId={proofEntityId}
-            label="Bukti Foto / Nota / Bukti Transfer (Maks 5 MB → dikompres ≤ 1 MB) *"
+            value={txProofKey || undefined}
+            label={
+              editingTx
+                ? "Bukti Foto / Nota (Opsional jika sudah ada link bukti)"
+                : "Bukti Foto / Nota / Bukti Transfer (Maks 5 MB → dikompres ≤ 1 MB) *"
+            }
             accept="image/jpeg,image/png,image/webp,application/pdf"
             isPrivate
-            required
+            required={!editingTx}
             onUploaded={(res) => {
               setTxProofKey(res.objectKey);
               setTxProofName(res.fileName);
             }}
+            onClear={() => {
+              setTxProofKey("");
+              setTxProofName("");
+            }}
           />
+
+          {editingTx && (
+            <div className="space-y-1">
+              <label className="font-semibold text-wine-950 block">
+                Link Bukti Eksternal (Opsional / Hasil Excel)
+              </label>
+              <input
+                type="url"
+                value={txProofExternalUrl}
+                onChange={(e) => setTxProofExternalUrl(e.target.value)}
+                placeholder="https://drive.google.com/..."
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[#E9E1DC] bg-white text-wine-950"
+              />
+            </div>
+          )}
 
           <div className="flex justify-end gap-2 pt-2 border-t border-[#EFE7E2]">
             <button
               type="button"
-              onClick={() => setTxModalOpen(false)}
+              onClick={() => {
+                setTxModalOpen(false);
+                setEditingTx(null);
+              }}
               className="px-4 py-2 rounded-full border border-[#E9E1DC] text-neutral-dark font-semibold"
             >
               Batal
@@ -959,7 +1111,11 @@ export function UnitActivityFinancePanel({
               disabled={txSubmitting}
               className="px-5 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white font-semibold disabled:opacity-50"
             >
-              {txSubmitting ? "Menyimpan..." : "Simpan Transaksi"}
+              {txSubmitting
+                ? "Menyimpan..."
+                : editingTx
+                  ? "Simpan Perubahan"
+                  : "Simpan Transaksi"}
             </button>
           </div>
         </form>

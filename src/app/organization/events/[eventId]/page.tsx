@@ -6,6 +6,7 @@ import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
 import {
   normalizeEventFromApi,
+  normalizeFinanceTxFromApi,
   patchEntityInSlice,
   upsertEntityInSlice,
 } from "@/lib/client/app-data-patchers";
@@ -328,6 +329,7 @@ export default function EventDatabaseDetailPage({
       const res = await apiFetch<{
         ticket: { id?: string; ticket_token: string };
         email_delivery?: { status?: string; error?: string | null } | null;
+        synced_transaction?: Record<string, unknown> | null;
       }>(
         `/api/v1/events/${encodeURIComponent(eventId)}/payments/${encodeURIComponent(resRow.id)}/verify`,
         {
@@ -340,6 +342,13 @@ export default function EventDatabaseDetailPage({
       patchPayload(
         (prev) => ({
           ...prev,
+          transactions: res.synced_transaction
+            ? upsertEntityInSlice(
+                prev.transactions,
+                normalizeFinanceTxFromApi(res.synced_transaction),
+                "prepend",
+              )
+            : prev.transactions,
           reservations: patchEntityInSlice(prev.reservations, resRow.id, {
             payment_status: "paid",
             registration_status: "issued",
@@ -559,6 +568,7 @@ export default function EventDatabaseDetailPage({
           checked_in_at?: string | null;
         };
         email_delivery?: { status?: string } | null;
+        synced_transaction?: Record<string, unknown> | null;
       }>(`/api/v1/events/${encodeURIComponent(eventId)}/walk-in`, {
         method: "POST",
         skipGlobalMutationEvent: true,
@@ -582,6 +592,13 @@ export default function EventDatabaseDetailPage({
       patchPayload(
         (prev) => ({
           ...prev,
+          transactions: res.synced_transaction
+            ? upsertEntityInSlice(
+                prev.transactions,
+                normalizeFinanceTxFromApi(res.synced_transaction),
+                "prepend",
+              )
+            : prev.transactions,
           reservations: upsertEntityInSlice(
             prev.reservations,
             res.reservation,

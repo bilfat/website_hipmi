@@ -377,3 +377,36 @@ export async function createTwoWalletTransactions(
     linked: secondInserted as Record<string, unknown>,
   };
 }
+
+/**
+ * Synchronizes a single cumulative income row in `finance_transactions` (`wallet_scope = "unit"`)
+ * for an event's paid ticket revenue. Only unit/proker-owned events with revenue > 0 keep a row.
+ */
+export async function syncEventRevenueToUnitWallet(
+  admin: ReturnType<typeof createSupabaseAdminClient>,
+  eventId: string,
+): Promise<Record<string, unknown> | null> {
+  const { data: txId, error } = await admin.rpc("sync_event_revenue_to_unit_wallet", {
+    p_event_id: eventId,
+  });
+
+  if (error) {
+    console.error("event_wallet_sync_failed", {
+      eventId,
+      error: error.message,
+    });
+    return null;
+  }
+
+  if (!txId || typeof txId !== "string") {
+    return null;
+  }
+
+  const { data: row } = await admin
+    .from("finance_transactions")
+    .select("*")
+    .eq("id", txId)
+    .maybeSingle();
+
+  return row ? serializeFinanceTransaction(row as Record<string, unknown>) : null;
+}

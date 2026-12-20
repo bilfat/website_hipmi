@@ -6,6 +6,7 @@ import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
 import {
+  normalizeFinanceTxFromApi,
   patchEntityInSlice,
   upsertEntityInSlice,
 } from "@/lib/client/app-data-patchers";
@@ -51,6 +52,7 @@ export default function EventPaymentsVerificationPage({
       const res = await apiFetch<{
         ticket: { id?: string; ticket_token: string };
         email_delivery: { status: string } | null;
+        synced_transaction?: Record<string, unknown> | null;
       }>(
         `/api/v1/events/${encodeURIComponent(eventId)}/payments/${encodeURIComponent(reservationId)}/verify`,
         { method: "POST", skipGlobalMutationEvent: true, body: { decision: "approve" } }
@@ -58,6 +60,13 @@ export default function EventPaymentsVerificationPage({
       patchPayload(
         (prev) => ({
           ...prev,
+          transactions: res.synced_transaction
+            ? upsertEntityInSlice(
+                prev.transactions,
+                normalizeFinanceTxFromApi(res.synced_transaction),
+                "prepend",
+              )
+            : prev.transactions,
           reservations: patchEntityInSlice(prev.reservations, reservationId, {
             payment_status: "paid",
             registration_status: "issued",

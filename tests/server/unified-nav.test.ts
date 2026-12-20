@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { buildUnifiedTopNav } from "@/lib/navigation/unified-nav";
+import {
+  buildUnifiedTopNav,
+  resolveActiveNavHref,
+} from "@/lib/navigation/unified-nav";
 import type { ResolvedPermissions } from "@/lib/auth/permission-resolver";
 
 function makeResolvedPermissions(
@@ -105,5 +108,30 @@ describe("buildUnifiedTopNav — Kabid inherited special services", () => {
     expect(
       emptyNav.some((item) => item.label.startsWith("Layanan Bidang")),
     ).toBe(false);
+  });
+});
+
+describe("resolveActiveNavHref — Single active menu accuracy", () => {
+  it("highlights only Kas Pengurus when on /organization/finance/kas for Bendum (never double-active with Buku Kas Kabinet)", () => {
+    const bendumNav = buildUnifiedTopNav(
+      makeResolvedPermissions({
+        orgRoleProfile: "bendum",
+        isBendum: true,
+        isKabid: false,
+      }),
+    );
+
+    expect(
+      resolveActiveNavHref(bendumNav, "/organization/finance/kas"),
+    ).toBe("/organization/finance/kas");
+    expect(
+      resolveActiveNavHref(bendumNav, "/organization/finance"),
+    ).toBe("/organization/finance");
+    expect(
+      resolveActiveNavHref(bendumNav, "/organization/finance/transactions"),
+    ).toBe("/organization/finance");
+    expect(
+      resolveActiveNavHref(bendumNav, "/organization/finance/revenue"),
+    ).toBe("/organization/finance/revenue");
   });
 });

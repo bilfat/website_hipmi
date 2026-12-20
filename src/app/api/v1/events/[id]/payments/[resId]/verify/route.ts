@@ -4,6 +4,7 @@ import { ApiError, apiError, apiOk, parseJsonBody, requireAuth } from "@/lib/ser
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 import { scheduleIssuedTicketEmail } from "@/lib/server/ticket-email-schedule";
 import { assertCanManageEvent, fetchEventScope } from "@/lib/server/event-access";
+import { syncEventRevenueToUnitWallet } from "@/lib/server/finance-sync";
 
 export const dynamic = "force-dynamic";
 
@@ -58,6 +59,8 @@ export async function POST(
       throw new ApiError(502, "Hasil verifikasi pembayaran tidak valid", "PAYMENT_VERIFY_FAILED");
     }
 
+    const syncedFinanceTx = await syncEventRevenueToUnitWallet(admin, eventId);
+
     let emailDelivery: { status: string; error: string | null } | null = null;
     if (parsed.decision === "approve" && result.email_needed && result.ticket) {
       try {
@@ -81,6 +84,7 @@ export async function POST(
       reservation: result.reservation,
       ticket: result.ticket,
       email_delivery: emailDelivery,
+      synced_transaction: syncedFinanceTx,
     });
   } catch (error) {
     return apiError(error);

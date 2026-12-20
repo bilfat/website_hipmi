@@ -15,6 +15,7 @@ import {
 } from "@/lib/server/http";
 import { resolvePublicAssetUrl } from "@/lib/server/r2";
 import { assertCanManageEvent, fetchEventScope } from "@/lib/server/event-access";
+import { syncEventRevenueToUnitWallet } from "@/lib/server/finance-sync";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 
 export const dynamic = "force-dynamic";
@@ -278,6 +279,13 @@ export async function PATCH(
       throwMappedDbError(fetchFullErr, { defaultMessage: "Gagal memuat ulang event" });
     }
 
+    const syncedFinanceTx =
+      parsed.title !== undefined ||
+      parsed.schedule_start !== undefined ||
+      parsed.category !== undefined
+        ? await syncEventRevenueToUnitWallet(admin, id)
+        : null;
+
     const evRow = fullEvent as Record<string, unknown>;
     return apiOk({
       event: {
@@ -291,6 +299,7 @@ export async function PATCH(
         ),
       },
       ticket_type: updatedTicketType,
+      ...(syncedFinanceTx ? { synced_transaction: syncedFinanceTx } : {}),
     });
   } catch (error) {
     return apiError(error);

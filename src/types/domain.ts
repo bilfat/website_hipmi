@@ -591,6 +591,8 @@ export interface FinanceTransaction {
   field_id?: string;
   compartment_id?: string;
   project_id?: string;
+  event_id?: string;
+  tranche_id?: string;
   date: string;
   type: "income" | "expense" | "transfer";
   wallet_scope?: FinanceWalletScope;

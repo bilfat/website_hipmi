@@ -552,6 +552,14 @@ export function normalizeFinanceTxFromApi(
       raw.project_id !== undefined
         ? (nullableStr(raw.project_id) ?? undefined)
         : existing?.project_id,
+    event_id:
+      raw.event_id !== undefined
+        ? (nullableStr(raw.event_id) ?? undefined)
+        : existing?.event_id,
+    tranche_id:
+      raw.tranche_id !== undefined
+        ? (nullableStr(raw.tranche_id) ?? undefined)
+        : existing?.tranche_id,
     date: str(raw.date) || str(raw.tx_date) || existing?.date || "",
     type: str(raw.type, existing?.type ?? "expense") as FinanceTransaction["type"],
     wallet_scope:
