@@ -121,6 +121,40 @@ function mergeById<T extends { id: string }>(primary: T[], fallback: T[]): T[] {
   return merged;
 }
 
+function mergeCabinetAssignments(
+  primary: BootstrapPayload["cabinetAssignments"],
+  fallback: BootstrapPayload["cabinetAssignments"],
+): BootstrapPayload["cabinetAssignments"] {
+  if (fallback.length === 0) return primary;
+  if (primary.length === 0) return fallback;
+  const fallbackById = new Map(fallback.map((item) => [item.id, item]));
+  const seen = new Set<string>();
+  const merged: BootstrapPayload["cabinetAssignments"] = [];
+
+  for (const item of primary) {
+    seen.add(item.id);
+    const pubItem = fallbackById.get(item.id);
+    if (pubItem && "display_name" in pubItem && isCabinetAssignmentRecord(item)) {
+      merged.push({
+        ...item,
+        display_name: pubItem.display_name,
+        avatar_url: pubItem.avatar_url,
+        faculty_name: pubItem.faculty_name,
+        study_program_name: pubItem.study_program_name,
+      });
+    } else {
+      merged.push(item);
+    }
+  }
+  for (const item of fallback) {
+    if (!seen.has(item.id)) {
+      seen.add(item.id);
+      merged.push(item);
+    }
+  }
+  return merged;
+}
+
 /**
  * Merge public portal bootstrap data with authenticated user-scoped bootstrap data.
  * Public collections stay available for portal navigation without relaxing SoD isolation
@@ -149,7 +183,10 @@ export function mergePublicAndMeBootstrap(
     compartments:
       me.compartments.length > 0 ? me.compartments : pub.compartments,
     masterPositions: me.masterPositions,
-    cabinetAssignments: mergeById(me.cabinetAssignments, pub.cabinetAssignments),
+    cabinetAssignments: mergeCabinetAssignments(
+      me.cabinetAssignments,
+      pub.cabinetAssignments,
+    ),
     cabinetServiceAssignments: me.cabinetServiceAssignments,
     projects: mergeById(me.projects, pub.projects),
     projectManagers: me.projectManagers,

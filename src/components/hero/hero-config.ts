@@ -16,6 +16,7 @@ export interface HeroSlideData {
   messageTitle: string;
   messageLines: string[];
   leaders: [LeadershipProfile, LeadershipProfile];
+  sekjen?: LeadershipProfile | null;
 }
 
 export interface FloatingLogoConfig {

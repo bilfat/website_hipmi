@@ -10,7 +10,7 @@ import { HeroIntro } from "./hero-intro";
 import { HeroMessage } from "./hero-message";
 import { HeroSliderControls } from "./hero-slider-controls";
 import { HeroBottomBar } from "./hero-bottom-bar";
-import { HERO_SLIDES, HeroSlideData } from "./hero-config";
+import { HERO_SLIDES, HeroSlideData, LeadershipProfile } from "./hero-config";
 import { DecorativeLines } from "@/components/ui/decorative-lines";
 
 export const HeroSection: React.FC = () => {
@@ -38,6 +38,48 @@ export const HeroSection: React.FC = () => {
     );
     const ketum = activeLeaders.find((p) => p.leader_role === "ketum");
     const waketum = activeLeaders.find((p) => p.leader_role === "waketum");
+    const sekjenAssignment = data.cabinetAssignments.find(
+      (a) =>
+        a.base_role === "sekjen" &&
+        (!activeCabId || a.cabinet_id === activeCabId) &&
+        (!("status" in a) || a.status === "active"),
+    );
+    const sekjenUser =
+      sekjenAssignment && "user_id" in sekjenAssignment && sekjenAssignment.user_id
+        ? data.users.find((u) => u.id === sekjenAssignment.user_id)
+        : undefined;
+    const sekjenName =
+      sekjenUser?.name ||
+      (sekjenAssignment && "display_name" in sekjenAssignment
+        ? sekjenAssignment.display_name
+        : "") ||
+      "";
+    const sekjenPhoto =
+      sekjenUser?.avatar_url ||
+      (sekjenAssignment && "avatar_url" in sekjenAssignment
+        ? sekjenAssignment.avatar_url
+        : "") ||
+      "/assets/siluet.png";
+    const sekjenStudyProgram =
+      sekjenUser?.study_program ||
+      (sekjenAssignment && "study_program_name" in sekjenAssignment
+        ? sekjenAssignment.study_program_name
+        : "") ||
+      sekjenUser?.faculty_name ||
+      (sekjenAssignment && "faculty_name" in sekjenAssignment
+        ? sekjenAssignment.faculty_name
+        : "") ||
+      "";
+
+    const sekjen: LeadershipProfile | null =
+      sekjenAssignment && sekjenName
+        ? {
+            name: sekjenName,
+            role: "SEKRETARIS JENDERAL",
+            photo: sekjenPhoto,
+            bio: sekjenStudyProgram,
+          }
+        : null;
 
     const leaders: HeroSlideData["leaders"] = [
       ketum
@@ -66,8 +108,16 @@ export const HeroSection: React.FC = () => {
       ctaText: heroSetting?.cta_primary_label || base.ctaText,
       ctaHref: heroSetting?.cta_primary_link || base.ctaHref,
       leaders,
+      sekjen,
     };
-  }, [currentSlideIndex, data.cmsSettings, data.leadershipProfiles, data.activeCabinetId]);
+  }, [
+    currentSlideIndex,
+    data.cmsSettings,
+    data.leadershipProfiles,
+    data.cabinetAssignments,
+    data.activeCabinetId,
+    data.users,
+  ]);
   const editorialEase = [0.22, 0.8, 0.3, 1] as const;
 
   const handlePrev = () => {
@@ -184,10 +234,12 @@ export const HeroSection: React.FC = () => {
             <div className="lg:col-span-6 order-3 lg:order-2 flex flex-col items-center justify-end relative self-end w-full mt-auto pt-1 lg:pt-0">
               <HeroSilhouette
                 leaders={slide.leaders}
+                sekjen={slide.sekjen}
                 isReducedMotion={isReducedMotion}
               />
               <HeroIdentityCards
                 leaders={slide.leaders}
+                sekjen={slide.sekjen}
                 isReducedMotion={isReducedMotion}
               />
             </div>
