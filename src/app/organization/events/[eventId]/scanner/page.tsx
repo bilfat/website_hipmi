@@ -2,16 +2,19 @@
 
 import { use, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type { Html5Qrcode } from "html5-qrcode";
 import { apiFetch } from "@/lib/client/api";
 import { useAppData } from "@/lib/client/app-data";
 import { patchEntityInSlice } from "@/lib/client/app-data-patchers";
+import { formatCheckInDateTimeWib } from "@/lib/ticket-checkin-time";
 import {
   AlertTriangle,
   ArrowLeft,
   Camera,
   CameraOff,
   CheckCircle2,
+  Clock,
   QrCode,
   Search,
   UserCheck,
@@ -25,6 +28,7 @@ interface CheckInScanResult {
   message: string;
   participantName?: string;
   participantNim?: string;
+  checkedInAt?: string | null;
 }
 
 interface LookupTicketRow {
@@ -45,6 +49,7 @@ export default function FullscreenEventScannerPage({
   params: Promise<{ eventId: string }>;
 }) {
   const { eventId } = use(params);
+  const router = useRouter();
   const { store, patchPayload } = useAppData();
   const event = store.events.find((e) => e.id === eventId);
   const eventTickets = store.tickets.filter((t) => t.event_id === eventId);
@@ -52,6 +57,7 @@ export default function FullscreenEventScannerPage({
 
   const [activeTab, setActiveTab] = useState<ScannerTab>("camera");
   const [cameraActive, setCameraActive] = useState(false);
+  const [isStartingCamera, setIsStartingCamera] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [isChecking, setIsChecking] = useState(false);
   const [lastResult, setLastResult] = useState<CheckInScanResult | null>(null);
@@ -64,6 +70,7 @@ export default function FullscreenEventScannerPage({
   const [manualToken, setManualToken] = useState("");
 
   const scannerRef = useRef<Html5Qrcode | null>(null);
+  const isMountedRef = useRef(true);
   const lastScanRef = useRef<{ token: string; ts: number }>({
     token: "",
     ts: 0,
@@ -131,6 +138,7 @@ export default function FullscreenEventScannerPage({
         message: "Check-In Berhasil! Peserta Dinyatakan Hadir.",
         participantName: res.ticket.participant_name,
         participantNim: res.ticket.participant_nim,
+        checkedInAt: res.ticket.checked_in_at,
       });
     } catch (err) {
       setLastResult({
@@ -174,56 +182,119 @@ export default function FullscreenEventScannerPage({
   };
 
   const stopCamera = async () => {
-    if (scannerRef.current) {
+    const activeScanner = scannerRef.current;
+    scannerRef.current = null;
+    if (activeScanner) {
       try {
-        await scannerRef.current.stop();
-        scannerRef.current.clear();
+        if (activeScanner.isScanning) {
+          await activeScanner.stop();
+        }
       } catch {
         // ignore stop errors
       }
-      scannerRef.current = null;
+      try {
+        activeScanner.clear();
+      } catch {
+        // ignore clear errors
+      }
     }
-    setCameraActive(false);
+    if (isMountedRef.current) {
+      setCameraActive(false);
+    }
   };
 
   const startCamera = async () => {
+    if (isStartingCamera || cameraActive) return;
     setCameraError(null);
+    setIsStartingCamera(true);
     try {
+      await stopCamera();
       const { Html5Qrcode } = await import("html5-qrcode");
+      if (!isMountedRef.current) return;
+
       const scanner = new Html5Qrcode(readerId);
       scannerRef.current = scanner;
-      setCameraActive(true);
-      await scanner.start(
-        { facingMode: "environment" },
-        {
-          fps: 10,
-          qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
-            const side = Math.max(
-              200,
-              Math.min(
-                320,
-                Math.floor(Math.min(viewfinderWidth, viewfinderHeight) * 0.72),
-              ),
-            );
-            return { width: side, height: side };
+
+      const scanConfig = {
+        fps: 10,
+        qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
+          const side = Math.max(
+            180,
+            Math.min(
+              320,
+              Math.floor(Math.min(viewfinderWidth, viewfinderHeight) * 0.72),
+            ),
+          );
+          return { width: side, height: side };
+        },
+      };
+
+      const onScanSuccess = (decodedText: string) => {
+        void performCheckIn(decodedText, "qr_scan");
+      };
+
+      try {
+        await scanner.start(
+          { facingMode: "environment" },
+          scanConfig,
+          onScanSuccess,
+          () => {
+            // ignore per-frame scan misses
           },
-        },
-        (decodedText) => {
-          void performCheckIn(decodedText, "qr_scan");
-        },
-        () => {
-          // ignore per-frame scan misses
-        },
-      );
+        );
+      } catch (envErr) {
+        // Fallback for laptop/desktop cameras that reject facingMode: "environment"
+        const cameras = await Html5Qrcode.getCameras();
+        if (!cameras || cameras.length === 0) {
+          throw envErr;
+        }
+        await scanner.start(
+          cameras[0].id,
+          scanConfig,
+          onScanSuccess,
+          () => {
+            // ignore per-frame scan misses
+          },
+        );
+      }
+
+      if (!isMountedRef.current) {
+        await stopCamera();
+        return;
+      }
+      setCameraActive(true);
     } catch (err) {
-      setCameraActive(false);
-      setCameraError(
-        err instanceof Error
-          ? err.message
-          : "Kamera perangkat tidak tersedia. Pastikan izin kamera diizinkan.",
-      );
+      await stopCamera();
+      if (isMountedRef.current) {
+        setCameraError(
+          err instanceof Error
+            ? err.message
+            : "Kamera perangkat tidak tersedia. Pastikan izin kamera diizinkan.",
+        );
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setIsStartingCamera(false);
+      }
     }
   };
+
+  const handleGoBack = async () => {
+    await stopCamera();
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+    } else {
+      router.push(`/organization/events/${eventId}`);
+    }
+  };
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      void stopCamera();
+    };
+  }, []);
 
   useEffect(() => {
     if (activeTab !== "camera") {
@@ -231,24 +302,19 @@ export default function FullscreenEventScannerPage({
     }
   }, [activeTab]);
 
-  useEffect(() => {
-    return () => {
-      void stopCamera();
-    };
-  }, []);
-
   return (
-    <div className="fixed inset-0 z-[100] bg-[#1D060A] text-white flex flex-col overflow-y-auto">
+    <div className="rounded-2xl sm:rounded-3xl bg-[#1D060A] text-white flex flex-col overflow-hidden border border-[#3D0F16]">
       {/* Top Bar */}
-      <header className="sticky top-0 z-20 px-4 sm:px-8 py-3.5 bg-[#2B0A10]/95 backdrop-blur-md border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <Link
-            href={`/organization/events/${eventId}`}
-            className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors"
+      <header className="px-4 sm:px-6 py-3.5 bg-[#2B0A10] border-b border-white/10 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={() => void handleGoBack()}
+            className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Database Tiket</span>
-          </Link>
+            <span>Kembali</span>
+          </button>
           <div className="min-w-0">
             <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-[#E8B577] block">
               Scanner Kehadiran Event
@@ -260,6 +326,12 @@ export default function FullscreenEventScannerPage({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          <Link
+            href={`/organization/events/${eventId}`}
+            className="hidden sm:inline-flex min-h-[38px] px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white/90 text-xs font-semibold items-center gap-1.5 shrink-0 transition-colors"
+          >
+            <span>Database Tiket</span>
+          </Link>
           <span className="px-3.5 py-1.5 rounded-full bg-emerald-950/80 border border-emerald-400/30 text-emerald-200 font-mono text-xs font-bold">
             Hadir: {checkedInCount} / {eventTickets.length}
           </span>
@@ -267,7 +339,7 @@ export default function FullscreenEventScannerPage({
       </header>
 
       {/* Main Content Centered Console */}
-      <main className="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+      <main className="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-5">
         {/* 2 Top Mode Tabs: Scan Kamera / Manual */}
         <div className="p-1.5 rounded-2xl bg-black/35 border border-white/15 grid grid-cols-2 gap-1.5 max-w-md mx-auto">
           <button
@@ -322,6 +394,14 @@ export default function FullscreenEventScannerPage({
               )}
               <p className="font-mono text-[11px] opacity-80">
                 Token: {lastResult.ticketToken}
+                {lastResult.checkedInAt &&
+                  formatCheckInDateTimeWib(lastResult.checkedInAt) && (
+                    <span>
+                      {" "}
+                      • Jam Hadir:{" "}
+                      {formatCheckInDateTimeWib(lastResult.checkedInAt)}
+                    </span>
+                  )}
               </p>
             </div>
             <button
@@ -358,25 +438,30 @@ export default function FullscreenEventScannerPage({
               ) : (
                 <button
                   type="button"
+                  disabled={isStartingCamera}
                   onClick={() => void startCamera()}
-                  className="min-h-[42px] px-5 py-2 rounded-full bg-[#D8AA65] hover:bg-[#c89852] text-[#26090E] text-xs font-bold inline-flex items-center gap-2 cursor-pointer"
+                  className="min-h-[42px] px-5 py-2 rounded-full bg-[#D8AA65] hover:bg-[#c89852] disabled:opacity-60 text-[#26090E] text-xs font-bold inline-flex items-center gap-2 cursor-pointer"
                 >
                   <Camera className="w-4 h-4" />
-                  <span>Aktifkan Kamera</span>
+                  <span>{isStartingCamera ? "Membuka Kamera..." : "Aktifkan Kamera"}</span>
                 </button>
               )}
             </div>
 
-            <div
-              id={readerId}
-              className="w-full min-h-[340px] sm:min-h-[420px] rounded-2xl bg-black/50 border-2 border-dashed border-[#E8B577]/40 overflow-hidden flex items-center justify-center"
-            >
+            <div className="relative w-full min-h-[340px] sm:min-h-[420px] rounded-2xl bg-black/50 border-2 border-dashed border-[#E8B577]/40 overflow-hidden flex items-center justify-center">
+              {/* Isolated empty mount point so html5-qrcode never collides with React children */}
+              <div id={readerId} className="w-full" />
+
               {!cameraActive && (
-                <div className="text-center space-y-3 px-6">
-                  <QrCode className="w-14 h-14 text-[#E8B577] mx-auto opacity-85" />
-                  <p className="text-sm text-white/80">
-                    Tekan <strong>Aktifkan Kamera</strong> lalu arahkan ke QR Code E-Ticket peserta.
-                  </p>
+                <div className="absolute inset-0 flex items-center justify-center px-6 pointer-events-none">
+                  <div className="text-center space-y-3">
+                    <QrCode className="w-14 h-14 text-[#E8B577] mx-auto opacity-85" />
+                    <p className="text-sm text-white/80">
+                      {isStartingCamera
+                        ? "Meminta akses kamera perangkat..."
+                        : <>Tekan <strong>Aktifkan Kamera</strong> lalu arahkan ke QR Code E-Ticket peserta.</>}
+                    </p>
+                  </div>
                 </div>
               )}
             </div>
@@ -455,10 +540,20 @@ export default function FullscreenEventScannerPage({
                       </div>
 
                       {row.is_checked_in ? (
-                        <span className="px-4 py-2 rounded-xl bg-emerald-950/80 border border-emerald-400/40 text-emerald-200 text-xs font-bold inline-flex items-center gap-1.5 shrink-0">
-                          <CheckCircle2 className="w-4 h-4" />
-                          <span>Sudah Hadir</span>
-                        </span>
+                        <div className="flex flex-col items-end gap-1 shrink-0">
+                          <span className="px-4 py-2 rounded-xl bg-emerald-950/80 border border-emerald-400/40 text-emerald-200 text-xs font-bold inline-flex items-center gap-1.5">
+                            <CheckCircle2 className="w-4 h-4" />
+                            <span>Sudah Hadir</span>
+                          </span>
+                          {formatCheckInDateTimeWib(row.checked_in_at) && (
+                            <span className="text-[11px] font-mono text-emerald-300/90 inline-flex items-center gap-1">
+                              <Clock className="w-3 h-3" />
+                              <span>
+                                {formatCheckInDateTimeWib(row.checked_in_at)}
+                              </span>
+                            </span>
+                          )}
+                        </div>
                       ) : (
                         <button
                           type="button"

@@ -44,15 +44,15 @@ function TicketOTPContent() {
   if (!nim) {
     return (
       <PublicShell>
-        <div className="max-w-md mx-auto px-6 py-20 text-center space-y-4">
-          <AlertCircle className="w-10 h-10 text-amber-600 mx-auto" />
-          <h1 className="font-serif text-2xl font-bold text-wine-950">NIM Belum Diisi</h1>
+        <div className="max-w-md mx-auto px-4 sm:px-6 py-20 text-center space-y-4">
+          <AlertCircle className="w-10 h-10 text-status-warning mx-auto" />
+          <h1 className="font-display text-2xl font-bold text-wine-950">NIM Belum Diisi</h1>
           <p className="text-xs text-neutral-dark">
             Silakan masukkan NIM Anda terlebih dahulu untuk menerima kode OTP verifikasi.
           </p>
           <Link
             href="/aktivitas/agenda/cek-tiket"
-            className="inline-block px-6 py-2.5 rounded-full bg-brand-burgundy text-white text-xs font-semibold"
+            className="min-h-[44px] inline-flex items-center justify-center px-6 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-dark-wine text-white text-xs font-semibold transition-colors"
           >
             Kembali ke Pencarian Tiket
           </Link>
@@ -125,10 +125,10 @@ function TicketOTPContent() {
 
   return (
     <PublicShell>
-      <div className="max-w-md mx-auto px-6 space-y-8 pb-16">
+      <div className="max-w-md mx-auto px-4 sm:px-6 space-y-8 pb-16">
         <Link
           href="/aktivitas/agenda/cek-tiket"
-          className="inline-flex items-center gap-1.5 text-xs text-neutral-dark hover:text-brand-burgundy transition-colors"
+          className="min-h-[44px] inline-flex items-center gap-1.5 text-xs text-neutral-dark hover:text-brand-burgundy transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Ubah NIM Pencarian</span>
@@ -136,39 +136,41 @@ function TicketOTPContent() {
 
         <div className="space-y-2 text-center">
           <div className="flex items-center justify-center gap-2">
-            <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-wine-950/5 text-neutral-light">
+            <span className="text-[11px] px-2.5 py-0.5 rounded-full font-ui tabular-nums font-bold uppercase bg-wine-950/5 text-neutral-muted">
               Langkah 2 dari 3
             </span>
           </div>
-          <h1 className="font-serif text-3xl font-bold text-wine-950">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-wine-950">
             Verifikasi Kode OTP
           </h1>
           <p className="text-xs sm:text-sm text-neutral-dark">
-            Jika NIM <strong className="font-mono text-wine-950">{nim}</strong> memiliki tiket terdaftar, kami telah mengirimkan kode OTP 6-digit ke email pendaftar Anda.
+            Jika NIM <strong className="font-ui tabular-nums text-wine-950">{nim}</strong> memiliki tiket terdaftar, kami telah mengirimkan kode OTP 6-digit ke email pendaftar Anda.
           </p>
         </div>
 
-        <div className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-xl space-y-6">
+        <div className="p-4 sm:p-8 rounded-xl sm:rounded-2xl bg-surface-card border border-neutral-border shadow-floating space-y-6">
           {errorMsg && (
-            <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-start gap-2">
+            <div role="alert" className="p-3.5 rounded-lg bg-status-error-surface border border-status-error/25 text-xs text-status-error flex items-start gap-2">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{errorMsg}</span>
             </div>
           )}
 
           <form onSubmit={handleVerify} className="space-y-6">
-            <div className="flex justify-center gap-2 sm:gap-3">
+            <div className="flex justify-center gap-1.5 sm:gap-3">
               {otp.map((digit, idx) => (
                 <input
                   key={idx}
                   id={`otp-input-${idx}`}
                   type="text"
                   inputMode="numeric"
+                  autoComplete={idx === 0 ? "one-time-code" : "off"}
+                  aria-label={`Digit OTP ke-${idx + 1}`}
                   maxLength={1}
                   value={digit}
                   onChange={(e) => handleOtpChange(idx, e.target.value)}
                   onKeyDown={(e) => handleKeyDown(idx, e)}
-                  className="w-11 h-12 sm:w-12 sm:h-14 text-center font-mono text-xl font-bold text-wine-950 bg-white border border-wine-950/20 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-burgundy"
+                  className="flex-1 min-w-0 max-w-12 h-12 sm:h-14 text-center font-ui tabular-nums text-lg sm:text-xl font-bold text-wine-950 bg-surface-white border border-neutral-border rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-burgundy"
                 />
               ))}
             </div>
@@ -176,7 +178,7 @@ function TicketOTPContent() {
             <button
               type="submit"
               disabled={isVerifying}
-              className="w-full py-3.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs sm:text-sm font-semibold shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+              className="w-full min-h-[48px] py-3.5 rounded-full bg-brand-burgundy hover:bg-brand-dark-wine text-white text-xs sm:text-sm font-semibold shadow-card-hover transition-all flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <KeyRound className="w-4 h-4" />
               <span>{isVerifying ? "Memverifikasi..." : "Verifikasi & Lihat Tiket"}</span>
@@ -184,12 +186,12 @@ function TicketOTPContent() {
             </button>
           </form>
 
-          <div className="pt-4 border-t border-wine-950/10 text-center">
+          <div className="pt-4 border-t border-neutral-border text-center">
             <button
               type="button"
               disabled={cooldown > 0 || isResending}
               onClick={handleResend}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-burgundy hover:underline disabled:text-neutral-light disabled:no-underline"
+              className="min-h-[44px] inline-flex items-center gap-1.5 text-xs font-semibold text-brand-burgundy hover:underline disabled:text-neutral-muted disabled:no-underline tabular-nums px-2"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               <span>

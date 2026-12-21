@@ -12,12 +12,9 @@ import {
   Menu,
   X,
   Ticket,
-  User as UserIcon,
   LogOut,
   LayoutDashboard,
   ShieldCheck,
-  Sparkles,
-  ArrowRight
 } from "lucide-react";
 
 interface PublicNavbarProps {
@@ -103,8 +100,8 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
       <nav
         aria-label="Navigasi Utama"
         className={`w-full transition-all duration-300 ease-out pointer-events-auto ${isFloating
-          ? "max-w-[1520px] glass-navbar rounded-full px-4 sm:px-8 py-2.5 sm:py-4 shadow-xl border border-white/60"
-          : "w-full max-w-[1520px] mx-auto px-4 sm:px-8 lg:px-12 py-3 sm:py-3.5 lg:py-4 bg-transparent border-b border-brand-burgundy/10 shadow-none rounded-none"
+          ? "max-w-[1520px] glass-navbar rounded-full px-4 sm:px-6 lg:px-8 py-2.5 sm:py-3 shadow-navbar border border-white/70"
+          : "w-full max-w-[1520px] mx-auto px-4 sm:px-8 lg:px-12 py-3 sm:py-3.5 bg-transparent border-b border-brand-burgundy/10 shadow-none rounded-none"
           }`}
       >
         <div className="flex items-center justify-between w-full gap-2 sm:gap-4">
@@ -179,6 +176,8 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
             >
               <button
                 type="button"
+                aria-haspopup="true"
+                aria-expanded={activeDropdown === "organisasi"}
                 onClick={() => setActiveDropdown(activeDropdown === "organisasi" ? null : "organisasi")}
                 className={`px-3.5 xl:px-4 py-2 rounded-full text-xs xl:text-sm font-medium flex items-center gap-1 transition-all whitespace-nowrap ${pathname.startsWith("/organisasi")
                   ? "bg-brand-burgundy text-white font-semibold shadow-sm"
@@ -191,7 +190,7 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
 
               {/* Mega Dropdown Organisasi */}
               {activeDropdown === "organisasi" && (
-                <div className="absolute top-full left-0 mt-2 w-72 p-2 rounded-2xl glass-dropdown shadow-2xl border border-white/70 animate-in fade-in slide-in-from-top-2 duration-150 flex flex-col gap-1.5">
+                <div className="absolute top-full left-0 mt-2 w-72 p-2 rounded-2xl glass-dropdown shadow-floating border border-neutral-border flex flex-col gap-1">
                   {[
                     {
                       title: "Kabinet Aktif",
@@ -224,8 +223,8 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
                         key={item.href}
                         href={item.href}
                         className={`p-2 rounded-xl transition-all flex items-center gap-3 group ${isItemActive
-                          ? "bg-brand-burgundy/10 border border-brand-burgundy/30 shadow-xs"
-                          : "bg-white/50 hover:bg-gold-50/80 border border-gold-500/15 hover:border-gold-400/40"
+                          ? "bg-brand-burgundy/10 border border-brand-burgundy/30 shadow-sm"
+                          : "bg-white/60 hover:bg-gold-50/80 border border-neutral-border/70 hover:border-brand-antique-gold/50"
                           }`}
                       >
                         <div className={`w-10 h-10 relative flex-shrink-0 rounded-lg overflow-hidden flex items-center justify-center transition-colors ${isItemActive
@@ -252,7 +251,7 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
                               <span className="w-1.5 h-1.5 rounded-full bg-brand-burgundy shrink-0" />
                             )}
                           </div>
-                          <p className="text-[10px] text-neutral-dark truncate mt-0.5">
+                          <p className="text-[11px] text-neutral-muted truncate mt-0.5">
                             {item.desc}
                           </p>
                         </div>
@@ -271,6 +270,8 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
             >
               <button
                 type="button"
+                aria-haspopup="true"
+                aria-expanded={activeDropdown === "aktivitas"}
                 onClick={() => setActiveDropdown(activeDropdown === "aktivitas" ? null : "aktivitas")}
                 className={`px-3.5 xl:px-4 py-2 rounded-full text-xs xl:text-sm font-medium flex items-center gap-1 transition-all whitespace-nowrap ${pathname.startsWith("/aktivitas")
                   ? "bg-brand-burgundy text-white font-semibold shadow-sm"
@@ -283,7 +284,7 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
 
               {/* Mega Dropdown Aktivitas */}
               {activeDropdown === "aktivitas" && (
-                <div className="absolute top-full left-0 mt-2 w-72 p-2 rounded-2xl glass-dropdown shadow-2xl border border-white/70 animate-in fade-in slide-in-from-top-2 duration-150 flex flex-col gap-1.5">
+                <div className="absolute top-full left-0 mt-2 w-72 p-2 rounded-2xl glass-dropdown shadow-floating border border-neutral-border flex flex-col gap-1">
                   {[
                     {
                       title: "Agenda & Tiket",
@@ -310,8 +311,8 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
                         key={item.href}
                         href={item.href}
                         className={`p-2 rounded-xl transition-all flex items-center gap-3 group ${isItemActive
-                          ? "bg-brand-burgundy/10 border border-brand-burgundy/30 shadow-xs"
-                          : "bg-white/50 hover:bg-gold-50/80 border border-gold-500/15 hover:border-gold-400/40"
+                          ? "bg-brand-burgundy/10 border border-brand-burgundy/30 shadow-sm"
+                          : "bg-white/60 hover:bg-gold-50/80 border border-neutral-border/70 hover:border-brand-antique-gold/50"
                           }`}
                       >
                         <div className={`w-10 h-10 relative flex-shrink-0 rounded-lg overflow-hidden flex items-center justify-center transition-colors ${isItemActive
@@ -338,7 +339,7 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
                               <span className="w-1.5 h-1.5 rounded-full bg-brand-burgundy shrink-0" />
                             )}
                           </div>
-                          <p className="text-[10px] text-neutral-dark truncate mt-0.5">
+                          <p className="text-[11px] text-neutral-muted truncate mt-0.5">
                             {item.desc}
                           </p>
                         </div>
@@ -357,6 +358,8 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
             >
               <button
                 type="button"
+                aria-haspopup="true"
+                aria-expanded={activeDropdown === "karya"}
                 onClick={() => setActiveDropdown(activeDropdown === "karya" ? null : "karya")}
                 className={`px-3.5 xl:px-4 py-2 rounded-full text-xs xl:text-sm font-medium flex items-center gap-1 transition-all whitespace-nowrap ${pathname.startsWith("/karya-kader")
                   ? "bg-brand-burgundy text-white font-semibold shadow-sm"
@@ -369,7 +372,7 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
 
               {/* Mega Dropdown Karya */}
               {activeDropdown === "karya" && (
-                <div className="absolute top-full left-0 mt-2 w-72 p-2 rounded-2xl glass-dropdown shadow-2xl border border-white/70 animate-in fade-in slide-in-from-top-2 duration-150 flex flex-col gap-1.5">
+                <div className="absolute top-full left-0 mt-2 w-72 p-2 rounded-2xl glass-dropdown shadow-floating border border-neutral-border flex flex-col gap-1">
                   {[
                     {
                       title: "Bisnis Kader",
@@ -390,8 +393,8 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
                         key={item.href}
                         href={item.href}
                         className={`p-2 rounded-xl transition-all flex items-center gap-3 group ${isItemActive
-                          ? "bg-brand-burgundy/10 border border-brand-burgundy/30 shadow-xs"
-                          : "bg-white/50 hover:bg-gold-50/80 border border-gold-500/15 hover:border-gold-400/40"
+                          ? "bg-brand-burgundy/10 border border-brand-burgundy/30 shadow-sm"
+                          : "bg-white/60 hover:bg-gold-50/80 border border-neutral-border/70 hover:border-brand-antique-gold/50"
                           }`}
                       >
                         <div className={`w-10 h-10 relative flex-shrink-0 rounded-lg overflow-hidden flex items-center justify-center transition-colors ${isItemActive
@@ -418,7 +421,7 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
                               <span className="w-1.5 h-1.5 rounded-full bg-brand-burgundy shrink-0" />
                             )}
                           </div>
-                          <p className="text-[10px] text-neutral-dark truncate mt-0.5">
+                          <p className="text-[11px] text-neutral-muted truncate mt-0.5">
                             {item.desc}
                           </p>
                         </div>
@@ -478,7 +481,7 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
                 </button>
 
                 {userMenuOpen && (
-                  <div className="absolute right-0 top-full mt-2 w-64 p-2 rounded-2xl glass-dropdown shadow-2xl border border-white/70 animate-in fade-in slide-in-from-top-2 duration-150 z-50">
+                  <div className="absolute right-0 top-full mt-2 w-64 p-2 rounded-2xl glass-dropdown shadow-floating border border-neutral-border z-50">
                     <div className="px-3 py-2 border-b border-wine-950/10 mb-1">
                       <p className="text-xs font-bold text-wine-950 truncate">{currentUser.name}</p>
                       <p className="text-[11px] text-neutral-dark truncate">{currentUser.email}</p>
@@ -507,7 +510,7 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
                         <span>Dasbor Pribadi</span>
                       </span>
                       {pathname.startsWith("/personal") && (
-                        <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded-full bg-brand-burgundy text-white">
+                        <span className="text-[11px] font-ui font-semibold uppercase px-1.5 py-0.5 rounded-full bg-brand-burgundy text-white">
                           Aktif
                         </span>
                       )}
@@ -527,7 +530,7 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
                           <span>Area Tata Kelola Organisasi</span>
                         </span>
                         {pathname.startsWith("/organization") && (
-                          <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded-full bg-brand-burgundy text-white">
+                          <span className="text-[11px] font-ui font-semibold uppercase px-1.5 py-0.5 rounded-full bg-brand-burgundy text-white">
                             Aktif
                           </span>
                         )}
@@ -548,7 +551,7 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
                           <span>Panel Pengelola Sistem</span>
                         </span>
                         {pathname.startsWith("/admin") && (
-                          <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded-full bg-brand-burgundy text-white">
+                          <span className="text-[11px] font-ui font-semibold uppercase px-1.5 py-0.5 rounded-full bg-brand-burgundy text-white">
                             Aktif
                           </span>
                         )}
@@ -605,7 +608,7 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
 
         {/* Mobile Menu Dropdown Drawer: 6 Main Menus + Accordion Submenus with Official Assets */}
         {mobileMenuOpen && (
-          <div className="lg:hidden mt-2.5 p-3.5 rounded-2xl bg-[#FFFDFB] shadow-2xl border border-gold-400/40 space-y-2.5 animate-in fade-in slide-in-from-top-2 duration-150 max-h-[calc(100dvh-5.5rem)] overflow-y-auto">
+          <div className="lg:hidden mt-2.5 p-3.5 rounded-2xl bg-surface-white shadow-floating border border-neutral-border space-y-2.5 max-h-[calc(100dvh-5.5rem)] overflow-y-auto">
             {/* User profile row */}
             {currentUser && (
               <div className="p-2.5 rounded-xl bg-surface-ivory border border-gold-500/20 flex items-center justify-between gap-2">
@@ -618,7 +621,7 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
                   />
                   <div className="min-w-0">
                     <p className="text-xs font-bold text-wine-950 truncate">{currentUser.name}</p>
-                    <p className="text-[11px] text-neutral-dark font-mono truncate capitalize">{currentUser.base_role.replace("_", " ")}</p>
+                    <p className="text-[11px] text-neutral-muted font-ui truncate capitalize">{currentUser.base_role.replace("_", " ")}</p>
                   </div>
                 </div>
                 <Link
@@ -762,7 +765,7 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
                     </button>
 
                     {isExpanded && (
-                      <div className="mt-1.5 ml-2 pl-2.5 border-l-2 border-gold-300/70 space-y-1.5 pb-1 animate-in fade-in slide-in-from-top-1 duration-150">
+                      <div className="mt-1.5 ml-2 pl-2.5 border-l-2 border-gold-300/70 space-y-1.5 pb-1">
                         {group.items.map((item) => {
                           const isItemActive = pathname.startsWith(item.href);
                           return (
@@ -834,14 +837,14 @@ export function PublicNavbar({ isSeamlessAtTop = true }: PublicNavbarProps) {
               <Link
                 href="/masuk"
                 onClick={() => setMobileMenuOpen(false)}
-                className="min-h-[42px] rounded-xl bg-brand-burgundy/10 text-brand-burgundy font-semibold inline-flex items-center justify-center px-3"
+                className="min-h-[44px] rounded-xl bg-brand-burgundy/10 text-brand-burgundy font-semibold inline-flex items-center justify-center px-3"
               >
                 Masuk Akun
               </Link>
               <Link
                 href="/daftar"
                 onClick={() => setMobileMenuOpen(false)}
-                className="min-h-[42px] rounded-xl bg-surface-ivory border border-wine-950/15 text-wine-950 font-semibold inline-flex items-center justify-center px-3"
+                className="min-h-[44px] rounded-xl bg-surface-ivory border border-neutral-border text-wine-950 font-semibold inline-flex items-center justify-center px-3"
               >
                 Daftar Mahasiswa
               </Link>

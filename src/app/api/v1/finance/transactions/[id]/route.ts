@@ -110,6 +110,15 @@ export async function PATCH(
       parsed.proof_object_key !== undefined ||
       parsed.proof_external_url !== undefined;
 
+    const effectiveScope: FinanceWalletScope = row.wallet_scope ?? "cabinet";
+    const effectiveTransferKind: FinanceTransferKind = row.transfer_kind ?? "standard";
+    const isBendumTransferContentEdit =
+      isContentEdit &&
+      effectiveScope === "cabinet" &&
+      effectiveTransferKind === "bendum_to_unit" &&
+      Boolean(row.linked_transaction_id) &&
+      auth.perms.isBendum;
+
     if (isContentEdit) {
       if (row.tranche_id) {
         throw new ApiError(
@@ -133,14 +142,35 @@ export async function PATCH(
         );
       }
 
-      const effectiveScope: FinanceWalletScope = row.wallet_scope ?? "cabinet";
-      const effectiveTransferKind: FinanceTransferKind = row.transfer_kind ?? "standard";
+      const { data: duesLink } = await admin
+        .from("cabinet_dues_payments")
+        .select("id")
+        .eq("finance_transaction_id", row.id)
+        .maybeSingle();
+      if (duesLink) {
+        throw new ApiError(
+          409,
+          "Pemasukan otomatis dari Kas Pengurus tidak dapat diubah manual",
+          "DUES_TX_LOCKED",
+        );
+      }
 
-      if (effectiveTransferKind !== "standard" || row.linked_transaction_id) {
+      if (
+        (effectiveTransferKind !== "standard" || row.linked_transaction_id) &&
+        !isBendumTransferContentEdit
+      ) {
         throw new ApiError(
           409,
           "Transaksi transfer antar-dompet Bendum terkunci dan tidak dapat diedit langsung",
           "LINKED_TX_LOCKED",
+        );
+      }
+
+      if (isBendumTransferContentEdit && parsed.type !== undefined) {
+        throw new ApiError(
+          409,
+          "Jenis transaksi transfer antar-dompet tidak dapat diubah",
+          "LINKED_TX_TYPE_LOCKED",
         );
       }
 
@@ -209,22 +239,36 @@ export async function PATCH(
       });
     }
 
-    // Keep linked two-wallet partner synchronized when rejecting/confirming transfer
+    // Keep linked two-wallet partner synchronized when rejecting/confirming or editing bendum_to_unit transfer
     let linkedUpdated: Record<string, unknown> | null = null;
-    if (parsed.status !== undefined && row.linked_transaction_id) {
-      const { data: partnerData } = await admin
-        .from("finance_transactions")
-        .update({
-          status: parsed.status,
-          confirmed_by: auth.userId,
-          confirmed_at: new Date().toISOString(),
-          rejection_reason:
-            parsed.status === "rejected" ? parsed.rejection_reason ?? null : null,
-        })
-        .eq("id", row.linked_transaction_id)
-        .select("*")
-        .single();
-      if (partnerData) linkedUpdated = partnerData as Record<string, unknown>;
+    if (row.linked_transaction_id) {
+      const partnerPayload: Record<string, unknown> = {};
+      if (parsed.status !== undefined) {
+        partnerPayload.status = parsed.status;
+        partnerPayload.confirmed_by = auth.userId;
+        partnerPayload.confirmed_at = new Date().toISOString();
+        partnerPayload.rejection_reason =
+          parsed.status === "rejected" ? parsed.rejection_reason ?? null : null;
+      }
+      if (isBendumTransferContentEdit) {
+        if (parsed.tx_date !== undefined) partnerPayload.tx_date = parsed.tx_date;
+        if (parsed.activity_name !== undefined) partnerPayload.activity_name = parsed.activity_name;
+        if (parsed.amount !== undefined) partnerPayload.amount = parsed.amount;
+        if (parsed.description !== undefined) partnerPayload.description = parsed.description;
+        if (parsed.proof_object_key !== undefined) partnerPayload.proof_object_key = parsed.proof_object_key;
+        if (parsed.proof_file_name !== undefined) partnerPayload.proof_file_name = parsed.proof_file_name;
+        if (parsed.proof_external_url !== undefined) partnerPayload.proof_external_url = parsed.proof_external_url;
+      }
+
+      if (Object.keys(partnerPayload).length > 0) {
+        const { data: partnerData } = await admin
+          .from("finance_transactions")
+          .update(partnerPayload)
+          .eq("id", row.linked_transaction_id)
+          .select("*")
+          .single();
+        if (partnerData) linkedUpdated = partnerData as Record<string, unknown>;
+      }
     }
 
     const actorName = await resolveActorName(admin, auth.userId, auth.email);

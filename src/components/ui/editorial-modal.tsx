@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
@@ -35,6 +35,8 @@ export function EditorialModal({
   footer,
 }: EditorialModalProps) {
   const [mounted, setMounted] = useState(false);
+  const titleId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -42,15 +44,44 @@ export function EditorialModal({
 
   useEffect(() => {
     if (!isOpen) return;
+    const prevActive = document.activeElement as HTMLElement | null;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    const raf = requestAnimationFrame(() => {
+      const focusable = dialogRef.current?.querySelector<HTMLElement>(
+        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+      );
+      focusable?.focus();
+    });
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        onClose();
+        return;
+      }
+      if (e.key === "Tab" && dialogRef.current) {
+        const items = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        );
+        if (items.length === 0) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => {
+      cancelAnimationFrame(raf);
       document.body.style.overflow = prevOverflow;
       document.removeEventListener("keydown", handleKeyDown);
+      prevActive?.focus?.();
     };
   }, [isOpen, onClose]);
 
@@ -63,7 +94,7 @@ export function EditorialModal({
           className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-5 print:hidden"
           role="dialog"
           aria-modal="true"
-          aria-labelledby="editorial-modal-title"
+          aria-labelledby={titleId}
         >
           {/* Backdrop */}
           <motion.div
@@ -72,34 +103,35 @@ export function EditorialModal({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
             onClick={onClose}
-            className="fixed inset-0 bg-wine-950/55 backdrop-blur-sm"
+            className="fixed inset-0 bg-brand-dark-wine/55 backdrop-blur-sm"
             aria-hidden="true"
           />
 
           {/* Modal Surface */}
           <motion.div
+            ref={dialogRef}
             initial={{ opacity: 0, scale: 0.96, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 10 }}
             transition={{ type: "spring", stiffness: 420, damping: 32 }}
-            className={`relative z-10 w-full ${WIDTH_CLASSES[maxWidth]} max-h-[90dvh] flex flex-col rounded-xl sm:rounded-2xl bg-[#FFFDFB] border border-[#E6DCD6] shadow-[0_20px_50px_rgba(61,15,22,0.18)] overflow-hidden`}
+            className={`relative z-10 w-full ${WIDTH_CLASSES[maxWidth]} max-h-[90dvh] flex flex-col rounded-xl sm:rounded-2xl bg-surface-white border border-neutral-border shadow-modal overflow-hidden`}
           >
             {/* Header */}
-            <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[#E9E1DC] bg-[#FCF8F6]/80 flex items-start justify-between gap-3 shrink-0">
+            <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-neutral-border bg-surface-warm-white flex items-start justify-between gap-3 shrink-0">
               <div className="space-y-1 min-w-0">
                 {badge && (
-                  <span className="inline-block text-[10px] font-mono font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy">
+                  <span className="inline-block text-[11px] font-ui font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy">
                     {badge}
                   </span>
                 )}
                 <h2
-                  id="editorial-modal-title"
-                  className="font-serif text-base sm:text-xl font-bold text-wine-950 leading-snug"
+                  id={titleId}
+                  className="font-display text-base sm:text-xl font-bold text-brand-dark-wine leading-snug"
                 >
                   {title}
                 </h2>
                 {subtitle && (
-                  <p className="text-xs text-neutral-dark leading-relaxed">
+                  <p className="font-ui text-xs text-neutral-dark leading-relaxed">
                     {subtitle}
                   </p>
                 )}
@@ -108,7 +140,7 @@ export function EditorialModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="min-w-[40px] min-h-[40px] sm:min-w-[44px] sm:min-h-[44px] rounded-full bg-white border border-[#E9E1DC] text-neutral-dark hover:text-brand-burgundy hover:border-brand-burgundy/30 flex items-center justify-center shrink-0 transition-colors active:scale-95 cursor-pointer"
+                className="min-w-[44px] min-h-[44px] rounded-full bg-white border border-neutral-border text-neutral-dark hover:text-brand-burgundy hover:border-brand-burgundy/30 flex items-center justify-center shrink-0 transition-colors active:scale-95 cursor-pointer"
                 aria-label="Tutup modal"
               >
                 <X className="w-4 h-4" />
@@ -122,7 +154,7 @@ export function EditorialModal({
 
             {/* Optional Footer */}
             {footer && (
-              <div className="px-4 sm:px-6 py-3 sm:py-4 border-t border-[#E9E1DC] bg-[#FCF8F6]/80 flex flex-wrap items-center justify-end gap-2 shrink-0">
+              <div className="px-4 sm:px-6 py-3 sm:py-4 border-t border-neutral-border bg-surface-warm-white flex flex-wrap items-center justify-end gap-2 shrink-0">
                 {footer}
               </div>
             )}

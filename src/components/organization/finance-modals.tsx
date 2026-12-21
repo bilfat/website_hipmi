@@ -1,8 +1,12 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { MockStoreData, User, FundRequest } from "@/types/domain";
+import { MockStoreData, User, FundRequest, FinanceTransaction } from "@/types/domain";
 import { apiFetch } from "@/lib/client/api";
+import {
+  normalizeFinanceTxFromApi,
+  upsertEntityInSlice,
+} from "@/lib/client/app-data-patchers";
 import { useAppData } from "@/lib/client/app-data";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { FileUploadField } from "@/components/shared/file-upload-field";
@@ -301,6 +305,7 @@ interface RecordTransactionModalProps {
   lockedProjectId?: string;
   unitOnly?: boolean;
   sourceAccountLabel?: string;
+  initialTransaction?: FinanceTransaction | null;
   onSuccess?: (msg: string) => void;
 }
 
@@ -311,10 +316,14 @@ export function RecordTransactionModal({
   lockedProjectId,
   unitOnly = false,
   sourceAccountLabel,
+  initialTransaction = null,
   onSuccess,
 }: RecordTransactionModalProps) {
-  const { refresh, permissions } = useAppData();
+  const { refresh, patchPayload, permissions } = useAppData();
   const isBendum = Boolean(permissions?.isBendum);
+  const isEditMode = Boolean(initialTransaction);
+  const isLinkedBendumTransfer =
+    initialTransaction?.transfer_kind === "bendum_to_unit";
   const [txType, setTxType] = useState<"income" | "expense">(isBendum ? "expense" : "income");
   const [bendumMode, setBendumMode] = useState<"general" | "send_to_unit">("general");
   const [targetUnitType, setTargetUnitType] = useState<"project" | "compartment" | "field">("project");
@@ -331,6 +340,23 @@ export function RecordTransactionModal({
 
   useEffect(() => {
     if (!isOpen) return;
+    if (initialTransaction) {
+      setTxType(initialTransaction.type === "income" ? "income" : "expense");
+      setBendumMode(
+        initialTransaction.transfer_kind === "bendum_to_unit" ? "send_to_unit" : "general",
+      );
+      setTargetUnitType("project");
+      setTargetUnitId("");
+      setActivityName(initialTransaction.activity_name || "");
+      setCategory(initialTransaction.category || "");
+      setAmount(String(initialTransaction.amount || ""));
+      setTxDate(initialTransaction.date || new Date().toISOString().slice(0, 10));
+      setDescription(initialTransaction.description || "");
+      setProofKey(initialTransaction.proof_object_key || "");
+      setProofName(initialTransaction.proof_file_name || "");
+      setErrorMsg("");
+      return;
+    }
     const defaultType = isBendum ? "expense" : "income";
     setTxType(defaultType);
     setBendumMode("general");
@@ -344,7 +370,7 @@ export function RecordTransactionModal({
     setProofKey("");
     setProofName("");
     setErrorMsg("");
-  }, [isOpen, isBendum, lockedProjectId]);
+  }, [isOpen, isBendum, lockedProjectId, initialTransaction]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -353,6 +379,72 @@ export function RecordTransactionModal({
       setErrorMsg("Nominal transaksi wajib lebih dari 0.");
       return;
     }
+
+    if (initialTransaction) {
+      if (!isLinkedBendumTransfer && !category.trim()) {
+        setErrorMsg(
+          txType === "income" ? "Sumber pemasukan wajib diisi." : "Tujuan pengeluaran wajib diisi.",
+        );
+        return;
+      }
+
+      setIsSubmitting(true);
+      setErrorMsg("");
+      try {
+        const res = await apiFetch<{
+          transaction: Record<string, unknown>;
+          linked_transaction?: Record<string, unknown>;
+        }>(`/api/v1/finance/transactions/${encodeURIComponent(initialTransaction.id)}`, {
+          method: "PATCH",
+          skipGlobalMutationEvent: true,
+          body: isLinkedBendumTransfer
+            ? {
+                tx_date: txDate,
+                activity_name: activityName.trim(),
+                amount: Math.round(num),
+                description: description.trim(),
+                proof_object_key: proofKey || null,
+                proof_file_name: proofKey ? proofName || "bukti-kas.webp" : null,
+              }
+            : {
+                tx_date: txDate,
+                type: txType,
+                category: category.trim(),
+                amount: Math.round(num),
+                description: description.trim(),
+                proof_object_key: proofKey || null,
+                proof_file_name: proofKey ? proofName || "bukti-kas.webp" : null,
+              },
+        });
+
+        patchPayload((prev) => {
+          let next = upsertEntityInSlice(
+            prev.transactions,
+            normalizeFinanceTxFromApi(res.transaction),
+          );
+          if (res.linked_transaction) {
+            next = upsertEntityInSlice(
+              next,
+              normalizeFinanceTxFromApi(res.linked_transaction),
+            );
+          }
+          return { ...prev, transactions: next };
+        });
+
+        onSuccess?.(
+          isLinkedBendumTransfer
+            ? `Transfer dana ke unit (Rp ${Math.round(num).toLocaleString("id-ID")}) berhasil diperbarui di Buku Kas Pusat & Unit.`
+            : `Transaksi "${category.trim()}" (Rp ${Math.round(num).toLocaleString("id-ID")}) berhasil diperbarui.`,
+        );
+        onClose();
+      } catch (err) {
+        setErrorMsg(err instanceof Error ? err.message : "Gagal memperbarui transaksi.");
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
+
     if (isBendum && txType === "expense" && bendumMode === "send_to_unit" && !targetUnitId) {
       setErrorMsg("Pilih target Proker, Kompartemen, atau Bidang tujuan dana.");
       return;
@@ -410,8 +502,12 @@ export function RecordTransactionModal({
       isOpen={isOpen}
       onClose={onClose}
       badge="Buku Kas Pusat Kabinet"
-      title="Catat Transaksi Kas Kabinet"
-      subtitle="Pencatatan pemasukan kas, pengeluaran operasional kabinet, atau kirim dana ke Proker/Kompartemen/Bidang."
+      title={isEditMode ? "Edit Transaksi Kas Kabinet" : "Catat Transaksi Kas Kabinet"}
+      subtitle={
+        isLinkedBendumTransfer
+          ? "Edit pengiriman dana ke unit; perubahan nominal, tanggal, dan bukti otomatis menyinkronkan buku kas unit tujuan."
+          : "Pencatatan pemasukan kas, pengeluaran operasional kabinet, atau kirim dana ke Proker/Kompartemen/Bidang."
+      }
       maxWidth="md"
       footer={
         <>
@@ -429,7 +525,13 @@ export function RecordTransactionModal({
             className="px-6 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5"
           >
             <Banknote className="w-3.5 h-3.5" />
-            <span>{isSubmitting ? "Menyimpan..." : "Simpan Transaksi"}</span>
+            <span>
+              {isSubmitting
+                ? "Menyimpan..."
+                : isEditMode
+                  ? "Simpan Perubahan"
+                  : "Simpan Transaksi"}
+            </span>
           </button>
         </>
       }
@@ -446,12 +548,13 @@ export function RecordTransactionModal({
             <label className="font-semibold text-wine-950">Jenis</label>
             <select
               value={txType}
+              disabled={isLinkedBendumTransfer}
               onChange={(e) => {
                 const next = e.target.value as "income" | "expense";
                 setTxType(next);
                 setBendumMode("general");
               }}
-              className="w-full px-3 py-2 rounded-xl bg-white border border-[#E9E1DC]"
+              className="w-full px-3 py-2 rounded-xl bg-white border border-[#E9E1DC] disabled:bg-[#FAF6F3] disabled:text-neutral-dark"
             >
               <option value="expense">Pengeluaran Kas Kabinet</option>
               <option value="income">Pemasukan Kas Kabinet</option>
@@ -468,7 +571,22 @@ export function RecordTransactionModal({
           </div>
         </div>
 
-        {isBendum && txType === "expense" && (
+        {isLinkedBendumTransfer && (
+          <div className="p-3 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-2">
+            <span className="text-[11px] font-semibold text-brand-burgundy block">
+              Transfer Terhubung ke Buku Kas Unit (Nominal &amp; tanggal ikut tersinkron)
+            </span>
+            <input
+              type="text"
+              value={activityName}
+              onChange={(e) => setActivityName(e.target.value)}
+              placeholder="Nama kegiatan tujuan di unit (opsional)"
+              className="w-full px-3 py-2 rounded-xl bg-white border border-[#E9E1DC]"
+            />
+          </div>
+        )}
+
+        {!isEditMode && isBendum && txType === "expense" && (
           <div className="p-3 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-2.5">
             <label className="font-semibold text-wine-950 block">Jalur Pengeluaran Kabinet</label>
             <div className="grid grid-cols-2 gap-2">

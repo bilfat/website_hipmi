@@ -13,6 +13,8 @@ const config: Config = {
           burgundy: "#5A1722",
           "dark-wine": "#3D0F16",
           darkWine: "#3D0F16",
+          "deep-wine": "#19060B",
+          "deep-wine-panel": "#2C0E16",
           "antique-gold": "#E8B577",
           "muted-copper": "#AF7D66",
           "warm-ivory": "#FDF7F2",

@@ -32,13 +32,13 @@ export default function TicketSelectionPage({
     if (loading) return <BrandLoader message="Memuat jenis tiket..." />;
     return (
       <PublicShell>
-        <div className="max-w-xl mx-auto px-6 py-20 text-center space-y-4">
-          <ShieldAlert className="w-12 h-12 text-amber-600 mx-auto" />
-          <h1 className="font-serif text-2xl font-bold text-wine-950">Acara Tidak Ditemukan</h1>
+        <div className="max-w-xl mx-auto px-4 sm:px-6 py-20 text-center space-y-4">
+          <ShieldAlert className="w-12 h-12 text-status-warning mx-auto" />
+          <h1 className="font-display text-2xl font-bold text-wine-950">Acara Tidak Ditemukan</h1>
           <p className="text-xs text-neutral-dark">{error || "Agenda acara yang Anda cari tidak tersedia atau belum dipublikasikan."}</p>
           <Link
             href="/aktivitas/agenda"
-            className="inline-block px-6 py-2.5 rounded-full bg-brand-burgundy text-white text-xs font-semibold"
+            className="min-h-[44px] inline-flex items-center justify-center px-6 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-dark-wine text-white text-xs font-semibold transition-colors"
           >
             Kembali ke Daftar Agenda
           </Link>
@@ -59,11 +59,11 @@ export default function TicketSelectionPage({
 
   return (
     <PublicShell>
-      <div className="max-w-4xl mx-auto px-6 space-y-8 pb-16">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-8 pb-16">
         {/* Navigation Breadcrumb */}
         <Link
           href={`/aktivitas/agenda/${evt.id}`}
-          className="inline-flex items-center gap-1.5 text-xs text-neutral-dark hover:text-brand-burgundy transition-colors"
+          className="min-h-[44px] inline-flex items-center gap-1.5 text-xs text-neutral-dark hover:text-brand-burgundy transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Kembali ke Detail Agenda</span>
@@ -72,11 +72,11 @@ export default function TicketSelectionPage({
         {/* Header Section */}
         <div className="space-y-2">
           <div className="flex items-center gap-2">
-            <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-wine-950/5 text-neutral-light">
+            <span className="text-[11px] px-2.5 py-0.5 rounded-full font-ui tabular-nums font-bold uppercase bg-wine-950/5 text-neutral-muted">
               Langkah 1 dari 3
             </span>
           </div>
-          <h1 className="font-serif text-3xl sm:text-4xl font-bold text-wine-950">
+          <h1 className="font-display text-2xl sm:text-3xl lg:text-[2rem] font-bold text-wine-950">
             Pilih Jenis Tiket
           </h1>
           <p className="text-xs sm:text-sm text-neutral-dark">
@@ -85,14 +85,14 @@ export default function TicketSelectionPage({
         </div>
 
         {/* Event Quick Info Capsule */}
-        <div className="p-4 rounded-2xl bg-surface-card border border-wine-950/10 flex flex-wrap items-center justify-between gap-4 text-xs">
+        <div className="p-4 sm:p-5 rounded-xl bg-surface-card border border-neutral-border flex flex-wrap items-center justify-between gap-4 text-xs">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-brand-burgundy/10 text-brand-burgundy flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-lg bg-brand-burgundy/10 text-brand-burgundy flex items-center justify-center shrink-0">
               <Calendar className="w-5 h-5" />
             </div>
             <div>
-              <span className="text-neutral-light block text-[10px]">Waktu Acara</span>
-              <strong className="text-wine-950 font-mono">
+              <span className="text-neutral-muted block text-[11px]">Waktu Acara</span>
+              <strong className="text-wine-950 font-ui tabular-nums">
                 {new Date(evt.schedule_start).toLocaleDateString("id-ID", {
                   weekday: "short",
                   day: "numeric",
@@ -104,21 +104,21 @@ export default function TicketSelectionPage({
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gold-500/10 text-gold-700 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-lg bg-gold-500/10 text-gold-700 flex items-center justify-center shrink-0">
               <MapPin className="w-5 h-5" />
             </div>
             <div>
-              <span className="text-neutral-light block text-[10px]">Lokasi Acara</span>
+              <span className="text-neutral-muted block text-[11px]">Lokasi Acara</span>
               <strong className="text-wine-950">{evt.location}</strong>
             </div>
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-neutral-light/10 text-wine-950 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-lg bg-surface-soft-neutral text-wine-950 flex items-center justify-center shrink-0">
               <Ticket className="w-5 h-5" />
             </div>
             <div>
-              <span className="text-neutral-light block text-[10px]">Penyelenggara</span>
+              <span className="text-neutral-muted block text-[11px]">Penyelenggara</span>
               <strong className="text-wine-950">{evt.organizer_unit}</strong>
             </div>
           </div>
@@ -126,7 +126,7 @@ export default function TicketSelectionPage({
 
         {/* Ticket Options Grid */}
         <div className="space-y-4">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-wine-950/80 font-mono">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-wine-950/80 font-ui">
             Pilihan Kategori Tiket
           </h2>
 
@@ -137,22 +137,25 @@ export default function TicketSelectionPage({
               const isSoldOut = remaining === 0;
 
               return (
-                <div
+                <button
                   key={tt.id}
+                  type="button"
+                  disabled={isSoldOut}
+                  aria-pressed={isSelected}
                   onClick={() => !isSoldOut && setSelectedTicketId(tt.id)}
-                  className={`p-6 rounded-2xl border transition-all cursor-pointer relative ${
+                  className={`w-full text-left p-5 sm:p-6 rounded-xl border transition-all relative ${
                     isSoldOut
                       ? "opacity-50 bg-neutral-100 border-neutral-300 cursor-not-allowed"
                       : isSelected
-                      ? "bg-surface-card border-brand-burgundy shadow-lg ring-2 ring-brand-burgundy/20"
-                      : "bg-surface-card border-wine-950/10 hover:border-brand-burgundy/40"
+                      ? "bg-surface-card border-brand-burgundy shadow-card-hover ring-2 ring-brand-burgundy/20 cursor-pointer"
+                      : "bg-surface-card border-neutral-border hover:border-brand-burgundy/40 cursor-pointer"
                   }`}
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="space-y-1.5 flex-1">
-                      <div className="flex items-center gap-3">
+                      <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
                         <div
-                          className={`w-5 h-5 rounded-full border flex items-center justify-center transition-colors ${
+                          className={`w-5 h-5 rounded-full border flex items-center justify-center transition-colors shrink-0 ${
                             isSelected
                               ? "bg-brand-burgundy border-brand-burgundy text-white"
                               : "border-neutral-300 bg-white"
@@ -160,56 +163,56 @@ export default function TicketSelectionPage({
                         >
                           {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
                         </div>
-                        <h3 className="font-serif text-lg font-bold text-wine-950">
+                        <h3 className="font-display text-lg font-bold text-wine-950">
                           {tt.name}
                         </h3>
                         {isSoldOut ? (
-                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-red-100 text-red-800 font-mono font-bold">
+                          <span className="text-[11px] px-2 py-0.5 rounded-full bg-status-error-surface text-status-error font-ui font-bold">
                             Tiket Habis
                           </span>
                         ) : (
-                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-mono font-bold">
+                          <span className="text-[11px] px-2 py-0.5 rounded-full bg-status-success-surface text-emerald-800 font-ui font-bold">
                             Tersedia
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-neutral-dark pl-8">
+                      <p className="text-xs text-neutral-dark pl-7 sm:pl-8">
                         {tt.description || "Akses seminar, e-certificate resmi, coffee break, & merchandise pack."}
                       </p>
                     </div>
 
-                    <div className="sm:text-right pl-8 sm:pl-0 shrink-0">
-                      <span className="text-[10px] text-neutral-light block uppercase font-mono">
+                    <div className="sm:text-right pl-7 sm:pl-0 shrink-0">
+                      <span className="text-[11px] text-neutral-muted block uppercase font-ui">
                         Harga Tiket
                       </span>
-                      <strong className="font-serif text-xl sm:text-2xl font-bold text-wine-950">
+                      <strong className="font-display text-xl sm:text-2xl font-bold text-wine-950 tabular-nums">
                         {tt.price === 0 ? "GRATIS" : `Rp ${tt.price.toLocaleString("id-ID")}`}
                       </strong>
                     </div>
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
         </div>
 
         {/* Notice box */}
-        <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-950 flex items-start gap-2.5">
-          <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+        <div className="p-4 rounded-xl bg-status-warning-surface border border-status-warning/25 text-xs text-amber-950 flex items-start gap-2.5">
+          <ShieldAlert className="w-4 h-4 text-status-warning shrink-0 mt-0.5" />
           <p className="leading-relaxed">
             <strong>Ketentuan Pemesanan:</strong> Satu pemesanan hanya berlaku untuk 1 tiket per peserta (single ticket order). Pembayaran tiket berbayar diselesaikan melalui QRIS resmi sesuai batas waktu yang tertera.
           </p>
         </div>
 
         {/* Bottom Sticky Action Bar */}
-        <div className="p-4 sm:p-6 rounded-2xl bg-wine-950 text-white shadow-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div>
-            <span className="text-[10px] uppercase font-mono text-gold-300 block">
+        <div className="p-5 sm:p-6 rounded-xl sm:rounded-2xl bg-brand-dark-wine text-white shadow-floating flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="w-full sm:w-auto">
+            <span className="text-[11px] uppercase font-ui text-gold-300 block">
               Kategori Terpilih
             </span>
-            <div className="font-serif text-lg sm:text-xl font-bold flex items-center gap-2">
+            <div className="font-display text-lg sm:text-xl font-bold flex flex-wrap items-center gap-2">
               <span>{selectedTicket?.name || "Belum dipilih"}</span>
-              <span className="text-xs font-mono text-gold-400 font-normal">
+              <span className="text-xs font-ui tabular-nums text-gold-300 font-normal">
                 ({selectedTicket?.price === 0 ? "Gratis" : `Rp ${selectedTicket?.price.toLocaleString("id-ID")}`})
               </span>
             </div>
@@ -218,7 +221,7 @@ export default function TicketSelectionPage({
           <button
             onClick={handleContinue}
             disabled={!selectedTicket || selectedRemaining <= 0}
-            className="w-full sm:w-auto px-8 py-3 rounded-full bg-brand-burgundy hover:bg-brand-burgundy/90 text-white font-medium text-xs sm:text-sm shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+            className="w-full sm:w-auto min-h-[44px] px-8 py-3 rounded-full bg-brand-burgundy hover:bg-wine-800 text-white font-medium text-xs sm:text-sm shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50"
           >
             <span>{selectedRemaining <= 0 ? "Kuota Tiket Habis" : "Lanjut ke Formulir Data Diri"}</span>
             <ArrowRight className="w-4 h-4" />

@@ -8,7 +8,6 @@ import { apiFetch } from "@/lib/client/api";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import {
   ArrowLeft,
-  ArrowRight,
   CheckCircle2,
   Clock,
   AlertTriangle,
@@ -88,9 +87,9 @@ export default function RegistrationStatusPage({
   if (!reservation) {
     return (
       <PublicShell>
-        <div className="max-w-xl mx-auto px-6 py-20 text-center space-y-4">
-          <AlertTriangle className="w-12 h-12 text-amber-600 mx-auto" />
-          <h1 className="font-serif text-2xl font-bold text-wine-950">
+        <div className="max-w-xl mx-auto px-4 sm:px-6 py-20 text-center space-y-4">
+          <AlertTriangle className="w-12 h-12 text-status-warning mx-auto" />
+          <h1 className="font-display text-2xl font-bold text-wine-950">
             Data Registrasi Tidak Ditemukan
           </h1>
           <p className="text-xs text-neutral-dark">
@@ -98,7 +97,7 @@ export default function RegistrationStatusPage({
           </p>
           <Link
             href="/aktivitas/agenda"
-            className="inline-block px-6 py-2.5 rounded-full bg-brand-burgundy text-white text-xs font-semibold"
+            className="min-h-[44px] inline-flex items-center justify-center px-6 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-dark-wine text-white text-xs font-semibold transition-colors"
           >
             Kembali ke Daftar Agenda
           </Link>
@@ -128,11 +127,11 @@ export default function RegistrationStatusPage({
 
   return (
     <PublicShell>
-      <div className="max-w-4xl mx-auto px-6 space-y-8 pb-16">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-8 pb-16">
         {/* Navigation Breadcrumb */}
         <Link
           href={`/aktivitas/agenda/${reservation.event_id}`}
-          className="inline-flex items-center gap-1.5 text-xs text-neutral-dark hover:text-brand-burgundy transition-colors"
+          className="min-h-[44px] inline-flex items-center gap-1.5 text-xs text-neutral-dark hover:text-brand-burgundy transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Kembali ke Detail Agenda</span>
@@ -141,11 +140,11 @@ export default function RegistrationStatusPage({
         {/* Header Section */}
         <div className="space-y-2">
           <div className="flex items-center gap-2">
-            <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-wine-950/5 text-neutral-light">
+            <span className="text-[11px] px-2.5 py-0.5 rounded-full font-ui font-bold uppercase bg-wine-950/5 text-neutral-muted">
               Status Registrasi
             </span>
           </div>
-          <h1 className="font-serif text-3xl sm:text-4xl font-bold text-wine-950">
+          <h1 className="font-display text-2xl sm:text-3xl lg:text-[2rem] font-bold text-wine-950">
             Hasil & Status Pendaftaran
           </h1>
           <p className="text-xs sm:text-sm text-neutral-dark">
@@ -155,17 +154,17 @@ export default function RegistrationStatusPage({
 
         {/* Status Card Banner */}
         {isConfirmed ? (
-          <div className="p-4 sm:p-8 rounded-xl sm:rounded-3xl bg-surface-card border border-emerald-300 shadow-xl space-y-5 sm:space-y-6">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-5 sm:pb-6 border-b border-wine-950/10">
+          <div className="p-5 sm:p-8 rounded-xl sm:rounded-2xl bg-surface-card border border-emerald-300 shadow-floating space-y-5 sm:space-y-6">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-5 sm:pb-6 border-b border-neutral-border">
               <div className="flex items-center gap-3.5 sm:gap-4">
-                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-status-success-surface text-status-success flex items-center justify-center shrink-0">
                   <CheckCircle2 className="w-7 h-7 sm:w-8 sm:h-8" />
                 </div>
                 <div>
-                  <span className="text-[11px] font-mono font-bold uppercase text-emerald-800 bg-emerald-100 px-2.5 py-0.5 rounded-full">
+                  <span className="text-[11px] font-ui font-bold uppercase text-emerald-800 bg-status-success-surface px-2.5 py-0.5 rounded-full">
                     Terverifikasi / Tiket Diterbitkan
                   </span>
-                  <h2 className="font-serif text-xl sm:text-2xl font-bold text-wine-950 mt-1">
+                  <h2 className="font-display text-xl sm:text-2xl font-bold text-wine-950 mt-1">
                     Pendaftaran Berhasil!
                   </h2>
                   <p className="text-xs text-neutral-dark">
@@ -177,7 +176,7 @@ export default function RegistrationStatusPage({
               {ticketToken && (
                 <Link
                   href={`/tiket/${encodeURIComponent(ticketToken)}`}
-                  className="min-h-[44px] w-full sm:w-auto px-6 py-2.5 sm:py-3 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs sm:text-sm font-semibold shadow-lg transition-all flex items-center justify-center gap-2 shrink-0"
+                  className="min-h-[44px] w-full sm:w-auto px-6 py-2.5 sm:py-3 rounded-full bg-brand-burgundy hover:bg-brand-dark-wine text-white text-xs sm:text-sm font-semibold shadow-card-hover transition-all flex items-center justify-center gap-2 shrink-0"
                 >
                   <Ticket className="w-4 h-4" />
                   <span>Buka E-Tiket Saya</span>
@@ -186,10 +185,10 @@ export default function RegistrationStatusPage({
             </div>
 
             {ticketToken && (
-              <div className="p-4 rounded-xl sm:rounded-2xl bg-surface-ivory border border-wine-950/10 flex flex-wrap items-center justify-between gap-4 text-xs font-mono">
+              <div className="p-4 rounded-xl bg-surface-ivory border border-neutral-border flex flex-wrap items-center justify-between gap-4 text-xs font-ui tabular-nums">
                 <div>
                   <span className="text-neutral-muted block text-[11px]">Kode Token Tiket</span>
-                  <strong className="text-base text-brand-burgundy">{ticketToken}</strong>
+                  <strong className="text-base text-brand-burgundy break-all">{ticketToken}</strong>
                 </div>
                 {ticketIssuedAt && (
                   <div>
@@ -201,7 +200,7 @@ export default function RegistrationStatusPage({
                 )}
                 <div>
                   <span className="text-neutral-muted block text-[11px]">Status Check-in</span>
-                  <span className="text-emerald-700 font-bold">
+                  <span className="text-status-success font-bold">
                     {ticketCheckedIn ? "Sudah Hadir" : "Belum Check-In"}
                   </span>
                 </div>
@@ -209,16 +208,16 @@ export default function RegistrationStatusPage({
             )}
           </div>
         ) : isPendingVerification ? (
-          <div className="p-4 sm:p-8 rounded-xl sm:rounded-3xl bg-surface-card border border-amber-300 shadow-xl space-y-4">
+          <div className="p-5 sm:p-8 rounded-xl sm:rounded-2xl bg-surface-card border border-amber-300 shadow-floating space-y-4">
             <div className="flex items-center gap-3.5 sm:gap-4">
-              <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+              <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-status-warning-surface text-status-warning flex items-center justify-center shrink-0">
                 <Clock className="w-7 h-7 sm:w-8 sm:h-8" />
               </div>
               <div>
-                <span className="text-[11px] font-mono font-bold uppercase text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full">
+                <span className="text-[11px] font-ui font-bold uppercase text-amber-800 bg-status-warning-surface px-2.5 py-0.5 rounded-full">
                   Menunggu Verifikasi Pembayaran
                 </span>
-                <h2 className="font-serif text-xl sm:text-2xl font-bold text-wine-950 mt-1">
+                <h2 className="font-display text-xl sm:text-2xl font-bold text-wine-950 mt-1">
                   Bukti Pembayaran Diterima
                 </h2>
                 <p className="text-xs text-neutral-dark">
@@ -226,22 +225,22 @@ export default function RegistrationStatusPage({
                 </p>
               </div>
             </div>
-            <p className="text-xs text-neutral-muted pt-2 border-t border-wine-950/10">
-              File bukti terlampir: <strong className="font-mono text-wine-950">{reservation.proof_file_name || "bukti-transfer.jpg"}</strong> (Diunggah: {reservation.proof_submitted_at ? new Date(reservation.proof_submitted_at).toLocaleTimeString("id-ID") : "-"})
+            <p className="text-xs text-neutral-muted pt-2 border-t border-neutral-border">
+              File bukti terlampir: <strong className="font-ui tabular-nums text-wine-950 break-all">{reservation.proof_file_name || "bukti-transfer.jpg"}</strong> (Diunggah: {reservation.proof_submitted_at ? new Date(reservation.proof_submitted_at).toLocaleTimeString("id-ID") : "-"})
             </p>
           </div>
         ) : isTemporaryReserved ? (
-          <div className="p-4 sm:p-8 rounded-xl sm:rounded-3xl bg-surface-card border border-blue-200 shadow-xl space-y-4">
+          <div className="p-5 sm:p-8 rounded-xl sm:rounded-2xl bg-surface-card border border-blue-200 shadow-floating space-y-4">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div className="flex items-center gap-3.5 sm:gap-4">
-                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-blue-100 text-blue-700 flex items-center justify-center shrink-0">
+                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-status-info-surface text-status-info flex items-center justify-center shrink-0">
                   <Clock className="w-7 h-7 sm:w-8 sm:h-8" />
                 </div>
                 <div>
-                  <span className="text-[11px] font-mono font-bold uppercase text-blue-800 bg-blue-100 px-2.5 py-0.5 rounded-full">
+                  <span className="text-[11px] font-ui font-bold uppercase text-blue-800 bg-status-info-surface px-2.5 py-0.5 rounded-full">
                     Temporary Reserved
                   </span>
-                  <h2 className="font-serif text-xl sm:text-2xl font-bold text-wine-950 mt-1">
+                  <h2 className="font-display text-xl sm:text-2xl font-bold text-wine-950 mt-1">
                     Menunggu Pembayaran QRIS
                   </h2>
                   <p className="text-xs text-neutral-dark">
@@ -251,16 +250,16 @@ export default function RegistrationStatusPage({
               </div>
               <Link
                 href={`/pendaftaran/${reservation.id}/bayar`}
-                className="min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center px-6 py-2.5 rounded-full bg-brand-burgundy text-white text-xs font-semibold shrink-0"
+                className="min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center px-6 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-dark-wine text-white text-xs font-semibold shrink-0 transition-colors"
               >
                 Bayar Sekarang
               </Link>
             </div>
           </div>
         ) : isExpired ? (
-          <div className="p-4 sm:p-8 rounded-xl sm:rounded-3xl bg-surface-card border border-red-200 shadow-xl space-y-4 text-center">
-            <AlertTriangle className="w-10 h-10 sm:w-12 sm:h-12 text-red-500 mx-auto" />
-            <h2 className="font-serif text-xl sm:text-2xl font-bold text-wine-950">
+          <div className="p-5 sm:p-8 rounded-xl sm:rounded-2xl bg-surface-card border border-status-error/25 shadow-floating space-y-4 text-center">
+            <AlertTriangle className="w-10 h-10 sm:w-12 sm:h-12 text-status-error mx-auto" />
+            <h2 className="font-display text-xl sm:text-2xl font-bold text-wine-950">
               Reservasi Kadaluarsa
             </h2>
             <p className="text-xs text-neutral-dark max-w-md mx-auto">
@@ -268,20 +267,20 @@ export default function RegistrationStatusPage({
             </p>
             <Link
               href={`/aktivitas/agenda/${reservation.event_id}/tiket`}
-              className="min-h-[44px] inline-flex items-center justify-center px-6 py-2.5 rounded-full bg-brand-burgundy text-white text-xs font-semibold"
+              className="min-h-[44px] inline-flex items-center justify-center px-6 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-dark-wine text-white text-xs font-semibold transition-colors"
             >
               Pesan Tiket Ulang
             </Link>
           </div>
         ) : (
-          <div className="p-4 sm:p-8 rounded-xl sm:rounded-3xl bg-surface-card border border-rose-300 shadow-xl space-y-4">
+          <div className="p-5 sm:p-8 rounded-xl sm:rounded-2xl bg-surface-card border border-rose-300 shadow-floating space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-3.5 sm:gap-4">
-                <div className="w-12 h-12 rounded-xl sm:rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+                <div className="w-12 h-12 rounded-xl bg-status-error-surface text-status-error flex items-center justify-center shrink-0">
                   <XCircle className="w-6 h-6" />
                 </div>
-              <div>
-                  <h2 className="font-serif text-lg sm:text-xl font-bold text-wine-950">
+                <div>
+                  <h2 className="font-display text-lg sm:text-xl font-bold text-wine-950">
                     Pembayaran Ditolak &amp; Reservasi Dibatalkan
                   </h2>
                   <p className="text-xs text-neutral-dark">
@@ -293,7 +292,7 @@ export default function RegistrationStatusPage({
               </div>
               <Link
                 href={`/aktivitas/agenda/${reservation.event_id}/tiket`}
-                className="min-h-[44px] inline-flex items-center justify-center px-6 py-2.5 rounded-full bg-brand-burgundy text-white text-xs font-semibold shrink-0 text-center"
+                className="min-h-[44px] inline-flex items-center justify-center px-6 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-dark-wine text-white text-xs font-semibold shrink-0 text-center transition-colors"
               >
                 Beli Tiket Ulang
               </Link>
@@ -303,12 +302,12 @@ export default function RegistrationStatusPage({
 
         {/* Unique Order Code Highlight */}
         {reservation.order_code && (
-          <div className="p-4 sm:p-5 rounded-xl sm:rounded-3xl bg-[#FCF8F6] border border-[#D8AA65] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="space-y-0.5">
-              <span className="text-[11px] font-mono uppercase tracking-wider text-brand-burgundy font-bold block">
+          <div className="p-5 rounded-xl sm:rounded-2xl bg-surface-warm-white border border-brand-antique-gold flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-0.5 min-w-0">
+              <span className="text-[11px] font-ui uppercase tracking-wider text-brand-burgundy font-bold block">
                 ID Order Unik Anda
               </span>
-              <strong className="font-mono text-xl sm:text-2xl font-bold text-wine-950 tracking-wider">
+              <strong className="font-ui tabular-nums text-xl sm:text-2xl font-bold text-wine-950 tracking-wider break-all">
                 {reservation.order_code}
               </strong>
               <span className="text-[11px] text-neutral-dark block">
@@ -317,7 +316,7 @@ export default function RegistrationStatusPage({
             </div>
             <Link
               href={`/aktivitas/agenda/cek-tiket?order=${encodeURIComponent(reservation.order_code)}`}
-              className="min-h-[42px] inline-flex items-center justify-center px-4 py-2 rounded-full bg-white border border-[#E9E1DC] hover:border-brand-burgundy text-xs font-semibold text-brand-burgundy shrink-0 self-start sm:self-center"
+              className="min-h-[44px] inline-flex items-center justify-center px-4 py-2 rounded-full bg-surface-white border border-neutral-border hover:border-brand-burgundy text-xs font-semibold text-brand-burgundy shrink-0 self-start sm:self-center"
             >
               Lacak Pesanan Ini →
             </Link>
@@ -325,8 +324,8 @@ export default function RegistrationStatusPage({
         )}
 
         {/* Details Card */}
-        <div className="p-4 sm:p-6 rounded-xl sm:rounded-3xl bg-surface-card border border-wine-950/10 shadow-lg space-y-4">
-          <h3 className="font-serif text-base font-bold text-wine-950 pb-2 border-b border-wine-950/10">
+        <div className="p-5 sm:p-8 rounded-xl sm:rounded-2xl bg-surface-card border border-neutral-border shadow-card-hover space-y-4">
+          <h3 className="font-display text-base font-bold text-wine-950 pb-2 border-b border-neutral-border">
             Rincian Pendaftaran
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
@@ -336,7 +335,7 @@ export default function RegistrationStatusPage({
             </div>
             <div>
               <span className="text-neutral-muted block">NIM:</span>
-              <strong className="text-wine-950 font-mono">{reservation.participant_nim}</strong>
+              <strong className="text-wine-950 font-ui tabular-nums">{reservation.participant_nim}</strong>
             </div>
             <div>
               <span className="text-neutral-muted block">Fakultas / Prodi:</span>
@@ -346,7 +345,7 @@ export default function RegistrationStatusPage({
             </div>
             <div>
               <span className="text-neutral-muted block">Nomor WhatsApp:</span>
-              <span className="text-wine-950">{reservation.participant_phone}</span>
+              <span className="text-wine-950 tabular-nums">{reservation.participant_phone}</span>
             </div>
             <div>
               <span className="text-neutral-muted block">Agenda Kegiatan:</span>
@@ -354,7 +353,7 @@ export default function RegistrationStatusPage({
             </div>
             <div>
               <span className="text-neutral-muted block">Kategori & Harga Tiket:</span>
-              <strong className="text-wine-950">
+              <strong className="text-wine-950 tabular-nums">
                 {ticketType?.name} ({reservation.amount === 0 ? "Gratis" : `Rp ${reservation.amount.toLocaleString("id-ID")}`})
               </strong>
             </div>
@@ -362,17 +361,17 @@ export default function RegistrationStatusPage({
         </div>
 
         {/* Navigation Action */}
-        <div className="flex items-center justify-between pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
           <Link
             href="/aktivitas/agenda"
-            className="text-xs text-neutral-dark hover:text-brand-burgundy transition-colors"
+            className="min-h-[44px] inline-flex items-center text-xs text-neutral-dark hover:text-brand-burgundy transition-colors"
           >
             ← Kembali ke Katalog Agenda
           </Link>
 
           <Link
             href="/aktivitas/agenda/cek-tiket"
-            className="text-xs font-semibold text-brand-burgundy hover:underline"
+            className="min-h-[44px] inline-flex items-center text-xs font-semibold text-brand-burgundy hover:underline"
           >
             Cek Tiket Lain via NIM →
           </Link>

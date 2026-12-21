@@ -98,15 +98,10 @@ export const CabinetLogoMindmap: React.FC = () => {
   const activeShard = SHARD_ITEMS.find((s) => s.id === (selectedId || hoveredId));
 
   return (
-    <section className="relative w-full py-8 sm:py-16 overflow-hidden rounded-xl sm:rounded-3xl bg-gradient-to-b from-[#FFF9F7] via-[#FCF4F2] to-[#FAF0EE] border border-gold-400/50 sm:border-2 shadow-xl p-4 sm:p-8 lg:p-12">
-      {/* Background ambient lighting (hidden on small mobile) */}
-      <div className="hidden sm:block absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[500px] bg-gradient-to-r from-gold-300/15 via-rose-300/10 to-brand-burgundy/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="hidden sm:block absolute -top-16 -right-16 w-80 h-80 bg-gold-400/10 rounded-full blur-2xl pointer-events-none" />
-      <div className="hidden sm:block absolute -bottom-16 -left-16 w-80 h-80 bg-brand-burgundy/10 rounded-full blur-2xl pointer-events-none" />
-
+    <section className="relative w-full py-8 sm:py-12 overflow-hidden rounded-xl sm:rounded-2xl bg-gradient-to-b from-surface-warm-white via-surface-blush-mist to-surface-soft-rose border border-neutral-border shadow-card p-4 sm:p-6 lg:p-10">
       {/* Header */}
-      <div className="text-center max-w-3xl mx-auto mb-6 sm:mb-14 space-y-2.5 sm:space-y-3 relative z-20">
-        <h2 className="font-serif text-xl sm:text-3xl lg:text-4xl font-extrabold text-wine-950 tracking-tight">
+      <div className="text-center max-w-3xl mx-auto mb-6 sm:mb-10 space-y-2.5 sm:space-y-3 relative z-20">
+        <h2 className="font-display text-xl sm:text-2xl lg:text-3xl font-extrabold text-wine-950 tracking-tight">
           Makna Pecahan Lambang <span className="text-brand-burgundy italic">ARTHAKARSA</span>
         </h2>
         <p className="font-ui text-xs sm:text-sm text-neutral-muted max-w-2xl mx-auto leading-relaxed">
@@ -114,13 +109,13 @@ export const CabinetLogoMindmap: React.FC = () => {
         </p>
       </div>
 
-      {/* INTERACTIVE RADIAL MINDMAP CANVAS (Mobile, Tablet & Desktop) */}
+      {/* INTERACTIVE RADIAL MINDMAP CANVAS (All viewports: mobile, tablet & desktop) */}
       <div className="relative z-20 max-w-6xl mx-auto">
         <InteractiveDiagramCanvas
           contentWidth={1020}
           contentHeight={496}
-          viewportClassName="h-[250px] sm:h-[380px] lg:h-[520px]"
-          hintText="Cubit / klik + − untuk zoom filosofi • Geser kanvas • Ketuk elemen untuk detail"
+          viewportClassName="h-[280px] sm:h-[400px] lg:h-[520px]"
+          hintText="Cubit layar atau klik + − untuk zoom • Geser kanvas • Ketuk elemen untuk detail"
         >
           <div className="relative w-[1000px] h-[480px] mx-2.5 my-2">
         {/* SVG Curved Connecting Lines & Nodes */}
@@ -136,10 +131,6 @@ export const CabinetLogoMindmap: React.FC = () => {
               <stop offset="50%" stopColor="#5A1722" stopOpacity="0.75" />
               <stop offset="100%" stopColor="#E8B577" stopOpacity="0.5" />
             </linearGradient>
-            <filter id="glow-filter" x="-20%" y="-20%" width="140%" height="140%">
-              <feGaussianBlur stdDeviation="3" result="blur" />
-              <feComposite in="SourceGraphic" in2="blur" operator="over" />
-            </filter>
           </defs>
 
           {/* SISI KIRI: Line 1 (Api - Top Left) */}
@@ -147,7 +138,6 @@ export const CabinetLogoMindmap: React.FC = () => {
             d="M 370 170 C 330 170 340 75 295 75"
             stroke={hoveredId === "api" ? "#5A1722" : "url(#mindmap-line-grad)"}
             strokeWidth={hoveredId === "api" ? "3" : "1.8"}
-            strokeDasharray={hoveredId === "api" ? "none" : "none"}
             className="transition-all duration-300"
           />
           <circle cx="370" cy="170" r="4.5" fill="#AF7D66" />
@@ -211,20 +201,22 @@ export const CabinetLogoMindmap: React.FC = () => {
             const isSelected = selectedId === shard.id;
 
             return (
-              <motion.div
+              <motion.button
                 key={shard.id}
+                type="button"
+                aria-pressed={isSelected}
                 onMouseEnter={() => setHoveredId(shard.id)}
                 onMouseLeave={() => setHoveredId(null)}
                 onClick={() => setSelectedId(selectedId === shard.id ? null : shard.id)}
                 whileHover={{ scale: 1.03, x: -4 }}
-                className={`p-3.5 pr-4 rounded-full bg-white/90 backdrop-blur-md border transition-all duration-300 cursor-pointer flex items-center gap-3.5 relative group ${
+                className={`w-full text-left p-3.5 pr-4 rounded-full bg-surface-white border transition-all duration-300 cursor-pointer flex items-center gap-3.5 relative group ${
                   isHovered || isSelected
-                    ? "border-brand-burgundy shadow-[0_12px_28px_rgba(90,23,34,0.16)] bg-white ring-2 ring-brand-burgundy/15"
-                    : "border-gold-300/40 hover:border-gold-400 shadow-[0_6px_20px_rgba(61,15,22,0.06)]"
+                    ? "border-brand-burgundy shadow-card-hover ring-2 ring-brand-burgundy/15"
+                    : "border-neutral-border hover:border-brand-antique-gold/60 shadow-card"
                 }`}
               >
                 {/* Visual Icon */}
-                <div className="w-12 h-12 relative flex-shrink-0 p-1.5 rounded-full bg-surface-ivory/90 border border-gold-300/40 flex items-center justify-center filter drop-shadow-[0_4px_10px_rgba(90,23,34,0.12)] group-hover:scale-105 transition-transform">
+                <div className="w-12 h-12 relative flex-shrink-0 p-1.5 rounded-full bg-surface-ivory border border-neutral-border flex items-center justify-center group-hover:scale-105 transition-transform">
                   <Image
                     src={shard.asset}
                     alt={shard.name}
@@ -236,30 +228,30 @@ export const CabinetLogoMindmap: React.FC = () => {
 
                 {/* Text Content */}
                 <div className="min-w-0 flex-1">
-                  <h4 className="font-display font-bold text-sm sm:text-base text-neutral-black group-hover:text-brand-burgundy transition-colors leading-tight">
+                  <h3 className="font-display font-bold text-sm sm:text-base text-neutral-black group-hover:text-brand-burgundy transition-colors leading-tight">
                     {shard.name}
-                  </h4>
+                  </h3>
                   <p className="font-ui text-[11px] text-neutral-muted line-clamp-2 mt-0.5 leading-snug">
                     {shard.description}
                   </p>
                 </div>
-              </motion.div>
+              </motion.button>
             );
           })}
         </div>
 
-        {/* CENTER NODE: Master ARTHAKARSA Emblem wrapped in static positioning div to prevent transform override */}
+        {/* CENTER NODE: Master ARTHAKARSA Emblem */}
         <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 pointer-events-auto">
           <motion.div
-            className="w-64 h-64 rounded-full bg-gradient-to-b from-white via-[#FCF8F6] to-[#F8EFF1] border-2 border-gold-300/70 shadow-[0_18px_45px_rgba(90,23,34,0.14)] p-4 flex flex-col items-center justify-center text-center group cursor-pointer relative"
-            whileHover={{ scale: 1.05 }}
+            className="w-64 h-64 rounded-full bg-gradient-to-b from-surface-white via-surface-warm-white to-surface-blush-mist border border-neutral-border shadow-floating p-4 flex flex-col items-center justify-center text-center group relative"
+            whileHover={{ scale: 1.04 }}
             transition={{ duration: 0.25 }}
           >
             {/* Inner ring */}
-            <div className="absolute inset-2 rounded-full border border-gold-400/30 pointer-events-none" />
+            <div className="absolute inset-2 rounded-full border border-brand-antique-gold/30 pointer-events-none" />
 
             {/* Master Logo Image */}
-            <div className="relative w-24 h-24 filter drop-shadow-[0_8px_18px_rgba(90,23,34,0.22)] group-hover:scale-105 transition-transform duration-300">
+            <div className="relative w-24 h-24 group-hover:scale-105 transition-transform duration-300">
               <Image
                 src="/assets/assets_logo/logo_ARTHAKARSA.PNG"
                 alt="Logo Master ARTHAKARSA"
@@ -271,13 +263,13 @@ export const CabinetLogoMindmap: React.FC = () => {
 
             {/* Emblem Typography */}
             <div className="mt-2 space-y-0.5">
-              <span className="block font-serif font-extrabold text-base tracking-wide text-brand-burgundy uppercase">
+              <span className="block font-display font-extrabold text-base tracking-wide text-brand-burgundy uppercase">
                 ARTHAKARSA
               </span>
-              <span className="block font-ui text-[10px] tracking-[0.2em] font-semibold text-wine-950/70 uppercase">
+              <span className="block font-ui text-[11px] tracking-[0.16em] font-semibold text-wine-950/75 uppercase">
                 — KABINET HIPMI —
               </span>
-              <span className="inline-block font-mono text-[9px] text-gold-700/80 font-semibold tracking-wider">
+              <span className="inline-block font-ui tabular-nums text-[11px] text-gold-700 font-semibold tracking-wider">
                 2026 / 2027
               </span>
             </div>
@@ -291,20 +283,22 @@ export const CabinetLogoMindmap: React.FC = () => {
             const isSelected = selectedId === shard.id;
 
             return (
-              <motion.div
+              <motion.button
                 key={shard.id}
+                type="button"
+                aria-pressed={isSelected}
                 onMouseEnter={() => setHoveredId(shard.id)}
                 onMouseLeave={() => setHoveredId(null)}
                 onClick={() => setSelectedId(selectedId === shard.id ? null : shard.id)}
                 whileHover={{ scale: 1.03, x: 4 }}
-                className={`p-3.5 pl-4 rounded-full bg-white/90 backdrop-blur-md border transition-all duration-300 cursor-pointer flex items-center gap-3.5 relative group ${
+                className={`w-full text-left p-3.5 pl-4 rounded-full bg-surface-white border transition-all duration-300 cursor-pointer flex items-center gap-3.5 relative group ${
                   isHovered || isSelected
-                    ? "border-brand-burgundy shadow-[0_12px_28px_rgba(90,23,34,0.16)] bg-white ring-2 ring-brand-burgundy/15"
-                    : "border-gold-300/40 hover:border-gold-400 shadow-[0_6px_20px_rgba(61,15,22,0.06)]"
+                    ? "border-brand-burgundy shadow-card-hover ring-2 ring-brand-burgundy/15"
+                    : "border-neutral-border hover:border-brand-antique-gold/60 shadow-card"
                 }`}
               >
                 {/* Visual Icon */}
-                <div className="w-12 h-12 relative flex-shrink-0 p-1.5 rounded-full bg-surface-ivory/90 border border-gold-300/40 flex items-center justify-center filter drop-shadow-[0_4px_10px_rgba(90,23,34,0.12)] group-hover:scale-105 transition-transform">
+                <div className="w-12 h-12 relative flex-shrink-0 p-1.5 rounded-full bg-surface-ivory border border-neutral-border flex items-center justify-center group-hover:scale-105 transition-transform">
                   <Image
                     src={shard.asset}
                     alt={shard.name}
@@ -316,14 +310,14 @@ export const CabinetLogoMindmap: React.FC = () => {
 
                 {/* Text Content */}
                 <div className="min-w-0 flex-1">
-                  <h4 className="font-display font-bold text-sm sm:text-base text-neutral-black group-hover:text-brand-burgundy transition-colors leading-tight">
+                  <h3 className="font-display font-bold text-sm sm:text-base text-neutral-black group-hover:text-brand-burgundy transition-colors leading-tight">
                     {shard.name}
-                  </h4>
+                  </h3>
                   <p className="font-ui text-[11px] text-neutral-muted line-clamp-2 mt-0.5 leading-snug">
                     {shard.description}
                   </p>
                 </div>
-              </motion.div>
+              </motion.button>
             );
           })}
         </div>
@@ -339,9 +333,9 @@ export const CabinetLogoMindmap: React.FC = () => {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 10 }}
             transition={{ duration: 0.25 }}
-            className="mt-8 sm:mt-10 p-5 sm:p-6 rounded-2xl bg-white/95 border border-gold-400/50 shadow-md relative z-30 max-w-4xl mx-auto flex flex-col sm:flex-row items-center sm:items-start gap-4"
+            className="mt-6 sm:mt-8 p-4 sm:p-6 rounded-xl sm:rounded-2xl bg-surface-white border border-brand-antique-gold/60 shadow-card relative z-30 max-w-4xl mx-auto flex flex-col sm:flex-row items-center sm:items-start gap-4"
           >
-            <div className="w-14 h-14 relative flex-shrink-0 p-1.5 rounded-xl bg-gold-50 border border-gold-300 flex items-center justify-center shadow-inner">
+            <div className="w-14 h-14 relative flex-shrink-0 p-1.5 rounded-xl bg-gold-50 border border-gold-300 flex items-center justify-center">
               <Image
                 src={activeShard.asset}
                 alt={activeShard.name}
@@ -352,7 +346,7 @@ export const CabinetLogoMindmap: React.FC = () => {
             </div>
             <div className="min-w-0 flex-1 text-center sm:text-left space-y-1">
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                <span className="text-xs font-mono font-bold uppercase tracking-wider text-brand-burgundy px-2 py-0.5 rounded bg-gold-100 border border-gold-300">
+                <span className="text-[11px] font-ui font-bold uppercase tracking-wider text-brand-burgundy px-2 py-0.5 rounded bg-gold-100 border border-gold-300">
                   {activeShard.tag}
                 </span>
                 <span className="font-display font-bold text-base text-neutral-black">

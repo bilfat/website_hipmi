@@ -50,10 +50,10 @@ export function ShareEventIconButton({
       onClick={() => void handleShare()}
       aria-label={copied ? "Tautan acara tersalin" : "Bagikan tautan acara"}
       title={copied ? "Link tersalin" : "Bagikan tautan acara"}
-      className={`min-h-[40px] min-w-[40px] w-10 h-10 rounded-full border inline-flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
+      className={`min-h-[44px] min-w-[44px] w-11 h-11 rounded-full border inline-flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
         copied
-          ? "bg-emerald-50 border-emerald-300 text-emerald-700"
-          : "bg-white hover:bg-[#FCF8F6] border-[#E9E1DC] hover:border-brand-burgundy/45 text-brand-burgundy"
+          ? "bg-status-success-surface border-emerald-300 text-status-success"
+          : "bg-surface-white hover:bg-surface-warm-white border-neutral-border hover:border-brand-burgundy/45 text-brand-burgundy"
       } ${className}`}
     >
       {copied ? (

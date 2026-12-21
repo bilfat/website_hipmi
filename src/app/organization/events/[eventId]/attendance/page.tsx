@@ -4,6 +4,7 @@ import { use, useState } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
+import { formatCheckInTimeWib } from "@/lib/ticket-checkin-time";
 import {
   UserCheck,
   Search,
@@ -158,13 +159,7 @@ export default function EventAttendanceLogPage({
                         </span>
                       </td>
                       <td className="py-3.5 px-4 font-mono text-wine-700">
-                        {tkt.checked_in_at
-                          ? new Date(tkt.checked_in_at).toLocaleTimeString("id-ID", {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                              second: "2-digit"
-                            }) + " WIB"
-                          : "-"}
+                        {formatCheckInTimeWib(tkt.checked_in_at, { withSeconds: true }) ?? "-"}
                       </td>
                       <td className="py-3.5 px-4 text-wine-600">
                         {tkt.is_checked_in ? "Kamera Barcode/QR" : "-"}

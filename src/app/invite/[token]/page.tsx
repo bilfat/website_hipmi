@@ -95,9 +95,9 @@ export default function PrivateInviteEventPage({
   if (!event || errorMsg) {
     return (
       <PublicShell>
-        <div className="max-w-xl mx-auto px-6 py-20 text-center space-y-4">
-          <AlertTriangle className="w-12 h-12 text-amber-600 mx-auto" />
-          <h1 className="font-serif text-2xl font-bold text-wine-950">
+        <div className="max-w-xl mx-auto px-4 sm:px-6 py-20 text-center space-y-4">
+          <AlertTriangle className="w-12 h-12 text-status-warning mx-auto" />
+          <h1 className="font-display text-2xl font-bold text-wine-950">
             Undangan Event Tidak Tersedia
           </h1>
           <p className="text-xs text-neutral-dark">
@@ -106,7 +106,7 @@ export default function PrivateInviteEventPage({
           </p>
           <Link
             href="/aktivitas/agenda"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-brand-burgundy text-white text-xs font-semibold"
+            className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-dark-wine text-white text-xs font-semibold transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Lihat Agenda Publik</span>
@@ -156,7 +156,7 @@ export default function PrivateInviteEventPage({
     <PublicShell>
       <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-8 pb-16">
         <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
-          <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-mono font-bold uppercase tracking-wider">
+          <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-status-warning-surface border border-amber-300 text-amber-900 text-[11px] font-ui font-bold uppercase tracking-wider">
             <Lock className="w-3.5 h-3.5" />
             <span>Undangan Khusus Private Event</span>
           </span>
@@ -166,9 +166,9 @@ export default function PrivateInviteEventPage({
           </span>
         </div>
 
-        <div className="overflow-hidden rounded-3xl bg-surface-card border border-wine-950/15 shadow-xl">
+        <div className="overflow-hidden rounded-xl sm:rounded-2xl bg-surface-card border border-neutral-border shadow-floating">
           {event.poster_url && (
-            <div className="relative aspect-[21/9] w-full bg-neutral-900 overflow-hidden">
+            <div className="relative aspect-[16/9] sm:aspect-[21/9] w-full bg-neutral-900 overflow-hidden">
               <Image
                 src={event.poster_url}
                 alt={event.title}
@@ -180,34 +180,34 @@ export default function PrivateInviteEventPage({
             </div>
           )}
 
-          <div className="p-6 sm:p-8 space-y-6">
+          <div className="p-5 sm:p-8 space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1.5">
-                <span className="text-[11px] font-mono uppercase tracking-wider text-neutral-light block">
+                <span className="text-[11px] font-ui uppercase tracking-wider text-neutral-muted block">
                   Diselenggarakan oleh{" "}
                   <strong className="text-brand-burgundy">
                     {event.organizer_unit}
                   </strong>
                 </span>
-                <h1 className="font-serif text-2xl sm:text-4xl font-bold text-wine-950">
+                <h1 className="font-display text-2xl sm:text-3xl lg:text-[2rem] font-bold text-wine-950">
                   {event.title}
                 </h1>
               </div>
 
               <div className="sm:text-right shrink-0 space-y-1">
-                <span className="text-[10px] font-mono uppercase text-neutral-light block">
+                <span className="text-[11px] font-ui uppercase text-neutral-muted block">
                   Harga Tiket
                 </span>
-                <strong className="font-serif text-2xl font-bold text-brand-burgundy block">
+                <strong className="font-display text-2xl font-bold text-brand-burgundy tabular-nums block">
                   {isFree
                     ? "GRATIS"
                     : `Rp ${(primaryTt?.price ?? 0).toLocaleString("id-ID")}`}
                 </strong>
                 <span
-                  className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                  className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-ui font-bold ${
                     isSoldOut
-                      ? "bg-rose-100 text-rose-800"
-                      : "bg-emerald-100 text-emerald-800"
+                      ? "bg-status-error-surface text-status-error"
+                      : "bg-status-success-surface text-emerald-800"
                   }`}
                 >
                   {isSoldOut ? "Tiket Habis" : "Tersedia"}
@@ -215,27 +215,27 @@ export default function PrivateInviteEventPage({
               </div>
             </div>
 
-            <p className="text-sm text-neutral-dark leading-relaxed border-t border-wine-950/10 pt-4">
+            <p className="text-sm text-neutral-dark leading-relaxed border-t border-neutral-border pt-4">
               {event.description}
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-              <div className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-1">
-                <span className="text-[10px] font-mono uppercase text-neutral-light flex items-center gap-1">
+              <div className="p-4 rounded-xl bg-surface-warm-white border border-neutral-border space-y-1">
+                <span className="text-[11px] font-ui uppercase text-neutral-muted flex items-center gap-1">
                   <Calendar className="w-3.5 h-3.5 text-brand-burgundy" />
                   Tanggal
                 </span>
                 <strong className="text-wine-950 block">{dateText}</strong>
               </div>
-              <div className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-1">
-                <span className="text-[10px] font-mono uppercase text-neutral-light flex items-center gap-1">
+              <div className="p-4 rounded-xl bg-surface-warm-white border border-neutral-border space-y-1">
+                <span className="text-[11px] font-ui uppercase text-neutral-muted flex items-center gap-1">
                   <Clock className="w-3.5 h-3.5 text-brand-burgundy" />
                   Waktu
                 </span>
-                <strong className="text-wine-950 block">{timeText}</strong>
+                <strong className="text-wine-950 tabular-nums block">{timeText}</strong>
               </div>
-              <div className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-1">
-                <span className="text-[10px] font-mono uppercase text-neutral-light flex items-center gap-1">
+              <div className="p-4 rounded-xl bg-surface-warm-white border border-neutral-border space-y-1">
+                <span className="text-[11px] font-ui uppercase text-neutral-muted flex items-center gap-1">
                   <MapPin className="w-3.5 h-3.5 text-brand-burgundy" />
                   Lokasi
                 </span>
@@ -245,16 +245,16 @@ export default function PrivateInviteEventPage({
 
             {Array.isArray(event.benefits) && event.benefits.length > 0 && (
               <div className="space-y-2">
-                <span className="text-[11px] font-mono uppercase tracking-wider text-brand-burgundy font-bold block">
+                <span className="text-[11px] font-ui uppercase tracking-wider text-brand-burgundy font-bold block">
                   Benefit Peserta:
                 </span>
                 <div className="flex flex-wrap gap-2">
                   {event.benefits.map((b, idx) => (
                     <span
                       key={`${b}-${idx}`}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-medium"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-status-success-surface border border-emerald-200 text-emerald-900 text-xs font-medium"
                     >
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                      <CheckCircle2 className="w-3.5 h-3.5 text-status-success shrink-0" />
                       <span>{b}</span>
                     </span>
                   ))}
@@ -262,22 +262,22 @@ export default function PrivateInviteEventPage({
               </div>
             )}
 
-            <div className="pt-4 border-t border-wine-950/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="pt-4 border-t border-neutral-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-2 text-xs text-neutral-dark">
-                <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                <ShieldCheck className="w-4 h-4 text-status-success shrink-0" />
                 <span>
                   Terbuka untuk peserta undangan &amp; umum tanpa perlu login.
                 </span>
               </div>
 
               {isSoldOut ? (
-                <span className="px-6 py-3 rounded-full bg-neutral-200 text-neutral-600 text-xs font-semibold text-center">
+                <span className="min-h-[44px] inline-flex items-center justify-center px-6 py-3 rounded-full bg-neutral-200 text-neutral-dark text-xs font-semibold text-center">
                   Kuota Tiket Habis
                 </span>
               ) : (
                 <Link
                   href={`/aktivitas/agenda/${encodeURIComponent(event.id)}/daftar?invite=${encodeURIComponent(token)}`}
-                  className="px-7 py-3 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs sm:text-sm font-semibold shadow-lg inline-flex items-center justify-center gap-2 shrink-0"
+                  className="min-h-[44px] px-7 py-3 rounded-full bg-brand-burgundy hover:bg-brand-dark-wine text-white text-xs sm:text-sm font-semibold shadow-card-hover inline-flex items-center justify-center gap-2 shrink-0 transition-colors"
                 >
                   <Ticket className="w-4 h-4" />
                   <span>{isFree ? "Daftar Event Sekarang" : "Pesan Tiket Sekarang"}</span>

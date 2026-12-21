@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 
 interface HeroIntroProps {
   badge?: string;
@@ -40,12 +40,11 @@ export const HeroIntro: React.FC<HeroIntroProps> = ({
       >
         {/* Badge */}
         <div className="inline-flex items-center gap-1.5 px-2.5 py-1 sm:px-3 rounded-full bg-brand-burgundy/10 border border-brand-burgundy/20 text-brand-burgundy text-[11px] font-semibold tracking-wider uppercase mb-1.5 sm:mb-2.5">
-          <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-gold-600 shrink-0" aria-hidden="true" />
           <span>{badge}</span>
         </div>
 
         {/* Title (Main H1) */}
-        <h1 className="font-display text-2xl xs:text-[27px] sm:text-4xl lg:text-2xl xl:text-[26px] font-extrabold text-neutral-black leading-[1.15] tracking-tight mb-1.5 sm:mb-2.5">
+        <h1 className="font-display text-xl xs:text-2xl sm:text-3xl lg:text-2xl xl:text-[26px] font-extrabold text-neutral-black leading-[1.2] tracking-tight mb-1.5 sm:mb-2.5">
           {title}
         </h1>
 
@@ -68,7 +67,7 @@ export const HeroIntro: React.FC<HeroIntroProps> = ({
       >
         <Link
           href={ctaHref}
-          className="min-h-[42px] sm:min-h-[44px] inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-2 sm:py-2.5 rounded-full bg-brand-burgundy hover:bg-wine-950 text-white font-ui text-xs sm:text-sm font-semibold shadow-sm hover:shadow-md transition-all duration-200 group focus-visible:ring-2 focus-visible:ring-gold-400 focus-visible:outline-none"
+          className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-2 sm:py-2.5 rounded-full bg-brand-burgundy hover:bg-wine-950 text-white font-ui text-xs sm:text-sm font-semibold shadow-card hover:shadow-card-hover transition-all duration-200 group focus-visible:ring-2 focus-visible:ring-gold-400 focus-visible:outline-none"
         >
           <span>{ctaText}</span>
           <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />

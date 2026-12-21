@@ -11,6 +11,7 @@ import { recordAuditLog } from "@/lib/server/logging";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 import { resolveActorName } from "@/lib/server/workspace-domain";
 import { assertCanScanEvent, fetchEventScope } from "@/lib/server/event-access";
+import { formatCheckInDateTimeWib } from "@/lib/ticket-checkin-time";
 
 export const dynamic = "force-dynamic";
 
@@ -141,9 +142,11 @@ export async function POST(
     }
 
     if (ticket.is_checked_in) {
+      const checkedInLabel =
+        formatCheckInDateTimeWib(ticket.checked_in_at) ?? "sebelumnya";
       throw new ApiError(
         409,
-        `Tiket sudah digunakan untuk check-in pada ${ticket.checked_in_at ?? "sebelumnya"}`,
+        `Tiket sudah digunakan untuk check-in pada ${checkedInLabel}`,
         "ALREADY_CHECKED_IN",
       );
     }

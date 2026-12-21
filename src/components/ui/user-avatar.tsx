@@ -36,14 +36,15 @@ export function UserAvatar({
         src={cleanSrc}
         alt={name ? `Foto profil ${name}` : "Foto profil"}
         onError={() => setHasError(true)}
-        className={`${className} object-cover shrink-0 border border-[#E8B577]/45 bg-[#FCF8F6] shadow-sm`}
+        className={`object-cover object-top shrink-0 border border-brand-antique-gold/45 bg-surface-warm-white shadow-sm ${className}`}
       />
     );
   }
 
   return (
     <div
-      className={`${className} bg-gradient-to-br from-[#5A1722] to-[#3D0F16] text-[#F5D6A8] font-bold ${textClassName} flex items-center justify-center shrink-0 shadow-sm border border-[#E8B577]/40`}
+      role="img"
+      className={`${className} bg-gradient-to-br from-brand-burgundy to-brand-dark-wine text-gold-200 font-bold ${textClassName} flex items-center justify-center shrink-0 shadow-sm border border-brand-antique-gold/40`}
       aria-label={name || "Pengguna"}
     >
       {getInitials(name)}

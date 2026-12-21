@@ -42,7 +42,7 @@ export const HeroMessage: React.FC<HeroMessageProps> = ({
       </p>
 
       {/* Supporting subtle label */}
-      <div className="mt-1 lg:mt-2.5 flex items-center gap-2 text-gold-800 text-[10.5px] sm:text-xs font-ui font-semibold tracking-wide">
+      <div className="mt-1 lg:mt-2.5 flex items-center gap-2 text-gold-800 text-[11px] sm:text-xs font-ui font-semibold tracking-wide">
         <span className="w-1.5 h-1.5 rounded-full bg-gold-500 inline-block" aria-hidden="true" />
         <span>KABINET ARTHAKARSA</span>
       </div>

@@ -104,14 +104,14 @@ export default function PaymentQRISPage({
   if (!reservation) {
     return (
       <PublicShell>
-        <div className="max-w-xl mx-auto px-6 py-20 text-center space-y-4">
-          <AlertTriangle className="w-12 h-12 text-amber-600 mx-auto" />
-          <h1 className="font-serif text-2xl font-bold text-wine-950">
+        <div className="max-w-xl mx-auto px-4 sm:px-6 py-20 text-center space-y-4">
+          <AlertTriangle className="w-12 h-12 text-status-warning mx-auto" />
+          <h1 className="font-display text-2xl font-bold text-wine-950">
             Data Reservasi Tidak Ditemukan
           </h1>
           <Link
             href="/aktivitas/agenda"
-            className="inline-block px-6 py-2.5 rounded-full bg-brand-burgundy text-white text-xs font-semibold"
+            className="min-h-[44px] inline-flex items-center justify-center px-6 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-dark-wine text-white text-xs font-semibold transition-colors"
           >
             Kembali ke Daftar Agenda
           </Link>
@@ -172,10 +172,10 @@ export default function PaymentQRISPage({
 
   return (
     <PublicShell>
-      <div className="max-w-3xl mx-auto px-6 space-y-8 pb-16">
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 space-y-8 pb-16">
         <Link
           href={`/aktivitas/agenda/${reservation.event_id}`}
-          className="inline-flex items-center gap-1.5 text-xs text-neutral-dark hover:text-brand-burgundy"
+          className="min-h-[44px] inline-flex items-center gap-1.5 text-xs text-neutral-dark hover:text-brand-burgundy"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Kembali ke Detail Agenda</span>
@@ -183,15 +183,15 @@ export default function PaymentQRISPage({
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
-            <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-brand-burgundy/10 text-brand-burgundy">
+            <span className="text-[11px] px-2.5 py-0.5 rounded-full font-ui font-bold uppercase bg-brand-burgundy/10 text-brand-burgundy">
               Pembayaran QRIS • Sesi 5 Menit
             </span>
-            <h1 className="font-serif text-3xl font-bold text-wine-950">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold text-wine-950">
               {resolvedEventTitle}
             </h1>
             <p className="text-xs text-neutral-dark">
               {ticketType?.name || "Tiket"} • Total:{" "}
-              <strong className="text-brand-burgundy">
+              <strong className="text-brand-burgundy tabular-nums">
                 Rp {reservation.amount.toLocaleString("id-ID")}
               </strong>
             </p>
@@ -199,10 +199,10 @@ export default function PaymentQRISPage({
 
           {!isRejectedOrder && (
             <div
-              className={`px-4 py-2.5 rounded-2xl border font-mono text-sm font-bold inline-flex items-center gap-2 shrink-0 ${
+              className={`px-4 py-2.5 rounded-xl border font-ui tabular-nums text-sm font-bold inline-flex items-center gap-2 shrink-0 self-start sm:self-auto ${
                 uploadBlocked
-                  ? "bg-rose-50 border-rose-200 text-rose-700"
-                  : "bg-amber-50 border-amber-200 text-amber-900"
+                  ? "bg-status-error-surface border-status-error/25 text-status-error"
+                  : "bg-status-warning-surface border-amber-200 text-amber-900"
               }`}
             >
               <Clock className="w-4 h-4" />
@@ -212,7 +212,7 @@ export default function PaymentQRISPage({
         </div>
 
         {isRejectedOrder && (
-          <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div role="alert" className="p-4 sm:p-5 rounded-xl bg-status-error-surface border border-status-error/25 text-xs text-rose-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-1">
               <strong className="block">Pembayaran Ditolak &amp; Reservasi Dibatalkan</strong>
               <p>
@@ -223,7 +223,7 @@ export default function PaymentQRISPage({
             </div>
             <Link
               href={`/aktivitas/agenda/${reservation.event_id}/tiket`}
-              className="min-h-[40px] px-4 py-2 rounded-full bg-brand-burgundy text-white font-semibold inline-flex items-center justify-center shrink-0"
+              className="min-h-[44px] px-4 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-dark-wine text-white font-semibold inline-flex items-center justify-center shrink-0 transition-colors"
             >
               Beli Tiket Ulang
             </Link>
@@ -231,19 +231,19 @@ export default function PaymentQRISPage({
         )}
 
         {resolvedQrisUrl ? (
-          <div className="p-6 rounded-3xl bg-white border border-[#E9E1DC] shadow-sm flex flex-col items-center gap-3 text-center">
+          <div className="p-5 sm:p-8 rounded-xl sm:rounded-2xl bg-surface-white border border-neutral-border shadow-sm flex flex-col items-center gap-3 text-center">
             <span className="text-xs font-semibold text-wine-950">Scan QRIS Resmi Event</span>
             <img
               src={resolvedQrisUrl}
               alt={`QRIS ${resolvedEventTitle}`}
-              className="w-56 h-56 object-contain rounded-xl border border-[#E9E1DC] p-2 bg-white"
+              className="w-56 h-56 object-contain rounded-lg border border-neutral-border p-2 bg-surface-white"
             />
-            <span className="text-[11px] text-neutral-dark">
+            <span className="text-[11px] text-neutral-dark tabular-nums">
               Pastikan nominal transfer sesuai dengan tagihan Rp {reservation.amount.toLocaleString("id-ID")}.
             </span>
           </div>
         ) : (
-          <div className="p-5 rounded-3xl bg-amber-50 border border-amber-200 text-xs text-amber-900 text-center space-y-1">
+          <div className="p-5 sm:p-6 rounded-xl sm:rounded-2xl bg-status-warning-surface border border-amber-200 text-xs text-amber-900 text-center space-y-1">
             <strong className="block">QRIS Event Belum Diunggah Penyelenggara</strong>
             <span>
               Hubungi panitia {evt?.organizer_unit || "penyelenggara"} bila kode QRIS pembayaran belum tampil pada halaman ini.
@@ -253,10 +253,10 @@ export default function PaymentQRISPage({
 
         <form
           onSubmit={handleSubmit}
-          className="p-6 sm:p-8 rounded-3xl bg-white border border-[#E9E1DC] shadow-lg space-y-6 text-xs"
+          className="p-5 sm:p-8 rounded-xl sm:rounded-2xl bg-surface-white border border-neutral-border shadow-card-hover space-y-6 text-xs"
         >
           {errorMsg && (
-            <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 flex items-center gap-2">
+            <div role="alert" className="p-3.5 rounded-xl bg-status-error-surface border border-status-error/25 text-status-error flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{errorMsg}</span>
             </div>
@@ -278,7 +278,7 @@ export default function PaymentQRISPage({
           <button
             type="submit"
             disabled={uploadBlocked || isSubmitting || !proofKey}
-            className="w-full py-3 rounded-full bg-brand-burgundy hover:bg-brand-darkWine disabled:opacity-40 text-white font-semibold inline-flex items-center justify-center gap-2"
+            className="w-full min-h-[44px] py-3 rounded-full bg-brand-burgundy hover:bg-brand-dark-wine disabled:opacity-40 text-white font-semibold inline-flex items-center justify-center gap-2 transition-colors"
           >
             <span>{isSubmitting ? "Mengirim..." : "Kirim Bukti Pembayaran"}</span>
             <ArrowRight className="w-4 h-4" />

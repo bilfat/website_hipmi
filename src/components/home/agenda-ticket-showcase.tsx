@@ -26,19 +26,16 @@ export const AgendaTicketShowcase: React.FC = () => {
     : null;
 
   return (
-    <section className="py-12 sm:py-16 lg:py-20 bg-gradient-to-b from-[#FFFFFF] via-[#FAF5F2] to-[#F8EFF1] border-b border-wine-950/10 relative overflow-hidden">
-      {/* Background Ambience */}
-      <div className="absolute top-0 right-1/4 w-80 h-80 bg-gold-400/10 rounded-full blur-3xl pointer-events-none" />
-
+    <section className="py-12 sm:py-16 lg:py-20 bg-gradient-to-b from-surface-white via-surface-warm-white to-surface-blush-mist border-b border-wine-950/10 relative overflow-hidden">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 space-y-8 sm:space-y-10">
         {/* Section Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-wine-950/10 pb-5">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gold-100/90 border border-gold-300 text-brand-burgundy text-[11px] sm:text-xs font-semibold uppercase tracking-wider shadow-sm">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gold-100/90 border border-gold-300 text-brand-burgundy text-[11px] sm:text-xs font-ui font-semibold uppercase tracking-wider">
               <Calendar className="w-3.5 h-3.5 text-gold-600" />
               <span>Agenda &amp; Tiket Acara</span>
             </div>
-            <h2 className="font-serif text-2xl sm:text-4xl font-extrabold text-wine-950 tracking-tight">
+            <h2 className="font-display text-xl sm:text-3xl lg:text-[2rem] font-extrabold text-wine-950 tracking-tight leading-snug">
               Event &amp; Kegiatan <span className="text-brand-burgundy italic">Mendatang</span>
             </h2>
             <p className="font-ui text-xs sm:text-sm text-neutral-dark">
@@ -48,7 +45,7 @@ export const AgendaTicketShowcase: React.FC = () => {
 
           <Link
             href="/aktivitas/agenda"
-            className="min-h-[44px] inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-brand-burgundy hover:text-brand-darkWine underline underline-offset-4 group self-start md:self-end"
+            className="min-h-[44px] inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-brand-burgundy hover:text-brand-dark-wine underline underline-offset-4 group self-start md:self-end"
           >
             <span>Lihat Seluruh Kalender Agenda</span>
             <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
@@ -57,9 +54,9 @@ export const AgendaTicketShowcase: React.FC = () => {
 
         {/* VIP PERFORATED TICKET CARDS GRID (Reflows cleanly: 1 col phone -> 2 col tablet -> 4 col desktop) */}
         {publishedEvents.length === 0 ? (
-          <div className="p-8 sm:p-10 rounded-2xl sm:rounded-3xl bg-white border border-gold-400/40 text-center space-y-2">
+          <div className="p-8 sm:p-10 rounded-xl sm:rounded-2xl bg-surface-white border border-neutral-border text-center space-y-2">
             <Calendar className="w-8 h-8 text-gold-600/70 mx-auto" />
-            <p className="font-serif text-base font-bold text-wine-950">
+            <p className="font-display text-base font-bold text-wine-950">
               Belum ada agenda atau tiket acara publik yang dibuka saat ini.
             </p>
             <p className="font-ui text-xs text-neutral-dark max-w-md mx-auto">

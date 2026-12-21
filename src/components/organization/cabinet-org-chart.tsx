@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -13,6 +13,7 @@ import {
   Network,
   Shield,
   Users,
+  X,
 } from "lucide-react";
 import { useAppData } from "@/lib/client/app-data";
 import { InteractiveDiagramCanvas } from "@/components/ui/interactive-diagram-canvas";
@@ -161,6 +162,15 @@ export const CabinetOrgChart: React.FC = () => {
   const { data, store } = useAppData();
   const [activeFilter, setActiveFilter] = useState<string>("all");
   const [selectedNode, setSelectedNode] = useState<NodeDetail | null>(null);
+
+  useEffect(() => {
+    if (!selectedNode) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSelectedNode(null);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selectedNode]);
 
   const activeCabId = data.activeCabinetId;
   const activeLeaders = data.leadershipProfiles.filter(
@@ -417,13 +427,13 @@ export const CabinetOrgChart: React.FC = () => {
         <div
           className={`mt-1.5 inline-flex items-center justify-center gap-1.5 px-2.5 py-0.5 rounded-full max-w-full border ${
             assigned
-              ? "bg-[#E8B577]/20 border-[#E8B577]/55 text-[#F8E2BF] font-semibold"
-              : "bg-white/10 border-white/20 text-white/70 italic"
-          } text-[11px]`}
+              ? "bg-brand-antique-gold/20 border-brand-antique-gold/55 text-gold-100 font-semibold"
+              : "bg-white/10 border-white/20 text-white/75 italic"
+          } text-[11px] font-ui`}
         >
           <span
             className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-              assigned ? "bg-[#E8B577]" : "bg-white/40"
+              assigned ? "bg-brand-antique-gold" : "bg-white/40"
             }`}
           />
           <span className="truncate">{name}</span>
@@ -434,14 +444,14 @@ export const CabinetOrgChart: React.FC = () => {
     if (variant === "compact") {
       return (
         <span
-          className={`mt-0.5 inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-full max-w-full leading-tight ${
+          className={`mt-0.5 inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-full max-w-full leading-tight font-ui text-[11px] ${
             assigned
-              ? "bg-[#F8EFF1] border border-[#5A1722]/30 text-[#5A1722] font-semibold text-[9.5px] shadow-[0_1px_2px_rgba(90,23,34,0.06)]"
-              : "bg-stone-100/90 border border-dashed border-stone-300 text-[#8C827F] font-normal italic text-[9px]"
+              ? "bg-surface-blush-mist border border-brand-burgundy/30 text-brand-burgundy font-semibold shadow-sm"
+              : "bg-surface-soft-neutral border border-dashed border-neutral-border text-neutral-muted font-normal italic"
           }`}
         >
           {assigned && (
-            <span className="w-1.5 h-1.5 rounded-full bg-[#5A1722] shrink-0" />
+            <span className="w-1.5 h-1.5 rounded-full bg-brand-burgundy shrink-0" />
           )}
           <span className="line-clamp-2">{name}</span>
         </span>
@@ -450,14 +460,14 @@ export const CabinetOrgChart: React.FC = () => {
 
     return (
       <div
-        className={`mt-1.5 inline-flex items-center justify-center gap-1.5 px-2.5 py-0.5 rounded-full max-w-full ${
+        className={`mt-1.5 inline-flex items-center justify-center gap-1.5 px-2.5 py-0.5 rounded-full max-w-full font-ui text-[11px] ${
           assigned
-            ? "bg-[#F8EFF1] border border-[#5A1722]/30 text-[#5A1722] font-semibold text-[11px] shadow-[0_1px_2px_rgba(90,23,34,0.06)]"
-            : "bg-stone-100/90 border border-dashed border-stone-300 text-[#8C827F] font-normal italic text-[10.5px]"
+            ? "bg-surface-blush-mist border border-brand-burgundy/30 text-brand-burgundy font-semibold shadow-sm"
+            : "bg-surface-soft-neutral border border-dashed border-neutral-border text-neutral-muted font-normal italic"
         }`}
       >
         {assigned && (
-          <span className="w-1.5 h-1.5 rounded-full bg-[#5A1722] shrink-0" />
+          <span className="w-1.5 h-1.5 rounded-full bg-brand-burgundy shrink-0" />
         )}
         <span className="truncate">{name}</span>
       </div>
@@ -521,19 +531,19 @@ export const CabinetOrgChart: React.FC = () => {
       : enrichedBidang.filter((b) => b.code === activeFilter);
 
   return (
-    <section className="relative w-full py-10 sm:py-14 select-none overflow-hidden">
+    <section className="relative w-full py-10 sm:py-14 overflow-hidden">
       {/* Background surface */}
-      <div className="absolute inset-0 bg-gradient-to-b from-[#FFFDFC] via-[#FCF7F4] to-[#FAF2EE] rounded-xl sm:rounded-3xl border border-gold-400/40 shadow-xl pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-b from-surface-white via-surface-warm-white to-surface-blush-mist rounded-xl sm:rounded-2xl border border-neutral-border shadow-card pointer-events-none" />
 
-      <div className="relative z-10 px-4 sm:px-8 max-w-7xl mx-auto space-y-8">
+      <div className="relative z-10 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8">
         {/* Header & Filter */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 border-b border-wine-950/10 pb-6">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 border-b border-neutral-border pb-6">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gold-100/90 text-brand-burgundy text-xs font-semibold uppercase tracking-wider border border-gold-300 shadow-sm">
-              <Network className="w-3.5 h-3.5 text-brand-burgundy" />
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gold-100/90 text-brand-burgundy text-[11px] font-ui font-semibold uppercase tracking-wider border border-gold-300 shadow-sm">
+              <Network className="w-3.5 h-3.5 text-brand-burgundy shrink-0" />
               <span>Struktur Organisasi Resmi</span>
             </div>
-            <h2 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-extrabold text-wine-950 tracking-tight">
+            <h2 className="font-display text-xl sm:text-2xl lg:text-3xl font-extrabold text-wine-950 tracking-tight">
               Bagan Struktur Kabinet
             </h2>
             <p className="font-ui text-xs sm:text-sm text-neutral-dark max-w-2xl leading-relaxed">
@@ -541,12 +551,12 @@ export const CabinetOrgChart: React.FC = () => {
               Jenderal, Bendahara &amp; Sekretaris Umum, hingga 4 Bidang dan 10
               Kompartemen pelaksana.
             </p>
-            <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px]">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#F8EFF1] border border-[#5A1722]/30 text-[#5A1722] font-semibold">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#5A1722]" />
+            <div className="flex flex-wrap items-center gap-2.5 pt-1 text-[11px] font-ui">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-surface-blush-mist border border-brand-burgundy/30 text-brand-burgundy font-semibold">
+                <span className="w-1.5 h-1.5 rounded-full bg-brand-burgundy" />
                 <span>Nama Pejabat Sudah Ditunjuk</span>
               </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-stone-100 border border-dashed border-stone-300 text-neutral-muted italic">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-surface-soft-neutral border border-dashed border-neutral-border text-neutral-muted italic">
                 <span>Belum Ditunjuk (Kosong)</span>
               </span>
             </div>
@@ -556,10 +566,10 @@ export const CabinetOrgChart: React.FC = () => {
             <button
               type="button"
               onClick={() => setActiveFilter("all")}
-              className={`min-h-[42px] sm:min-h-[38px] px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+              className={`min-h-[44px] sm:min-h-[38px] px-3.5 py-1.5 rounded-full text-xs font-ui font-semibold transition-all cursor-pointer ${
                 activeFilter === "all"
-                  ? "bg-brand-burgundy text-white shadow-md"
-                  : "bg-white text-wine-950 hover:bg-gold-50 border border-gold-300"
+                  ? "bg-brand-burgundy text-white shadow-sm"
+                  : "bg-surface-white text-wine-950 hover:bg-gold-50 border border-neutral-border"
               }`}
             >
               Semua Bidang
@@ -569,10 +579,10 @@ export const CabinetOrgChart: React.FC = () => {
                 key={b.code}
                 type="button"
                 onClick={() => setActiveFilter(b.code)}
-                className={`min-h-[42px] sm:min-h-[38px] px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                className={`min-h-[44px] sm:min-h-[38px] px-3.5 py-1.5 rounded-full text-xs font-ui font-semibold transition-all cursor-pointer ${
                   activeFilter === b.code
-                    ? "bg-brand-burgundy text-white shadow-md"
-                    : "bg-white text-neutral-dark hover:bg-gold-50 border border-gold-300"
+                    ? "bg-brand-burgundy text-white shadow-sm"
+                    : "bg-surface-white text-neutral-dark hover:bg-gold-50 border border-neutral-border"
                 }`}
               >
                 {b.shortLabel}
@@ -581,15 +591,17 @@ export const CabinetOrgChart: React.FC = () => {
           </div>
         </div>
 
+        {/* Canvas view is rendered on all viewports (mobile, tablet & desktop) */}
+
         {/* ========================================================
-            INTERACTIVE PAN & ZOOM HIERARCHICAL CANVAS (All Viewports)
+            INTERACTIVE PAN & ZOOM HIERARCHICAL CANVAS (All viewports)
            ======================================================== */}
         <InteractiveDiagramCanvas
           contentWidth={1120}
           contentHeight={820}
           viewportClassName="h-[340px] sm:h-[480px] lg:h-[820px]"
           resetKey={activeFilter}
-          hintText="Cubit / klik + − untuk zoom bagan • Geser kanvas • Ketuk node untuk detail"
+          hintText="Cubit layar atau klik + − untuk zoom • Geser kanvas • Ketuk node untuk detail"
         >
           <div className="w-[1120px] p-5 flex flex-col items-center">
             {/* TIER 1: Ketua Umum -> Wakil Ketua Umum -> Sekretaris Jenderal */}
@@ -606,13 +618,13 @@ export const CabinetOrgChart: React.FC = () => {
                     holders: resolveSingleRoleHolders("ketum", "Ketua Umum"),
                   })
                 }
-                className="w-60 px-4 py-3 rounded-2xl bg-brand-darkWine hover:bg-brand-burgundy text-white border-2 border-gold-400 shadow-lg transition-colors text-center cursor-pointer"
+                className="w-60 px-4 py-3 rounded-2xl bg-brand-dark-wine hover:bg-brand-burgundy text-white border border-brand-antique-gold/70 shadow-card transition-colors text-center cursor-pointer"
               >
-                <div className="flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#E8B577] mb-0.5">
+                <div className="flex items-center justify-center gap-1.5 text-[11px] font-ui font-bold uppercase tracking-wider text-brand-antique-gold mb-0.5">
                   <Crown className="w-3 h-3" />
                   <span>Mandataris</span>
                 </div>
-                <div className="font-serif font-bold text-sm">Ketua Umum</div>
+                <div className="font-display font-bold text-sm">Ketua Umum</div>
                 {renderLeaderHighlight(ketumName, "dark")}
               </button>
 
@@ -631,9 +643,9 @@ export const CabinetOrgChart: React.FC = () => {
                     holders: resolveSingleRoleHolders("waketum", "Wakil Ketua Umum"),
                   })
                 }
-                className="w-60 px-4 py-2.5 rounded-2xl bg-brand-burgundy hover:bg-brand-darkWine text-white border border-gold-400/70 shadow-md transition-colors text-center cursor-pointer"
+                className="w-60 px-4 py-2.5 rounded-2xl bg-brand-burgundy hover:bg-brand-dark-wine text-white border border-brand-antique-gold/60 shadow-card transition-colors text-center cursor-pointer"
               >
-                <div className="font-serif font-bold text-sm">
+                <div className="font-display font-bold text-sm">
                   Wakil Ketua Umum
                 </div>
                 {renderLeaderHighlight(waketumName, "dark")}
@@ -656,15 +668,15 @@ export const CabinetOrgChart: React.FC = () => {
                 }
                 className={`w-60 px-4 py-2.5 rounded-2xl text-wine-950 transition-colors text-center cursor-pointer ${
                   isLeaderAssigned(sekjenName)
-                    ? "bg-white hover:bg-surface-ivory border-2 border-brand-burgundy/60 shadow-md"
-                    : "bg-[#FAF7F5] hover:bg-white border-2 border-dashed border-[#D4C7C2] shadow-xs"
+                    ? "bg-surface-white hover:bg-surface-ivory border border-brand-burgundy/50 shadow-card"
+                    : "bg-surface-soft-neutral hover:bg-surface-white border border-dashed border-neutral-border shadow-sm"
                 }`}
               >
-                <div className="flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-brand-burgundy mb-0.5">
+                <div className="flex items-center justify-center gap-1.5 text-[11px] font-ui font-bold uppercase tracking-wider text-brand-burgundy mb-0.5">
                   <Shield className="w-3 h-3" />
                   <span>Sekjen</span>
                 </div>
-                <div className="font-serif font-bold text-sm">
+                <div className="font-display font-bold text-sm">
                   Sekretaris Jenderal
                 </div>
                 {renderLeaderHighlight(sekjenName, "light")}
@@ -701,15 +713,15 @@ export const CabinetOrgChart: React.FC = () => {
                     }
                     className={`w-full px-4 py-2.5 rounded-2xl text-center cursor-pointer transition-colors ${
                       isLeaderAssigned(bendumName)
-                        ? "bg-white hover:bg-surface-ivory border-2 border-gold-400 shadow-sm"
-                        : "bg-[#FAF7F5] hover:bg-white border border-dashed border-[#D4C7C2]"
+                        ? "bg-surface-white hover:bg-surface-ivory border border-brand-antique-gold/70 shadow-sm"
+                        : "bg-surface-soft-neutral hover:bg-surface-white border border-dashed border-neutral-border"
                     }`}
                   >
-                    <div className="flex items-center justify-center gap-1 text-[10px] font-bold text-gold-700 uppercase">
+                    <div className="flex items-center justify-center gap-1 text-[11px] font-ui font-bold text-gold-700 uppercase">
                       <DollarSign className="w-3 h-3" />
                       <span>Keuangan</span>
                     </div>
-                    <div className="font-serif font-bold text-sm text-wine-950">
+                    <div className="font-display font-bold text-sm text-wine-950">
                       Bendahara Umum
                     </div>
                     {renderLeaderHighlight(bendumName, "light")}
@@ -734,11 +746,11 @@ export const CabinetOrgChart: React.FC = () => {
                     }
                     className={`w-full px-3 py-2.5 rounded-xl text-center cursor-pointer transition-colors ${
                       isLeaderAssigned(wakabendumName)
-                        ? "bg-[#FDF7F2] hover:bg-gold-50 border border-gold-400 shadow-xs"
-                        : "bg-[#FAF7F5] hover:bg-white border border-dashed border-[#D4C7C2]"
+                        ? "bg-surface-warm-ivory hover:bg-gold-50 border border-brand-antique-gold/70 shadow-sm"
+                        : "bg-surface-soft-neutral hover:bg-surface-white border border-dashed border-neutral-border"
                     }`}
                   >
-                    <div className="font-serif font-bold text-xs text-wine-950">
+                    <div className="font-display font-bold text-xs text-wine-950">
                       Wakil Bendahara Umum
                     </div>
                     {renderLeaderHighlight(wakabendumName, "light")}
@@ -763,15 +775,15 @@ export const CabinetOrgChart: React.FC = () => {
                     }
                     className={`w-full px-4 py-2.5 rounded-2xl text-center cursor-pointer transition-colors ${
                       isLeaderAssigned(sekumName)
-                        ? "bg-white hover:bg-surface-ivory border-2 border-gold-400 shadow-sm"
-                        : "bg-[#FAF7F5] hover:bg-white border border-dashed border-[#D4C7C2]"
+                        ? "bg-surface-white hover:bg-surface-ivory border border-brand-antique-gold/70 shadow-sm"
+                        : "bg-surface-soft-neutral hover:bg-surface-white border border-dashed border-neutral-border"
                     }`}
                   >
-                    <div className="flex items-center justify-center gap-1 text-[10px] font-bold text-gold-700 uppercase">
+                    <div className="flex items-center justify-center gap-1 text-[11px] font-ui font-bold text-gold-700 uppercase">
                       <FileText className="w-3 h-3" />
                       <span>Administrasi</span>
                     </div>
-                    <div className="font-serif font-bold text-sm text-wine-950">
+                    <div className="font-display font-bold text-sm text-wine-950">
                       Sekretaris Umum
                     </div>
                     {renderLeaderHighlight(sekumName, "light")}
@@ -796,11 +808,11 @@ export const CabinetOrgChart: React.FC = () => {
                     }
                     className={`w-full px-3 py-2.5 rounded-xl text-center cursor-pointer transition-colors ${
                       isLeaderAssigned(wakasekumName)
-                        ? "bg-[#FDF7F2] hover:bg-gold-50 border border-gold-400 shadow-xs"
-                        : "bg-[#FAF7F5] hover:bg-white border border-dashed border-[#D4C7C2]"
+                        ? "bg-surface-warm-ivory hover:bg-gold-50 border border-brand-antique-gold/70 shadow-sm"
+                        : "bg-surface-soft-neutral hover:bg-surface-white border border-dashed border-neutral-border"
                     }`}
                   >
-                    <div className="font-serif font-bold text-xs text-wine-950">
+                    <div className="font-display font-bold text-xs text-wine-950">
                       Wakil Sekretaris Umum
                     </div>
                     {renderLeaderHighlight(wakasekumName, "light")}
@@ -855,16 +867,16 @@ export const CabinetOrgChart: React.FC = () => {
                           ),
                         })
                       }
-                      className={`w-full min-h-[86px] px-3 py-3 rounded-2xl shadow-md transition-all flex flex-col items-center justify-center text-center cursor-pointer ${
+                      className={`w-full min-h-[86px] px-3 py-3 rounded-2xl shadow-card transition-all flex flex-col items-center justify-center text-center cursor-pointer ${
                         isLeaderAssigned(bidang.leader)
-                          ? "bg-white hover:bg-surface-ivory border-2 border-gold-400 hover:border-brand-burgundy"
-                          : "bg-[#FAF7F5] hover:bg-white border-2 border-dashed border-[#D4C7C2]"
+                          ? "bg-surface-white hover:bg-surface-ivory border border-brand-antique-gold/70 hover:border-brand-burgundy"
+                          : "bg-surface-soft-neutral hover:bg-surface-white border border-dashed border-neutral-border"
                       }`}
                     >
-                      <span className="text-[10px] font-mono font-bold text-brand-burgundy mb-0.5">
+                      <span className="text-[11px] font-ui tabular-nums font-bold text-brand-burgundy mb-0.5">
                         {bidang.code}
                       </span>
-                      <div className="font-serif font-bold text-xs text-wine-950 leading-snug">
+                      <div className="font-display font-bold text-xs text-wine-950 leading-snug">
                         {bidang.title}
                       </div>
                       {renderLeaderHighlight(bidang.leader, "light")}
@@ -926,13 +938,13 @@ export const CabinetOrgChart: React.FC = () => {
                                   ),
                                 })
                               }
-                              className={`w-full min-h-[84px] px-1.5 py-2 rounded-xl shadow-xs transition-colors flex flex-col items-center justify-center text-center gap-1 cursor-pointer ${
+                              className={`w-full min-h-[84px] px-1.5 py-2 rounded-xl shadow-sm transition-colors flex flex-col items-center justify-center text-center gap-1 cursor-pointer ${
                                 isLeaderAssigned(comp.leader)
-                                  ? "bg-[#FDF7F2] hover:bg-gold-50 border border-gold-400 hover:border-brand-burgundy"
-                                  : "bg-[#FAF7F5] hover:bg-white border border-dashed border-[#D4C7C2]"
+                                  ? "bg-surface-warm-ivory hover:bg-gold-50 border border-brand-antique-gold/70 hover:border-brand-burgundy"
+                                  : "bg-surface-soft-neutral hover:bg-surface-white border border-dashed border-neutral-border"
                               }`}
                             >
-                              <span className="font-serif font-bold text-[10px] text-wine-950 leading-tight">
+                              <span className="font-display font-bold text-[11px] text-wine-950 leading-tight">
                                 Ketua Kompartemen {comp.name}
                               </span>
                               {renderLeaderHighlight(comp.leader, "compact")}
@@ -963,10 +975,10 @@ export const CabinetOrgChart: React.FC = () => {
                                   holders: staffHolders,
                                 });
                               }}
-                              className="w-full min-h-[64px] p-2 rounded-xl bg-white hover:bg-surface-ivory border border-wine-950/15 hover:border-brand-burgundy/50 transition-colors flex flex-col items-center justify-center text-center cursor-pointer"
+                              className="w-full min-h-[64px] p-2 rounded-xl bg-surface-white hover:bg-surface-ivory border border-neutral-border hover:border-brand-burgundy/50 transition-colors flex flex-col items-center justify-center text-center cursor-pointer"
                             >
-                              <Users className="w-3 h-3 text-brand-burgundy/70 mb-0.5" />
-                              <span className="font-ui font-medium text-[10px] text-neutral-dark leading-tight">
+                              <Users className="w-3.5 h-3.5 text-brand-burgundy/75 mb-0.5" />
+                              <span className="font-ui font-medium text-[11px] text-neutral-dark leading-tight">
                                 Anggota Kompartemen {comp.name}
                               </span>
                             </button>
@@ -985,21 +997,28 @@ export const CabinetOrgChart: React.FC = () => {
       {/* Detail Modal when any node is clicked: Pejabat Profile + Photo + Owned Businesses */}
       <AnimatePresence>
         {selectedNode && (
-          <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-wine-950/60 backdrop-blur-sm">
+          <div
+            className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-wine-950/60"
+            onClick={() => setSelectedNode(null)}
+          >
             <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="org-node-modal-title"
+              onClick={(e) => e.stopPropagation()}
               initial={{ opacity: 0, scale: 0.95, y: 15 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 15 }}
               transition={{ duration: 0.2 }}
-              className="bg-white rounded-2xl sm:rounded-3xl max-w-lg w-full border-2 border-gold-400 shadow-2xl overflow-hidden relative flex flex-col max-h-[88vh]"
+              className="bg-surface-white rounded-2xl max-w-lg w-full border border-brand-antique-gold/60 shadow-modal overflow-hidden relative flex flex-col max-h-[88vh]"
             >
-              <div className="p-4 sm:p-6 bg-gradient-to-r from-brand-darkWine to-brand-burgundy text-white flex items-start justify-between gap-3 shrink-0">
+              <div className="p-4 sm:p-6 bg-gradient-to-r from-brand-dark-wine to-brand-burgundy text-white flex items-start justify-between gap-3 shrink-0">
                 <div className="space-y-1 min-w-0">
-                  <span className="inline-block px-2.5 py-0.5 rounded bg-gold-500/20 text-gold-200 border border-gold-400/40 text-[10px] font-mono font-bold uppercase tracking-wider">
+                  <span className="inline-block px-2.5 py-0.5 rounded bg-gold-500/20 text-gold-200 border border-brand-antique-gold/40 text-[11px] font-ui tabular-nums font-bold uppercase tracking-wider">
                     {selectedNode.code || "STRUKTUR KABINET"} •{" "}
                     {selectedNode.type.toUpperCase()}
                   </span>
-                  <h3 className="font-serif text-lg sm:text-2xl font-bold leading-snug">
+                  <h3 id="org-node-modal-title" className="font-display text-lg sm:text-2xl font-bold leading-snug">
                     {selectedNode.title}
                   </h3>
                   <p className="text-xs text-gold-200/90 font-ui font-medium">
@@ -1018,21 +1037,21 @@ export const CabinetOrgChart: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setSelectedNode(null)}
-                  aria-label="Tutup detail"
-                  className="min-h-[40px] min-w-[40px] rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors flex items-center justify-center cursor-pointer shrink-0"
+                  aria-label="Tutup"
+                  className="min-h-[44px] min-w-[44px] rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors flex items-center justify-center cursor-pointer shrink-0"
                 >
-                  ✕
+                  <X className="w-5 h-5" />
                 </button>
               </div>
 
               <div className="p-4 sm:p-6 space-y-4 overflow-y-auto">
                 {selectedNode.holders.length === 0 ? (
-                  <div className="p-5 rounded-2xl bg-surface-ivory border border-dashed border-[#D4C7C2] text-center space-y-1.5">
+                  <div className="p-5 rounded-xl sm:rounded-2xl bg-surface-ivory border border-dashed border-neutral-border text-center space-y-1.5">
                     <Users className="w-6 h-6 text-brand-burgundy/60 mx-auto" />
-                    <p className="font-serif font-bold text-sm text-wine-950">
+                    <p className="font-display font-bold text-sm text-wine-950">
                       Posisi Belum Ditunjuk
                     </p>
-                    <p className="text-xs text-neutral-muted">
+                    <p className="font-ui text-xs text-neutral-muted">
                       Belum ada kader yang ditetapkan pada posisi ini untuk kabinet aktif.
                     </p>
                   </div>
@@ -1043,7 +1062,7 @@ export const CabinetOrgChart: React.FC = () => {
                       return (
                         <div
                           key={`${holder.name}-${idx}`}
-                          className="p-3.5 sm:p-4 rounded-2xl bg-surface-ivory border border-gold-300/70 space-y-3"
+                          className="p-3.5 sm:p-4 rounded-xl sm:rounded-2xl bg-surface-ivory border border-neutral-border space-y-3"
                         >
                           {/* Profile + Photo */}
                           <div className="flex items-center gap-3.5">
@@ -1051,27 +1070,27 @@ export const CabinetOrgChart: React.FC = () => {
                               <img
                                 src={holder.photoUrl}
                                 alt={`Foto profil ${holder.name}`}
-                                className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover object-top shrink-0 border-2 border-gold-400/60 bg-white shadow-sm"
+                                className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover object-top shrink-0 border border-brand-antique-gold/60 bg-surface-white shadow-sm"
                               />
                             ) : (
                               <UserAvatar
                                 src={holder.photoUrl}
                                 name={holder.name}
-                                className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl border-2 border-gold-400/60"
-                                textClassName="text-lg sm:text-xl font-serif"
+                                className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl border border-brand-antique-gold/60"
+                                textClassName="text-lg sm:text-xl font-display"
                               />
                             )}
 
                             <div className="min-w-0 flex-1 space-y-1">
-                              <span className="inline-block px-2 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy text-[10px] font-mono font-bold uppercase tracking-wide">
+                              <span className="inline-block px-2 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy text-[11px] font-ui font-bold uppercase tracking-wide">
                                 {holder.positionTitle}
                               </span>
-                              <h4 className="font-serif font-bold text-base sm:text-lg text-wine-950 leading-tight">
+                              <h4 className="font-display font-bold text-base sm:text-lg text-wine-950 leading-tight">
                                 {holder.name}
                               </h4>
                               {(holder.studyProgram || holder.faculty) && (
                                 <div className="flex items-start gap-1.5 text-xs text-neutral-dark font-ui pt-0.5">
-                                  <GraduationCap className="w-3.5 h-3.5 text-gold-600 shrink-0 mt-0.5" />
+                                  <GraduationCap className="w-3.5 h-3.5 text-gold-700 shrink-0 mt-0.5" />
                                   <span className="leading-snug">
                                     {[holder.studyProgram, holder.faculty]
                                       .filter(Boolean)
@@ -1084,38 +1103,43 @@ export const CabinetOrgChart: React.FC = () => {
 
                           {/* Owned Businesses (if any) */}
                           {holderBusinesses.length > 0 && (
-                            <div className="pt-2.5 border-t border-wine-950/10 space-y-2">
-                              <div className="flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-brand-burgundy">
-                                <Briefcase className="w-3.5 h-3.5 text-gold-600 shrink-0" />
+                            <div className="pt-2.5 border-t border-neutral-border space-y-2">
+                              <div className="flex items-center gap-1.5 text-[11px] font-ui font-bold uppercase tracking-wider text-brand-burgundy">
+                                <Briefcase className="w-3.5 h-3.5 text-gold-700 shrink-0" />
                                 <span>Bisnis Kader ({holderBusinesses.length})</span>
                               </div>
                               <div className="space-y-2">
-                                {holderBusinesses.map((biz) => (
-                                  <Link
-                                    key={biz.id}
-                                    href={`/karya-kader/bisnis/${biz.id}`}
-                                    onClick={() => setSelectedNode(null)}
-                                    className="flex items-center gap-3 p-2.5 rounded-xl bg-white hover:bg-gold-50/70 border border-gold-300/60 hover:border-brand-burgundy/40 transition-colors group"
-                                  >
-                                    <img
-                                      src={
-                                        biz.image_url ||
-                                        "/assets/assets_logo/logo_hipmi.png"
-                                      }
-                                      alt={biz.name}
-                                      className="w-12 h-12 rounded-lg object-cover shrink-0 border border-wine-950/10 bg-surface-ivory"
-                                    />
-                                    <div className="min-w-0 flex-1">
-                                      <span className="text-[10px] font-mono font-bold uppercase text-brand-burgundy block truncate">
-                                        {biz.category}
-                                      </span>
-                                      <p className="font-serif font-bold text-xs sm:text-sm text-wine-950 group-hover:text-brand-burgundy truncate">
-                                        {biz.name}
-                                      </p>
-                                    </div>
-                                    <ExternalLink className="w-3.5 h-3.5 text-brand-burgundy shrink-0 opacity-75 group-hover:opacity-100" />
-                                  </Link>
-                                ))}
+                                {holderBusinesses.map((biz) => {
+                                  const bizImgSrc = biz.image_url || "/assets/assets_logo/logo_hipmi.png";
+                                  const isBizFallback = bizImgSrc.includes("logo_hipmi.png");
+                                  return (
+                                    <Link
+                                      key={biz.id}
+                                      href={`/karya-kader/bisnis/${biz.id}`}
+                                      onClick={() => setSelectedNode(null)}
+                                      className="flex items-center gap-3 p-2.5 rounded-xl bg-surface-white hover:bg-gold-50/70 border border-neutral-border hover:border-brand-burgundy/40 transition-colors group"
+                                    >
+                                      <img
+                                        src={bizImgSrc}
+                                        alt={biz.name}
+                                        className={`w-12 h-12 rounded-lg shrink-0 border border-neutral-border ${
+                                          isBizFallback
+                                            ? "object-contain p-1 bg-surface-warm-white"
+                                            : "object-cover bg-surface-ivory"
+                                        }`}
+                                      />
+                                      <div className="min-w-0 flex-1">
+                                        <span className="text-[11px] font-ui font-bold uppercase text-brand-burgundy block truncate">
+                                          {biz.category}
+                                        </span>
+                                        <p className="font-display font-bold text-xs sm:text-sm text-wine-950 group-hover:text-brand-burgundy truncate">
+                                          {biz.name}
+                                        </p>
+                                      </div>
+                                      <ExternalLink className="w-3.5 h-3.5 text-brand-burgundy shrink-0 opacity-75 group-hover:opacity-100" />
+                                    </Link>
+                                  );
+                                })}
                               </div>
                             </div>
                           )}
@@ -1125,24 +1149,24 @@ export const CabinetOrgChart: React.FC = () => {
                   </div>
                 )}
 
-                <div className="flex items-center justify-between pt-2 border-t border-wine-950/10">
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-neutral-border">
                   <button
                     type="button"
                     onClick={() => setSelectedNode(null)}
-                    className="min-h-[40px] px-4 py-2 rounded-full border border-wine-950/20 text-xs font-semibold text-neutral-dark hover:bg-neutral-50 transition-colors cursor-pointer"
+                    className="min-h-[44px] px-4 py-2 rounded-full border border-neutral-border text-xs font-ui font-semibold text-neutral-dark hover:bg-surface-soft-neutral transition-colors cursor-pointer"
                   >
                     Tutup
                   </button>
                   {selectedNode.href ? (
                     <Link
                       href={selectedNode.href}
-                      className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow transition-colors"
+                      className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-dark-wine text-white text-xs font-ui font-semibold shadow-sm transition-colors"
                     >
                       <span>Buka Halaman Unit</span>
                       <ExternalLink className="w-3.5 h-3.5" />
                     </Link>
                   ) : (
-                    <span className="text-[11px] text-brand-burgundy font-mono font-medium">
+                    <span className="text-[11px] text-brand-burgundy font-ui font-semibold">
                       ARTHAKARSA LEADERSHIP
                     </span>
                   )}

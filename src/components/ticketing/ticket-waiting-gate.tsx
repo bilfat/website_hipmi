@@ -84,11 +84,11 @@ export function TicketWaitingGate({
 
   return (
     <PublicShell>
-      <div className="mx-auto max-w-xl px-6 py-20 text-center" aria-live="polite">
+      <div className="mx-auto max-w-xl px-4 sm:px-6 py-16 sm:py-20 text-center" aria-live="polite">
         <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-brand-burgundy/10 text-brand-burgundy">
           {state?.status === "waiting" ? <Clock3 className="h-7 w-7" /> : <ShieldCheck className="h-7 w-7" />}
         </div>
-        <h1 className="font-serif text-3xl font-bold text-wine-950">
+        <h1 className="font-display text-2xl sm:text-3xl font-bold text-wine-950">
           {state?.status === "waiting" ? "Menunggu Giliran Tiket" : "Antrean Pembelian Tiket"}
         </h1>
         <p className="mt-3 text-sm text-neutral-dark">
@@ -105,11 +105,11 @@ export function TicketWaitingGate({
                 : "Menghubungkan ke antrean tiket..."}
         </p>
         {state?.status === "waiting" && (
-          <p className="mt-6 rounded-xl border border-brand-burgundy/20 bg-surface-card px-5 py-4 text-sm font-semibold text-wine-950">
+          <p className="mt-6 rounded-xl border border-brand-burgundy/20 bg-surface-card px-5 py-4 text-sm font-semibold text-wine-950 tabular-nums">
             Nomor referensi antrean: {state.queue_number}
           </p>
         )}
-        {error && <p className="mt-5 text-sm text-red-700">{error}</p>}
+        {error && <p role="alert" className="mt-5 text-sm text-status-error">{error}</p>}
         {(error || state?.status === "expired") && (
           <button
             type="button"
@@ -118,13 +118,13 @@ export function TicketWaitingGate({
               setState(null);
               setAttempt((value) => value + 1);
             }}
-            className="mt-6 rounded-full bg-brand-burgundy px-6 py-3 text-sm font-semibold text-white"
+            className="mt-6 min-h-[44px] rounded-full bg-brand-burgundy hover:bg-brand-dark-wine px-6 py-3 text-sm font-semibold text-white transition-colors"
           >
             Coba Masuk Antrean Lagi
           </button>
         )}
         {(state?.status === "closed" || state?.status === "sold_out") && (
-          <Link href="/aktivitas/agenda" className="mt-6 inline-block rounded-full border border-wine-950/20 px-6 py-3 text-sm font-semibold text-wine-950">
+          <Link href="/aktivitas/agenda" className="mt-6 min-h-[44px] inline-flex items-center justify-center rounded-full border border-neutral-border px-6 py-3 text-sm font-semibold text-wine-950 hover:bg-surface-warm-white transition-colors">
             Kembali ke Agenda
           </Link>
         )}

@@ -44,6 +44,10 @@ vi.mock("@/lib/server/supabase", () => ({
 }));
 
 import { POST } from "@/app/api/v1/events/[id]/check-in/route";
+import {
+  formatCheckInDateTimeWib,
+  formatCheckInTimeWib,
+} from "@/lib/ticket-checkin-time";
 
 const EVENT_ID = "11111111-1111-4111-8111-111111111111";
 const OTHER_EVENT_ID = "22222222-2222-4222-8222-222222222222";
@@ -147,6 +151,50 @@ describe("POST /api/v1/events/[id]/check-in", () => {
     expect(capturedUpdatePayload).toMatchObject({
       is_checked_in: true,
       check_in_method: "manual",
+      checked_in_at: expect.any(String),
     });
+  });
+
+  it("formats check-in timestamps in WIB and includes readable WIB time on duplicate scan", async () => {
+    expect(formatCheckInTimeWib("2026-12-21T01:45:00.000Z")).toBe("08:45 WIB");
+    expect(
+      formatCheckInTimeWib("2026-12-21T01:45:09.000Z", { withSeconds: true }),
+    ).toBe("08:45:09 WIB");
+    expect(formatCheckInDateTimeWib("2026-12-21T01:45:00.000Z")).toBe(
+      "21 Des 2026, 08:45 WIB",
+    );
+    expect(formatCheckInDateTimeWib(null)).toBeNull();
+
+    const maybeSingle = vi.fn().mockResolvedValue({
+      data: {
+        id: "t-3",
+        event_id: EVENT_ID,
+        ticket_token: "EVT-E77A94-0FA3A2693F9F",
+        participant_name: "tes",
+        participant_nim: "707012400044",
+        is_checked_in: true,
+        checked_in_at: "2026-12-21T01:45:00.000Z",
+      },
+      error: null,
+    });
+    mockFrom.mockReturnValue({
+      select: vi.fn().mockReturnValue({
+        eq: vi.fn().mockReturnValue({ maybeSingle }),
+      }),
+    });
+
+    const req = new Request(`http://localhost/api/v1/events/${EVENT_ID}/check-in`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ticket_token: "EVT-E77A94-0FA3A2693F9F",
+        method: "qr_scan",
+      }),
+    });
+    const res = await POST(req, { params: Promise.resolve({ id: EVENT_ID }) });
+    expect(res.status).toBe(409);
+    const body = await res.json();
+    expect(body.error.code).toBe("ALREADY_CHECKED_IN");
+    expect(body.error.message).toContain("21 Des 2026, 08:45 WIB");
   });
 });

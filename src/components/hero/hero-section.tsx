@@ -138,15 +138,15 @@ export const HeroSection: React.FC = () => {
 
   return (
     <section
-      className="relative w-full min-h-[100dvh] lg:h-[100dvh] lg:min-h-[620px] lg:max-h-[860px] xl:max-h-[900px] bg-gradient-to-b from-[#FFFFFF] via-[#FCF8F6] to-[#F8EFF1] overflow-hidden flex flex-col justify-between pt-[64px] sm:pt-[76px] lg:pt-14 pb-0 select-none"
+      className="relative w-full min-h-[100dvh] lg:h-[100dvh] lg:min-h-[620px] lg:max-h-[860px] xl:max-h-[900px] bg-gradient-to-b from-surface-white via-surface-warm-white to-surface-blush-mist overflow-hidden flex flex-col justify-between pt-[64px] sm:pt-[76px] lg:pt-14 pb-0 select-none"
       aria-label="Hero ARTHAKARSA Editorial"
     >
       {/* LAYER 1: Background Atmosphere Glows (desktop/tablet only for mobile GPU smoothness) */}
       <div className="hidden sm:block absolute inset-0 pointer-events-none z-0 overflow-hidden">
         {/* Central warm glow */}
-        <div className="absolute -top-20 left-1/2 -translate-x-1/2 w-[720px] sm:w-[980px] h-[450px] bg-gradient-to-b from-brand-burgundy/10 via-[#E8B577]/12 to-transparent rounded-full blur-3xl" />
+        <div className="absolute -top-20 left-1/2 -translate-x-1/2 w-[720px] sm:w-[980px] h-[450px] bg-gradient-to-b from-brand-burgundy/10 via-brand-antique-gold/10 to-transparent rounded-full blur-3xl" />
         {/* Left mauve accent */}
-        <div className="absolute top-1/3 -left-36 w-[450px] h-[450px] bg-[#A07A8E]/10 rounded-full blur-3xl" />
+        <div className="absolute top-1/3 -left-36 w-[450px] h-[450px] bg-accent-dusty-mauve/10 rounded-full blur-3xl" />
         {/* Right pale blush accent */}
         <div className="absolute top-1/4 -right-36 w-[480px] h-[480px] bg-brand-burgundy/8 rounded-full blur-3xl" />
       </div>
@@ -164,14 +164,14 @@ export const HeroSection: React.FC = () => {
       </div>
 
       {/* LAYER 3: Giant Backdrop Typography "ARTHAKARSA"
-          On mobile sits softly behind the "MENCETAK WIRAUSAHA" tagline; on desktop spans upper backdrop */}
+          Hidden below lg to prevent text occlusion over stacked mobile intro/tagline */}
       <div
-        className="absolute inset-0 flex items-start lg:items-center justify-center pointer-events-none z-10 overflow-hidden pt-[258px] sm:pt-[285px] md:pt-[275px] lg:pt-0 lg:-translate-y-32 xl:-translate-y-36"
+        className="hidden lg:flex absolute inset-0 items-center justify-center pointer-events-none z-10 overflow-hidden lg:-translate-y-32 xl:-translate-y-36"
         aria-hidden="true"
       >
         <motion.div
           key={`backdrop-${slide.id}`}
-          className="w-full max-w-[1440px] mx-auto text-center px-3 sm:px-6 lg:px-8"
+          className="w-full max-w-[1440px] mx-auto text-center px-6 lg:px-8"
           initial={isReducedMotion ? undefined : { x: 80, opacity: 0 }}
           animate={{ x: 0, opacity: 1 }}
           transition={{
@@ -180,15 +180,7 @@ export const HeroSection: React.FC = () => {
             ease: editorialEase,
           }}
         >
-          <span
-            className="block font-ui font-black whitespace-nowrap text-[10.8vw] sm:text-[10.8vw] md:text-[10.6vw] lg:text-[min(10.4vw,152px)] xl:text-[min(10.2vw,176px)] 2xl:text-[min(10vw,196px)] leading-none tracking-[0.02em] sm:tracking-[0.04em] lg:tracking-[0.05em] uppercase select-none"
-            style={{
-              background:
-                "linear-gradient(180deg, rgba(90, 23, 34, 0.28) 0%, rgba(221, 165, 173, 0.18) 65%, rgba(90, 23, 34, 0.04) 100%)",
-              WebkitBackgroundClip: "text",
-              WebkitTextFillColor: "transparent",
-            }}
-          >
+          <span className="block font-ui font-black whitespace-nowrap lg:text-[min(10.4vw,152px)] xl:text-[min(10.2vw,176px)] 2xl:text-[min(10vw,196px)] leading-none tracking-[0.05em] uppercase select-none text-brand-burgundy/10">
             {slide.backdropWord}
           </span>
         </motion.div>

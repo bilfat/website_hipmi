@@ -7,16 +7,13 @@ import { PublicShell } from "@/components/layout/public-shell";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
 import { BrandLoader } from "@/components/ui/brand-loader";
-import { TicketWaitingGate } from "@/components/ticketing/ticket-waiting-gate";
 import { useTicketEventDetail } from "@/lib/client/ticket-event";
 import {
   ArrowLeft,
   ArrowRight,
   ShieldCheck,
-  UserCheck,
   Ticket,
-  Clock,
-  Sparkles
+  UserCheck,
 } from "lucide-react";
 
 export default function TicketRegistrationPage({
@@ -32,12 +29,7 @@ export default function TicketRegistrationPage({
 }
 
 function TicketRegistrationGate({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = use(params);
-  return (
-    <TicketWaitingGate key={id} eventId={id}>
-      <TicketRegistrationContent params={params} />
-    </TicketWaitingGate>
-  );
+  return <TicketRegistrationContent params={params} />;
 }
 
 function TicketRegistrationContent({
@@ -62,7 +54,6 @@ function TicketRegistrationContent({
 
   // Map faculty & study program from currentUser if available
   const userFacultyObj = store.faculties.find((f) => f.id === currentUser?.faculty_id) || store.faculties[0];
-  const userStudyProgramObj = userFacultyObj?.study_programs?.find((sp: { id: string; name: string }) => sp.id === currentUser?.study_program_id) || userFacultyObj?.study_programs?.[0];
 
   // 6 Identity fields state (never prefill NIM/phone/consent defaults for guests)
   const [name, setName] = useState(currentUser?.name || "");
@@ -70,11 +61,7 @@ function TicketRegistrationContent({
   const [email, setEmail] = useState(currentUser?.email || "");
   const [phone, setPhone] = useState(currentUser?.phone || "");
   const [faculty, setFaculty] = useState(userFacultyObj?.name || "");
-
-  const currentFacultyObj = store.faculties.find((f) => f.name === faculty) || store.faculties[0];
-  const [studyProgram, setStudyProgram] = useState(
-    currentUser?.study_program || userStudyProgramObj?.name || "",
-  );
+  const [studyProgram, setStudyProgram] = useState(currentUser?.study_program || "");
 
   const [agreedConsent, setAgreedConsent] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -84,20 +71,20 @@ function TicketRegistrationContent({
     if (!faculty && userFacultyObj?.name) {
       setFaculty(userFacultyObj.name);
     }
-    if (!studyProgram && (currentUser?.study_program || userStudyProgramObj?.name)) {
-      setStudyProgram(currentUser?.study_program || userStudyProgramObj?.name || "");
+    if (!studyProgram && currentUser?.study_program) {
+      setStudyProgram(currentUser.study_program);
     }
-  }, [faculty, studyProgram, userFacultyObj?.name, userStudyProgramObj?.name, currentUser?.study_program]);
+  }, [faculty, studyProgram, userFacultyObj?.name, currentUser?.study_program]);
 
   if (!evt) {
     if (eventLoading) return <BrandLoader message="Memuat acara..." />;
     return (
       <PublicShell>
-        <div className="max-w-xl mx-auto px-6 py-20 text-center space-y-4">
-          <Ticket className="w-12 h-12 text-amber-600 mx-auto" />
-          <h1 className="font-serif text-2xl font-bold text-wine-950">Acara Tidak Ditemukan</h1>
+        <div className="max-w-xl mx-auto px-4 sm:px-6 py-20 text-center space-y-4">
+          <Ticket className="w-12 h-12 text-status-warning mx-auto" />
+          <h1 className="font-display text-2xl font-bold text-wine-950">Acara Tidak Ditemukan</h1>
           <p className="text-xs text-neutral-dark">{eventError || "Agenda acara yang Anda cari tidak tersedia atau belum dipublikasikan."}</p>
-          <Link href="/aktivitas/agenda" className="inline-block px-6 py-2.5 rounded-full bg-brand-burgundy text-white text-xs font-semibold">
+          <Link href="/aktivitas/agenda" className="min-h-[44px] inline-flex items-center justify-center px-6 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-dark-wine text-white text-xs font-semibold transition-colors">
             Kembali ke Daftar Agenda
           </Link>
         </div>
@@ -107,14 +94,6 @@ function TicketRegistrationContent({
 
   const handleFacultyChange = (newFaculty: string) => {
     setFaculty(newFaculty);
-    const fObj = store.faculties.find((f) => f.name === newFaculty);
-    if (fObj && fObj.study_programs && fObj.study_programs.length > 0) {
-      setStudyProgram(fObj.study_programs[0].name);
-    } else if (newFaculty === "Umum / Eksternal") {
-      setStudyProgram("Umum / Eksternal Universitas Telkom");
-    } else {
-      setStudyProgram("");
-    }
   };
 
   const handlePrefillCurrentUser = () => {
@@ -191,253 +170,249 @@ function TicketRegistrationContent({
 
   return (
     <PublicShell>
-      <div className="max-w-4xl mx-auto px-6 space-y-8 pb-16">
-        {/* Navigation Breadcrumb */}
-        <Link
-          href={`/aktivitas/agenda/${evt.id}/tiket`}
-          className="inline-flex items-center gap-1.5 text-xs text-neutral-dark hover:text-brand-burgundy transition-colors"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Kembali ke Pemilihan Tiket</span>
-        </Link>
-
-        {/* Header Section */}
-        <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase bg-wine-950/5 text-neutral-light">
-              Langkah 2 dari 3
-            </span>
-          </div>
-          <h1 className="font-serif text-3xl sm:text-4xl font-bold text-wine-950">
-            Formulir Data Diri Peserta
-          </h1>
-          <p className="text-xs sm:text-sm text-neutral-dark">
-            Pastikan data diri Anda akurat untuk penerbitan e-tiket resmi dan verifikasi kehadiran.
-          </p>
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pb-6 lg:-mt-4">
+        {/* Top Utility Bar */}
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <Link
+            href={`/aktivitas/agenda/${evt.id}/tiket`}
+            className="min-h-[44px] inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-medium text-neutral-dark hover:text-brand-burgundy transition-colors"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Kembali ke Pilih Tiket</span>
+          </Link>
+          <span className="text-[11px] px-2.5 py-0.5 rounded-full font-ui tabular-nums font-bold uppercase bg-surface-warm-white border border-neutral-border text-neutral-muted">
+            Langkah 2 dari 3
+          </span>
         </div>
 
-        {/* Ticket Summary Capsule */}
-        <div className="p-4 sm:p-5 rounded-xl sm:rounded-2xl bg-surface-card border border-wine-950/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <Ticket className="w-4 h-4 text-brand-burgundy" />
-              <span className="text-xs font-mono font-bold uppercase text-brand-burgundy">
-                {selectedTicket?.name || "Kategori Tiket"}
-              </span>
+        {/* Desktop 2-Column Split (Summary Rail + Compact Form) / Compact Mobile Stack */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-start">
+          {/* Left Summary Rail */}
+          <div className="lg:col-span-4 space-y-3">
+            <div className="space-y-1">
+              <h1 className="font-display text-xl sm:text-2xl font-bold text-wine-950 leading-snug tracking-tight">
+                Formulir Data Diri Peserta
+              </h1>
+              <p className="text-xs text-neutral-muted leading-relaxed">
+                Lengkapi 6 data berikut untuk penerbitan e-tiket dan presensi acara.
+              </p>
             </div>
-            <h3 className="font-serif text-lg font-bold text-wine-950">
-              {evt.title}
-            </h3>
-            <p className="text-xs text-neutral-muted">
-              Venue: {evt.location}
-            </p>
-          </div>
 
-          <div className="sm:text-right shrink-0 pt-3 sm:pt-0 border-t sm:border-t-0 border-wine-950/10">
-            <span className="text-[11px] text-neutral-muted block uppercase font-mono">
-              Total Biaya
-            </span>
-            <span className="font-serif text-xl sm:text-2xl font-bold text-brand-burgundy">
-              {selectedTicket?.price === 0
-                ? "GRATIS"
-                : `Rp ${selectedTicket?.price.toLocaleString("id-ID")}`}
-            </span>
-          </div>
-        </div>
-
-        {/* Logged-in User Autofill Hint */}
-        {currentUser && (
-          <div className="p-3.5 rounded-xl bg-gold-400/10 border border-gold-400/20 flex flex-wrap items-center justify-between gap-2 text-xs text-wine-950">
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-gold-600 shrink-0" />
-              <span>
-                Sedang login sebagai <strong>{currentUser.name}</strong>?
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={handlePrefillCurrentUser}
-              className="min-h-[38px] sm:min-h-0 px-3 py-1.5 sm:py-1 rounded-lg bg-white border border-gold-500/30 text-wine-950 font-medium hover:bg-gold-50 transition-colors text-[11px]"
-            >
-              Gunakan Data Akun Ini
-            </button>
-          </div>
-        )}
-
-        {/* Registration Form */}
-        <form onSubmit={handleSubmit} className="space-y-6">
-          <div className="p-4 sm:p-8 rounded-xl sm:rounded-3xl bg-surface-card border border-wine-950/10 shadow-lg space-y-5 sm:space-y-6">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-wine-950/80 font-mono">
-              6 Kolom Identitas Peserta
-            </h2>
-
-            {errorMsg && (
-              <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">
-                {errorMsg}
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-              {/* Field 1: Nama Lengkap */}
-              <div className="space-y-1.5 sm:col-span-2">
-                <label className="text-xs font-semibold text-wine-950">
-                  1. Nama Lengkap (Sesuai KTP / KTM) <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Contoh: Muhammad Bintang Al-Fath"
-                  className="w-full px-4 py-2.5 rounded-xl bg-white border border-wine-950/15 focus:outline-none focus:ring-2 focus:ring-brand-burgundy/30 text-sm text-wine-950"
-                />
+            {/* Ticket Summary Card */}
+            <div className="p-4 rounded-xl bg-surface-warm-white border border-neutral-border flex sm:flex-col items-center sm:items-stretch justify-between gap-2.5">
+              <div className="space-y-0.5 min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <Ticket className="w-3.5 h-3.5 text-brand-burgundy shrink-0" />
+                  <span className="text-[11px] font-ui font-bold uppercase text-brand-burgundy truncate">
+                    {selectedTicket?.name || "Kategori Tiket"}
+                  </span>
+                </div>
+                <h2 className="font-display text-sm sm:text-base font-bold text-wine-950 leading-snug line-clamp-2">
+                  {evt.title}
+                </h2>
+                <p className="text-[11px] sm:text-xs text-neutral-muted truncate">
+                  {evt.location}
+                </p>
               </div>
 
-              {/* Field 2: NIM */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-wine-950">
-                  2. Nomor Induk Mahasiswa (NIM) <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={nim}
-                  onChange={(e) => setNim(e.target.value)}
-                  placeholder="Contoh: 1301213001"
-                  className="w-full px-4 py-2.5 rounded-xl bg-white border border-wine-950/15 focus:outline-none focus:ring-2 focus:ring-brand-burgundy/30 text-sm text-wine-950 font-mono"
-                />
-              </div>
-
-              {/* Field 3: WhatsApp */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-wine-950">
-                  3. Nomor WhatsApp Aktif <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="tel"
-                  required
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="Contoh: 081234567890"
-                  className="w-full px-4 py-2.5 rounded-xl bg-white border border-wine-950/15 focus:outline-none focus:ring-2 focus:ring-brand-burgundy/30 text-sm text-wine-950"
-                />
-              </div>
-
-              {/* Field 4: Email */}
-              <div className="space-y-1.5 sm:col-span-2">
-                <label className="text-xs font-semibold text-wine-950">
-                  4. Alamat Email Aktif <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Contoh: bintang@telkomuniversity.ac.id"
-                  className="w-full px-4 py-2.5 rounded-xl bg-white border border-wine-950/15 focus:outline-none focus:ring-2 focus:ring-brand-burgundy/30 text-sm text-wine-950"
-                />
-                <span className="text-[11px] text-neutral-muted block">
-                  E-tiket dan konfirmasi pemesanan akan dikirimkan ke alamat email ini.
+              <div className="text-right sm:text-left shrink-0 sm:pt-2.5 sm:border-t border-neutral-border">
+                <span className="text-[11px] text-neutral-muted block uppercase font-ui">
+                  Total Biaya
+                </span>
+                <span className="font-display text-base sm:text-xl font-bold text-brand-burgundy tabular-nums">
+                  {selectedTicket?.price === 0
+                    ? "GRATIS"
+                    : `Rp ${selectedTicket?.price.toLocaleString("id-ID")}`}
                 </span>
               </div>
+            </div>
 
-              {/* Field 5: Fakultas */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-wine-950">
-                  5. Fakultas <span className="text-red-500">*</span>
-                </label>
-                <select
-                  value={faculty}
-                  onChange={(e) => handleFacultyChange(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl bg-white border border-wine-950/15 focus:outline-none focus:ring-2 focus:ring-brand-burgundy/30 text-sm text-wine-950"
+            {/* Logged-in User Autofill Hint */}
+            {currentUser && (
+              <div className="p-3 rounded-xl bg-gold-50 border border-brand-antique-gold/40 flex items-center justify-between gap-2 text-[11px] text-wine-950">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <UserCheck className="w-3.5 h-3.5 text-brand-muted-copper shrink-0" />
+                  <span className="truncate">
+                    Akun: <strong>{currentUser.name}</strong>
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handlePrefillCurrentUser}
+                  className="shrink-0 min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg bg-surface-white border border-neutral-border hover:border-brand-burgundy/40 text-wine-950 font-semibold transition-colors text-[11px] cursor-pointer"
                 >
-                  {store.faculties.map((f) => (
-                    <option key={f.id} value={f.name}>
-                      {f.name}
-                    </option>
-                  ))}
-                  <option value="Umum / Eksternal">Umum / Eksternal</option>
-                </select>
+                  Isi Otomatis
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Right Form Card */}
+          <form onSubmit={handleSubmit} className="lg:col-span-8">
+            <div className="p-4 sm:p-6 rounded-xl bg-surface-white border border-neutral-border space-y-4">
+              <div className="flex items-center justify-between pb-2.5 border-b border-neutral-stroke-soft">
+                <h2 className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-wine-950/80 font-ui">
+                  Identitas Peserta
+                </h2>
+                <span className="text-[11px] text-neutral-muted">Wajib diisi semua (*)</span>
               </div>
 
-              {/* Field 6: Program Studi */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-wine-950">
-                  6. Program Studi / Instansi <span className="text-red-500">*</span>
-                </label>
-                {faculty !== "Umum / Eksternal" &&
-                currentFacultyObj?.study_programs &&
-                currentFacultyObj.study_programs.length > 0 ? (
+              {errorMsg && (
+                <div role="alert" className="p-3 rounded-lg bg-status-error-surface border border-status-error/25 text-xs text-status-error">
+                  {errorMsg}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {/* Field 1: Nama Lengkap */}
+                <div className="space-y-1">
+                  <label htmlFor="daftar-name" className="text-xs font-semibold text-wine-950 block">
+                    1. Nama Lengkap (KTP/KTM) <span className="text-status-error">*</span>
+                  </label>
+                  <input
+                    id="daftar-name"
+                    type="text"
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Contoh: Muhammad Bintang Al-Fath"
+                    className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg bg-surface-white border border-neutral-border focus:outline-none focus:ring-2 focus:ring-brand-burgundy/25 text-base sm:text-sm text-wine-950 placeholder:text-neutral-muted/90"
+                  />
+                </div>
+
+                {/* Field 2: NIM */}
+                <div className="space-y-1">
+                  <label htmlFor="daftar-nim" className="text-xs font-semibold text-wine-950 block">
+                    2. NIM <span className="text-status-error">*</span>
+                  </label>
+                  <input
+                    id="daftar-nim"
+                    type="text"
+                    required
+                    value={nim}
+                    onChange={(e) => setNim(e.target.value)}
+                    placeholder="Contoh: 1301213001"
+                    className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg bg-surface-white border border-neutral-border focus:outline-none focus:ring-2 focus:ring-brand-burgundy/25 text-base sm:text-sm text-wine-950 font-ui tabular-nums placeholder:text-neutral-muted/90"
+                  />
+                </div>
+
+                {/* Field 3: WhatsApp */}
+                <div className="space-y-1">
+                  <label htmlFor="daftar-phone" className="text-xs font-semibold text-wine-950 block">
+                    3. Nomor WhatsApp Aktif <span className="text-status-error">*</span>
+                  </label>
+                  <input
+                    id="daftar-phone"
+                    type="tel"
+                    required
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="Contoh: 081234567890"
+                    className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg bg-surface-white border border-neutral-border focus:outline-none focus:ring-2 focus:ring-brand-burgundy/25 text-base sm:text-sm text-wine-950 tabular-nums placeholder:text-neutral-muted/90"
+                  />
+                </div>
+
+                {/* Field 4: Email */}
+                <div className="space-y-1">
+                  <label htmlFor="daftar-email" className="text-xs font-semibold text-wine-950 block">
+                    4. Alamat Email Aktif <span className="text-status-error">*</span>
+                  </label>
+                  <input
+                    id="daftar-email"
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="E-tiket dikirim ke email ini"
+                    className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg bg-surface-white border border-neutral-border focus:outline-none focus:ring-2 focus:ring-brand-burgundy/25 text-base sm:text-sm text-wine-950 placeholder:text-neutral-muted/90"
+                  />
+                </div>
+
+                {/* Field 5: Fakultas */}
+                <div className="space-y-1">
+                  <label htmlFor="daftar-faculty" className="text-xs font-semibold text-wine-950 block">
+                    5. Fakultas <span className="text-status-error">*</span>
+                  </label>
                   <select
-                    value={studyProgram}
-                    onChange={(e) => setStudyProgram(e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl bg-white border border-wine-950/15 focus:outline-none focus:ring-2 focus:ring-brand-burgundy/30 text-sm text-wine-950"
+                    id="daftar-faculty"
+                    value={faculty}
+                    onChange={(e) => handleFacultyChange(e.target.value)}
+                    className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg bg-surface-white border border-neutral-border focus:outline-none focus:ring-2 focus:ring-brand-burgundy/25 text-base sm:text-sm text-wine-950"
                   >
-                    {currentFacultyObj.study_programs.map((sp: { id: string; name: string }) => (
-                      <option key={sp.id} value={sp.name}>
-                        {sp.name}
+                    {store.faculties.map((f) => (
+                      <option key={f.id} value={f.name}>
+                        {f.name}
                       </option>
                     ))}
+                    <option value="Umum / Eksternal">Umum / Eksternal</option>
                   </select>
-                ) : (
+                </div>
+
+                {/* Field 6: Program Studi */}
+                <div className="space-y-1">
+                  <label htmlFor="daftar-prodi" className="text-xs font-semibold text-wine-950 block">
+                    6. Program Studi / Instansi <span className="text-status-error">*</span>
+                  </label>
                   <input
+                    id="daftar-prodi"
                     type="text"
                     required
                     value={studyProgram}
                     onChange={(e) => setStudyProgram(e.target.value)}
-                    placeholder="Contoh: Umum / S1 Manajemen / Nama Instansi"
-                    className="w-full px-4 py-2.5 rounded-xl bg-white border border-wine-950/15 focus:outline-none focus:ring-2 focus:ring-brand-burgundy/30 text-sm text-wine-950"
+                    placeholder="Contoh: S1 Manajemen / Instansi"
+                    className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg bg-surface-white border border-neutral-border focus:outline-none focus:ring-2 focus:ring-brand-burgundy/25 text-base sm:text-sm text-wine-950 placeholder:text-neutral-muted/90"
                   />
-                )}
+                </div>
+              </div>
+
+              {/* Consent Checkbox */}
+              <div className="pt-2.5 border-t border-neutral-stroke-soft">
+                <label htmlFor="daftar-consent" className="flex items-start gap-2.5 cursor-pointer py-1.5 text-[11px] sm:text-xs text-neutral-muted">
+                  <input
+                    id="daftar-consent"
+                    type="checkbox"
+                    checked={agreedConsent}
+                    onChange={(e) => setAgreedConsent(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 rounded border-neutral-border text-brand-burgundy focus:ring-brand-burgundy/30 shrink-0"
+                  />
+                  <span className="leading-snug">
+                    Data yang saya masukkan benar &amp; saya menyetujui tata tertib serta verifikasi kehadiran acara HIPMI CENTRAL.
+                  </span>
+                </label>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="pt-3 border-t border-neutral-stroke-soft flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2.5 sm:gap-3">
+                <Link
+                  href={`/aktivitas/agenda/${evt.id}/tiket`}
+                  className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center px-5 py-2.5 rounded-full border border-neutral-border text-xs font-semibold text-wine-950 hover:bg-surface-warm-white transition-colors"
+                >
+                  Ubah Tiket
+                </Link>
+
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-dark-wine text-white font-semibold text-xs sm:text-[13px] transition-all flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                >
+                  {isSubmitting ? (
+                    <span>Memproses Data...</span>
+                  ) : selectedTicket?.price > 0 ? (
+                    <>
+                      <span>Lanjut Bayar QRIS (5 Menit)</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </>
+                  ) : (
+                    <>
+                      <span>Konfirmasi &amp; Terbitkan E-Tiket</span>
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                    </>
+                  )}
+                </button>
               </div>
             </div>
-
-            {/* Consent Checkbox */}
-            <div className="pt-4 border-t border-wine-950/10">
-              <label className="flex items-start gap-3 cursor-pointer text-xs text-neutral-dark">
-                <input
-                  type="checkbox"
-                  checked={agreedConsent}
-                  onChange={(e) => setAgreedConsent(e.target.checked)}
-                  className="mt-0.5 rounded border-wine-950/20 text-brand-burgundy focus:ring-brand-burgundy/30"
-                />
-                <span className="leading-relaxed">
-                  Saya menyatakan bahwa data yang saya masukkan adalah sah dan benar. Saya menyetujui seluruh ketentuan tata tertib acara HIPMI CENTRAL serta penggunaan data pribadi untuk keperluan verifikasi kehadiran acara ini.
-                </span>
-              </label>
-            </div>
-          </div>
-
-          {/* Action Button */}
-          <div className="flex flex-wrap items-center justify-end gap-3 sm:gap-4">
-            <Link
-              href={`/aktivitas/agenda/${evt.id}/tiket`}
-              className="min-h-[44px] inline-flex items-center justify-center px-6 py-2.5 rounded-full border border-wine-950/20 text-xs font-medium text-wine-950 hover:bg-wine-950/5 transition-colors"
-            >
-              Ubah Tiket
-            </Link>
-
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="px-8 py-3 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white font-medium text-xs sm:text-sm shadow-xl transition-all flex items-center gap-2 disabled:opacity-50"
-            >
-              {isSubmitting ? (
-                <span>Memproses Data...</span>
-              ) : selectedTicket?.price > 0 ? (
-                <>
-                  <span>Lanjut ke Pembayaran QRIS (5 Menit)</span>
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              ) : (
-                <>
-                  <span>Konfirmasi & Terbitkan E-Tiket Gratis</span>
-                  <ShieldCheck className="w-4 h-4" />
-                </>
-              )}
-            </button>
-          </div>
-        </form>
+          </form>
+        </div>
       </div>
     </PublicShell>
   );

@@ -22,7 +22,6 @@ import {
   FileCheck,
   QrCode,
   Send,
-  Sparkles,
   UserCheck,
 } from "lucide-react";
 
@@ -213,7 +212,7 @@ function SubmitMedpartContent() {
         <div className="pt-2">
           <Link
             href="/aktivitas/media-partner"
-            className="text-xs font-semibold text-brand-burgundy hover:underline inline-flex items-center gap-1"
+            className="min-h-[44px] text-xs font-semibold text-brand-burgundy hover:underline inline-flex items-center gap-1"
           >
             <ArrowLeft className="w-3.5 h-3.5" /> Kembali ke Layanan Media Partner
           </Link>
@@ -222,20 +221,19 @@ function SubmitMedpartContent() {
         {/* Header & Stepper */}
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold-50 border border-gold-300 text-[11px] font-mono font-bold uppercase text-brand-burgundy">
-              <Sparkles className="w-3.5 h-3.5 text-gold-600" />
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold-50 border border-gold-300 text-[11px] font-ui font-bold uppercase text-brand-burgundy">
               <span>Formulir Pengajuan Media Partner</span>
             </span>
-            <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold text-wine-950">
               Ajukan Publikasi Kegiatan
             </h1>
-            <p className="text-xs sm:text-sm text-neutral-dark font-sans">
+            <p className="text-xs sm:text-sm text-neutral-dark font-ui">
               Lengkapi formulir di bawah dalam 3 langkah ringkas. Setelah dikirim, Anda langsung memperoleh ID Pengajuan untuk pelacakan status dan revisi.
             </p>
           </div>
 
           {!submittedResult && (
-            <div className="grid grid-cols-3 gap-2 sm:gap-3">
+            <div className="grid grid-cols-3 gap-1.5 sm:gap-3">
               {[
                 { num: 1, title: "Pilih Paket" },
                 { num: 2, title: "Data & Kegiatan" },
@@ -248,21 +246,22 @@ function SubmitMedpartContent() {
                     key={s.num}
                     type="button"
                     disabled={s.num > step}
+                    aria-current={isCurrent ? "step" : undefined}
                     onClick={() => {
                       if (s.num < step) setStep(s.num as 1 | 2 | 3);
                     }}
-                    className={`p-3 rounded-2xl border text-left transition-all ${
+                    className={`min-h-[44px] p-2.5 sm:p-3 rounded-xl text-left transition-all ${
                       isCurrent
-                        ? "bg-brand-burgundy text-white border-brand-burgundy shadow-sm"
+                        ? "bg-brand-burgundy text-white border border-brand-burgundy shadow-sm"
                         : isDone
-                          ? "bg-emerald-50 text-emerald-900 border-emerald-200 cursor-pointer hover:bg-emerald-100/70"
-                          : "bg-surface-card text-neutral-dark border-wine-950/10 opacity-70"
+                          ? "bg-status-success-surface text-emerald-900 border border-emerald-200 cursor-pointer hover:bg-emerald-100/70"
+                          : "bg-surface-card text-neutral-dark border border-neutral-border opacity-75"
                     }`}
                   >
-                    <span className="text-[10px] font-mono uppercase tracking-wider font-bold block opacity-80">
+                    <span className="text-[11px] font-ui tabular-nums uppercase tracking-wide font-bold block opacity-90">
                       Langkah {s.num}
                     </span>
-                    <span className="text-xs font-semibold block truncate mt-0.5">
+                    <span className="text-[11px] sm:text-xs font-semibold block leading-tight mt-0.5 break-words">
                       {s.title}
                     </span>
                   </button>
@@ -274,64 +273,65 @@ function SubmitMedpartContent() {
 
         {/* Success Receipt Card */}
         {submittedResult ? (
-          <div className="p-8 rounded-3xl bg-surface-card border border-emerald-300 shadow-lg text-center space-y-6">
-            <div className="w-16 h-16 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center mx-auto text-emerald-600">
+          <div role="status" className="p-5 sm:p-8 rounded-xl sm:rounded-2xl bg-surface-card border border-emerald-300 shadow-card-hover text-center space-y-6">
+            <div className="w-16 h-16 rounded-xl bg-status-success-surface border border-emerald-200 flex items-center justify-center mx-auto text-status-success">
               <CheckCircle2 className="w-8 h-8" />
             </div>
 
             <div className="space-y-2 max-w-lg mx-auto">
-              <span className="text-xs font-mono font-bold uppercase text-emerald-700 tracking-wider">
+              <span className="text-xs font-ui font-bold uppercase text-emerald-800 tracking-wider">
                 Status: Pending Review • Terkirim
               </span>
-              <h2 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950">
+              <h2 className="font-display text-2xl sm:text-3xl font-bold text-wine-950">
                 Pengajuan Media Partner Berhasil Dikirim
               </h2>
-              <p className="text-xs sm:text-sm text-neutral-dark font-sans leading-relaxed">
+              <p className="text-xs sm:text-sm text-neutral-dark font-ui leading-relaxed">
                 Simpan <strong>ID Pengajuan</strong> dan <strong>Nama Event</strong> berikut untuk memantau proses verifikasi {isPaidPkg ? "pembayaran" : "persyaratan"} dan dokumen oleh tim Medkom.
               </p>
             </div>
 
-            <div className="p-5 rounded-2xl bg-surface-ivory border border-gold-300 max-w-md mx-auto space-y-3">
+            <div className="p-4 sm:p-5 rounded-xl bg-surface-ivory border border-gold-300 max-w-md mx-auto space-y-3">
               <div>
-                <span className="text-[11px] font-mono uppercase text-neutral-dark block">
+                <span className="text-[11px] font-ui uppercase text-neutral-dark block">
                   ID Pengajuan Anda
                 </span>
-                <div className="flex items-center justify-center gap-2 mt-1">
-                  <span className="font-mono text-2xl sm:text-3xl font-bold text-brand-burgundy tracking-wider">
+                <div className="flex flex-wrap items-center justify-center gap-2 mt-1">
+                  <span className="font-ui tabular-nums text-xl sm:text-3xl font-bold text-brand-burgundy tracking-wider break-all">
                     {submittedResult.trackingCode}
                   </span>
                   <button
                     type="button"
                     onClick={handleCopyId}
-                    className="p-2 rounded-xl bg-white border border-wine-200 hover:bg-gold-50 text-wine-950 transition-all"
+                    aria-label="Salin ID Pengajuan"
+                    className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg bg-surface-white border border-neutral-border hover:bg-gold-50 text-wine-950 transition-all"
                     title="Salin ID Pengajuan"
                   >
                     {copied ? (
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                      <CheckCircle2 className="w-4 h-4 text-status-success" />
                     ) : (
                       <Copy className="w-4 h-4" />
                     )}
                   </button>
                 </div>
               </div>
-              <div className="pt-2 border-t border-[#E9E1DC] text-xs text-wine-950">
+              <div className="pt-2 border-t border-neutral-border text-xs text-wine-950">
                 <span className="text-neutral-dark">Nama Event: </span>
                 <strong>{submittedResult.eventName}</strong>
               </div>
             </div>
 
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 pt-2">
               <Link
                 href={`/aktivitas/media-partner/cek-status?code=${encodeURIComponent(
                   submittedResult.trackingCode,
                 )}&event_name=${encodeURIComponent(submittedResult.eventName)}`}
-                className="w-full sm:w-auto px-6 py-3 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm transition-all"
+                className="min-h-[44px] inline-flex items-center justify-center w-full sm:w-auto px-6 py-3 rounded-full bg-brand-burgundy hover:bg-brand-dark-wine text-white text-xs font-semibold shadow-sm transition-all"
               >
                 Pantau Status Pengajuan →
               </Link>
               <Link
                 href="/aktivitas/media-partner"
-                className="w-full sm:w-auto px-6 py-3 rounded-full bg-surface-ivory border border-wine-200 hover:bg-gold-50 text-wine-950 text-xs font-semibold transition-all"
+                className="min-h-[44px] inline-flex items-center justify-center w-full sm:w-auto px-6 py-3 rounded-full bg-surface-ivory border border-neutral-border hover:bg-gold-50 text-wine-950 text-xs font-semibold transition-all"
               >
                 Kembali ke Katalog Paket
               </Link>
@@ -340,8 +340,8 @@ function SubmitMedpartContent() {
         ) : (
           <div className="space-y-6">
             {errorMsg && (
-              <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              <div role="alert" className="p-4 rounded-xl bg-status-error-surface border border-status-error/25 text-status-error text-xs font-semibold flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-status-error shrink-0" />
                 <span>{errorMsg}</span>
               </div>
             )}
@@ -350,7 +350,7 @@ function SubmitMedpartContent() {
             {step === 1 && (
               <div className="space-y-5">
                 {activePackages.length === 0 ? (
-                  <div className="p-8 rounded-3xl bg-surface-card border border-wine-950/10 text-center text-xs text-neutral-dark">
+                  <div className="p-5 sm:p-8 rounded-xl sm:rounded-2xl bg-surface-card border border-neutral-border text-center text-xs text-neutral-dark">
                     Belum ada paket media partner yang aktif saat ini.
                   </div>
                 ) : (
@@ -362,41 +362,42 @@ function SubmitMedpartContent() {
                         <button
                           key={pkg.id}
                           type="button"
+                          aria-pressed={selected}
                           onClick={() => setSelectedPackageId(pkg.id)}
-                          className={`p-5 rounded-3xl border text-left transition-all flex flex-col justify-between gap-4 ${
+                          className={`p-5 rounded-xl sm:rounded-2xl border text-left transition-all flex flex-col justify-between gap-4 ${
                             selected
-                              ? "bg-white border-2 border-brand-burgundy shadow-md ring-2 ring-brand-burgundy/10"
-                              : "bg-surface-card border-wine-950/10 hover:border-brand-burgundy/40"
+                              ? "bg-surface-white border-brand-burgundy shadow-card ring-2 ring-brand-burgundy/15"
+                              : "bg-surface-card border-neutral-border hover:border-brand-burgundy/40"
                           }`}
                         >
                           <div className="space-y-2.5 w-full">
-                            <div className="flex items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
                               <span
-                                className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase border ${
+                                className={`px-2.5 py-0.5 rounded-full text-[11px] font-ui font-bold uppercase border ${
                                   pkgPaid
                                     ? "bg-gold-100 text-gold-900 border-gold-300"
-                                    : "bg-emerald-100 text-emerald-800 border-emerald-200"
+                                    : "bg-status-success-surface text-emerald-800 border-emerald-200"
                                 }`}
                               >
                                 {pkg.type}
                               </span>
-                              <span className="font-serif font-bold text-lg text-brand-burgundy">
+                              <span className="font-display font-bold text-lg text-brand-burgundy tabular-nums">
                                 {pkg.price === 0 ? "Gratis" : `Rp ${pkg.price.toLocaleString("id-ID")}`}
                               </span>
                             </div>
-                            <h3 className="font-serif text-lg font-bold text-wine-950">
+                            <h2 className="font-display text-lg font-bold text-wine-950">
                               {pkg.name}
-                            </h3>
+                            </h2>
                             {pkg.description && (
                               <p className="text-xs text-neutral-dark leading-relaxed">
                                 {pkg.description}
                               </p>
                             )}
                             {pkg.benefits && pkg.benefits.length > 0 && (
-                              <ul className="space-y-1.5 pt-2 border-t border-wine-100 text-xs text-wine-900">
+                              <ul className="space-y-1.5 pt-2 border-t border-neutral-border text-xs text-wine-900">
                                 {pkg.benefits.map((b, idx) => (
                                   <li key={idx} className="flex items-start gap-1.5">
-                                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                                    <CheckCircle2 className="w-3.5 h-3.5 text-status-success shrink-0 mt-0.5" />
                                     <span>{b}</span>
                                   </li>
                                 ))}
@@ -420,7 +421,7 @@ function SubmitMedpartContent() {
                       setStep(2);
                       window.scrollTo({ top: 0, behavior: "smooth" });
                     }}
-                    className="px-6 py-3 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs sm:text-sm font-semibold shadow-sm inline-flex items-center gap-2 disabled:opacity-50"
+                    className="min-h-[44px] w-full sm:w-auto px-6 py-3 rounded-full bg-brand-burgundy hover:bg-brand-dark-wine text-white text-xs sm:text-sm font-semibold shadow-sm inline-flex items-center justify-center gap-2 disabled:opacity-50"
                   >
                     <span>Lanjut Isi Formulir</span>
                     <ArrowRight className="w-4 h-4" />
@@ -433,12 +434,12 @@ function SubmitMedpartContent() {
             {step === 2 && resolvedPkg && (
               <form onSubmit={handleContinueFromStep2} className="space-y-6">
                 {/* Selected Package Banner */}
-                <div className="p-4 rounded-xl sm:rounded-2xl bg-gold-50/70 border border-gold-300 flex flex-wrap items-center justify-between gap-3">
+                <div className="p-4 rounded-xl bg-gold-50/70 border border-gold-300 flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <span className="text-[11px] font-mono uppercase text-brand-burgundy font-bold block">
+                    <span className="text-[11px] font-ui uppercase text-brand-burgundy font-bold block">
                       Paket Dipilih • {resolvedPkg.type}
                     </span>
-                    <strong className="font-serif text-base text-wine-950">
+                    <strong className="font-display text-base text-wine-950 tabular-nums">
                       {resolvedPkg.name}{" "}
                       {resolvedPkg.price > 0
                         ? `• Rp ${resolvedPkg.price.toLocaleString("id-ID")}`
@@ -448,186 +449,196 @@ function SubmitMedpartContent() {
                   <button
                     type="button"
                     onClick={() => setStep(1)}
-                    className="min-h-[40px] sm:min-h-0 px-3.5 py-2 sm:py-1.5 rounded-full bg-white border border-gold-300 text-xs font-semibold text-brand-burgundy hover:bg-gold-50"
+                    className="min-h-[44px] px-4 py-2 rounded-full bg-surface-white border border-gold-300 text-xs font-semibold text-brand-burgundy hover:bg-gold-50"
                   >
                     Ganti Paket
                   </button>
                 </div>
 
                 {/* Section 1: Data Penanggung Jawab */}
-                <div className="p-4 sm:p-8 rounded-xl sm:rounded-3xl bg-surface-card border border-wine-950/10 shadow-sm space-y-4">
-                  <div className="flex items-center gap-2 border-b border-wine-100 pb-3">
+                <div className="p-5 sm:p-8 rounded-xl sm:rounded-2xl bg-surface-card border border-neutral-border shadow-sm space-y-4">
+                  <div className="flex items-center gap-2 border-b border-neutral-border pb-3">
                     <UserCheck className="w-4 h-4 text-brand-burgundy" />
-                    <h2 className="font-serif text-lg font-bold text-wine-950">
+                    <h2 className="font-display text-lg font-bold text-wine-950">
                       1. Data Penanggung Jawab (PIC)
                     </h2>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                     <div className="space-y-1.5">
-                      <label className="font-semibold text-wine-950 block">
-                        Nama Lengkap Penanggung Jawab <span className="text-red-500">*</span>
+                      <label htmlFor="mp-applicant-name" className="font-semibold text-wine-950 block">
+                        Nama Lengkap Penanggung Jawab <span className="text-status-error">*</span>
                       </label>
                       <input
+                        id="mp-applicant-name"
                         type="text"
                         required
                         placeholder="Nama lengkap penanggung jawab"
                         value={applicantName}
                         onChange={(e) => setApplicantName(e.target.value)}
-                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#E9E1DC] bg-white text-sm text-wine-950"
+                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-neutral-border bg-surface-white text-base sm:text-sm text-wine-950 placeholder:text-neutral-muted/90"
                       />
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="font-semibold text-wine-950 block">
-                        Asal Instansi / Organisasi <span className="text-red-500">*</span>
+                      <label htmlFor="mp-org" className="font-semibold text-wine-950 block">
+                        Asal Instansi / Organisasi <span className="text-status-error">*</span>
                       </label>
                       <input
+                        id="mp-org"
                         type="text"
                         required
                         placeholder="Contoh: HIMA Sistem Informasi / BEM Tel-U"
                         value={organization}
                         onChange={(e) => setOrganization(e.target.value)}
-                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#E9E1DC] bg-white text-sm text-wine-950"
+                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-neutral-border bg-surface-white text-base sm:text-sm text-wine-950 placeholder:text-neutral-muted/90"
                       />
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="font-semibold text-wine-950 block">
-                        Nomor HP / WhatsApp Aktif <span className="text-red-500">*</span>
+                      <label htmlFor="mp-phone" className="font-semibold text-wine-950 block">
+                        Nomor HP / WhatsApp Aktif <span className="text-status-error">*</span>
                       </label>
                       <input
+                        id="mp-phone"
                         type="tel"
                         required
                         placeholder="Contoh: 081234567890"
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
-                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#E9E1DC] bg-white text-sm font-mono text-wine-950"
+                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-neutral-border bg-surface-white text-base sm:text-sm font-ui tabular-nums text-wine-950 placeholder:text-neutral-muted/90"
                       />
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="font-semibold text-wine-950 block">
-                        Email Penanggung Jawab <span className="text-red-500">*</span>
+                      <label htmlFor="mp-email" className="font-semibold text-wine-950 block">
+                        Email Penanggung Jawab <span className="text-status-error">*</span>
                       </label>
                       <input
+                        id="mp-email"
                         type="email"
                         required
                         placeholder="notifikasi@domain.ac.id"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#E9E1DC] bg-white text-sm text-wine-950"
+                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-neutral-border bg-surface-white text-base sm:text-sm text-wine-950 placeholder:text-neutral-muted/90"
                       />
                     </div>
 
                     <div className="sm:col-span-2 space-y-1.5">
-                      <label className="font-semibold text-wine-950 block">
-                        Instagram Kegiatan <span className="text-red-500">*</span>
+                      <label htmlFor="mp-ig" className="font-semibold text-wine-950 block">
+                        Instagram Kegiatan <span className="text-status-error">*</span>
                       </label>
                       <input
+                        id="mp-ig"
                         type="text"
                         required
                         placeholder="Contoh: @namakegiatan.telkom atau https://instagram.com/..."
                         value={eventInstagram}
                         onChange={(e) => setEventInstagram(e.target.value)}
-                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#E9E1DC] bg-white text-sm text-wine-950"
+                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-neutral-border bg-surface-white text-base sm:text-sm text-wine-950 placeholder:text-neutral-muted/90"
                       />
                     </div>
                   </div>
                 </div>
 
                 {/* Section 2: Detail Kegiatan */}
-                <div className="p-4 sm:p-8 rounded-xl sm:rounded-3xl bg-surface-card border border-wine-950/10 shadow-sm space-y-4">
-                  <div className="flex items-center gap-2 border-b border-wine-100 pb-3">
+                <div className="p-5 sm:p-8 rounded-xl sm:rounded-2xl bg-surface-card border border-neutral-border shadow-sm space-y-4">
+                  <div className="flex items-center gap-2 border-b border-neutral-border pb-3">
                     <Calendar className="w-4 h-4 text-brand-burgundy" />
-                    <h2 className="font-serif text-lg font-bold text-wine-950">
+                    <h2 className="font-display text-lg font-bold text-wine-950">
                       2. Detail Kegiatan &amp; Materi Publikasi
                     </h2>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                     <div className="space-y-1.5">
-                      <label className="font-semibold text-wine-950 block">
-                        Nama Kegiatan (Event) <span className="text-red-500">*</span>
+                      <label htmlFor="mp-event-name" className="font-semibold text-wine-950 block">
+                        Nama Kegiatan (Event) <span className="text-status-error">*</span>
                       </label>
                       <input
+                        id="mp-event-name"
                         type="text"
                         required
                         placeholder="Contoh: Telkom Tech Summit 2026"
                         value={eventName}
                         onChange={(e) => setEventName(e.target.value)}
-                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#E9E1DC] bg-white text-sm text-wine-950"
+                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-neutral-border bg-surface-white text-base sm:text-sm text-wine-950 placeholder:text-neutral-muted/90"
                       />
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="font-semibold text-wine-950 block">
-                        Tanggal Pelaksanaan Event <span className="text-red-500">*</span>
+                      <label htmlFor="mp-event-date" className="font-semibold text-wine-950 block">
+                        Tanggal Pelaksanaan Event <span className="text-status-error">*</span>
                       </label>
                       <input
+                        id="mp-event-date"
                         type="date"
                         required
                         value={eventDate}
                         onChange={(e) => setEventDate(e.target.value)}
-                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#E9E1DC] bg-white text-sm font-mono text-wine-950"
+                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-neutral-border bg-surface-white text-base sm:text-sm font-ui tabular-nums text-wine-950"
                       />
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="font-semibold text-wine-950 block">
-                        Link Proposal / TOR <span className="text-red-500">*</span>
+                      <label htmlFor="mp-proposal-link" className="font-semibold text-wine-950 block">
+                        Link Proposal / TOR <span className="text-status-error">*</span>
                       </label>
                       <input
+                        id="mp-proposal-link"
                         type="url"
                         required
                         placeholder="https://drive.google.com/..."
                         value={proposalLink}
                         onChange={(e) => setProposalLink(e.target.value)}
-                        className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white text-wine-950"
+                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-neutral-border bg-surface-white text-base sm:text-sm text-wine-950 placeholder:text-neutral-muted/90"
                       />
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="font-semibold text-wine-950 block">
-                        Link Poster Kegiatan <span className="text-red-500">*</span>
+                      <label htmlFor="mp-poster-link" className="font-semibold text-wine-950 block">
+                        Link Poster Kegiatan <span className="text-status-error">*</span>
                       </label>
                       <input
+                        id="mp-poster-link"
                         type="url"
                         required
                         placeholder="https://drive.google.com/... (Pastikan akses publik/viewer)"
                         value={posterLink}
                         onChange={(e) => setPosterLink(e.target.value)}
-                        className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white text-wine-950"
+                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-neutral-border bg-surface-white text-base sm:text-sm text-wine-950 placeholder:text-neutral-muted/90"
                       />
                     </div>
 
                     <div className="sm:col-span-2 space-y-1.5">
-                      <label className="font-semibold text-wine-950 block">
-                        Deskripsi Kegiatan <span className="text-red-500">*</span>
+                      <label htmlFor="mp-event-desc" className="font-semibold text-wine-950 block">
+                        Deskripsi Kegiatan <span className="text-status-error">*</span>
                       </label>
                       <textarea
+                        id="mp-event-desc"
                         rows={3}
                         required
                         placeholder="Jelaskan singkat latar belakang, sasaran peserta, dan agenda utama kegiatan..."
                         value={eventDescription}
                         onChange={(e) => setEventDescription(e.target.value)}
-                        className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white text-wine-950 resize-none"
+                        className="w-full min-h-[88px] px-3.5 py-2.5 rounded-lg border border-neutral-border bg-surface-white text-base sm:text-sm text-wine-950 placeholder:text-neutral-muted/90 resize-none"
                       />
                     </div>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
                   <button
                     type="button"
                     onClick={() => setStep(1)}
-                    className="px-5 py-2.5 rounded-full bg-white border border-wine-200 hover:bg-gold-50 text-xs font-semibold text-wine-950 inline-flex items-center gap-1.5"
+                    className="min-h-[44px] px-5 py-2.5 rounded-full bg-surface-white border border-neutral-border hover:bg-gold-50 text-xs font-semibold text-wine-950 inline-flex items-center justify-center gap-1.5"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" /> Kembali
                   </button>
                   <button
                     type="submit"
-                    className="px-6 py-3 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs sm:text-sm font-semibold shadow-sm inline-flex items-center gap-2"
+                    className="min-h-[44px] px-6 py-3 rounded-full bg-brand-burgundy hover:bg-brand-dark-wine text-white text-xs sm:text-sm font-semibold shadow-sm inline-flex items-center justify-center gap-2"
                   >
                     <span>
                       {isPaidPkg ? "Lanjut ke Pembayaran" : "Lanjut Lampirkan Persyaratan"}
@@ -641,15 +652,15 @@ function SubmitMedpartContent() {
             {/* STEP 3: PEMBAYARAN (BERBAYAR) ATAU PERSYARATAN (GRATIS) */}
             {step === 3 && resolvedPkg && (
               <form onSubmit={handleFinalSubmit} className="space-y-6">
-                <div className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-wine-950/10 shadow-sm space-y-5">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-wine-100 pb-3">
+                <div className="p-5 sm:p-8 rounded-xl sm:rounded-2xl bg-surface-card border border-neutral-border shadow-sm space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-border pb-3">
                     <div className="flex items-center gap-2">
                       {isPaidPkg ? (
                         <QrCode className="w-4 h-4 text-brand-burgundy" />
                       ) : (
-                        <FileCheck className="w-4 h-4 text-emerald-700" />
+                        <FileCheck className="w-4 h-4 text-status-success" />
                       )}
-                      <h2 className="font-serif text-lg font-bold text-wine-950">
+                      <h2 className="font-display text-lg font-bold text-wine-950">
                         {isPaidPkg
                           ? "3. Pembayaran QRIS & Upload Bukti"
                           : "3. Lampirkan Link Bukti Persyaratan"}
@@ -662,15 +673,15 @@ function SubmitMedpartContent() {
 
                   {isPaidPkg ? (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-                      <div className="p-5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-3 text-center">
-                        <span className="text-[11px] font-mono uppercase text-neutral-dark block">
+                      <div className="p-5 rounded-xl bg-surface-warm-white border border-neutral-border space-y-3 text-center">
+                        <span className="text-[11px] font-ui uppercase text-neutral-dark block">
                           Total Pembayaran Paket
                         </span>
-                        <p className="font-serif text-2xl sm:text-3xl font-bold text-brand-burgundy">
+                        <p className="font-display text-2xl sm:text-3xl font-bold text-brand-burgundy tabular-nums">
                           Rp {resolvedPkg.price.toLocaleString("id-ID")}
                         </p>
                         {packageQrisUrl ? (
-                          <div className="p-3 bg-white rounded-2xl border border-gold-300 inline-block shadow-xs">
+                          <div className="p-3 bg-surface-white rounded-xl border border-gold-300 inline-block shadow-sm">
                             <img
                               src={packageQrisUrl}
                               alt={`QRIS ${resolvedPkg.name}`}
@@ -678,7 +689,7 @@ function SubmitMedpartContent() {
                             />
                           </div>
                         ) : (
-                          <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+                          <div className="p-4 rounded-lg bg-status-warning-surface border border-status-warning/25 text-xs text-amber-900">
                             QRIS belum diunggah oleh admin pada paket ini. Silakan lihat catatan pembayaran di bawah.
                           </div>
                         )}
@@ -706,7 +717,7 @@ function SubmitMedpartContent() {
                   ) : (
                     <div className="space-y-4">
                       {requirementItems.length === 0 ? (
-                        <div className="p-5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
+                        <div className="p-5 rounded-xl bg-status-success-surface border border-emerald-200 text-xs text-emerald-900">
                           Paket gratis ini tidak memerlukan lampiran syarat tambahan. Anda dapat langsung mengirim pengajuan untuk ditinjau.
                         </div>
                       ) : (
@@ -718,13 +729,14 @@ function SubmitMedpartContent() {
                             {requirementItems.map((reqLabel, idx) => (
                               <div
                                 key={`${reqLabel}-${idx}`}
-                                className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-1.5"
+                                className="p-4 rounded-xl bg-surface-warm-white border border-neutral-border space-y-1.5"
                               >
-                                <label className="text-xs font-bold text-wine-950 block">
+                                <label htmlFor={`mp-req-${idx}`} className="text-xs font-bold text-wine-950 block">
                                   {idx + 1}. Link Bukti: {reqLabel}{" "}
-                                  <span className="text-red-500">*</span>
+                                  <span className="text-status-error">*</span>
                                 </label>
                                 <input
+                                  id={`mp-req-${idx}`}
                                   type="text"
                                   required
                                   placeholder={`Masukkan link bukti untuk "${reqLabel}" (Google Drive / URL / Screenshot)`}
@@ -735,7 +747,7 @@ function SubmitMedpartContent() {
                                       [reqLabel]: e.target.value,
                                     }))
                                   }
-                                  className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white text-xs text-wine-950"
+                                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-neutral-border bg-surface-white text-base sm:text-sm text-wine-950 placeholder:text-neutral-muted/90"
                                 />
                               </div>
                             ))}
@@ -746,18 +758,18 @@ function SubmitMedpartContent() {
                   )}
                 </div>
 
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
                   <button
                     type="button"
                     onClick={() => setStep(2)}
-                    className="px-5 py-2.5 rounded-full bg-white border border-wine-200 hover:bg-gold-50 text-xs font-semibold text-wine-950 inline-flex items-center gap-1.5"
+                    className="min-h-[44px] px-5 py-2.5 rounded-full bg-surface-white border border-neutral-border hover:bg-gold-50 text-xs font-semibold text-wine-950 inline-flex items-center justify-center gap-1.5"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" /> Ubah Data
                   </button>
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="px-6 py-3 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs sm:text-sm font-semibold shadow-md inline-flex items-center gap-2 disabled:opacity-60"
+                    className="min-h-[44px] px-6 py-3 rounded-full bg-brand-burgundy hover:bg-brand-dark-wine text-white text-xs sm:text-sm font-semibold shadow-card inline-flex items-center justify-center gap-2 disabled:opacity-60"
                   >
                     <Send className="w-4 h-4" />
                     <span>{submitting ? "Mengirim..." : "Kirim Pengajuan Media Partner"}</span>
@@ -776,7 +788,7 @@ export default function SubmitMediaPartnerPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-[#FAF6F3]">
+        <div className="min-h-screen flex items-center justify-center bg-surface-warm-white">
           <BrandLoader message="Memuat Formulir Media Partner..." />
         </div>
       }

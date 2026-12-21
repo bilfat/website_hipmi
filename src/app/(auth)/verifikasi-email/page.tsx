@@ -51,18 +51,18 @@ function EmailVerificationContent() {
   };
 
   return (
-    <div className="bg-surface-card border border-wine-950/10 rounded-3xl p-6 sm:p-10 shadow-xl backdrop-blur-md relative overflow-hidden">
+    <div className="bg-surface-card border border-neutral-border rounded-xl sm:rounded-2xl p-5 sm:p-8 shadow-floating relative overflow-hidden">
       <div className="space-y-3 mb-6 text-center sm:text-left">
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200/60 text-emerald-800 text-xs font-semibold">
-          <MailCheck className="w-3.5 h-3.5 text-emerald-600" />
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-status-success-surface border border-emerald-200/60 text-emerald-800 text-xs font-semibold">
+          <MailCheck className="w-3.5 h-3.5 text-status-success" />
           <span>Verifikasi Alamat Email</span>
         </div>
-        <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950">
+        <h1 className="font-display text-2xl sm:text-3xl font-bold text-wine-950">
           Periksa Email Anda
         </h1>
         <p className="text-xs sm:text-sm text-neutral-dark leading-relaxed">
           Kami telah mengirimkan tautan aktivasi akun ke{" "}
-          <strong className="text-brand-burgundy font-medium">
+          <strong className="text-brand-burgundy font-medium break-all">
             {emailParam || "alamat email yang Anda daftarkan"}
           </strong>
           . Klik tautan tersebut untuk mengaktifkan akun HIPMI CENTRAL Anda.
@@ -70,20 +70,20 @@ function EmailVerificationContent() {
       </div>
 
       {statusMsg && (
-        <div className="mb-5 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2.5">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+        <div role="status" className="mb-5 p-3.5 rounded-lg bg-status-success-surface border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2.5">
+          <CheckCircle2 className="w-4 h-4 text-status-success flex-shrink-0" />
           <span>{statusMsg}</span>
         </div>
       )}
 
       {errorMsg && (
-        <div className="mb-5 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs flex items-center gap-2.5">
-          <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0" />
+        <div role="alert" className="mb-5 p-3.5 rounded-lg bg-status-error-surface border border-status-error/25 text-status-error text-xs flex items-center gap-2.5">
+          <AlertCircle className="w-4 h-4 text-status-error flex-shrink-0" />
           <span>{errorMsg}</span>
         </div>
       )}
 
-      <div className="p-4 rounded-2xl bg-surface-ivory/80 border border-wine-950/10 text-xs text-neutral-dark space-y-2 mb-6">
+      <div className="p-4 rounded-xl bg-surface-ivory/80 border border-neutral-border text-xs text-neutral-dark space-y-2 mb-6">
         <p className="font-semibold text-wine-950">Penting: Batas Waktu Verifikasi 30 Menit</p>
         <ul className="list-disc pl-4 space-y-1">
           <li>Harap selesaikan verifikasi email dalam <strong>30 menit</strong> setelah mendaftar. Jika lewat 30 menit tanpa verifikasi, data pendaftaran dihapus permanen otomatis dan Anda harus daftar ulang.</li>
@@ -93,18 +93,18 @@ function EmailVerificationContent() {
         </ul>
       </div>
 
-      <div className="pt-4 border-t border-wine-950/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-neutral-dark">
+      <div className="pt-4 border-t border-neutral-border flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-neutral-dark">
         <div>
           {timer > 0 ? (
             <span>
-              Kirim ulang tautan dalam <strong className="font-mono text-brand-burgundy">{timer}s</strong>
+              Kirim ulang tautan dalam <strong className="font-ui tabular-nums text-brand-burgundy">{timer}s</strong>
             </span>
           ) : (
             <button
               type="button"
               disabled={isResending}
               onClick={() => void handleResend()}
-              className="text-brand-burgundy hover:text-brand-darkWine font-semibold inline-flex items-center gap-1 disabled:opacity-60"
+              className="min-h-[44px] text-brand-burgundy hover:text-brand-dark-wine font-semibold inline-flex items-center gap-1 disabled:opacity-60"
             >
               <RotateCw className="w-3.5 h-3.5" />
               <span>{isResending ? "Mengirim..." : "Kirim Ulang Email Verifikasi"}</span>
@@ -114,7 +114,7 @@ function EmailVerificationContent() {
 
         <Link
           href="/masuk"
-          className="inline-flex items-center gap-1.5 hover:text-brand-burgundy underline underline-offset-2 transition-colors"
+          className="min-h-[44px] inline-flex items-center gap-1.5 hover:text-brand-burgundy underline underline-offset-2 transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Kembali ke Halaman Masuk</span>

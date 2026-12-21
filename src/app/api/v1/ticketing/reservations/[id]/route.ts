@@ -50,16 +50,24 @@ export async function GET(
     const {
       user_id: _userId,
       events: rawEvent,
+      issued_tickets: rawIssuedTickets,
       ...reservation
     } = data as Record<string, unknown> & {
       events?: { title?: string | null; qris_image_key?: string | null } | Array<{ title?: string | null; qris_image_key?: string | null }> | null;
+      issued_tickets?: unknown;
     };
     const linkedEvent = Array.isArray(rawEvent) ? rawEvent[0] : rawEvent;
     const eventQrisUrl = resolvePublicAssetUrl(linkedEvent?.qris_image_key ?? null) ?? null;
+    const normalizedIssuedTickets = Array.isArray(rawIssuedTickets)
+      ? rawIssuedTickets
+      : rawIssuedTickets && typeof rawIssuedTickets === "object"
+        ? [rawIssuedTickets]
+        : [];
 
     const response = apiOk({
       reservation: {
         ...reservation,
+        issued_tickets: normalizedIssuedTickets,
         event_title: linkedEvent?.title ?? null,
         event_qris_url: eventQrisUrl,
       },

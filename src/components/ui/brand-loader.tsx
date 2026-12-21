@@ -25,28 +25,28 @@ export function BrandLoader({
       <div className="relative flex items-center justify-center">
         {/* Soft warm halo */}
         <div
-          className={`absolute rounded-full bg-[#E8B577]/15 blur-md animate-pulse ${outerSize}`}
+          className={`absolute rounded-full bg-brand-antique-gold/15 blur-md animate-pulse motion-reduce:animate-none ${outerSize}`}
         />
         {/* Outer fast smooth orbital spinner */}
         <div
-          className={`animate-spin rounded-full border-[3px] border-[#E8B577]/35 border-t-[#5A1722] border-r-[#5A1722]/60 ${outerSize}`}
+          className={`animate-spin motion-reduce:animate-none rounded-full border-[3px] border-brand-antique-gold/35 border-t-brand-burgundy border-r-brand-burgundy/60 ${outerSize}`}
           style={{ animationDuration: "0.95s" }}
         />
         {/* Inner counter-rotating dashed ring */}
         <div
-          className={`animate-spin-reverse absolute rounded-full border-2 border-dashed border-[#D4A76A]/65 ${innerSize}`}
+          className={`animate-spin-reverse motion-reduce:animate-none absolute rounded-full border-2 border-dashed border-accent-soft-gold/65 ${innerSize}`}
         />
         {/* Center Logo/Emblem */}
         <div className="absolute flex items-center justify-center">
           <img
             src="/assets/assets_logo/logo_ARTHAKARSA.PNG"
-            alt="ARTHAKARSA"
+            alt=""
             className={`object-contain ${logoSize}`}
           />
         </div>
       </div>
       {message && (
-        <p className="mt-4 font-ui text-sm text-neutral-muted tracking-wide animate-pulse">
+        <p className="mt-4 font-ui text-sm text-neutral-muted tracking-wide animate-pulse motion-reduce:animate-none">
           {message}
         </p>
       )}

@@ -30,11 +30,23 @@ export async function loadActiveCabinetEmailBranding(
     const rawCabinetLogo = row?.logo_key
       ? resolvePublicAssetUrl(row.logo_key)
       : null;
-    const resolvedCabinetLogo = rawCabinetLogo
-      ? rawCabinetLogo.startsWith("/")
-        ? `${appUrl}${rawCabinetLogo}`
-        : rawCabinetLogo
-      : null;
+    let resolvedCabinetLogo: string | null = null;
+    if (rawCabinetLogo) {
+      if (rawCabinetLogo.startsWith("/")) {
+        resolvedCabinetLogo = `${appUrl}${rawCabinetLogo}`;
+      } else {
+        try {
+          const parsed = new URL(rawCabinetLogo);
+          const host = parsed.hostname.toLowerCase();
+          resolvedCabinetLogo =
+            host === "localhost" || host === "127.0.0.1" || host === "::1"
+              ? `${appUrl}${parsed.pathname}${parsed.search}${parsed.hash}`
+              : rawCabinetLogo;
+        } catch {
+          resolvedCabinetLogo = rawCabinetLogo;
+        }
+      }
+    }
 
     return {
       cabinetName,

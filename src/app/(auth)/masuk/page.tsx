@@ -86,15 +86,15 @@ function LoginContent() {
   };
 
   return (
-    <div className="bg-surface-card border border-wine-950/10 rounded-xl sm:rounded-3xl p-4 sm:p-10 shadow-xl sm:backdrop-blur-md relative overflow-hidden">
+    <div className="bg-surface-card border border-neutral-border rounded-xl sm:rounded-2xl p-5 sm:p-8 shadow-floating relative overflow-hidden">
       <div className="hidden sm:block absolute top-0 right-0 w-64 h-64 bg-gold-400/10 rounded-full blur-2xl pointer-events-none" />
 
       <div className="space-y-2 mb-8">
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-burgundy-50 border border-burgundy-200/60 text-burgundy-900 text-xs font-semibold">
-          <ShieldCheck className="w-3.5 h-3.5 text-burgundy-700" />
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-blush-mist border border-brand-burgundy/20 text-brand-burgundy text-xs font-semibold">
+          <ShieldCheck className="w-3.5 h-3.5 text-brand-burgundy" />
           <span>Autentikasi Akun</span>
         </div>
-        <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950">
+        <h1 className="font-display text-2xl sm:text-3xl font-bold text-wine-950">
           Masuk ke HIPMI CENTRAL
         </h1>
         <p className="text-xs sm:text-sm text-neutral-dark">
@@ -103,15 +103,15 @@ function LoginContent() {
       </div>
 
       {verifiedNotice && (
-        <div className="mb-6 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2.5">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+        <div role="status" className="mb-6 p-3.5 rounded-lg bg-status-success-surface border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2.5">
+          <CheckCircle2 className="w-4 h-4 text-status-success flex-shrink-0" />
           <span>Email Anda telah berhasil diverifikasi! Silakan masuk dengan kata sandi Anda.</span>
         </div>
       )}
 
       {errorMsg && (
-        <div className="mb-6 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs flex items-center gap-2.5">
-          <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0" />
+        <div role="alert" className="mb-6 p-3.5 rounded-lg bg-status-error-surface border border-status-error/25 text-status-error text-xs flex items-center gap-2.5">
+          <AlertCircle className="w-4 h-4 text-status-error flex-shrink-0" />
           <span>{errorMsg}</span>
         </div>
       )}
@@ -133,7 +133,7 @@ function LoginContent() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="nama@email.com"
-              className="w-full min-h-[44px] pl-10 pr-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-sm text-neutral-black placeholder:text-neutral-muted/80 focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy transition-all"
+              className="w-full min-h-[44px] pl-10 pr-4 py-2.5 rounded-lg bg-surface-ivory/80 border border-neutral-border text-base sm:text-sm text-neutral-black placeholder:text-neutral-muted/90 focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy transition-all"
             />
           </div>
         </div>
@@ -145,7 +145,7 @@ function LoginContent() {
             </label>
             <Link
               href="/lupa-password"
-              className="text-xs text-brand-burgundy hover:text-brand-darkWine font-medium transition-colors"
+              className="min-h-[44px] sm:min-h-0 inline-flex items-center text-xs text-brand-burgundy hover:text-brand-dark-wine font-medium transition-colors"
             >
               Lupa sandi?
             </Link>
@@ -162,13 +162,14 @@ function LoginContent() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Masukkan kata sandi"
-              className="w-full min-h-[44px] pl-10 pr-10 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-sm text-neutral-black placeholder:text-neutral-muted/80 focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy transition-all"
+              className="w-full min-h-[44px] pl-10 pr-12 py-2.5 rounded-lg bg-surface-ivory/80 border border-neutral-border text-base sm:text-sm text-neutral-black placeholder:text-neutral-muted/90 focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy transition-all"
             />
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
+              aria-pressed={showPassword}
               aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
-              className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-neutral-muted hover:text-neutral-dark"
+              className="absolute inset-y-0 right-0 min-w-[44px] min-h-[44px] flex items-center justify-center text-neutral-muted hover:text-neutral-dark"
             >
               {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
@@ -178,19 +179,19 @@ function LoginContent() {
         <button
           type="submit"
           disabled={isSubmitting}
-          className="w-full py-3 rounded-xl bg-brand-burgundy hover:bg-brand-darkWine disabled:opacity-60 text-white text-xs sm:text-sm font-semibold tracking-wide shadow-md transition-all flex items-center justify-center gap-2 group mt-2"
+          className="w-full min-h-[48px] py-3 rounded-lg bg-brand-burgundy hover:bg-brand-dark-wine disabled:opacity-60 text-white text-xs sm:text-sm font-semibold tracking-wide shadow-card transition-all flex items-center justify-center gap-2 group mt-2"
         >
           <span>{isSubmitting ? "Memproses Autentikasi..." : "Masuk ke Akun"}</span>
           <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
         </button>
       </form>
 
-      <div className="mt-6 pt-4 border-t border-wine-950/10 text-center">
+      <div className="mt-6 pt-4 border-t border-neutral-border text-center">
         <p className="text-xs text-neutral-dark">
           Belum memiliki akun mahasiswa?{" "}
           <Link
             href="/daftar"
-            className="font-semibold text-brand-burgundy hover:text-brand-darkWine underline underline-offset-2 ml-1"
+            className="min-h-[44px] inline-flex items-center font-semibold text-brand-burgundy hover:text-brand-dark-wine underline underline-offset-2 ml-1"
           >
             Daftar Sekarang
           </Link>

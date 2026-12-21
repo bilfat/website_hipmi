@@ -24,6 +24,7 @@ import {
   Image as ImageIcon,
   Layers,
   Megaphone,
+  Pencil,
   Search,
   Ticket,
   TrendingDown,
@@ -52,6 +53,7 @@ export default function FinanceMultiUnitPage() {
   const myUnitName = myComp?.name || myField?.name || "";
 
   const [txModalOpen, setTxModalOpen] = useState(false);
+  const [editingTx, setEditingTx] = useState<FinanceTransaction | null>(null);
   const [filterMode, setFilterMode] = useState<
     "all" | "income" | "expense" | "unit_transfers" | "rejected"
   >("all");
@@ -433,6 +435,16 @@ export default function FinanceMultiUnitPage() {
                   tx.transfer_kind === "unit_to_bendum";
                 const canReject =
                   Boolean(permissions?.isBendum) && !isRejected && isUnitTriggered;
+                const isDuesSynced = tx.activity_name === "Kas Pengurus Kabinet";
+                const canEdit =
+                  Boolean(permissions?.isBendum) &&
+                  !isRejected &&
+                  !tx.tranche_id &&
+                  !tx.event_id &&
+                  !isDuesSynced &&
+                  (!tx.transfer_kind ||
+                    tx.transfer_kind === "standard" ||
+                    tx.transfer_kind === "bendum_to_unit");
 
                 return (
                   <tr
@@ -526,6 +538,15 @@ export default function FinanceMultiUnitPage() {
                             <ExternalLink className="w-3 h-3" /> Link
                           </a>
                         )}
+                        {canEdit && (
+                          <button
+                            type="button"
+                            onClick={() => setEditingTx(tx)}
+                            className="px-2.5 py-1 rounded-full bg-white border border-[#E2D7D0] text-wine-950 text-[11px] font-semibold inline-flex items-center gap-1 hover:border-brand-burgundy/40 cursor-pointer"
+                          >
+                            <Pencil className="w-3 h-3 text-brand-burgundy" /> Edit
+                          </button>
+                        )}
                         {canReject && (
                           <button
                             type="button"
@@ -548,12 +569,16 @@ export default function FinanceMultiUnitPage() {
         </table>
       </div>
 
-      {/* Record Bendum Transaction Modal */}
+      {/* Record / Edit Bendum Transaction Modal */}
       <RecordTransactionModal
-        isOpen={txModalOpen}
-        onClose={() => setTxModalOpen(false)}
+        isOpen={txModalOpen || Boolean(editingTx)}
+        onClose={() => {
+          setTxModalOpen(false);
+          setEditingTx(null);
+        }}
         store={store}
         currentUser={currentUser}
+        initialTransaction={editingTx}
         onSuccess={(msg) => setFeedback({ type: "ok", text: msg })}
       />
 

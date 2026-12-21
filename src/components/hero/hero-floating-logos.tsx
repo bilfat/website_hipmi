@@ -13,7 +13,7 @@ export const HeroFloatingLogos: React.FC<HeroFloatingLogosProps> = ({
 }) => {
   return (
     <div
-      className="absolute inset-0 pointer-events-none overflow-hidden select-none z-15"
+      className="absolute inset-0 pointer-events-none overflow-hidden select-none z-10"
       aria-hidden="true"
     >
       {FLOATING_LOGOS.map((logo: FloatingLogoConfig) => {
@@ -35,17 +35,18 @@ export const HeroFloatingLogos: React.FC<HeroFloatingLogosProps> = ({
             */}
             <div
               className="relative w-full h-full hero-floating-gpu"
-              style={{
-                animation: isReducedMotion
-                  ? "none"
-                  : `heroFloatGentle ${logo.duration}s ease-in-out infinite`,
-                animationDelay: `${logo.delay}s`,
-                // @ts-expect-error CSS variable custom properties
-                "--rot-start": rotStart,
-                "--rot-mid": rotMid,
-              }}
+              style={
+                {
+                  animation: isReducedMotion
+                    ? "none"
+                    : `heroFloatGentle ${logo.duration}s ease-in-out infinite`,
+                  animationDelay: `${logo.delay}s`,
+                  "--rot-start": rotStart,
+                  "--rot-mid": rotMid,
+                } as React.CSSProperties
+              }
             >
-              <div className="relative w-full h-full drop-shadow-[0_4px_10px_rgba(217,149,63,0.18)]">
+              <div className="relative w-full h-full">
                 <Image
                   src={logo.src || "/assets/assets_logo/logo_ARTHAKARSA.PNG"}
                   alt="Logo Melayang Hero"

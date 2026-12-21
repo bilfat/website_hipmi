@@ -96,7 +96,7 @@ export function PublicEventDetailModal({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[40px] px-4 py-2 rounded-full border border-[#E9E1DC] bg-white hover:bg-[#FCF8F6] text-xs font-semibold text-wine-950 cursor-pointer"
+            className="min-h-[44px] px-4 py-2 rounded-full border border-neutral-border bg-surface-white hover:bg-surface-warm-white text-xs font-semibold text-wine-950 cursor-pointer"
           >
             Tutup
           </button>
@@ -104,22 +104,22 @@ export function PublicEventDetailModal({
           <Link
             href={`/aktivitas/agenda/${event.id}`}
             onClick={onClose}
-            className="min-h-[40px] inline-flex items-center px-4 py-2 rounded-full border border-[#E9E1DC] bg-white hover:bg-[#FCF8F6] text-xs font-semibold text-brand-burgundy"
+            className="min-h-[44px] inline-flex items-center px-4 py-2 rounded-full border border-neutral-border bg-surface-white hover:bg-surface-warm-white text-xs font-semibold text-brand-burgundy"
           >
             Halaman Penuh
           </Link>
           {isSoldOut ? (
-            <span className="min-h-[40px] inline-flex items-center px-5 py-2 rounded-full bg-neutral-200 text-neutral-600 text-xs font-semibold">
+            <span className="min-h-[44px] inline-flex items-center px-5 py-2 rounded-full bg-neutral-200 text-neutral-dark text-xs font-semibold">
               Tiket Habis
             </span>
           ) : (
             <Link
               href={`/aktivitas/agenda/${event.id}/daftar`}
               onClick={onClose}
-              className={`min-h-[40px] inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-white text-xs font-semibold shadow-sm transition-colors ${
+              className={`min-h-[44px] inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-white text-xs font-semibold shadow-sm transition-colors ${
                 isFree
                   ? "bg-emerald-700 hover:bg-emerald-800"
-                  : "bg-brand-burgundy hover:bg-brand-darkWine"
+                  : "bg-brand-burgundy hover:bg-brand-dark-wine"
               }`}
             >
               {isFree ? (
@@ -139,9 +139,9 @@ export function PublicEventDetailModal({
         </>
       }
     >
-      <div className="space-y-4 text-xs">
+      <div className="space-y-3 text-[11px] sm:text-xs">
         {/* Poster Banner */}
-        <div className="relative aspect-[21/9] w-full rounded-2xl overflow-hidden bg-wine-950/15 border border-[#E9E1DC]">
+        <div className="relative aspect-[16/9] sm:aspect-[21/9] max-h-[175px] sm:max-h-[210px] w-full rounded-xl overflow-hidden bg-wine-950/15 border border-neutral-border">
           <Image
             src={event.poster_url || visual.image}
             alt={event.title}
@@ -151,29 +151,29 @@ export function PublicEventDetailModal({
             className="object-cover"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-wine-950/85 via-wine-950/20 to-transparent" />
-          <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2">
-            <span className="px-3 py-1 rounded-full bg-[#3D0F16]/95 border border-[#E8B577]/50 text-[#E8B577] font-mono text-[11px] font-bold">
+          <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
+            <span className="px-2.5 py-0.5 rounded-full bg-brand-dark-wine/95 border border-brand-antique-gold/50 text-brand-antique-gold font-ui text-[11px] font-bold">
               {badgeText}
             </span>
-            <span className="px-3 py-1 rounded-lg bg-black/65 border border-white/20 text-white font-mono text-xs font-bold">
+            <span className="px-2.5 py-0.5 rounded-lg bg-black/75 border border-white/20 text-white font-ui text-[11px] sm:text-xs font-bold tabular-nums">
               {priceText}
             </span>
           </div>
         </div>
 
         {/* Description */}
-        <p className="text-sm text-neutral-dark leading-relaxed">
+        <p className="text-xs sm:text-[13px] text-neutral-dark leading-relaxed">
           {event.description}
         </p>
 
         {/* Schedule & Venue */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="p-3.5 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] space-y-1">
-            <span className="text-[10px] font-mono uppercase text-[#6B5B5E] block">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
+          <div className="p-3 rounded-lg bg-surface-warm-white border border-neutral-stroke-soft space-y-0.5">
+            <span className="text-[11px] font-ui uppercase text-neutral-muted block">
               Waktu Pelaksanaan
             </span>
-            <strong className="text-wine-950 flex items-start gap-2 leading-snug">
-              <Calendar className="w-4 h-4 text-brand-burgundy shrink-0 mt-0.5" />
+            <strong className="text-wine-950 text-[11px] sm:text-xs flex items-start gap-1.5 leading-snug tabular-nums">
+              <Calendar className="w-3.5 h-3.5 text-brand-burgundy shrink-0 mt-0.5" />
               <span>
                 {formatEventDateWib(event.schedule_start)} •{" "}
                 {formatEventTimeRangeWib(event.schedule_start, event.schedule_end)}
@@ -181,12 +181,12 @@ export function PublicEventDetailModal({
             </strong>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5] space-y-1">
-            <span className="text-[10px] font-mono uppercase text-[#6B5B5E] block">
+          <div className="p-3 rounded-lg bg-surface-warm-white border border-neutral-stroke-soft space-y-0.5">
+            <span className="text-[11px] font-ui uppercase text-neutral-muted block">
               Tempat / Venue
             </span>
-            <strong className="text-wine-950 flex items-start gap-2 leading-snug">
-              <MapPin className="w-4 h-4 text-[#8C563E] shrink-0 mt-0.5" />
+            <strong className="text-wine-950 text-[11px] sm:text-xs flex items-start gap-1.5 leading-snug">
+              <MapPin className="w-3.5 h-3.5 text-brand-muted-copper shrink-0 mt-0.5" />
               <span>{event.location}</span>
             </strong>
           </div>
@@ -194,17 +194,17 @@ export function PublicEventDetailModal({
 
         {/* Participant Benefits */}
         {Array.isArray(event.benefits) && event.benefits.length > 0 && (
-          <div className="space-y-2">
-            <span className="text-[11px] font-mono uppercase tracking-wider text-brand-burgundy font-bold block">
+          <div className="space-y-1.5">
+            <span className="text-[11px] font-ui uppercase tracking-wider text-brand-burgundy font-bold block">
               Benefit Peserta
             </span>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-1.5">
               {event.benefits.map((b, idx) => (
                 <span
                   key={`${b}-${idx}`}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-medium"
+                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-status-success-surface border border-emerald-200 text-emerald-900 text-[11px] font-medium"
                 >
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <CheckCircle2 className="w-3 h-3 text-status-success shrink-0" />
                   <span>{b}</span>
                 </span>
               ))}
@@ -214,34 +214,34 @@ export function PublicEventDetailModal({
 
         {/* Ticket Summary Card (No Remaining Quota Numbers) */}
         {ticketType && (
-          <div className="p-4 rounded-2xl bg-white border border-[#E6DCD6] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="space-y-1 min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-full bg-brand-burgundy/10 border border-brand-burgundy/25 font-semibold text-brand-burgundy">
+          <div className="p-3.5 rounded-lg bg-surface-white border border-neutral-border flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="space-y-0.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="px-2 py-0.5 rounded-full bg-brand-burgundy/10 border border-brand-burgundy/25 text-[11px] font-semibold text-brand-burgundy">
                   {ticketType.name}
                 </span>
                 <span
-                  className={`px-2.5 py-0.5 rounded-full font-mono text-[10px] font-bold uppercase ${
+                  className={`px-2 py-0.5 rounded-full font-ui text-[11px] font-bold uppercase ${
                     isSoldOut
-                      ? "bg-rose-100 text-rose-800"
-                      : "bg-emerald-100 text-emerald-800"
+                      ? "bg-status-error-surface text-status-error"
+                      : "bg-status-success-surface text-emerald-800"
                   }`}
                 >
                   {isSoldOut ? "Tiket Habis" : "Tersedia"}
                 </span>
-                <span className="inline-flex items-center gap-1 text-[11px] text-emerald-700 font-semibold">
-                  <ShieldCheck className="w-3.5 h-3.5" />
+                <span className="inline-flex items-center gap-1 text-[11px] text-status-success font-semibold">
+                  <ShieldCheck className="w-3 h-3" />
                   <span>{isFree ? "Terbit Instan" : "QRIS Resmi"}</span>
                 </span>
               </div>
               {ticketType.description && (
-                <p className="text-xs text-neutral-dark leading-relaxed">
+                <p className="text-[11px] sm:text-xs text-neutral-dark leading-relaxed">
                   {ticketType.description}
                 </p>
               )}
             </div>
 
-            <div className="font-mono font-bold text-base text-wine-950 shrink-0">
+            <div className="font-ui font-bold text-sm sm:text-base text-wine-950 shrink-0 tabular-nums">
               {priceText}
             </div>
           </div>

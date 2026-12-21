@@ -36,8 +36,8 @@ export interface FloatingLogoConfig {
   hideOnMobile?: boolean;
 }
 
-// 5 sharp logos in central/midground + 2 blurred corner logos (Mix of HIPMI & ARTHAKARSA)
-// On mobile, only 2 delicate logos are shown in the upper perimeter so the center content (silhouette & text) stays 100% clean and neat.
+// 5 sharp logos in central/midground (Mix of HIPMI & ARTHAKARSA); official master logos remain crisp without blur.
+// On mobile, logos stay hidden so the center content (silhouette & text) stays 100% clean and neat.
 export const FLOATING_LOGOS: FloatingLogoConfig[] = [
   // 1. Top Left - Medium Sharp (above intro area) -> Logo Resmi HIPMI
   {
@@ -107,38 +107,6 @@ export const FLOATING_LOGOS: FloatingLogoConfig[] = [
     delay: -0.4,
     opacity: 0.8,
     className: "hidden md:block md:top-[74%] md:left-[22%] md:w-[38px] md:h-[38px]",
-    hideOnMobile: true,
-  },
-  // 6. Deep Corner Top Left - Large Blurred -> Logo ARTHAKARSA (Only for desktop screens)
-  {
-    id: "fl-blur-1",
-    src: "/assets/assets_logo/logo_ARTHAKARSA.PNG",
-    size: 140,
-    left: "2%",
-    top: "6%",
-    rotation: -25,
-    duration: 4.8,
-    delay: -3.0,
-    isBlurred: true,
-    blurClass: "blur-md",
-    opacity: 0.22,
-    className: "hidden lg:block lg:top-[6%] lg:left-[2%] lg:w-[140px] lg:h-[140px] blur-md",
-    hideOnMobile: true,
-  },
-  // 7. Deep Corner Bottom Right - Large Blurred -> Logo Resmi HIPMI (Only for desktop screens)
-  {
-    id: "fl-blur-2",
-    src: "/assets/assets_logo/logo_hipmi.png",
-    size: 150,
-    left: "88%",
-    top: "68%",
-    rotation: 18,
-    duration: 4.5,
-    delay: -1.5,
-    isBlurred: true,
-    blurClass: "blur-lg",
-    opacity: 0.22,
-    className: "hidden lg:block lg:top-[68%] lg:left-[88%] lg:w-[150px] lg:h-[150px] blur-lg",
     hideOnMobile: true,
   },
 ];

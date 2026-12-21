@@ -5,6 +5,7 @@ import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import { formatCheckInDateTimeWib } from "@/lib/ticket-checkin-time";
 import {
   Users,
   Search,
@@ -169,15 +170,26 @@ export default function EventParticipantsPage({
                           <p className="text-wine-800 font-mono text-[11px]">{tkt.participant_email}</p>
                         </td>
                         <td className="py-3.5 px-4">
-                          <span
-                            className={`px-2.5 py-0.5 rounded text-[10px] font-bold uppercase ${
-                              tkt.is_checked_in
-                                ? "bg-emerald-100 text-emerald-800"
-                                : "bg-amber-100 text-amber-800"
-                            }`}
-                          >
-                            {tkt.is_checked_in ? "Hadir" : "Belum Hadir"}
-                          </span>
+                          <div className="space-y-1">
+                            <span
+                              className={`inline-block px-2.5 py-0.5 rounded text-[10px] font-bold uppercase ${
+                                tkt.is_checked_in
+                                  ? "bg-emerald-100 text-emerald-800"
+                                  : "bg-amber-100 text-amber-800"
+                              }`}
+                            >
+                              {tkt.is_checked_in ? "Hadir" : "Belum Hadir"}
+                            </span>
+                            {tkt.is_checked_in &&
+                              formatCheckInDateTimeWib(tkt.checked_in_at) && (
+                                <span className="flex items-center gap-1 text-[11px] font-mono text-emerald-800">
+                                  <Clock className="w-3 h-3 shrink-0" />
+                                  <span>
+                                    {formatCheckInDateTimeWib(tkt.checked_in_at)}
+                                  </span>
+                                </span>
+                              )}
+                          </div>
                         </td>
                         <td className="py-3.5 px-4 text-right">
                           <button

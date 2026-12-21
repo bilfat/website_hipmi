@@ -9,17 +9,11 @@ import {
   Briefcase,
   Award,
   ArrowRight,
-  ExternalLink,
-  Sparkles,
   User,
   X,
   Phone,
-  CheckCircle2,
-  Calendar,
-  Layers,
   ShoppingBag,
   ShieldCheck,
-  Trophy,
 } from "lucide-react";
 
 // Social Media Icons
@@ -119,7 +113,7 @@ export const BusinessAchievementShowcase: React.FC = () => {
   }, [selectedBusiness, selectedAchievement]);
 
   return (
-    <section className="py-12 sm:py-16 lg:py-24 bg-gradient-to-b from-[#F8EFF1] via-[#FCF8F6] to-[#FFFFFF] relative overflow-hidden border-b border-wine-950/10">
+    <section className="py-12 sm:py-16 lg:py-24 bg-gradient-to-b from-surface-blush-mist via-surface-warm-white to-surface-white relative overflow-hidden border-b border-wine-950/10">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 space-y-14 sm:space-y-20">
         
         {/* ========================================================
@@ -128,11 +122,11 @@ export const BusinessAchievementShowcase: React.FC = () => {
         <div className="space-y-7 sm:space-y-10">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-wine-950/10 pb-5">
             <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gold-100/90 border border-gold-300 text-brand-burgundy text-[11px] sm:text-xs font-semibold uppercase tracking-wider mb-2">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gold-100/90 border border-gold-300 text-brand-burgundy text-[11px] sm:text-xs font-ui font-semibold uppercase tracking-wider mb-2">
                 <Briefcase className="w-3.5 h-3.5 text-gold-600" />
                 <span>Karya Nyata Kader</span>
               </div>
-              <h2 className="font-serif text-2xl sm:text-4xl font-extrabold text-wine-950 tracking-tight">
+              <h2 className="font-display text-xl sm:text-3xl lg:text-[2rem] font-extrabold text-wine-950 tracking-tight leading-snug">
                 Etalase Bisnis <span className="text-brand-burgundy italic">Kader Mahasiswa</span>
               </h2>
               <p className="font-ui text-xs sm:text-sm text-neutral-dark mt-1">
@@ -142,7 +136,7 @@ export const BusinessAchievementShowcase: React.FC = () => {
 
             <Link
               href="/karya-kader/bisnis"
-              className="min-h-[44px] inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-brand-burgundy hover:text-brand-darkWine underline underline-offset-4 group self-start md:self-end"
+              className="min-h-[44px] inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-brand-burgundy hover:text-brand-dark-wine underline underline-offset-4 group self-start md:self-end"
             >
               <span>Buka Direktori Bisnis Lengkap</span>
               <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
@@ -151,9 +145,9 @@ export const BusinessAchievementShowcase: React.FC = () => {
 
           {/* Business Cards Grid (1 col mobile -> 2 col tablet -> 3 col desktop) */}
           {businesses.length === 0 ? (
-            <div className="p-6 sm:p-10 rounded-xl sm:rounded-3xl bg-white border border-gold-400/40 text-center space-y-2">
+            <div className="p-6 sm:p-10 rounded-xl sm:rounded-2xl bg-surface-white border border-neutral-border text-center space-y-2">
               <Briefcase className="w-8 h-8 text-gold-600/70 mx-auto" />
-              <p className="font-serif text-base font-bold text-wine-950">
+              <p className="font-display text-base font-bold text-wine-950">
                 Belum ada profil bisnis kader yang dipublikasikan.
               </p>
               <p className="font-ui text-xs text-neutral-dark max-w-md mx-auto">
@@ -165,11 +159,11 @@ export const BusinessAchievementShowcase: React.FC = () => {
               {businesses.map((biz) => (
               <div
                 key={biz.id}
-                className="rounded-xl sm:rounded-3xl bg-white border border-gold-400/40 sm:border-2 hover:border-gold-400 shadow-md hover:shadow-xl transition-all duration-300 flex flex-col justify-between overflow-hidden group hover:-translate-y-1"
+                className="rounded-xl sm:rounded-2xl bg-surface-white border border-neutral-border hover:border-brand-antique-gold/60 shadow-card hover:shadow-card-hover transition-all duration-300 flex flex-col justify-between overflow-hidden group hover:-translate-y-1"
               >
                 <div>
                   {/* Photo Container */}
-                  <div className="relative w-full h-44 sm:h-52 overflow-hidden bg-surface-ivory">
+                  <div className="relative w-full h-44 sm:h-52 overflow-hidden bg-surface-warm-ivory">
                     <Image
                       src={biz.image_url}
                       alt={biz.name}
@@ -180,7 +174,7 @@ export const BusinessAchievementShowcase: React.FC = () => {
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent pointer-events-none" />
                     
-                    <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-white/95 sm:backdrop-blur-sm text-brand-burgundy border border-gold-400/50 text-[11px] font-mono font-bold tracking-wide uppercase shadow-sm truncate max-w-[80%]">
+                    <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-surface-white/95 text-brand-burgundy border border-gold-400/50 text-[11px] font-ui font-bold tracking-wide uppercase shadow-sm truncate max-w-[80%]">
                       {biz.category}
                     </span>
 
@@ -192,7 +186,7 @@ export const BusinessAchievementShowcase: React.FC = () => {
 
                   {/* Body Content */}
                   <div className="p-4 sm:p-6 space-y-2">
-                    <h3 className="font-serif font-bold text-lg sm:text-xl text-wine-950 group-hover:text-brand-burgundy transition-colors leading-snug line-clamp-2">
+                    <h3 className="font-display font-bold text-lg sm:text-xl text-wine-950 group-hover:text-brand-burgundy transition-colors leading-snug line-clamp-2">
                       {biz.name}
                     </h3>
                     <p className="font-ui text-xs text-neutral-dark line-clamp-2 leading-relaxed">
@@ -203,14 +197,14 @@ export const BusinessAchievementShowcase: React.FC = () => {
 
                 {/* Footer Action: Trigger Modal */}
                 <div className="p-3.5 sm:p-4 sm:px-6 bg-surface-warm-white border-t border-wine-950/10 flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-mono text-neutral-dark truncate">
+                  <span className="text-[11px] font-ui tabular-nums text-neutral-dark truncate">
                     {biz.contact_whatsapp}
                   </span>
 
                   <button
                     type="button"
                     onClick={() => setSelectedBusiness(biz)}
-                    className="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-gold-100 hover:bg-gold-200 text-brand-burgundy text-xs font-semibold transition-colors shadow-sm shrink-0"
+                    className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-gold-100 hover:bg-gold-200 text-brand-burgundy text-xs font-semibold transition-colors shadow-sm shrink-0"
                   >
                     <span>Profil Usaha</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -228,11 +222,11 @@ export const BusinessAchievementShowcase: React.FC = () => {
         <div className="space-y-7 sm:space-y-10">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-wine-950/10 pb-5">
             <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gold-100/90 border border-gold-300 text-brand-burgundy text-[11px] sm:text-xs font-semibold uppercase tracking-wider mb-2">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gold-100/90 border border-gold-300 text-brand-burgundy text-[11px] sm:text-xs font-ui font-semibold uppercase tracking-wider mb-2">
                 <Award className="w-3.5 h-3.5 text-gold-600" />
                 <span>Wall of Fame</span>
               </div>
-              <h2 className="font-serif text-2xl sm:text-4xl font-extrabold text-wine-950 tracking-tight">
+              <h2 className="font-display text-xl sm:text-3xl lg:text-[2rem] font-extrabold text-wine-950 tracking-tight leading-snug">
                 Prestasi &amp; Rekam Jejak <span className="text-brand-burgundy italic">Kader</span>
               </h2>
               <p className="font-ui text-xs sm:text-sm text-neutral-dark mt-1">
@@ -242,7 +236,7 @@ export const BusinessAchievementShowcase: React.FC = () => {
 
             <Link
               href="/karya-kader/prestasi"
-              className="min-h-[44px] inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-brand-burgundy hover:text-brand-darkWine underline underline-offset-4 group self-start md:self-end"
+              className="min-h-[44px] inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-brand-burgundy hover:text-brand-dark-wine underline underline-offset-4 group self-start md:self-end"
             >
               <span>Arsip Seluruh Prestasi</span>
               <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
@@ -251,9 +245,9 @@ export const BusinessAchievementShowcase: React.FC = () => {
 
           {/* Achievement Cards Grid (1 col mobile -> 2 col tablet -> 3 col desktop) */}
           {achievements.length === 0 ? (
-            <div className="p-6 sm:p-10 rounded-xl sm:rounded-3xl bg-white border border-gold-400/40 text-center space-y-2">
+            <div className="p-6 sm:p-10 rounded-xl sm:rounded-2xl bg-surface-white border border-neutral-border text-center space-y-2">
               <Award className="w-8 h-8 text-gold-600/70 mx-auto" />
-              <p className="font-serif text-base font-bold text-wine-950">
+              <p className="font-display text-base font-bold text-wine-950">
                 Belum ada catatan prestasi kader yang dipublikasikan.
               </p>
               <p className="font-ui text-xs text-neutral-dark max-w-md mx-auto">
@@ -265,13 +259,19 @@ export const BusinessAchievementShowcase: React.FC = () => {
               {achievements.map((ach) => (
               <div
                 key={ach.id}
-                className="rounded-xl sm:rounded-3xl bg-white border border-gold-400/40 sm:border-2 hover:border-gold-400 shadow-md hover:shadow-xl transition-all duration-300 flex flex-col justify-between overflow-hidden group hover:-translate-y-1"
+                className="rounded-xl sm:rounded-2xl bg-surface-white border border-neutral-border hover:border-brand-antique-gold/60 shadow-card hover:shadow-card-hover transition-all duration-300 flex flex-col justify-between overflow-hidden group hover:-translate-y-1"
               >
                 <div>
                   {/* Photo Documentation of Achievement */}
                   <div
                     onClick={() => setSelectedAchievement(ach)}
-                    className="relative w-full h-44 sm:h-48 overflow-hidden bg-surface-ivory cursor-pointer"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setSelectedAchievement(ach);
+                      }
+                    }}
+                    className="relative w-full h-44 sm:h-48 overflow-hidden bg-surface-warm-ivory cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-burgundy"
                     role="button"
                     tabIndex={0}
                     aria-label={`Buka Piagam ${ach.title}`}
@@ -287,19 +287,19 @@ export const BusinessAchievementShowcase: React.FC = () => {
                     <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent pointer-events-none" />
 
                     {/* Ribbon Tag */}
-                    <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-gold-400 text-wine-950 font-serif text-[10px] sm:text-[11px] font-bold tracking-wider uppercase shadow-md flex items-center gap-1">
-                      <Sparkles className="w-3 h-3 text-wine-950 shrink-0" />
+                    <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-gold-400 text-wine-950 font-display text-[11px] font-bold tracking-wider uppercase shadow-sm flex items-center gap-1">
+                      <Award className="w-3 h-3 text-wine-950 shrink-0" />
                       <span>{ach.level}</span>
                     </span>
 
-                    <span className="absolute bottom-3 right-3 px-2 py-0.5 rounded bg-black/75 sm:backdrop-blur-sm text-white font-mono text-[11px] font-bold">
+                    <span className="absolute bottom-3 right-3 px-2 py-0.5 rounded bg-black/75 text-white font-ui tabular-nums text-[11px] font-bold">
                       {ach.year}
                     </span>
                   </div>
 
                   {/* Body Content */}
                   <div className="p-4 sm:p-6 space-y-2">
-                    <span className="text-[11px] font-mono font-bold uppercase text-brand-burgundy tracking-wider block truncate">
+                    <span className="text-[11px] font-ui font-bold uppercase text-brand-burgundy tracking-wider block truncate">
                       {ach.category}
                     </span>
                     <button
@@ -307,7 +307,7 @@ export const BusinessAchievementShowcase: React.FC = () => {
                       onClick={() => setSelectedAchievement(ach)}
                       className="block text-left w-full cursor-pointer group/title"
                     >
-                      <h3 className="font-serif font-bold text-base sm:text-lg text-wine-950 group-hover/title:text-brand-burgundy transition-colors leading-snug line-clamp-2">
+                      <h3 className="font-display font-bold text-base sm:text-lg text-wine-950 group-hover/title:text-brand-burgundy transition-colors leading-snug line-clamp-2">
                         {ach.title}
                       </h3>
                     </button>
@@ -325,7 +325,7 @@ export const BusinessAchievementShowcase: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setSelectedAchievement(ach)}
-                    className="min-h-[40px] inline-flex items-center gap-1.5 text-xs font-semibold text-brand-burgundy hover:text-brand-darkWine cursor-pointer group/btn shrink-0 px-2"
+                    className="min-h-[44px] inline-flex items-center gap-1.5 text-xs font-semibold text-brand-burgundy hover:text-brand-dark-wine cursor-pointer group/btn shrink-0 px-2"
                   >
                     <span>Lihat Piagam</span>
                     <Award className="w-4 h-4 text-gold-600 shrink-0 group-hover/btn:scale-110 transition-transform" />
@@ -344,13 +344,16 @@ export const BusinessAchievementShowcase: React.FC = () => {
          ======================================================== */}
       <AnimatePresence>
         {selectedBusiness && (
-          <div className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-4 bg-wine-950/60 backdrop-blur-sm">
+          <div className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-4 bg-black/60">
             <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="business-modal-title"
               initial={{ opacity: 0, scale: 0.95, y: 15 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 15 }}
               transition={{ duration: 0.25 }}
-              className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] flex flex-col border border-[#E8B577]/50 shadow-2xl overflow-hidden relative"
+              className="bg-surface-white rounded-2xl max-w-lg w-full max-h-[90vh] flex flex-col border border-neutral-border shadow-modal overflow-hidden relative"
             >
               {/* Image Banner */}
               <div className="relative w-full h-36 sm:h-48 bg-wine-950 shrink-0">
@@ -365,16 +368,17 @@ export const BusinessAchievementShowcase: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setSelectedBusiness(null)}
-                  className="absolute top-3 right-3 p-1.5 rounded-full bg-black/50 hover:bg-black/80 text-white transition-colors z-10"
+                  aria-label="Tutup profil usaha"
+                  className="absolute top-3 right-3 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full bg-black/60 hover:bg-black/80 text-white transition-colors z-10 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 >
                   <X className="w-5 h-5" />
                 </button>
 
                 <div className="absolute bottom-3 left-4 right-4 text-white">
-                  <span className="px-2.5 py-0.5 rounded-full bg-gold-400 text-wine-950 text-[11px] font-mono font-bold uppercase tracking-wider mb-1 inline-block">
+                  <span className="px-2.5 py-0.5 rounded-full bg-gold-400 text-wine-950 text-[11px] font-ui font-bold uppercase tracking-wider mb-1 inline-block">
                     {selectedBusiness.category}
                   </span>
-                  <h3 className="font-serif text-lg sm:text-2xl font-bold leading-tight truncate">
+                  <h3 id="business-modal-title" className="font-display text-lg sm:text-2xl font-bold leading-snug truncate">
                     {selectedBusiness.name}
                   </h3>
                 </div>
@@ -383,9 +387,9 @@ export const BusinessAchievementShowcase: React.FC = () => {
               {/* Modal Body */}
               <div className="p-4 sm:p-6 space-y-4 sm:space-y-5 overflow-y-auto flex-1">
                 {/* Owner Information */}
-                <div className="p-3.5 rounded-2xl bg-surface-ivory border border-gold-300/60 flex items-center justify-between">
+                <div className="p-3.5 rounded-xl bg-surface-warm-ivory border border-neutral-border flex items-center justify-between">
                   <div>
-                    <span className="text-[11px] font-mono uppercase tracking-wider text-brand-burgundy font-bold block">
+                    <span className="text-[11px] font-ui uppercase tracking-wider text-brand-burgundy font-bold block">
                       Founder / Kader Pemilik
                     </span>
                     <p className="text-sm font-bold text-wine-950">{selectedBusiness.owner_name}</p>
@@ -396,7 +400,7 @@ export const BusinessAchievementShowcase: React.FC = () => {
 
                 {/* About Business */}
                 <div className="space-y-1.5">
-                  <span className="text-[11px] font-mono uppercase tracking-wider text-brand-burgundy font-bold block">
+                  <span className="text-[11px] font-ui uppercase tracking-wider text-brand-burgundy font-bold block">
                     Tentang Produk &amp; Usaha
                   </span>
                   <p className="text-xs sm:text-sm text-wine-950 leading-relaxed font-ui">
@@ -406,7 +410,7 @@ export const BusinessAchievementShowcase: React.FC = () => {
 
                 {/* Products and Services */}
                 <div className="space-y-2">
-                  <span className="text-[11px] font-mono uppercase tracking-wider text-brand-burgundy font-bold flex items-center gap-1.5">
+                  <span className="text-[11px] font-ui uppercase tracking-wider text-brand-burgundy font-bold flex items-center gap-1.5">
                     <ShoppingBag className="w-3.5 h-3.5 text-gold-600" />
                     Katalog Produk / Layanan Unggulan:
                   </span>
@@ -424,7 +428,7 @@ export const BusinessAchievementShowcase: React.FC = () => {
 
                 {/* SOCIAL MEDIA & WHATSAPP ROW */}
                 <div className="space-y-2 pt-2 border-t border-wine-950/10">
-                  <span className="text-[11px] font-mono uppercase tracking-wider text-brand-burgundy font-bold block">
+                  <span className="text-[11px] font-ui uppercase tracking-wider text-brand-burgundy font-bold block">
                     Media Sosial &amp; Kontak Resmi:
                   </span>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -438,7 +442,7 @@ export const BusinessAchievementShowcase: React.FC = () => {
                         }
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="min-h-[44px] p-2.5 rounded-xl bg-gradient-to-r from-purple-600 via-pink-600 to-rose-500 text-white font-ui font-semibold text-xs flex items-center justify-center gap-2 shadow-sm hover:opacity-90 transition-opacity"
+                        className="min-h-[44px] p-2.5 rounded-xl bg-brand-burgundy hover:bg-brand-dark-wine text-white font-ui font-semibold text-xs flex items-center justify-center gap-2 shadow-sm transition-colors"
                       >
                         <InstagramIcon className="w-4 h-4 shrink-0" />
                         <span className="truncate">{selectedBusiness.instagram}</span>
@@ -455,7 +459,7 @@ export const BusinessAchievementShowcase: React.FC = () => {
                         }
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="min-h-[44px] p-2.5 rounded-xl bg-black text-white font-ui font-semibold text-xs flex items-center justify-center gap-2 shadow-sm hover:bg-neutral-900 transition-colors"
+                        className="min-h-[44px] p-2.5 rounded-xl bg-neutral-black hover:bg-neutral-dark text-white font-ui font-semibold text-xs flex items-center justify-center gap-2 shadow-sm transition-colors"
                       >
                         <TikTokIcon className="w-4 h-4 shrink-0" />
                         <span className="truncate">{selectedBusiness.tiktok}</span>
@@ -466,14 +470,14 @@ export const BusinessAchievementShowcase: React.FC = () => {
 
                 {/* Direct Action Contact */}
                 <div className="pt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-t border-wine-950/10">
-                  <span className="text-xs text-neutral-dark font-mono text-center sm:text-left">
+                  <span className="text-xs text-neutral-dark font-ui tabular-nums text-center sm:text-left">
                     {selectedBusiness.contact_whatsapp}
                   </span>
                   <a
                     href={`https://wa.me/${selectedBusiness.contact_whatsapp.replace(/[^0-9]/g, "")}?text=${encodeURIComponent(`Halo ${selectedBusiness.name}, saya menemukan produk Anda melalui Website HIPMI PT Telkom University.`)}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow transition-colors w-full sm:w-auto"
+                    className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-dark-wine text-white text-xs font-semibold shadow-card transition-colors w-full sm:w-auto"
                   >
                     <Phone className="w-3.5 h-3.5" />
                     <span>Hubungi / Pesan Produk</span>
@@ -495,21 +499,24 @@ export const BusinessAchievementShowcase: React.FC = () => {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setSelectedAchievement(null)}
-              className="fixed inset-0 bg-black/70 backdrop-blur-md"
+              className="fixed inset-0 bg-black/60"
             />
 
             {/* Modal Plaque Container */}
             <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="achievement-modal-title"
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-2xl overflow-hidden rounded-3xl bg-gradient-to-b from-[#FFFDF9] via-white to-[#FDF8F3] border border-[#E8B577]/50 shadow-2xl z-10 my-8 max-h-[90vh] flex flex-col"
+              className="relative w-full max-w-2xl overflow-hidden rounded-2xl bg-gradient-to-b from-surface-warm-ivory via-surface-white to-surface-warm-ivory border border-neutral-border shadow-modal z-10 my-8 max-h-[90vh] flex flex-col"
             >
               {/* Close Button */}
               <button
                 type="button"
                 onClick={() => setSelectedAchievement(null)}
-                className="absolute top-3.5 right-3.5 z-30 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full bg-black/60 hover:bg-black/80 text-white backdrop-blur-md transition-colors shadow-lg cursor-pointer"
+                className="absolute top-3.5 right-3.5 z-30 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full bg-black/60 hover:bg-black/80 text-white transition-colors shadow-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 aria-label="Tutup piagam"
               >
                 <X className="w-4 h-4" />
@@ -517,7 +524,7 @@ export const BusinessAchievementShowcase: React.FC = () => {
 
               <div className="overflow-y-auto">
                 {/* Modal Cover Photo Banner */}
-                <div className="relative aspect-[16/9] sm:aspect-[21/9] w-full bg-neutral-900 overflow-hidden">
+                <div className="relative aspect-[16/9] sm:aspect-[21/9] w-full bg-neutral-black overflow-hidden">
                   <Image
                     src={selectedAchievement.image_url}
                     alt={selectedAchievement.title}
@@ -529,7 +536,7 @@ export const BusinessAchievementShowcase: React.FC = () => {
 
                   {/* Top Badges */}
                   <div className="absolute top-3 left-3 flex items-center gap-2">
-                    <span className="px-3 py-1 rounded-full bg-gold-400 text-wine-950 text-xs font-mono font-bold uppercase shadow-sm">
+                    <span className="px-3 py-1 rounded-full bg-gold-400 text-wine-950 text-xs font-ui tabular-nums font-bold uppercase shadow-sm">
                       🏆 {selectedAchievement.level} • {selectedAchievement.year}
                     </span>
                   </div>
@@ -538,31 +545,31 @@ export const BusinessAchievementShowcase: React.FC = () => {
                 {/* Plaque Content Body */}
                 <div className="p-5 sm:p-8 space-y-6">
                   <div className="space-y-3">
-                    <span className="text-[11px] uppercase font-mono font-bold text-brand-burgundy px-3 py-1 rounded-full bg-gold-50 border border-gold-300 inline-block shadow-2xs">
+                    <span className="text-[11px] uppercase font-ui font-bold text-brand-burgundy px-3 py-1 rounded-full bg-gold-50 border border-gold-300 inline-block">
                       Kategori: {selectedAchievement.category}
                     </span>
 
-                    <h2 className="font-serif text-xl sm:text-2xl font-bold text-wine-950 leading-tight">
+                    <h2 id="achievement-modal-title" className="font-display text-xl sm:text-2xl font-bold text-wine-950 leading-snug">
                       {selectedAchievement.title}
                     </h2>
                   </div>
 
-                  <p className="text-xs sm:text-sm text-neutral-dark leading-relaxed font-sans pt-3 border-t border-wine-950/10">
+                  <p className="text-xs sm:text-sm text-neutral-dark leading-relaxed font-ui pt-3 border-t border-wine-950/10">
                     {selectedAchievement.description}
                   </p>
 
                   {/* Kader Pengukir Prestasi */}
-                  <div className="p-4 sm:p-5 rounded-2xl bg-surface-ivory border border-wine-950/10 space-y-3">
-                    <span className="text-[11px] text-neutral-light font-mono uppercase tracking-wider block">
+                  <div className="p-4 sm:p-5 rounded-xl bg-surface-warm-ivory border border-neutral-border space-y-3">
+                    <span className="text-[11px] text-neutral-muted font-ui uppercase tracking-wider block font-semibold">
                       Kader Mahasiswa Pengukir Prestasi:
                     </span>
                     <div className="flex flex-wrap gap-2">
                       {selectedAchievement.cadre_names?.map((name, idx) => (
                         <span
                           key={idx}
-                          className="px-3 py-1.5 rounded-xl bg-white border border-gold-300 text-wine-950 text-xs font-semibold flex items-center gap-2 shadow-2xs"
+                          className="px-3 py-1.5 rounded-xl bg-surface-white border border-neutral-border text-wine-950 text-xs font-semibold flex items-center gap-2"
                         >
-                          <div className="w-5 h-5 rounded-full bg-brand-burgundy text-gold-200 text-[10px] font-bold flex items-center justify-center">
+                          <div className="w-5 h-5 rounded-full bg-brand-burgundy text-gold-200 text-[11px] font-bold flex items-center justify-center">
                             {name.charAt(0)}
                           </div>
                           <span>{name}</span>
@@ -572,8 +579,8 @@ export const BusinessAchievementShowcase: React.FC = () => {
                   </div>
 
                   {/* Official Verification Seal */}
-                  <div className="p-4 rounded-2xl bg-gradient-to-r from-gold-50/80 to-surface-ivory border border-gold-300/80 flex items-center gap-3.5 text-xs text-neutral-dark">
-                    <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0" />
+                  <div className="p-4 rounded-xl bg-gradient-to-r from-gold-50/80 to-surface-warm-ivory border border-gold-300/80 flex items-center gap-3.5 text-xs text-neutral-dark">
+                    <ShieldCheck className="w-5 h-5 text-status-success shrink-0" />
                     <div>
                       <strong className="text-wine-950 block">Terverifikasi Resmi HIPMI CENTRAL</strong>
                       <span className="text-[11px] text-neutral-dark">
@@ -587,7 +594,7 @@ export const BusinessAchievementShowcase: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setSelectedAchievement(null)}
-                      className="px-5 py-2.5 rounded-full bg-brand-burgundy text-white text-xs font-semibold hover:bg-brand-darkWine transition-colors cursor-pointer"
+                      className="min-h-[44px] px-5 py-2.5 rounded-full bg-brand-burgundy text-white text-xs font-semibold hover:bg-brand-dark-wine transition-colors cursor-pointer"
                     >
                       Tutup Piagam
                     </button>

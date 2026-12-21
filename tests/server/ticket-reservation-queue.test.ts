@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { from, rpc, getUser, claim, finish, rate } = vi.hoisted(() => {
+const { from, rpc, getUser, rate } = vi.hoisted(() => {
   const query = {
     select: vi.fn(),
     eq: vi.fn(),
@@ -13,8 +13,6 @@ const { from, rpc, getUser, claim, finish, rate } = vi.hoisted(() => {
     from,
     rpc: vi.fn(),
     getUser: vi.fn(),
-    claim: vi.fn(),
-    finish: vi.fn(async () => undefined),
     rate: vi.fn(async () => undefined),
   };
 });
@@ -24,10 +22,6 @@ vi.mock("@/lib/server/supabase", () => ({
   createSupabaseServerClient: async () => ({ auth: { getUser } }),
 }));
 vi.mock("@/lib/server/rate-limit", () => ({ enforcePublicRateLimit: rate }));
-vi.mock("@/lib/server/ticket-queue", () => ({
-  claimTicketQueueAdmission: claim,
-  finishTicketQueueAdmission: finish,
-}));
 vi.mock("@/lib/server/guest-reservation-access", () => ({
   issueReservationAccess: () => "test-access",
   reservationAccessCookieName: (id: string) => `hipmi_reservation_${id}`,
@@ -38,7 +32,6 @@ vi.mock("@/lib/server/ticket-email-schedule", () => ({
 }));
 
 import { POST } from "@/app/api/v1/ticketing/reservations/route";
-import { ApiError } from "@/lib/server/http";
 import { scheduleIssuedTicketEmail } from "@/lib/server/ticket-email-schedule";
 
 const eventId = "a1b2c3d4-0000-4000-8000-000000000001";
@@ -62,7 +55,7 @@ function request() {
   });
 }
 
-describe("ticket reservation queue gate", () => {
+describe("ticket reservation direct admission", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     getUser.mockResolvedValue({ data: { user: null } });
@@ -74,37 +67,24 @@ describe("ticket reservation queue gate", () => {
     from.mockClear();
   });
 
-  it("rejects direct reservation requests before the quota RPC", async () => {
-    claim.mockRejectedValue(new ApiError(409, "Masuk antrean", "QUEUE_REQUIRED"));
-    const response = await POST(request());
-    expect(response.status).toBe(409);
-    expect(await response.json()).toMatchObject({ error: { code: "QUEUE_REQUIRED" } });
-    expect(rpc).not.toHaveBeenCalled();
-  });
-
-  it("reserves only after admission and records the used queue slot", async () => {
-    claim.mockResolvedValue("queue-entry-1");
+  it("reserves directly with a Postgres-compatible rate limit (<= 1000)", async () => {
     rpc.mockResolvedValue({
       data: { reservation_id: reservationId, status: "reserved", ticket_token: null, ticket_id: null },
       error: null,
     });
     const response = await POST(request());
     expect(response.status).toBe(201);
-    expect(claim).toHaveBeenCalledWith(expect.any(Request), eventId);
+    expect(rate).toHaveBeenCalledWith(expect.any(Request), "ticket-reserve", 300, 60);
     expect(rpc).toHaveBeenCalledWith("reserve_event_ticket", expect.objectContaining({ p_event_id: eventId }));
-    expect(finish).toHaveBeenCalledWith("queue-entry-1", reservationId);
   });
 
-  it("releases admission after a known quota conflict", async () => {
-    claim.mockResolvedValue("queue-entry-1");
+  it("returns 409 on quota conflict", async () => {
     rpc.mockResolvedValue({ data: null, error: { message: "quota sold out" } });
     const response = await POST(request());
     expect(response.status).toBe(409);
-    expect(finish).toHaveBeenCalledWith("queue-entry-1", null);
   });
 
   it("returns a committed free reservation even when email scheduling fails", async () => {
-    claim.mockResolvedValue("queue-entry-1");
     rpc.mockResolvedValue({
       data: {
         reservation_id: reservationId,
@@ -117,6 +97,5 @@ describe("ticket reservation queue gate", () => {
     vi.mocked(scheduleIssuedTicketEmail).mockRejectedValueOnce(new Error("mail queue down"));
     const response = await POST(request());
     expect(response.status).toBe(201);
-    expect(finish).toHaveBeenCalledWith("queue-entry-1", reservationId);
   });
 });

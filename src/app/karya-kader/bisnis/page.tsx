@@ -1,22 +1,18 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import { PublicShell } from "@/components/layout/public-shell";
 import {
   Briefcase,
-  ArrowRight,
   Phone,
-  ExternalLink,
-  Sparkles,
   Search,
   X,
   User,
   ShoppingBag,
   CheckCircle2,
-  SlidersHorizontal,
 } from "lucide-react";
 import { useAppData } from "@/lib/client/app-data";
 
@@ -52,6 +48,15 @@ export default function CadreBusinessesPage() {
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [activeModalBiz, setActiveModalBiz] = useState<BusinessCatalogItem | null>(null);
+
+  useEffect(() => {
+    if (!activeModalBiz) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setActiveModalBiz(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [activeModalBiz]);
 
   const liveBusinesses: BusinessCatalogItem[] = (store.businesses || [])
     .filter((b) => b.publication_status === "published")
@@ -94,16 +99,15 @@ export default function CadreBusinessesPage() {
         <section className="relative pt-4 sm:pt-6 space-y-4">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
             <div className="max-w-3xl space-y-3">
-              <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-gold-50/90 border border-gold-300 text-brand-burgundy text-xs font-mono font-bold tracking-wide shadow-sm">
-                <Sparkles className="w-3.5 h-3.5 text-gold-600 animate-spin-slow" />
+              <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-gold-50/90 border border-gold-300 text-brand-burgundy text-xs font-ui font-bold tracking-wide shadow-sm">
                 <span>ETALASE USAHA RESMI • KADER ARTHAKARSA</span>
               </span>
 
-              <h1 className="font-serif text-2xl sm:text-4xl lg:text-5xl font-bold text-wine-950 tracking-tight leading-[1.15]">
+              <h1 className="font-display text-2xl sm:text-3xl lg:text-[2rem] font-bold text-wine-950 tracking-tight leading-[1.15]">
                 Katalog Bisnis Kader HIPMI
               </h1>
 
-              <p className="text-xs sm:text-base text-neutral-dark leading-relaxed font-sans">
+              <p className="text-xs sm:text-base text-neutral-dark leading-relaxed font-ui">
                 Eksplorasi dan dukung produk karya mahasiswa kader HIPMI PT Universitas Telkom. Mulai dari kuliner nusantara, agensi digital, inovasi kemasan ramah lingkungan, konveksi apparel, hingga edutech anak.
               </p>
             </div>
@@ -112,7 +116,7 @@ export default function CadreBusinessesPage() {
             <div className="flex items-center gap-3 shrink-0">
               <Link
                 href="/personal/bisnis/baru"
-                className="min-h-[44px] px-5 sm:px-6 py-2.5 sm:py-3 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs sm:text-sm font-semibold shadow-md hover:shadow-lg transition-all flex items-center gap-2"
+                className="min-h-[44px] px-5 sm:px-6 py-2.5 sm:py-3 rounded-full bg-brand-burgundy hover:bg-brand-dark-wine text-white text-xs sm:text-sm font-semibold shadow-card hover:shadow-card-hover transition-all flex items-center gap-2"
               >
                 <Briefcase className="w-4 h-4" />
                 <span>Daftarkan Usaha Kader</span>
@@ -132,15 +136,16 @@ export default function CadreBusinessesPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Cari nama brand, produk, atau pemilik..."
-                className="w-full min-h-[44px] pl-11 pr-10 py-2.5 rounded-xl sm:rounded-2xl bg-surface-card border border-wine-950/15 text-sm text-wine-950 placeholder:text-neutral-muted/80 focus:outline-none focus:border-brand-burgundy focus:ring-2 focus:ring-brand-burgundy/10 shadow-sm transition-all"
+                className="w-full min-h-[44px] pl-11 pr-11 py-2.5 rounded-xl bg-surface-card border border-neutral-border text-base sm:text-sm text-wine-950 placeholder:text-neutral-muted/90 focus:outline-none focus:border-brand-burgundy focus:ring-2 focus:ring-brand-burgundy/10 shadow-sm transition-all"
               />
               {searchQuery && (
                 <button
+                  type="button"
                   onClick={() => setSearchQuery("")}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 p-1 rounded-full hover:bg-neutral-light/20 text-neutral-dark"
+                  className="absolute right-0.5 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full hover:bg-surface-soft-neutral text-neutral-dark"
                   aria-label="Hapus pencarian"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="w-4 h-4" />
                 </button>
               )}
             </div>
@@ -148,15 +153,16 @@ export default function CadreBusinessesPage() {
             {/* Counter */}
             <div className="text-xs text-neutral-dark flex items-center justify-between sm:justify-end gap-2">
               <span>
-                Menampilkan <strong className="text-wine-950 font-mono">{filteredBusinesses.length}</strong> usaha kader terkurasi
+                Menampilkan <strong className="text-wine-950 font-ui tabular-nums">{filteredBusinesses.length}</strong> usaha kader terkurasi
               </span>
               {(selectedCategory !== "all" || searchQuery) && (
                 <button
+                  type="button"
                   onClick={() => {
                     setSelectedCategory("all");
                     setSearchQuery("");
                   }}
-                  className="text-brand-burgundy hover:text-brand-darkWine font-semibold underline text-xs ml-2"
+                  className="min-h-[44px] inline-flex items-center text-brand-burgundy hover:text-brand-dark-wine font-semibold underline text-xs ml-2 px-1"
                 >
                   Reset Filter
                 </button>
@@ -165,7 +171,7 @@ export default function CadreBusinessesPage() {
           </div>
 
           {/* Filter Categories Tabs */}
-          <div className="flex flex-wrap gap-2 border-b border-wine-950/10 pb-4">
+          <div className="flex flex-wrap gap-2 border-b border-neutral-border pb-4">
             {[
               { id: "all", label: "Semua Kategori" },
               { id: "Kuliner & F&B", label: "🍲 Kuliner & F&B" },
@@ -178,11 +184,13 @@ export default function CadreBusinessesPage() {
             ].map((tab) => (
               <button
                 key={tab.id}
+                type="button"
+                aria-pressed={selectedCategory === tab.id}
                 onClick={() => setSelectedCategory(tab.id)}
-                className={`px-4 py-2 rounded-full text-xs font-medium transition-all ${
+                className={`min-h-[44px] px-4 py-2 rounded-full text-xs font-medium transition-all ${
                   selectedCategory === tab.id
                     ? "bg-brand-burgundy text-white font-semibold shadow-sm"
-                    : "bg-surface-card hover:bg-gold-50 text-neutral-dark border border-wine-950/10"
+                    : "bg-surface-card hover:bg-gold-50 text-neutral-dark border border-neutral-border"
                 }`}
               >
                 {tab.label}
@@ -193,90 +201,93 @@ export default function CadreBusinessesPage() {
 
         {/* ==================== 3. BUSINESS CARDS GRID (HOMEPAGE MATCH) ==================== */}
         {filteredBusinesses.length === 0 ? (
-          <div className="py-16 px-6 text-center rounded-3xl bg-surface-card border border-wine-950/10 space-y-4 max-w-lg mx-auto">
+          <div className="py-12 sm:py-16 px-5 sm:px-6 text-center rounded-xl sm:rounded-2xl bg-surface-card border border-neutral-border space-y-4 max-w-lg mx-auto">
             <div className="w-16 h-16 rounded-full bg-gold-50 border border-gold-200 flex items-center justify-center mx-auto text-brand-burgundy">
               <ShoppingBag className="w-8 h-8 opacity-70" />
             </div>
             <div className="space-y-1">
-              <h3 className="font-serif text-lg font-bold text-wine-950">
+              <h2 className="font-display text-lg font-bold text-wine-950">
                 Tidak ada usaha yang cocok
-              </h3>
+              </h2>
               <p className="text-xs text-neutral-dark">
                 Silakan coba kata kunci lain atau pilih kategori sektor usaha yang berbeda.
               </p>
             </div>
             <button
+              type="button"
               onClick={() => {
                 setSelectedCategory("all");
                 setSearchQuery("");
               }}
-              className="px-5 py-2 rounded-full bg-brand-burgundy text-white text-xs font-semibold"
+              className="min-h-[44px] px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-dark-wine text-white text-xs font-semibold transition-colors"
             >
               Reset Filter
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6 lg:gap-8">
-            {filteredBusinesses.map((biz) => (
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-6">
+            {filteredBusinesses.map((biz) => {
+              const isLogoFallback = biz.image_url.includes("logo_hipmi.png");
+              return (
               <div
                 key={biz.id}
-                className="group relative flex flex-col justify-between overflow-hidden rounded-2xl sm:rounded-3xl bg-surface-card border border-wine-950/10 shadow-sm hover:shadow-2xl hover:border-gold-400/60 transition-all duration-300 transform hover:-translate-y-1"
+                className="group relative flex flex-col justify-between overflow-hidden rounded-xl sm:rounded-2xl bg-surface-card border border-neutral-border shadow-card hover:shadow-card-hover hover:border-gold-400/60 transition-all duration-300 transform hover:-translate-y-1 min-w-0"
               >
-                {/* Product Cover Image (16:9 Aspect Ratio) */}
-                <div className="relative aspect-[16/9] w-full overflow-hidden bg-neutral-900">
+                {/* Product Cover Image */}
+                <div className={`relative aspect-[4/3] sm:aspect-[16/9] w-full overflow-hidden ${isLogoFallback ? "bg-surface-warm-white" : "bg-neutral-900"}`}>
                   <Image
                     src={biz.image_url}
                     alt={biz.name}
                     fill
-                    className="object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
-                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                    className={isLogoFallback ? "object-contain p-3 sm:p-4 bg-surface-warm-white" : "object-cover group-hover:scale-105 transition-transform duration-700 ease-out"}
+                    sizes="(max-width: 1024px) 50vw, 33vw"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-wine-950/80 via-transparent to-transparent" />
 
                   {/* Sector Category Overlay Tag */}
-                  <div className="absolute top-3 left-3">
-                    <span className="px-3 py-1 rounded-full bg-black/60 backdrop-blur-md text-gold-300 border border-gold-400/30 text-[10px] font-mono font-bold uppercase truncate max-w-[200px] inline-block">
+                  <div className="absolute top-2 left-2 sm:top-3 sm:left-3 max-w-[calc(100%-16px)]">
+                    <span className="px-2 sm:px-3 py-0.5 sm:py-1 rounded-full bg-black/75 text-gold-300 border border-gold-400/30 text-[11px] font-ui font-bold uppercase truncate max-w-full inline-block">
                       {biz.category}
                     </span>
                   </div>
 
                   {/* Owner Overlay Tag */}
-                  <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-xs text-white/95">
-                    <span className="font-serif font-semibold text-xs text-white drop-shadow truncate">
+                  <div className="absolute bottom-2 left-2 right-2 sm:bottom-3 sm:left-3 sm:right-3 flex items-center justify-between gap-1 text-xs text-white/95">
+                    <span className="font-display font-semibold text-[11px] sm:text-xs text-white drop-shadow truncate">
                       {biz.owner_name}
                     </span>
-                    <span className="text-[10px] font-mono text-gold-200 bg-black/45 px-2 py-0.5 rounded backdrop-blur-sm shrink-0">
+                    <span className="hidden sm:inline text-[11px] font-ui text-gold-200 bg-black/70 px-2 py-0.5 rounded shrink-0">
                       Kader
                     </span>
                   </div>
                 </div>
 
                 {/* Card Body */}
-                <div className="p-4 sm:p-6 space-y-3.5 sm:space-y-4 flex-1 flex flex-col justify-between">
-                  <div className="space-y-2.5">
-                    <div className="flex items-center gap-1.5 text-xs text-neutral-light">
+                <div className="p-2.5 sm:p-6 space-y-2 sm:space-y-4 flex-1 flex flex-col justify-between min-w-0">
+                  <div className="space-y-1.5 sm:space-y-2.5">
+                    <div className="hidden sm:flex items-center gap-1.5 text-xs text-neutral-muted">
                       <User className="w-3.5 h-3.5 text-brand-burgundy shrink-0" />
                       <span className="truncate">{biz.faculty}</span>
                     </div>
 
-                    <h2 className="font-serif font-bold text-lg sm:text-xl text-wine-950 group-hover:text-brand-burgundy transition-colors leading-snug line-clamp-2">
+                    <h2 className="font-display font-bold text-xs sm:text-xl text-wine-950 group-hover:text-brand-burgundy transition-colors leading-snug line-clamp-2">
                       {biz.name}
                     </h2>
 
-                    <p className="text-xs text-neutral-dark line-clamp-2 leading-relaxed font-sans">
+                    <p className="text-[11px] sm:text-xs text-neutral-dark line-clamp-2 leading-relaxed font-ui">
                       {biz.description}
                     </p>
 
                     {/* Product Chips */}
-                    <div className="space-y-1.5 pt-2 border-t border-wine-950/10">
-                      <span className="text-[10px] font-mono uppercase tracking-wider text-neutral-light block">
+                    <div className="hidden sm:block space-y-1.5 pt-2 border-t border-neutral-border">
+                      <span className="text-[11px] font-ui uppercase tracking-wider text-neutral-muted block">
                         Produk Unggulan:
                       </span>
                       <div className="flex flex-wrap gap-1.5">
                         {biz.products.slice(0, 2).map((prod, idx) => (
                           <span
                             key={idx}
-                            className="px-2.5 py-0.5 rounded-lg bg-surface-ivory text-neutral-black text-[11px] font-medium border border-wine-950/10 truncate max-w-[160px]"
+                            className="px-2.5 py-0.5 rounded-lg bg-surface-ivory text-neutral-black text-[11px] font-medium border border-neutral-border truncate max-w-[160px]"
                           >
                             {prod}
                           </span>
@@ -286,32 +297,36 @@ export default function CadreBusinessesPage() {
                   </div>
 
                   {/* Card Footer: Modal Trigger Button */}
-                  <div className="pt-3.5 border-t border-wine-950/10 flex items-center justify-between gap-2">
+                  <div className="pt-2 sm:pt-3.5 border-t border-neutral-border flex flex-col items-stretch sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2">
                     <Link
                       href={`/karya-kader/bisnis/${biz.id}`}
-                      className="min-h-[40px] inline-flex items-center text-xs font-semibold text-neutral-dark hover:text-brand-burgundy transition-colors px-2"
+                      className="min-h-[38px] sm:min-h-[44px] inline-flex items-center justify-center text-[11px] sm:text-xs font-semibold text-neutral-dark hover:text-brand-burgundy transition-colors px-2 rounded-full border border-neutral-border sm:border-0"
                     >
                       Detail
                     </Link>
 
                     <button
+                      type="button"
                       onClick={() => setActiveModalBiz(biz)}
-                      className="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-4 sm:px-5 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold shadow-sm hover:shadow transition-all"
+                      className="min-h-[38px] sm:min-h-[44px] inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-full bg-brand-burgundy hover:bg-brand-dark-wine text-white text-[11px] sm:text-xs font-semibold shadow-sm hover:shadow transition-all"
                     >
-                      <ShoppingBag className="w-3.5 h-3.5" />
-                      <span>Profil Usaha</span>
+                      <ShoppingBag className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+                      <span className="truncate">Profil Usaha</span>
                     </button>
                   </div>
 
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
 
         {/* ==================== 4. INTERACTIVE BUSINESS PROFILE MODAL ==================== */}
         <AnimatePresence>
-          {activeModalBiz && (
+          {activeModalBiz && (() => {
+            const isModalLogoFallback = activeModalBiz.image_url.includes("logo_hipmi.png");
+            return (
             <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
               {/* Backdrop */}
               <motion.div
@@ -319,76 +334,80 @@ export default function CadreBusinessesPage() {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 onClick={() => setActiveModalBiz(null)}
-                className="fixed inset-0 bg-black/60 backdrop-blur-sm"
+                className="fixed inset-0 bg-black/60"
               />
 
               {/* Modal Container */}
               <motion.div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="biz-modal-title"
                 initial={{ opacity: 0, scale: 0.95, y: 20 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl bg-surface-card border border-wine-950/20 shadow-2xl z-10 my-4 sm:my-8"
+                className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl sm:rounded-2xl bg-surface-card border border-neutral-border shadow-modal z-10 my-4 sm:my-8"
               >
                 {/* Close Button */}
                 <button
+                  type="button"
                   onClick={() => setActiveModalBiz(null)}
-                  className="absolute top-3 right-3 z-20 min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-black/55 hover:bg-black/75 text-white backdrop-blur-md transition-colors"
+                  className="absolute top-3 right-3 z-20 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full bg-black/75 hover:bg-black/90 text-white transition-colors"
                   aria-label="Tutup modal"
                 >
                   <X className="w-4 h-4" />
                 </button>
 
                 {/* Modal Header Photo */}
-                <div className="relative aspect-[16/8] w-full bg-neutral-900 overflow-hidden">
+                <div className={`relative aspect-[16/9] sm:aspect-[21/9] w-full overflow-hidden ${isModalLogoFallback ? "bg-surface-warm-white" : "bg-neutral-900"}`}>
                   <Image
                     src={activeModalBiz.image_url}
                     alt={activeModalBiz.name}
                     fill
-                    className="object-cover"
+                    className={isModalLogoFallback ? "object-contain p-4 bg-surface-warm-white" : "object-cover"}
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-wine-950 via-wine-950/30 to-transparent" />
 
-                  <div className="absolute top-4 left-4">
-                    <span className="px-3 py-1 rounded-full bg-gold-400 text-wine-950 text-xs font-mono font-bold uppercase shadow-sm">
+                  <div className="absolute top-3 left-3 sm:top-4 sm:left-4">
+                    <span className="px-3 py-1 rounded-full bg-gold-400 text-wine-950 text-[11px] sm:text-xs font-ui font-bold uppercase shadow-sm">
                       {activeModalBiz.category}
                     </span>
                   </div>
 
-                  <div className="absolute bottom-4 left-4 right-4 text-white">
-                    <h3 className="font-serif text-2xl sm:text-3xl font-bold tracking-tight">
+                  <div className="absolute bottom-3 left-3 right-3 sm:bottom-4 sm:left-4 sm:right-4 text-white">
+                    <h2 id="biz-modal-title" className="font-display text-xl sm:text-2xl font-bold tracking-tight">
                       {activeModalBiz.name}
-                    </h3>
-                    <p className="text-xs text-gold-200 mt-1 font-mono">
+                    </h2>
+                    <p className="text-[11px] sm:text-xs text-gold-200 mt-1 font-ui">
                       Owner: {activeModalBiz.owner_name} • {activeModalBiz.faculty}
                     </p>
                   </div>
                 </div>
 
                 {/* Modal Content */}
-                <div className="p-6 sm:p-8 space-y-6">
+                <div className="p-5 sm:p-8 space-y-6">
                   
                   {/* Description */}
                   <div className="space-y-2">
-                    <h4 className="text-xs font-mono font-bold uppercase tracking-wider text-brand-burgundy">
+                    <h3 className="text-xs font-ui font-bold uppercase tracking-wider text-brand-burgundy">
                       Tentang Brand &amp; Usaha
-                    </h4>
-                    <p className="text-sm text-neutral-dark leading-relaxed font-sans">
+                    </h3>
+                    <p className="text-sm text-neutral-dark leading-relaxed font-ui">
                       {activeModalBiz.description}
                     </p>
                   </div>
 
                   {/* Products & Services List */}
-                  <div className="space-y-2 pt-2 border-t border-wine-950/10">
-                    <h4 className="text-xs font-mono font-bold uppercase tracking-wider text-brand-burgundy">
+                  <div className="space-y-2 pt-2 border-t border-neutral-border">
+                    <h3 className="text-xs font-ui font-bold uppercase tracking-wider text-brand-burgundy">
                       Katalog Produk &amp; Layanan
-                    </h4>
+                    </h3>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                       {activeModalBiz.products.map((p, idx) => (
                         <div
                           key={idx}
-                          className="flex items-center gap-2 p-2.5 rounded-xl bg-surface-ivory border border-wine-950/10 text-xs text-wine-950"
+                          className="flex items-center gap-2 p-2.5 rounded-lg bg-surface-ivory border border-neutral-border text-xs text-wine-950"
                         >
-                          <CheckCircle2 className="w-3.5 h-3.5 text-gold-600 shrink-0" />
+                          <CheckCircle2 className="w-3.5 h-3.5 text-gold-700 shrink-0" />
                           <span>{p}</span>
                         </div>
                       ))}
@@ -396,10 +415,10 @@ export default function CadreBusinessesPage() {
                   </div>
 
                   {/* Social & Contact Actions */}
-                  <div className="space-y-3 pt-2 border-t border-wine-950/10">
-                    <h4 className="text-xs font-mono font-bold uppercase tracking-wider text-brand-burgundy">
+                  <div className="space-y-3 pt-2 border-t border-neutral-border">
+                    <h3 className="text-xs font-ui font-bold uppercase tracking-wider text-brand-burgundy">
                       Kanal Media Sosial &amp; Kontak Pemesanan
-                    </h4>
+                    </h3>
 
                     <div className="flex flex-wrap gap-2.5">
                       {/* Instagram Button */}
@@ -412,7 +431,7 @@ export default function CadreBusinessesPage() {
                           }
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-pink-500 via-rose-500 to-amber-500 text-white text-xs font-semibold shadow hover:opacity-95 transition-opacity"
+                          className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-burgundy hover:bg-brand-dark-wine text-white text-xs font-semibold shadow transition-colors"
                         >
                           <InstagramIcon className="w-4 h-4" />
                           <span>Instagram {activeModalBiz.instagram}</span>
@@ -429,7 +448,7 @@ export default function CadreBusinessesPage() {
                           }
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-black text-white text-xs font-semibold shadow hover:bg-neutral-900 transition-colors"
+                          className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-neutral-black text-white text-xs font-semibold shadow hover:bg-neutral-900 transition-colors"
                         >
                           <TikTokIcon className="w-4 h-4" />
                           <span>TikTok {activeModalBiz.tiktok}</span>
@@ -442,7 +461,7 @@ export default function CadreBusinessesPage() {
                           href={`https://wa.me/${activeModalBiz.contact_whatsapp.replace(/\D/g, "")}`}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow transition-colors"
+                          className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold shadow transition-colors"
                         >
                           <Phone className="w-4 h-4" />
                           <span>Hubungi via WhatsApp</span>
@@ -455,7 +474,8 @@ export default function CadreBusinessesPage() {
 
               </motion.div>
             </div>
-          )}
+            );
+          })()}
         </AnimatePresence>
 
       </div>

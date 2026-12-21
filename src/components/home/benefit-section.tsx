@@ -67,14 +67,14 @@ function HorizontalBenefitCard({
   tabbable: boolean;
 }) {
   return (
-    <article className="w-[330px] sm:w-[540px] lg:w-[640px] shrink-0 rounded-xl bg-[#220A10] border border-[#E8B577]/20 overflow-hidden flex flex-row items-stretch">
+    <article className="w-[min(85vw,300px)] sm:w-[460px] lg:w-[540px] shrink-0 rounded-xl bg-brand-deep-wine-panel border border-brand-antique-gold/20 overflow-hidden flex flex-row items-stretch">
       {/* Left: Editorial Visual */}
-      <div className="relative w-[124px] sm:w-[220px] lg:w-[260px] shrink-0 overflow-hidden bg-[#19060B] border-r border-[#E8B577]/15">
+      <div className="relative w-[110px] sm:w-[190px] lg:w-[220px] shrink-0 overflow-hidden bg-brand-deep-wine border-r border-brand-antique-gold/15">
         <Image
           src={poster.imageSrc}
           alt={poster.imageAlt}
           fill
-          sizes="(max-width: 640px) 124px, (max-width: 1024px) 220px, 260px"
+          sizes="(max-width: 640px) 110px, (max-width: 1024px) 190px, 220px"
           className="object-cover"
         />
       </div>
@@ -82,25 +82,25 @@ function HorizontalBenefitCard({
       {/* Right: Typography beside Image */}
       <div className="flex-1 min-w-0 p-3.5 sm:p-5 lg:p-6 flex flex-col justify-between gap-2.5 sm:gap-4">
         <div className="space-y-1.5 sm:space-y-2">
-          <p className="font-ui text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.14em] text-[#E8B577]">
+          <p className="font-ui text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-antique-gold">
             {poster.category}
           </p>
-          <h3 className="font-serif font-bold text-sm sm:text-lg lg:text-xl leading-[1.25] tracking-[-0.015em] text-[#FDF7F2]">
+          <h3 className="font-display font-bold text-sm sm:text-lg lg:text-xl leading-snug tracking-[-0.015em] text-surface-warm-ivory">
             {poster.title}
           </h3>
-          <p className="font-ui text-[11px] sm:text-xs lg:text-sm leading-relaxed text-[#E7DDD5]/85 line-clamp-3 sm:line-clamp-none">
+          <p className="font-ui text-[11px] sm:text-xs lg:text-sm leading-relaxed text-neutral-stroke-soft/85 line-clamp-3 sm:line-clamp-none">
             {poster.description}
           </p>
         </div>
 
-        <div className="pt-2 sm:pt-3 border-t border-[#FDF7F2]/10 flex flex-col gap-1.5">
-          <p className="hidden sm:block font-ui text-[11px] text-[#E7DDD5]/70">
+        <div className="pt-2 sm:pt-3 border-t border-surface-warm-ivory/10 flex flex-col gap-1">
+          <p className="hidden sm:block font-ui text-[11px] text-neutral-stroke-soft/75">
             {poster.highlights}
           </p>
           <Link
             href={poster.ctaHref}
             tabIndex={tabbable ? undefined : -1}
-            className="group/cta inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-[#E8B577] hover:text-[#FDF7F2] underline underline-offset-4 w-fit min-h-[32px] sm:min-h-[36px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E8B577]/80 rounded transition-colors"
+            className="group/cta inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-brand-antique-gold hover:text-surface-warm-ivory underline underline-offset-4 w-fit min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-antique-gold/80 rounded transition-colors"
           >
             <span>{poster.ctaLabel}</span>
             <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 transition-transform duration-200 group-hover/cta:translate-x-1" />
@@ -115,23 +115,23 @@ export const BenefitSection: React.FC = () => {
   return (
     <section
       aria-labelledby="benefit-section-heading"
-      className="relative w-full py-12 sm:py-20 lg:py-24 bg-[#19060B] text-[#FDF7F2] overflow-hidden border-b border-[#E8B577]/15"
+      className="relative w-full py-12 sm:py-20 lg:py-24 bg-brand-deep-wine text-surface-warm-ivory overflow-hidden border-b border-brand-antique-gold/15"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 sm:space-y-12">
         {/* Clean Editorial Header */}
-        <div className="border-b border-[#FDF7F2]/10 pb-5 sm:pb-6">
+        <div className="border-b border-surface-warm-ivory/10 pb-5 sm:pb-6">
           <div className="space-y-2.5 max-w-2xl">
             <h2
               id="benefit-section-heading"
-              className="font-serif text-2xl sm:text-4xl lg:text-[2.75rem] font-extrabold text-[#FDF7F2] tracking-[-0.025em] leading-[1.15]"
+              className="font-display text-xl sm:text-3xl lg:text-[2rem] font-extrabold text-surface-warm-ivory tracking-[-0.02em] leading-snug"
             >
               3 Keuntungan Utama{" "}
               <br className="sm:hidden" />
-              <span className="text-[#E8B577] italic font-bold">
+              <span className="text-brand-antique-gold italic font-bold">
                 Bergabung di HIPMI
               </span>
             </h2>
-            <p className="font-ui text-xs sm:text-sm text-[#E7DDD5]/85 leading-relaxed max-w-[58ch]">
+            <p className="font-ui text-xs sm:text-sm text-neutral-stroke-soft/85 leading-relaxed max-w-[58ch]">
               Inkubator dan akselerator terpadu untuk fondasi bisnis, jejaring
               nasional, dan pendampingan legalitas kader.
             </p>
@@ -148,11 +148,11 @@ export const BenefitSection: React.FC = () => {
         {/* Soft edge gradient masks */}
         <div
           aria-hidden="true"
-          className="pointer-events-none hidden sm:block absolute inset-y-0 left-0 z-10 w-16 lg:w-28 bg-gradient-to-r from-[#19060B] to-transparent"
+          className="pointer-events-none hidden sm:block absolute inset-y-0 left-0 z-10 w-16 lg:w-28 bg-gradient-to-r from-brand-deep-wine to-transparent"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none hidden sm:block absolute inset-y-0 right-0 z-10 w-16 lg:w-28 bg-gradient-to-l from-[#19060B] to-transparent"
+          className="pointer-events-none hidden sm:block absolute inset-y-0 right-0 z-10 w-16 lg:w-28 bg-gradient-to-l from-brand-deep-wine to-transparent"
         />
 
         <div className="benefit-marquee-track motion-reduce:px-4 motion-reduce:sm:px-6">

@@ -296,4 +296,101 @@ describe("Two-Wallet Finance & Anti-Double-Count Transfers", () => {
     expect(mockUpdatedRows.some((u) => u.id === TX_ID && u.payload.status === "rejected")).toBe(true);
     expect(mockUpdatedRows.some((u) => u.id === PARTNER_TX_ID && u.payload.status === "rejected")).toBe(true);
   });
+
+  it("allows Bendum to edit standard manual cabinet transaction", async () => {
+    mockAuth.value = {
+      userId: "bendum-1",
+      email: "bendum@telkom.ac.id",
+      perms: computeServerPermissions({
+        userId: "bendum-1",
+        email: "bendum@telkom.ac.id",
+        accountStatus: "active",
+        cadreStatus: "verified",
+        isSystemAdmin: false,
+        activeCabinetId: "cab-1",
+        assignments: [{ base_role: "bendum", cabinet_id: "cab-1", status: "active" }],
+        projectManagers: [],
+        serviceAssignments: [],
+      }),
+    };
+    mockExistingTxRow.value = {
+      id: TX_ID,
+      cabinet_id: "cab-1",
+      status: "posted",
+      recorded_by: "bendum-1",
+      tranche_id: null,
+      event_id: null,
+      linked_transaction_id: null,
+      wallet_scope: "cabinet",
+      transfer_kind: "standard",
+      proof_object_key: null,
+    };
+
+    const req = new NextRequest(`http://localhost:3000/api/v1/finance/transactions/${TX_ID}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        category: "DHIMAKAYASA (Revisi)",
+        amount: 6500000,
+        description: "Setoran awal kas kabinet",
+        tx_date: "2026-12-20",
+      }),
+    });
+
+    const res = await patchFinanceTx(req, { params: Promise.resolve({ id: TX_ID }) });
+    expect(res.status).toBe(200);
+    expect(
+      mockUpdatedRows.some(
+        (u) =>
+          u.id === TX_ID &&
+          u.payload.category === "DHIMAKAYASA (Revisi)" &&
+          u.payload.amount === 6500000,
+      ),
+    ).toBe(true);
+  });
+
+  it("allows Bendum to edit bendum_to_unit transfer and syncs linked unit row", async () => {
+    mockAuth.value = {
+      userId: "bendum-1",
+      email: "bendum@telkom.ac.id",
+      perms: computeServerPermissions({
+        userId: "bendum-1",
+        email: "bendum@telkom.ac.id",
+        accountStatus: "active",
+        cadreStatus: "verified",
+        isSystemAdmin: false,
+        activeCabinetId: "cab-1",
+        assignments: [{ base_role: "bendum", cabinet_id: "cab-1", status: "active" }],
+        projectManagers: [],
+        serviceAssignments: [],
+      }),
+    };
+    mockExistingTxRow.value = {
+      id: TX_ID,
+      cabinet_id: "cab-1",
+      status: "posted",
+      recorded_by: "bendum-1",
+      tranche_id: null,
+      event_id: null,
+      linked_transaction_id: PARTNER_TX_ID,
+      wallet_scope: "cabinet",
+      transfer_kind: "bendum_to_unit",
+      proof_object_key: null,
+    };
+
+    const req = new NextRequest(`http://localhost:3000/api/v1/finance/transactions/${TX_ID}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        amount: 1250000,
+        tx_date: "2026-12-21",
+        description: "Koreksi nominal kirim dana ke proker",
+      }),
+    });
+
+    const res = await patchFinanceTx(req, { params: Promise.resolve({ id: TX_ID }) });
+    expect(res.status).toBe(200);
+    expect(mockUpdatedRows.some((u) => u.id === TX_ID && u.payload.amount === 1250000)).toBe(true);
+    expect(mockUpdatedRows.some((u) => u.id === PARTNER_TX_ID && u.payload.amount === 1250000)).toBe(true);
+  });
 });

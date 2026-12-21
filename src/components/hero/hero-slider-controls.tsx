@@ -34,13 +34,13 @@ export const HeroSliderControls: React.FC<HeroSliderControlsProps> = ({
         type="button"
         onClick={onPrev}
         aria-label="Sebelumnya"
-        className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-white/80 backdrop-blur-md border border-[#E8B4B8]/40 text-brand-burgundy shadow-sm hover:bg-brand-burgundy hover:text-white transition-all duration-200 flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-brand-burgundy"
+        className="w-11 h-11 rounded-full bg-surface-white border border-neutral-border text-brand-burgundy shadow-card hover:bg-brand-burgundy hover:text-white transition-all duration-200 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-burgundy"
       >
         <ChevronLeft className="w-5 h-5" />
       </button>
 
       {/* Indikator titik di bagian tengah bawah */}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1">
         {Array.from({ length: totalSlides }).map((_, idx) => {
           const isActive = idx === activeSlide;
           return (
@@ -50,12 +50,16 @@ export const HeroSliderControls: React.FC<HeroSliderControlsProps> = ({
               onClick={() => onSelect(idx)}
               aria-label={`Buka Slide ${idx + 1}`}
               aria-current={isActive ? "true" : undefined}
-              className={`h-2.5 rounded-full transition-all duration-300 focus:outline-none ${
-                isActive
-                  ? "w-8 bg-brand-burgundy shadow-sm"
-                  : "w-2.5 bg-[#E8B4B8]/70 hover:bg-brand-burgundy/45"
-              }`}
-            />
+              className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-burgundy"
+            >
+              <span
+                className={`h-2.5 rounded-full transition-all duration-300 ${
+                  isActive
+                    ? "w-8 bg-brand-burgundy shadow-sm"
+                    : "w-2.5 bg-surface-soft-rose border border-neutral-border hover:bg-brand-burgundy/45"
+                }`}
+              />
+            </button>
           );
         })}
       </div>
@@ -65,7 +69,7 @@ export const HeroSliderControls: React.FC<HeroSliderControlsProps> = ({
         type="button"
         onClick={onNext}
         aria-label="Berikutnya"
-        className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-white/80 backdrop-blur-md border border-[#E8B4B8]/40 text-brand-burgundy shadow-sm hover:bg-brand-burgundy hover:text-white transition-all duration-200 flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-brand-burgundy"
+        className="w-11 h-11 rounded-full bg-surface-white border border-neutral-border text-brand-burgundy shadow-card hover:bg-brand-burgundy hover:text-white transition-all duration-200 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-burgundy"
       >
         <ChevronRight className="w-5 h-5" />
       </button>

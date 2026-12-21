@@ -301,20 +301,20 @@ function CheckMedpartContent() {
         <div className="pt-2">
           <Link
             href="/aktivitas/media-partner"
-            className="min-h-[40px] sm:min-h-0 text-xs font-semibold text-brand-burgundy hover:underline inline-flex items-center gap-1"
+            className="min-h-[44px] text-xs font-semibold text-brand-burgundy hover:underline inline-flex items-center gap-1"
           >
             <ArrowLeft className="w-3.5 h-3.5" /> Kembali ke Layanan Media Partner
           </Link>
         </div>
 
         <div className="space-y-2 text-center max-w-xl mx-auto">
-          <span className="text-[11px] sm:text-xs uppercase font-mono font-bold text-brand-burgundy px-3 py-1 rounded-full bg-gold-50 border border-gold-300">
+          <span className="text-[11px] sm:text-xs uppercase font-ui font-bold text-brand-burgundy px-3 py-1 rounded-full bg-gold-50 border border-gold-300">
             Pelacakan &amp; Tindak Lanjut Pengajuan
           </span>
-          <h1 className="font-serif text-2xl sm:text-4xl font-bold text-wine-950">
+          <h1 className="font-display text-2xl sm:text-3xl lg:text-[2rem] font-bold text-wine-950">
             Cek Status Media Partner
           </h1>
-          <p className="text-xs sm:text-sm text-neutral-dark font-sans">
+          <p className="text-xs sm:text-sm text-neutral-dark font-ui">
             Masukkan <strong>ID Pengajuan</strong> dan <strong>Nama Event</strong> yang diajukan untuk memantau proses ACC, membaca catatan penolakan/revisi, serta mengirim perbaikan.
           </p>
         </div>
@@ -322,34 +322,36 @@ function CheckMedpartContent() {
         {/* Search Card */}
         <form
           onSubmit={handleFormSubmit}
-          className="p-4 sm:p-8 rounded-xl sm:rounded-3xl bg-surface-card border border-wine-950/10 shadow-sm space-y-4"
+          className="p-5 sm:p-8 rounded-xl sm:rounded-2xl bg-surface-card border border-neutral-border shadow-sm space-y-4"
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div className="space-y-1.5">
-              <label className="font-semibold text-wine-950 block">
+              <label htmlFor="cek-mp-code" className="font-semibold text-wine-950 block">
                 ID Pengajuan (Kode Tracking) *
               </label>
               <input
+                id="cek-mp-code"
                 type="text"
                 required
                 placeholder="Contoh: MP-A1B2C3D4"
                 value={trackingCode}
                 onChange={(e) => setTrackingCode(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#E9E1DC] bg-white font-mono text-sm font-bold text-wine-950 uppercase"
+                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-neutral-border bg-surface-white font-ui tabular-nums text-base sm:text-sm font-bold text-wine-950 uppercase placeholder:text-neutral-muted/90"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="font-semibold text-wine-950 block">
+              <label htmlFor="cek-mp-event" className="font-semibold text-wine-950 block">
                 Nama Event yang Diajukan *
               </label>
               <input
+                id="cek-mp-event"
                 type="text"
                 required
                 placeholder="Contoh: Telkom Tech Summit 2026"
                 value={eventNameQuery}
                 onChange={(e) => setEventNameQuery(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#E9E1DC] bg-white text-sm text-wine-950"
+                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-neutral-border bg-surface-white text-base sm:text-sm text-wine-950 placeholder:text-neutral-muted/90"
               />
             </div>
           </div>
@@ -357,7 +359,7 @@ function CheckMedpartContent() {
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full min-h-[44px] py-3 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs sm:text-sm font-semibold shadow-sm inline-flex items-center justify-center gap-2 transition-all disabled:opacity-60"
+            className="w-full min-h-[44px] py-3 rounded-full bg-brand-burgundy hover:bg-brand-dark-wine text-white text-xs sm:text-sm font-semibold shadow-sm inline-flex items-center justify-center gap-2 transition-all disabled:opacity-60"
           >
             <Search className="w-4 h-4" />
             <span>{isLoading ? "Memeriksa Status..." : "Cek Status Pengajuan"}</span>
@@ -365,15 +367,15 @@ function CheckMedpartContent() {
         </form>
 
         {actionNotice && (
-          <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+          <div role="status" className="p-4 rounded-xl bg-status-success-surface border border-emerald-200 text-emerald-900 text-xs font-semibold flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-status-success shrink-0" />
             <span>{actionNotice}</span>
           </div>
         )}
 
         {errorMsg && (
-          <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          <div role="alert" className="p-4 rounded-xl bg-status-error-surface border border-status-error/25 text-status-error text-xs font-semibold flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-status-error shrink-0" />
             <span>{errorMsg}</span>
           </div>
         )}
@@ -382,31 +384,31 @@ function CheckMedpartContent() {
         {hasSearched && result && (
           <div className="space-y-6">
             {/* Summary + 3-Gate Cards */}
-            <div className="p-4 sm:p-8 rounded-xl sm:rounded-3xl bg-surface-card border border-wine-950/10 shadow-sm space-y-5 sm:space-y-6">
-              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-wine-100 pb-4">
+            <div className="p-5 sm:p-8 rounded-xl sm:rounded-2xl bg-surface-card border border-neutral-border shadow-sm space-y-5 sm:space-y-6">
+              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-neutral-border pb-4">
                 <div>
-                  <span className="text-[11px] font-mono font-bold text-brand-burgundy block">
+                  <span className="text-[11px] font-ui tabular-nums font-bold text-brand-burgundy block">
                     {result.tracking_code} • {result.package_type} ({result.package_name_snapshot})
                   </span>
-                  <h2 className="font-serif text-xl sm:text-2xl font-bold text-wine-950 mt-0.5">
+                  <h2 className="font-display text-xl sm:text-2xl font-bold text-wine-950 mt-0.5">
                     {result.event_name}
                   </h2>
                   <p className="text-xs text-neutral-dark mt-0.5">
                     PJ: <strong className="text-wine-950">{result.applicant_name}</strong> ({result.organization}) • Tanggal Event:{" "}
-                    <strong className="font-mono text-wine-950">{result.requested_publish_date}</strong>
+                    <strong className="font-ui tabular-nums text-wine-950">{result.requested_publish_date}</strong>
                   </p>
                 </div>
 
                 <span
                   className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border ${
                     pubDone
-                      ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                      ? "bg-status-success-surface border-emerald-200 text-emerald-800"
                       : pubReady
-                        ? "bg-sky-50 border-sky-200 text-sky-800"
+                        ? "bg-status-info-surface border-sky-200 text-sky-800"
                         : gate1Status === "rejected" || result.document_status === "rejected"
-                          ? "bg-rose-50 border-rose-200 text-rose-800"
+                          ? "bg-status-error-surface border-status-error/25 text-status-error"
                           : result.document_status === "revision_needed"
-                            ? "bg-amber-50 border-amber-200 text-amber-900"
+                            ? "bg-status-warning-surface border-amber-200 text-amber-900"
                             : "bg-stone-100 border-stone-200 text-stone-700"
                   }`}
                 >
@@ -426,8 +428,8 @@ function CheckMedpartContent() {
 
               {/* 3-Gate Stepper */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-                <div className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-2">
-                  <span className="text-[10px] font-mono uppercase text-neutral-dark font-bold block">
+                <div className="p-4 rounded-xl bg-surface-warm-white border border-neutral-border space-y-2">
+                  <span className="text-[11px] font-ui uppercase text-neutral-dark font-bold block">
                     Tahap 1 • {isPaid ? "Pembayaran QRIS" : "Persyaratan Paket"}
                   </span>
                   <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${gate1Badge.cls}`}>
@@ -435,8 +437,8 @@ function CheckMedpartContent() {
                   </span>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-2">
-                  <span className="text-[10px] font-mono uppercase text-neutral-dark font-bold block">
+                <div className="p-4 rounded-xl bg-surface-warm-white border border-neutral-border space-y-2">
+                  <span className="text-[11px] font-ui uppercase text-neutral-dark font-bold block">
                     Tahap 2 • Dokumen &amp; Materi
                   </span>
                   <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${docBadge.cls}`}>
@@ -444,20 +446,20 @@ function CheckMedpartContent() {
                   </span>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-2">
-                  <span className="text-[10px] font-mono uppercase text-neutral-dark font-bold block">
+                <div className="p-4 rounded-xl bg-surface-warm-white border border-neutral-border space-y-2">
+                  <span className="text-[11px] font-ui uppercase text-neutral-dark font-bold block">
                     Tahap 3 • Antrian Publikasi
                   </span>
                   {pubDone ? (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 border border-emerald-200 text-emerald-800">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-status-success-surface border border-emerald-200 text-emerald-800">
                       <CheckCircle2 className="w-3 h-3" /> Sudah Dikerjakan
                     </span>
                   ) : pubReady ? (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-50 border border-sky-200 text-sky-800">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-status-info-surface border border-sky-200 text-sky-800">
                       <Clock className="w-3 h-3" /> Terjadwal Antrian
                     </span>
                   ) : (
-                    <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-stone-100 border border-stone-200 text-stone-600">
+                    <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-stone-100 border border-stone-200 text-stone-700">
                       Menunggu ACC Tahap 1 &amp; 2
                     </span>
                   )}
@@ -469,10 +471,10 @@ function CheckMedpartContent() {
             {isPaid && result.payment_status === "rejected" && (
               <form
                 onSubmit={handleResubmitPayment}
-                className="p-6 sm:p-8 rounded-3xl bg-white border-2 border-rose-200 shadow-sm space-y-5"
+                className="p-5 sm:p-8 rounded-xl sm:rounded-2xl bg-surface-white border border-rose-300 shadow-sm space-y-5"
               >
-                <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 space-y-1">
-                  <div className="flex items-center gap-2 text-rose-800 font-bold text-xs uppercase tracking-wider">
+                <div className="p-4 rounded-xl bg-status-error-surface border border-status-error/25 space-y-1">
+                  <div className="flex items-center gap-2 text-status-error font-bold text-xs uppercase tracking-wider">
                     <FileWarning className="w-4 h-4" /> Pembayaran Ditolak oleh Pengelola
                   </div>
                   <p className="text-xs sm:text-sm text-rose-950 font-medium">
@@ -481,8 +483,8 @@ function CheckMedpartContent() {
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-                  <div className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] text-center space-y-2">
-                    <span className="text-[11px] font-mono uppercase text-neutral-dark flex items-center justify-center gap-1">
+                  <div className="p-4 rounded-xl bg-surface-warm-white border border-neutral-border text-center space-y-2">
+                    <span className="text-[11px] font-ui tabular-nums uppercase text-neutral-dark flex items-center justify-center gap-1">
                       <QrCode className="w-3.5 h-3.5 text-brand-burgundy" />
                       Nominal: Rp {Number(result.amount).toLocaleString("id-ID")}
                     </span>
@@ -490,7 +492,7 @@ function CheckMedpartContent() {
                       <img
                         src={result.package_qris_image_url}
                         alt="QRIS Paket"
-                        className="w-44 h-44 object-contain mx-auto rounded-xl border border-gold-300 bg-white p-2"
+                        className="w-44 h-44 object-contain mx-auto rounded-lg border border-gold-300 bg-surface-white p-2"
                       />
                     )}
                     {result.package_qris_note && (
@@ -510,7 +512,7 @@ function CheckMedpartContent() {
                     <button
                       type="submit"
                       disabled={resubmitBusy || !newPaymentKey}
-                      className="w-full py-3 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50"
+                      className="w-full min-h-[44px] py-3 rounded-full bg-brand-burgundy hover:bg-brand-dark-wine text-white text-xs font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50"
                     >
                       <RefreshCw className="w-4 h-4" />
                       <span>{resubmitBusy ? "Mengirim..." : "Submit Ulang Pembayaran"}</span>
@@ -524,10 +526,10 @@ function CheckMedpartContent() {
             {!isPaid && result.requirement_status === "rejected" && (
               <form
                 onSubmit={handleResubmitRequirements}
-                className="p-6 sm:p-8 rounded-3xl bg-white border-2 border-rose-200 shadow-sm space-y-5"
+                className="p-5 sm:p-8 rounded-xl sm:rounded-2xl bg-surface-white border border-rose-300 shadow-sm space-y-5"
               >
-                <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 space-y-1">
-                  <div className="flex items-center gap-2 text-rose-800 font-bold text-xs uppercase tracking-wider">
+                <div className="p-4 rounded-xl bg-status-error-surface border border-status-error/25 space-y-1">
+                  <div className="flex items-center gap-2 text-status-error font-bold text-xs uppercase tracking-wider">
                     <FileWarning className="w-4 h-4" /> Persyaratan Paket Gratis Ditolak
                   </div>
                   <p className="text-xs sm:text-sm text-rose-950 font-medium">
@@ -539,19 +541,20 @@ function CheckMedpartContent() {
                   {reqLabelsList.map((label, idx) => (
                     <div
                       key={`${label}-${idx}`}
-                      className="p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-1.5"
+                      className="p-4 rounded-xl bg-surface-warm-white border border-neutral-border space-y-1.5"
                     >
-                      <label className="text-xs font-bold text-wine-950 block">
+                      <label htmlFor={`cek-mp-req-${idx}`} className="text-xs font-bold text-wine-950 block">
                         {idx + 1}. Link Bukti: {label} *
                       </label>
                       <input
+                        id={`cek-mp-req-${idx}`}
                         type="text"
                         required
                         value={editedReqProofs[label] || ""}
                         onChange={(e) =>
                           setEditedReqProofs((prev) => ({ ...prev, [label]: e.target.value }))
                         }
-                        className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white text-xs text-wine-950"
+                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-neutral-border bg-surface-white text-base sm:text-sm text-wine-950"
                       />
                     </div>
                   ))}
@@ -561,7 +564,7 @@ function CheckMedpartContent() {
                   <button
                     type="submit"
                     disabled={resubmitBusy}
-                    className="px-6 py-3 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-2 disabled:opacity-50"
+                    className="min-h-[44px] px-6 py-3 rounded-full bg-brand-burgundy hover:bg-brand-dark-wine text-white text-xs font-semibold inline-flex items-center gap-2 disabled:opacity-50"
                   >
                     <Send className="w-4 h-4" />
                     <span>{resubmitBusy ? "Mengirim..." : "Submit Ulang Persyaratan"}</span>
@@ -574,9 +577,9 @@ function CheckMedpartContent() {
             {result.document_status === "revision_needed" && (
               <form
                 onSubmit={handleResubmitDocument}
-                className="p-6 sm:p-8 rounded-3xl bg-white border-2 border-amber-300 shadow-sm space-y-5"
+                className="p-5 sm:p-8 rounded-xl sm:rounded-2xl bg-surface-white border border-amber-300 shadow-sm space-y-5"
               >
-                <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-1">
+                <div className="p-4 rounded-xl bg-status-warning-surface border border-amber-200 space-y-1">
                   <div className="flex items-center gap-2 text-amber-900 font-bold text-xs uppercase tracking-wider">
                     <FileWarning className="w-4 h-4" /> Dokumen / Formulir Perlu Revisi
                   </div>
@@ -587,103 +590,113 @@ function CheckMedpartContent() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                   <div className="space-y-1.5">
-                    <label className="font-semibold text-wine-950 block">Nama Lengkap PJ *</label>
+                    <label htmlFor="rev-applicant" className="font-semibold text-wine-950 block">Nama Lengkap PJ *</label>
                     <input
+                      id="rev-applicant"
                       type="text"
                       required
                       value={revApplicantName}
                       onChange={(e) => setRevApplicantName(e.target.value)}
-                      className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white text-wine-950"
+                      className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-neutral-border bg-surface-white text-base sm:text-sm text-wine-950"
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="font-semibold text-wine-950 block">Asal Instansi / Organisasi *</label>
+                    <label htmlFor="rev-org" className="font-semibold text-wine-950 block">Asal Instansi / Organisasi *</label>
                     <input
+                      id="rev-org"
                       type="text"
                       required
                       value={revOrganization}
                       onChange={(e) => setRevOrganization(e.target.value)}
-                      className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white text-wine-950"
+                      className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-neutral-border bg-surface-white text-base sm:text-sm text-wine-950"
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="font-semibold text-wine-950 block">Instagram Kegiatan</label>
+                    <label htmlFor="rev-ig" className="font-semibold text-wine-950 block">Instagram Kegiatan</label>
                     <input
+                      id="rev-ig"
                       type="text"
                       value={revInstagram}
                       onChange={(e) => setRevInstagram(e.target.value)}
-                      className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white text-wine-950"
+                      className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-neutral-border bg-surface-white text-base sm:text-sm text-wine-950"
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="font-semibold text-wine-950 block">Nama Kegiatan (Event) *</label>
+                    <label htmlFor="rev-event-name" className="font-semibold text-wine-950 block">Nama Kegiatan (Event) *</label>
                     <input
+                      id="rev-event-name"
                       type="text"
                       required
                       value={revEventName}
                       onChange={(e) => setRevEventName(e.target.value)}
-                      className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white text-wine-950"
+                      className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-neutral-border bg-surface-white text-base sm:text-sm text-wine-950"
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="font-semibold text-wine-950 block">Tanggal Pelaksanaan Event *</label>
+                    <label htmlFor="rev-date" className="font-semibold text-wine-950 block">Tanggal Pelaksanaan Event *</label>
                     <input
+                      id="rev-date"
                       type="date"
                       required
                       value={revEventDate}
                       onChange={(e) => setRevEventDate(e.target.value)}
-                      className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white font-mono text-wine-950"
+                      className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-neutral-border bg-surface-white font-ui tabular-nums text-base sm:text-sm text-wine-950"
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="font-semibold text-wine-950 block">Link Proposal / TOR</label>
+                    <label htmlFor="rev-proposal" className="font-semibold text-wine-950 block">Link Proposal / TOR</label>
                     <input
+                      id="rev-proposal"
                       type="url"
                       value={revProposalLink}
                       onChange={(e) => setRevProposalLink(e.target.value)}
-                      className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white text-wine-950"
+                      className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-neutral-border bg-surface-white text-base sm:text-sm text-wine-950"
                     />
                   </div>
                   <div className="sm:col-span-2 space-y-1.5">
-                    <label className="font-semibold text-wine-950 block">Link Poster Kegiatan</label>
+                    <label htmlFor="rev-poster" className="font-semibold text-wine-950 block">Link Poster Kegiatan</label>
                     <input
+                      id="rev-poster"
                       type="url"
                       value={revPosterLink}
                       onChange={(e) => setRevPosterLink(e.target.value)}
-                      className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white text-wine-950"
+                      className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-neutral-border bg-surface-white text-base sm:text-sm text-wine-950"
                     />
                   </div>
                   <div className="sm:col-span-2 space-y-1.5">
-                    <label className="font-semibold text-wine-950 block">Deskripsi Kegiatan</label>
+                    <label htmlFor="rev-desc" className="font-semibold text-wine-950 block">Deskripsi Kegiatan</label>
                     <textarea
+                      id="rev-desc"
                       rows={3}
                       value={revDescription}
                       onChange={(e) => setRevDescription(e.target.value)}
-                      className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white text-wine-950 resize-none"
+                      className="w-full min-h-[88px] px-3.5 py-2.5 rounded-lg border border-neutral-border bg-surface-white text-base sm:text-sm text-wine-950 resize-none"
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="font-semibold text-wine-950 block">
+                    <label htmlFor="rev-email" className="font-semibold text-wine-950 block">
                       Ubah Email PJ (Opsional — kosongkan jika tetap)
                     </label>
                     <input
+                      id="rev-email"
                       type="email"
                       placeholder="Kosongkan jika email tidak berubah"
                       value={revEmailOptional}
                       onChange={(e) => setRevEmailOptional(e.target.value)}
-                      className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white text-wine-950"
+                      className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-neutral-border bg-surface-white text-base sm:text-sm text-wine-950 placeholder:text-neutral-muted/90"
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="font-semibold text-wine-950 block">
+                    <label htmlFor="rev-phone" className="font-semibold text-wine-950 block">
                       Ubah No. HP/WA (Opsional — kosongkan jika tetap)
                     </label>
                     <input
+                      id="rev-phone"
                       type="tel"
                       placeholder="Kosongkan jika nomor WA tidak berubah"
                       value={revPhoneOptional}
                       onChange={(e) => setRevPhoneOptional(e.target.value)}
-                      className="w-full p-2.5 rounded-xl border border-[#E9E1DC] bg-white font-mono text-wine-950"
+                      className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-neutral-border bg-surface-white font-ui tabular-nums text-base sm:text-sm text-wine-950 placeholder:text-neutral-muted/90"
                     />
                   </div>
                 </div>
@@ -692,7 +705,7 @@ function CheckMedpartContent() {
                   <button
                     type="submit"
                     disabled={resubmitBusy}
-                    className="px-6 py-3 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-50"
+                    className="min-h-[44px] px-6 py-3 rounded-full bg-brand-burgundy hover:bg-brand-dark-wine text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-50"
                   >
                     <Send className="w-4 h-4" />
                     <span>{resubmitBusy ? "Mengirim Revisi..." : "Ajukan Kembali"}</span>
@@ -703,18 +716,18 @@ function CheckMedpartContent() {
 
             {/* Read-only details snapshot if not currently in revision form */}
             {result.document_status !== "revision_needed" && (
-              <div className="p-6 rounded-3xl bg-surface-card border border-wine-950/10 space-y-3 text-xs">
-                <span className="text-[11px] font-mono uppercase tracking-wider font-bold text-wine-900 block">
+              <div className="p-5 sm:p-6 rounded-xl sm:rounded-2xl bg-surface-card border border-neutral-border space-y-3 text-xs">
+                <span className="text-[11px] font-ui uppercase tracking-wider font-bold text-wine-900 block">
                   Ringkasan Materi Terdaftar
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="p-3 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC]">
+                  <div className="p-3 rounded-lg bg-surface-warm-white border border-neutral-border">
                     <span className="text-neutral-dark block">Instagram Kegiatan</span>
                     <strong className="text-wine-950">{result.event_instagram || "-"}</strong>
                   </div>
-                  <div className="p-3 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC]">
+                  <div className="p-3 rounded-lg bg-surface-warm-white border border-neutral-border">
                     <span className="text-neutral-dark block">Jadwal Pelaksanaan</span>
-                    <strong className="text-wine-950 font-mono inline-flex items-center gap-1">
+                    <strong className="text-wine-950 font-ui tabular-nums inline-flex items-center gap-1">
                       <Calendar className="w-3.5 h-3.5 text-brand-burgundy" />
                       {result.requested_publish_date}
                     </strong>
@@ -726,7 +739,7 @@ function CheckMedpartContent() {
                       href={result.proposal_link}
                       target="_blank"
                       rel="noreferrer"
-                      className="px-3.5 py-2 rounded-xl bg-white border border-[#E2D7D0] text-brand-burgundy font-semibold inline-flex items-center gap-1.5 hover:bg-gold-50"
+                      className="min-h-[44px] px-4 py-2 rounded-lg bg-surface-white border border-neutral-border text-brand-burgundy font-semibold inline-flex items-center gap-1.5 hover:bg-gold-50"
                     >
                       <ExternalLink className="w-3.5 h-3.5" /> Link Proposal / TOR
                     </a>
@@ -736,7 +749,7 @@ function CheckMedpartContent() {
                       href={result.poster_link}
                       target="_blank"
                       rel="noreferrer"
-                      className="px-3.5 py-2 rounded-xl bg-white border border-[#E2D7D0] text-brand-burgundy font-semibold inline-flex items-center gap-1.5 hover:bg-gold-50"
+                      className="min-h-[44px] px-4 py-2 rounded-lg bg-surface-white border border-neutral-border text-brand-burgundy font-semibold inline-flex items-center gap-1.5 hover:bg-gold-50"
                     >
                       <ExternalLink className="w-3.5 h-3.5" /> Link Poster Kegiatan
                     </a>
@@ -755,7 +768,7 @@ export default function CheckMediaPartnerStatusPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-[#FAF6F3]">
+        <div className="min-h-screen flex items-center justify-center bg-surface-warm-white">
           <BrandLoader message="Memuat Pelacak Status Media Partner..." />
         </div>
       }

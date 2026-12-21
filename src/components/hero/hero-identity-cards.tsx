@@ -19,18 +19,18 @@ function IdentityCard({
 }) {
   return (
     <div
-      className={`w-full rounded-xl sm:rounded-2xl py-2 px-2.5 sm:py-2.5 sm:px-3 bg-white sm:bg-[#FCF8F6]/95 lg:backdrop-blur-md border border-[#E8B4B8]/45 shadow-[0_4px_14px_rgba(61,15,22,0.08)] hover:shadow-[0_8px_20px_rgba(61,15,22,0.12)] transition-all duration-300 relative group overflow-hidden ${className}`}
+      className={`w-full rounded-xl py-2 px-2.5 sm:py-2.5 sm:px-3 bg-surface-white border border-neutral-border shadow-card hover:shadow-card-hover transition-all duration-300 relative group overflow-hidden ${className}`}
     >
       <div className="flex flex-col items-center text-center">
-        <span className="font-mono text-[9.5px] sm:text-[10px] font-bold tracking-wider text-brand-burgundy uppercase mb-0.5 flex items-center gap-1 max-w-full">
-          <span className="w-1 h-1 rounded-full bg-[#E8B577] inline-block shrink-0" />
+        <span className="font-ui text-[11px] font-bold tracking-wider text-brand-burgundy uppercase mb-0.5 flex items-center gap-1 max-w-full">
+          <span className="w-1 h-1 rounded-full bg-brand-antique-gold inline-block shrink-0" />
           <span className="truncate">{leader.role}</span>
         </span>
-        <h2 className="font-display text-[11.5px] sm:text-xs md:text-[13px] font-bold text-neutral-black tracking-tight leading-snug group-hover:text-brand-burgundy transition-colors duration-200 w-full truncate sm:whitespace-normal">
+        <h2 className="font-display text-xs md:text-[13px] font-bold text-neutral-black tracking-tight leading-snug group-hover:text-brand-burgundy transition-colors duration-200 w-full truncate sm:whitespace-normal">
           {leader.name}
         </h2>
         {leader.bio && (
-          <p className="font-ui text-[10px] sm:text-[11px] text-neutral-dark mt-0.5 line-clamp-2 leading-tight w-full font-medium">
+          <p className="font-ui text-[11px] text-neutral-dark mt-0.5 line-clamp-2 leading-snug w-full font-medium">
             {leader.bio}
           </p>
         )}

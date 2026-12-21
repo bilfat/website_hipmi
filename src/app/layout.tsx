@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Poppins, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import { AppDataProvider } from "@/lib/client/app-data";
+import { MotionProvider } from "@/components/ui/motion-provider";
 
 const poppins = Poppins({
   weight: ["300", "400", "500", "600", "700"],
@@ -39,7 +40,9 @@ export default function RootLayout({
   return (
     <html lang="id" className={`${poppins.variable} ${playfair.variable}`}>
       <body className="font-ui bg-white min-h-screen text-neutral-black antialiased selection:bg-brand-burgundy selection:text-white">
-        <AppDataProvider>{children}</AppDataProvider>
+        <MotionProvider>
+          <AppDataProvider>{children}</AppDataProvider>
+        </MotionProvider>
       </body>
     </html>
   );

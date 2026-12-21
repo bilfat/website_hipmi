@@ -6,6 +6,8 @@
   /* Warna utama (Official Brand) */
   --color-brand-burgundy: #5A1722;
   --color-brand-dark-wine: #3D0F16;
+  --color-brand-deep-wine: #19060B;
+  --color-brand-deep-wine-panel: #2C0E16;
   --color-brand-antique-gold: #E8B577;
   --color-brand-muted-copper: #AF7D66;
 
@@ -65,11 +67,11 @@ body {
 
 /* Glassmorphism Utilities per design.md Section 6 */
 .glass-navbar {
-  background: rgba(255, 251, 247, 0.85);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.75);
-  box-shadow: 0 8px 28px rgba(61, 15, 22, 0.08);
+  background: rgba(255, 251, 247, 0.88);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(233, 225, 220, 0.85);
+  box-shadow: 0 8px 24px rgba(61, 15, 22, 0.07);
 }
 
 .glass-floating {
@@ -138,7 +140,13 @@ body {
       rgba(242, 228, 220, 0.25),
       transparent 50%
     ),
-    var(--color-brand-warm-ivory);
+    var(--color-surface-warm-ivory);
+}
+
+/* Global keyboard focus indicator */
+:is(a, button, summary, select, input, textarea, [role="button"], [tabindex]):focus-visible {
+  outline: 2px solid var(--color-brand-burgundy);
+  outline-offset: 2px;
 }
 
 /* Custom text selection */
@@ -212,6 +220,10 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .benefit-marquee-track {
     animation: none;
+    transform: none;
+  }
+  .hero-floating-gpu {
+    animation: none !important;
     transform: none;
   }
 }

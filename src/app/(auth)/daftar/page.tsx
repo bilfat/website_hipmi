@@ -98,7 +98,7 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="bg-surface-card border border-wine-950/10 rounded-xl sm:rounded-3xl p-4 sm:p-10 shadow-xl sm:backdrop-blur-md relative overflow-hidden">
+    <div className="bg-surface-card border border-neutral-border rounded-xl sm:rounded-2xl p-5 sm:p-8 shadow-floating relative overflow-hidden">
       <div className="hidden sm:block absolute top-0 right-0 w-64 h-64 bg-gold-400/10 rounded-full blur-2xl pointer-events-none" />
 
       <div className="space-y-2 mb-8">
@@ -106,7 +106,7 @@ export default function RegisterPage() {
           <UserPlus className="w-3.5 h-3.5 text-gold-700" />
           <span>Registrasi Mahasiswa</span>
         </div>
-        <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950">
+        <h1 className="font-display text-2xl sm:text-3xl font-bold text-wine-950">
           Buat Akun HIPMI CENTRAL
         </h1>
         <p className="text-xs sm:text-sm text-neutral-dark">
@@ -115,8 +115,8 @@ export default function RegisterPage() {
       </div>
 
       {errorMsg && (
-        <div className="mb-6 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs flex items-center gap-2.5">
-          <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0" />
+        <div role="alert" className="mb-6 p-3.5 rounded-lg bg-status-error-surface border border-status-error/25 text-status-error text-xs flex items-center gap-2.5">
+          <AlertCircle className="w-4 h-4 text-status-error flex-shrink-0" />
           <span>{errorMsg}</span>
         </div>
       )}
@@ -124,7 +124,7 @@ export default function RegisterPage() {
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         <div>
           <label htmlFor="reg-name" className="block text-xs font-medium text-neutral-black mb-1.5">
-            Nama Lengkap Sesuai KTM <span className="text-red-500">*</span>
+            Nama Lengkap Sesuai KTM <span className="text-status-error">*</span>
           </label>
           <div className="relative">
             <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-neutral-muted">
@@ -137,7 +137,7 @@ export default function RegisterPage() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Contoh: Rian Pratama"
-              className="w-full min-h-[44px] pl-10 pr-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-sm text-neutral-black placeholder:text-neutral-muted/80 focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy"
+              className="w-full min-h-[44px] pl-10 pr-4 py-2.5 rounded-lg bg-surface-ivory/80 border border-neutral-border text-base sm:text-sm text-neutral-black placeholder:text-neutral-muted/90 focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy"
             />
           </div>
         </div>
@@ -145,7 +145,7 @@ export default function RegisterPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label htmlFor="reg-email" className="block text-xs font-medium text-neutral-black mb-1.5">
-              Email Aktif <span className="text-red-500">*</span>
+              Email Aktif <span className="text-status-error">*</span>
             </label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-neutral-muted">
@@ -159,14 +159,14 @@ export default function RegisterPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="nama@email.com"
-                className="w-full min-h-[44px] pl-10 pr-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-sm text-neutral-black placeholder:text-neutral-muted/80 focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy"
+                className="w-full min-h-[44px] pl-10 pr-4 py-2.5 rounded-lg bg-surface-ivory/80 border border-neutral-border text-base sm:text-sm text-neutral-black placeholder:text-neutral-muted/90 focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy"
               />
             </div>
           </div>
 
           <div>
             <label htmlFor="reg-nim" className="block text-xs font-medium text-neutral-black mb-1.5">
-              Nomor Induk Mahasiswa (NIM) <span className="text-red-500">*</span>
+              Nomor Induk Mahasiswa (NIM) <span className="text-status-error">*</span>
             </label>
             <input
               id="reg-nim"
@@ -175,7 +175,7 @@ export default function RegisterPage() {
               value={nim}
               onChange={(e) => setNim(e.target.value)}
               placeholder="Contoh: 1201220001"
-              className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-sm text-neutral-black placeholder:text-neutral-muted/80 focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy"
+              className="w-full min-h-[44px] px-4 py-2.5 rounded-lg bg-surface-ivory/80 border border-neutral-border text-base sm:text-sm tabular-nums text-neutral-black placeholder:text-neutral-muted/90 focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy"
             />
           </div>
         </div>
@@ -183,7 +183,7 @@ export default function RegisterPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label htmlFor="reg-phone" className="block text-xs font-medium text-neutral-black mb-1.5">
-              Nomor WhatsApp Aktif <span className="text-red-500">*</span>
+              Nomor WhatsApp Aktif <span className="text-status-error">*</span>
             </label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-neutral-muted">
@@ -196,7 +196,7 @@ export default function RegisterPage() {
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="081234567890"
-                className="w-full min-h-[44px] pl-10 pr-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-sm text-neutral-black placeholder:text-neutral-muted/80 focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy"
+                className="w-full min-h-[44px] pl-10 pr-4 py-2.5 rounded-lg bg-surface-ivory/80 border border-neutral-border text-base sm:text-sm tabular-nums text-neutral-black placeholder:text-neutral-muted/90 focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy"
               />
             </div>
           </div>
@@ -212,7 +212,7 @@ export default function RegisterPage() {
               max={2035}
               value={batchYear}
               onChange={(e) => setBatchYear(e.target.value)}
-              className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-sm text-neutral-black focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy"
+              className="w-full min-h-[44px] px-4 py-2.5 rounded-lg bg-surface-ivory/80 border border-neutral-border text-base sm:text-sm tabular-nums text-neutral-black focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy"
             />
           </div>
         </div>
@@ -220,14 +220,14 @@ export default function RegisterPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label htmlFor="reg-faculty" className="block text-xs font-medium text-neutral-black mb-1.5">
-              Fakultas <span className="text-red-500">*</span>
+              Fakultas <span className="text-status-error">*</span>
             </label>
             <select
               id="reg-faculty"
               required
               value={facultyId}
               onChange={(e) => handleFacultyChange(e.target.value)}
-              className="w-full px-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-xs sm:text-sm text-neutral-black focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy"
+              className="w-full min-h-[44px] px-4 py-2.5 rounded-lg bg-surface-ivory/80 border border-neutral-border text-base sm:text-sm text-neutral-black focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy"
             >
               {store.faculties.map((f) => (
                 <option key={f.id} value={f.id}>
@@ -239,7 +239,7 @@ export default function RegisterPage() {
 
           <div>
             <label htmlFor="reg-prodi" className="block text-xs font-medium text-neutral-black mb-1.5">
-              Program Studi <span className="text-red-500">*</span>
+              Program Studi <span className="text-status-error">*</span>
             </label>
             <input
               id="reg-prodi"
@@ -248,7 +248,7 @@ export default function RegisterPage() {
               value={studyProgram}
               onChange={(e) => setStudyProgram(e.target.value)}
               placeholder="Contoh: S1 Sistem Informasi"
-              className="w-full px-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-xs sm:text-sm text-neutral-black placeholder-neutral-light/70 focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy"
+              className="w-full min-h-[44px] px-4 py-2.5 rounded-lg bg-surface-ivory/80 border border-neutral-border text-base sm:text-sm text-neutral-black placeholder:text-neutral-muted/90 focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy"
             />
           </div>
         </div>
@@ -256,10 +256,10 @@ export default function RegisterPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label htmlFor="reg-password" className="block text-xs font-medium text-neutral-black mb-1.5">
-              Kata Sandi <span className="text-red-500">*</span>
+              Kata Sandi <span className="text-status-error">*</span>
             </label>
             <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-neutral-light">
+              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-neutral-muted">
                 <Lock className="w-4 h-4" />
               </div>
               <input
@@ -271,17 +271,17 @@ export default function RegisterPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Minimal 8 karakter"
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-xs sm:text-sm text-neutral-black focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy"
+                className="w-full min-h-[44px] pl-10 pr-4 py-2.5 rounded-lg bg-surface-ivory/80 border border-neutral-border text-base sm:text-sm text-neutral-black placeholder:text-neutral-muted/90 focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy"
               />
             </div>
           </div>
 
           <div>
             <label htmlFor="reg-confirm-password" className="block text-xs font-medium text-neutral-black mb-1.5">
-              Konfirmasi Kata Sandi <span className="text-red-500">*</span>
+              Konfirmasi Kata Sandi <span className="text-status-error">*</span>
             </label>
             <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-neutral-light">
+              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-neutral-muted">
                 <Lock className="w-4 h-4" />
               </div>
               <input
@@ -293,19 +293,20 @@ export default function RegisterPage() {
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Ulangi kata sandi"
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-xs sm:text-sm text-neutral-black focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy"
+                className="w-full min-h-[44px] pl-10 pr-4 py-2.5 rounded-lg bg-surface-ivory/80 border border-neutral-border text-base sm:text-sm text-neutral-black placeholder:text-neutral-muted/90 focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy"
               />
             </div>
           </div>
         </div>
 
         <div className="pt-2">
-          <label className="flex items-start gap-2.5 cursor-pointer">
+          <label htmlFor="reg-agreed" className="flex items-start gap-2.5 cursor-pointer py-1">
             <input
+              id="reg-agreed"
               type="checkbox"
               checked={agreed}
               onChange={(e) => setAgreed(e.target.checked)}
-              className="mt-0.5 w-3.5 h-3.5 rounded border-neutral-light/40 text-brand-burgundy focus:ring-brand-burgundy"
+              className="mt-0.5 w-4 h-4 rounded border-neutral-border text-brand-burgundy focus:ring-brand-burgundy shrink-0"
             />
             <span className="text-xs text-neutral-dark leading-relaxed">
               Saya menyatakan bahwa data yang saya masukkan adalah benar mahasiswa aktif Telkom University dan bersedia mematuhi kode etik organisasi HIPMI PT Universitas Telkom.
@@ -316,19 +317,19 @@ export default function RegisterPage() {
         <button
           type="submit"
           disabled={isSubmitting}
-          className="w-full py-3 rounded-xl bg-brand-burgundy hover:bg-brand-darkWine disabled:opacity-60 text-white text-xs sm:text-sm font-semibold tracking-wide shadow-md transition-all flex items-center justify-center gap-2 group mt-4"
+          className="w-full min-h-[48px] py-3 rounded-lg bg-brand-burgundy hover:bg-brand-dark-wine disabled:opacity-60 text-white text-xs sm:text-sm font-semibold tracking-wide shadow-card transition-all flex items-center justify-center gap-2 group mt-4"
         >
           <span>{isSubmitting ? "Mendaftarkan Akun..." : "Daftar Akun Mahasiswa"}</span>
           <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
         </button>
       </form>
 
-      <div className="mt-6 pt-4 border-t border-wine-950/10 text-center">
+      <div className="mt-6 pt-4 border-t border-neutral-border text-center">
         <p className="text-xs text-neutral-dark">
           Sudah memiliki akun terdaftar?{" "}
           <Link
             href="/masuk"
-            className="font-semibold text-brand-burgundy hover:text-brand-darkWine underline underline-offset-2 ml-1"
+            className="min-h-[44px] inline-flex items-center font-semibold text-brand-burgundy hover:text-brand-dark-wine underline underline-offset-2 ml-1"
           >
             Masuk di Sini
           </Link>

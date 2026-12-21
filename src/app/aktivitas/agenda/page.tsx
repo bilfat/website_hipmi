@@ -10,7 +10,6 @@ import type { AppEvent } from "@/types/domain";
 import {
   Calendar,
   Ticket,
-  Sparkles,
   Search,
   X,
 } from "lucide-react";
@@ -58,14 +57,13 @@ export default function PublicEventsPage() {
         <section className="relative pt-4 sm:pt-6 space-y-4">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div className="max-w-3xl space-y-3">
-              <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-gold-50/90 border border-gold-300 text-brand-burgundy text-xs font-mono font-bold tracking-wide shadow-sm">
-                <Sparkles className="w-3.5 h-3.5 text-gold-600 animate-spin-slow" />
+              <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-gold-50/90 border border-gold-300 text-brand-burgundy text-xs font-ui font-bold tracking-wide shadow-sm">
                 <span>AGENDA &amp; TIKET RESMI • ARTHAKARSA</span>
               </span>
-              <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-bold text-wine-950 tracking-tight leading-[1.15]">
+              <h1 className="font-display text-2xl sm:text-3xl lg:text-[2rem] font-bold text-wine-950 tracking-tight leading-[1.15]">
                 Kalender Agenda &amp; E-Tiket Acara
               </h1>
-              <p className="text-sm sm:text-base text-neutral-dark leading-relaxed font-sans">
+              <p className="text-sm sm:text-base text-neutral-dark leading-relaxed font-ui">
                 Ikuti pameran bisnis akbar, workshop kepemimpinan digital, company visit, dan seminar wirausaha mahasiswa yang diselenggarakan oleh HIPMI PT Universitas Telkom.
               </p>
             </div>
@@ -92,15 +90,16 @@ export default function PublicEventsPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Cari nama acara, topik, atau lokasi..."
-                className="w-full min-h-[44px] pl-11 pr-10 py-2.5 rounded-xl sm:rounded-2xl bg-surface-card border border-wine-950/15 text-sm text-wine-950 placeholder:text-neutral-muted/80 focus:outline-none focus:border-brand-burgundy focus:ring-2 focus:ring-brand-burgundy/10 shadow-sm transition-all"
+                className="w-full min-h-[44px] pl-11 pr-11 py-2.5 rounded-xl bg-surface-card border border-neutral-border text-base sm:text-sm text-wine-950 placeholder:text-neutral-muted/90 focus:outline-none focus:border-brand-burgundy focus:ring-2 focus:ring-brand-burgundy/10 shadow-sm transition-all"
               />
               {searchQuery && (
                 <button
+                  type="button"
                   onClick={() => setSearchQuery("")}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 p-1 rounded-full hover:bg-neutral-light/20 text-neutral-dark"
+                  className="absolute right-0.5 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full hover:bg-surface-soft-neutral text-neutral-dark"
                   aria-label="Hapus pencarian"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="w-4 h-4" />
                 </button>
               )}
             </div>
@@ -108,15 +107,16 @@ export default function PublicEventsPage() {
             {/* Counter */}
             <div className="text-xs text-neutral-dark flex items-center justify-between sm:justify-end gap-2">
               <span>
-                Menampilkan <strong className="text-wine-950 font-mono">{filteredEvents.length}</strong> kegiatan
+                Menampilkan <strong className="text-wine-950 font-ui tabular-nums">{filteredEvents.length}</strong> kegiatan
               </span>
               {(filterCategory !== "all" || searchQuery) && (
                 <button
+                  type="button"
                   onClick={() => {
                     setFilterCategory("all");
                     setSearchQuery("");
                   }}
-                  className="text-brand-burgundy hover:text-brand-darkWine font-semibold underline text-xs ml-2"
+                  className="min-h-[44px] inline-flex items-center text-brand-burgundy hover:text-brand-dark-wine font-semibold underline text-xs ml-2 px-1"
                 >
                   Reset Filter
                 </button>
@@ -125,7 +125,7 @@ export default function PublicEventsPage() {
           </div>
 
           {/* Filter Tabs */}
-          <div className="flex flex-wrap gap-2 border-b border-wine-950/10 pb-4">
+          <div className="flex flex-wrap gap-2 border-b border-neutral-border pb-4">
             {[
               { id: "all", label: "Semua Kategori" },
               { id: "berbayar", label: "Event Berbayar (QRIS Instant)" },
@@ -133,11 +133,13 @@ export default function PublicEventsPage() {
             ].map((tab) => (
               <button
                 key={tab.id}
+                type="button"
+                aria-pressed={filterCategory === tab.id}
                 onClick={() => setFilterCategory(tab.id)}
-                className={`min-h-[40px] sm:min-h-0 px-4 py-2 rounded-full text-xs font-medium transition-all ${
+                className={`min-h-[44px] px-4 py-2 rounded-full text-xs font-medium transition-all ${
                   filterCategory === tab.id
                     ? "bg-brand-burgundy text-white font-semibold shadow-sm"
-                    : "bg-surface-card hover:bg-gold-50 text-neutral-dark border border-wine-950/10"
+                    : "bg-surface-card hover:bg-gold-50 text-neutral-dark border border-neutral-border"
                 }`}
               >
                 {tab.label}
@@ -148,30 +150,31 @@ export default function PublicEventsPage() {
 
         {/* ==================== 3. COMPACT EVENT CARDS GRID ==================== */}
         {filteredEvents.length === 0 ? (
-          <div className="py-12 sm:py-16 px-5 sm:px-6 text-center rounded-xl sm:rounded-3xl bg-surface-card border border-wine-950/10 space-y-4 max-w-lg mx-auto">
+          <div className="py-12 sm:py-16 px-5 sm:px-6 text-center rounded-xl sm:rounded-2xl bg-surface-card border border-neutral-border space-y-4 max-w-lg mx-auto">
             <div className="w-16 h-16 rounded-full bg-gold-50 border border-gold-200 flex items-center justify-center mx-auto text-brand-burgundy">
               <Calendar className="w-8 h-8 opacity-70" />
             </div>
             <div className="space-y-1">
-              <h3 className="font-serif text-lg font-bold text-wine-950">
+              <h2 className="font-display text-lg font-bold text-wine-950">
                 Tidak ada agenda yang cocok
-              </h3>
+              </h2>
               <p className="text-xs text-neutral-dark">
                 Silakan ubah kata kunci pencarian atau ganti filter kategori acara.
               </p>
             </div>
             <button
+              type="button"
               onClick={() => {
                 setFilterCategory("all");
                 setSearchQuery("");
               }}
-              className="px-5 py-2 rounded-full bg-brand-burgundy text-white text-xs font-semibold"
+              className="min-h-[44px] px-5 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-dark-wine text-white text-xs font-semibold transition-colors"
             >
               Reset Filter
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-6">
             {filteredEvents.map((evt) => {
               const primaryTt =
                 store.ticket_types.find((tt) => tt.event_id === evt.id) ?? null;
@@ -180,7 +183,7 @@ export default function PublicEventsPage() {
                   key={evt.id}
                   event={evt}
                   ticketType={primaryTt}
-                  imageSizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                  imageSizes="(max-width: 1024px) 50vw, 33vw"
                   onOpenDesktopModal={setDetailEvent}
                 />
               );

@@ -211,42 +211,42 @@ export function InteractiveDiagramCanvas({
   return (
     <div className="space-y-2.5">
       {/* Subtle Instruction Strip & Controls Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-dark">
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/90 border border-[#E9E1DC] text-wine-950 font-medium">
-          <Move className="w-3.5 h-3.5 text-brand-burgundy shrink-0" />
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-dark">
+        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-neutral-border text-brand-dark-wine font-medium">
+          <Move className="w-3.5 h-3.5 text-brand-burgundy shrink-0" aria-hidden="true" />
           <span>{hintText}</span>
         </span>
 
         <div
           data-canvas-control
-          className="inline-flex items-center gap-1 p-1 rounded-full bg-white border border-[#E9E1DC] shadow-xs"
+          className="inline-flex items-center gap-1 p-1 rounded-full bg-white border border-neutral-border shadow-sm"
         >
           <button
             type="button"
             onClick={() => zoomAtPoint(transform.scale / 1.2)}
             aria-label="Perkecil kanvas"
-            className="min-h-[34px] min-w-[34px] rounded-full hover:bg-[#FCF8F6] text-wine-950 flex items-center justify-center transition-colors cursor-pointer"
+            className="min-h-[44px] min-w-[44px] rounded-full hover:bg-surface-warm-white text-brand-dark-wine flex items-center justify-center transition-colors cursor-pointer"
           >
-            <ZoomOut className="w-3.5 h-3.5" />
+            <ZoomOut className="w-4 h-4" aria-hidden="true" />
           </button>
-          <span className="px-2 font-mono text-[11px] font-bold text-brand-burgundy tabular-nums min-w-[46px] text-center">
+          <span className="px-1.5 font-ui text-xs font-bold text-brand-burgundy tabular-nums min-w-[44px] text-center">
             {Math.round(transform.scale * 100)}%
           </span>
           <button
             type="button"
             onClick={() => zoomAtPoint(transform.scale * 1.2)}
             aria-label="Perbesar kanvas"
-            className="min-h-[34px] min-w-[34px] rounded-full hover:bg-[#FCF8F6] text-wine-950 flex items-center justify-center transition-colors cursor-pointer"
+            className="min-h-[44px] min-w-[44px] rounded-full hover:bg-surface-warm-white text-brand-dark-wine flex items-center justify-center transition-colors cursor-pointer"
           >
-            <ZoomIn className="w-3.5 h-3.5" />
+            <ZoomIn className="w-4 h-4" aria-hidden="true" />
           </button>
           <button
             type="button"
             onClick={handleReset}
             aria-label="Sesuaikan layar"
-            className="min-h-[34px] px-2.5 rounded-full bg-[#FCF8F6] hover:bg-brand-burgundy hover:text-white border border-[#E9E1DC] text-[11px] font-semibold text-wine-950 inline-flex items-center gap-1 transition-colors cursor-pointer"
+            className="min-h-[44px] px-3 rounded-full bg-surface-warm-white hover:bg-brand-burgundy hover:text-white border border-neutral-border text-xs font-semibold text-brand-dark-wine inline-flex items-center gap-1.5 transition-colors cursor-pointer"
           >
-            <Maximize2 className="w-3 h-3" />
+            <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Pas</span>
           </button>
         </div>
@@ -255,6 +255,37 @@ export function InteractiveDiagramCanvas({
       {/* Bounded Interactive Pan & Pinch-Zoom Stage */}
       <div
         ref={viewportRef}
+        tabIndex={0}
+        role="region"
+        aria-label="Kanvas diagram interaktif"
+        onKeyDown={(e) => {
+          if (e.key === "+" || e.key === "=") {
+            e.preventDefault();
+            zoomAtPoint(transformRef.current.scale * 1.2);
+          } else if (e.key === "-") {
+            e.preventDefault();
+            zoomAtPoint(transformRef.current.scale / 1.2);
+          } else if (e.key === "0") {
+            e.preventDefault();
+            handleReset();
+          } else if (e.key === "ArrowLeft") {
+            e.preventDefault();
+            userInteractedRef.current = true;
+            setTransform((p) => ({ ...p, x: p.x + 40 }));
+          } else if (e.key === "ArrowRight") {
+            e.preventDefault();
+            userInteractedRef.current = true;
+            setTransform((p) => ({ ...p, x: p.x - 40 }));
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            userInteractedRef.current = true;
+            setTransform((p) => ({ ...p, y: p.y + 40 }));
+          } else if (e.key === "ArrowDown") {
+            e.preventDefault();
+            userInteractedRef.current = true;
+            setTransform((p) => ({ ...p, y: p.y - 40 }));
+          }
+        }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUpOrCancel}
@@ -274,7 +305,7 @@ export function InteractiveDiagramCanvas({
             "radial-gradient(rgba(90, 23, 34, 0.11) 1px, transparent 1px)",
           backgroundSize: "18px 18px",
         }}
-        className={`relative w-full overflow-hidden rounded-3xl border border-[#E8B577]/45 bg-[#FFFDFB] shadow-inner select-none ${
+        className={`relative w-full overflow-hidden rounded-2xl border border-brand-antique-gold/45 bg-surface-white shadow-inner select-none ${
           isDragging ? "cursor-grabbing" : "cursor-grab"
         } ${viewportClassName}`}
       >

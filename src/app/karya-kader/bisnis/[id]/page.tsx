@@ -7,15 +7,9 @@ import { PublicShell } from "@/components/layout/public-shell";
 import { useAppData } from "@/lib/client/app-data";
 import {
   ArrowLeft,
-  ArrowRight,
   Phone,
-  Globe,
   ShieldCheck,
-  CheckCircle2,
   Tag,
-  User,
-  ShoppingBag,
-  ExternalLink,
 } from "lucide-react";
 
 
@@ -45,9 +39,9 @@ export default function BusinessDetailPage({
   if (!storeBiz) {
     return (
       <PublicShell>
-        <div className="max-w-xl mx-auto px-6 py-20 text-center space-y-4">
-          <h1 className="font-serif text-2xl font-bold text-wine-950">Bisnis Kader Tidak Ditemukan</h1>
-          <Link href="/karya-kader/bisnis" className="inline-block px-6 py-2.5 rounded-full bg-brand-burgundy text-white text-xs font-semibold">
+        <div className="max-w-xl mx-auto px-4 sm:px-6 py-20 text-center space-y-4">
+          <h1 className="font-display text-2xl font-bold text-wine-950">Bisnis Kader Tidak Ditemukan</h1>
+          <Link href="/karya-kader/bisnis" className="min-h-[44px] inline-flex items-center justify-center px-6 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-dark-wine text-white text-xs font-semibold transition-colors">
             Kembali ke Katalog Bisnis
           </Link>
         </div>
@@ -68,6 +62,7 @@ export default function BusinessDetailPage({
     instagram: storeBiz.social_links?.find((s) => s.platform.toLowerCase().includes("instagram"))?.url || "",
     tiktok: storeBiz.social_links?.find((s) => s.platform.toLowerCase().includes("tiktok"))?.url || "",
   };
+  const isLogoFallback = biz.image_url.includes("logo_hipmi.png");
 
   return (
     <PublicShell>
@@ -77,7 +72,7 @@ export default function BusinessDetailPage({
         <div className="pt-2">
           <Link
             href="/karya-kader/bisnis"
-            className="min-h-[40px] sm:min-h-0 inline-flex items-center gap-2 px-3.5 py-2 sm:py-1.5 rounded-full bg-surface-card hover:bg-gold-50 text-xs text-neutral-dark hover:text-brand-burgundy border border-wine-950/10 transition-colors shadow-sm"
+            className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface-card hover:bg-gold-50 text-xs text-neutral-dark hover:text-brand-burgundy border border-neutral-border transition-colors shadow-sm"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Kembali ke Katalog Bisnis Kader</span>
@@ -85,66 +80,68 @@ export default function BusinessDetailPage({
         </div>
 
         {/* Business Main Profile Header */}
-        <div className="overflow-hidden rounded-xl sm:rounded-3xl bg-surface-card border border-wine-950/15 shadow-xl">
+        <div className="overflow-hidden rounded-xl sm:rounded-2xl bg-surface-card border border-neutral-border shadow-card-hover">
           {/* Cover Photo */}
-          <div className="relative aspect-[16/9] sm:aspect-[24/9] w-full bg-neutral-900 overflow-hidden">
+          <div className={`relative aspect-[16/9] sm:aspect-[21/9] w-full overflow-hidden ${isLogoFallback ? "bg-surface-warm-white" : "bg-neutral-900"}`}>
             <Image
               src={biz.image_url}
               alt={biz.name}
               fill
-              className="object-cover"
+              className={isLogoFallback ? "object-contain p-4 bg-surface-warm-white" : "object-cover"}
               priority
               sizes="(max-width: 1024px) 100vw, 896px"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-wine-950 via-wine-950/30 to-transparent" />
 
             <div className="absolute top-3 left-3 sm:top-4 sm:left-4 flex flex-wrap items-center gap-2">
-              <span className="px-2.5 sm:px-3 py-1 rounded-full bg-gold-400 text-wine-950 text-[11px] sm:text-xs font-mono font-bold uppercase shadow-sm">
+              <span className="px-2.5 sm:px-3 py-1 rounded-full bg-gold-400 text-wine-950 text-[11px] sm:text-xs font-ui font-bold uppercase shadow-sm">
                 {biz.category}
               </span>
-              <span className="px-2.5 sm:px-3 py-1 rounded-full bg-emerald-600/95 text-white text-[11px] sm:text-xs font-semibold sm:backdrop-blur-md flex items-center gap-1">
+              <span className="px-2.5 sm:px-3 py-1 rounded-full bg-emerald-700 text-white text-[11px] sm:text-xs font-semibold flex items-center gap-1">
                 <ShieldCheck className="w-3.5 h-3.5" />
                 <span>Kader Terkurasi</span>
               </span>
             </div>
 
             <div className="absolute bottom-3 left-3 right-3 sm:bottom-4 sm:left-4 sm:right-4 text-white">
-              <span className="text-xs text-gold-200 font-mono block">
+              <span className="text-xs text-gold-200 font-ui block">
                 Owner: {biz.owner_name} • {biz.faculty}
               </span>
             </div>
           </div>
 
-          <div className="p-4 sm:p-8 space-y-5 sm:space-y-6">
+          <div className="p-5 sm:p-8 space-y-5 sm:space-y-6">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div>
-                <h1 className="font-serif text-3xl sm:text-4xl font-bold text-wine-950">
+                <h1 className="font-display text-2xl sm:text-3xl lg:text-[2rem] font-bold text-wine-950">
                   {biz.name}
                 </h1>
-                <p className="text-xs text-neutral-light mt-1">
+                <p className="text-xs text-neutral-muted mt-1">
                   Pendiri &amp; Pemilik Usaha: <strong className="text-wine-950">{biz.owner_name}</strong>
                 </p>
               </div>
 
               {/* WhatsApp direct CTA */}
-              <a
-                href={`https://wa.me/${biz.contact_whatsapp.replace(/\D/g, "")}`}
-                target="_blank"
-                rel="noreferrer"
-                className="px-6 py-3 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-md transition-all flex items-center gap-2 shrink-0"
-              >
-                <Phone className="w-4 h-4" />
-                <span>Hubungi via WhatsApp</span>
-              </a>
+              {biz.contact_whatsapp && biz.contact_whatsapp.replace(/\D/g, "") && (
+                <a
+                  href={`https://wa.me/${biz.contact_whatsapp.replace(/\D/g, "")}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="min-h-[44px] px-6 py-3 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-semibold shadow-card transition-all flex items-center gap-2 shrink-0"
+                >
+                  <Phone className="w-4 h-4" />
+                  <span>Hubungi via WhatsApp</span>
+                </a>
+              )}
             </div>
 
-            <p className="text-sm text-neutral-dark leading-relaxed font-sans pt-2 border-t border-wine-950/10">
+            <p className="text-sm text-neutral-dark leading-relaxed font-ui pt-2 border-t border-neutral-border">
               {biz.description}
             </p>
 
             {/* Social Media Action Buttons */}
-            <div className="pt-2 border-t border-wine-950/10 space-y-2">
-              <span className="text-xs font-mono font-bold uppercase text-brand-burgundy tracking-wider block">
+            <div className="pt-2 border-t border-neutral-border space-y-2">
+              <span className="text-xs font-ui font-bold uppercase text-brand-burgundy tracking-wider block">
                 Kanal Media Sosial Resmi:
               </span>
               <div className="flex flex-wrap gap-2.5">
@@ -157,7 +154,7 @@ export default function BusinessDetailPage({
                     }
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-pink-500 via-rose-500 to-amber-500 text-white text-xs font-semibold shadow hover:opacity-95 transition-opacity"
+                    className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-burgundy hover:bg-brand-dark-wine text-white text-xs font-semibold shadow transition-colors"
                   >
                     <InstagramIcon className="w-4 h-4" />
                     <span>Instagram {biz.instagram}</span>
@@ -173,7 +170,7 @@ export default function BusinessDetailPage({
                     }
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-black text-white text-xs font-semibold shadow hover:bg-neutral-900 transition-colors"
+                    className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-neutral-black text-white text-xs font-semibold shadow hover:bg-neutral-900 transition-colors"
                   >
                     <TikTokIcon className="w-4 h-4" />
                     <span>TikTok {biz.tiktok}</span>
@@ -186,12 +183,12 @@ export default function BusinessDetailPage({
         </div>
 
         {/* Products & Services Section */}
-        <div className="p-6 sm:p-8 rounded-3xl bg-surface-card border border-wine-950/10 space-y-4 shadow-sm">
+        <div className="p-5 sm:p-8 rounded-xl sm:rounded-2xl bg-surface-card border border-neutral-border space-y-4 shadow-sm">
           <div>
-            <span className="text-xs uppercase font-mono font-bold text-brand-burgundy px-3 py-1 rounded-full bg-gold-50 border border-gold-300">
+            <span className="text-xs uppercase font-ui font-bold text-brand-burgundy px-3 py-1 rounded-full bg-gold-50 border border-gold-300">
               Katalog Penawaran
             </span>
-            <h2 className="font-serif text-2xl font-bold text-wine-950 mt-2">
+            <h2 className="font-display text-xl sm:text-2xl font-bold text-wine-950 mt-2">
               Produk &amp; Layanan Unggulan
             </h2>
           </div>
@@ -200,12 +197,12 @@ export default function BusinessDetailPage({
             {biz.products.map((item: string, idx: number) => (
               <div
                 key={idx}
-                className="p-4 rounded-2xl bg-surface-ivory border border-wine-950/10 flex items-start gap-3"
+                className="p-4 rounded-xl bg-surface-ivory border border-neutral-border flex items-start gap-3"
               >
-                <Tag className="w-4 h-4 text-gold-600 mt-0.5 shrink-0" />
+                <Tag className="w-4 h-4 text-gold-700 mt-0.5 shrink-0" />
                 <div>
                   <strong className="text-xs text-wine-950 block">{item}</strong>
-                  <span className="text-[10px] text-neutral-light">Tersedia untuk pesanan langsung</span>
+                  <span className="text-[11px] text-neutral-muted">Tersedia untuk pesanan langsung</span>
                 </div>
               </div>
             ))}

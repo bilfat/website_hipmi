@@ -12,6 +12,7 @@ import {
   upsertEntityInSlice,
 } from "@/lib/client/app-data-patchers";
 import { EditorialModal } from "@/components/ui/editorial-modal";
+import { formatCheckInDateTimeWib } from "@/lib/ticket-checkin-time";
 import { EventFormModal } from "@/components/organization/event-form-modal";
 import { EventPreviewModal } from "@/components/organization/event-preview-modal";
 import type { TicketReservation } from "@/types/domain";
@@ -121,33 +122,21 @@ export default function EventDatabaseDetailPage({
 
   // Walk-in Kasir state
   const defaultFaculty = store.faculties[0]?.name || "Fakultas Ilmu Terapan";
-  const defaultProdi =
-    store.faculties[0]?.study_programs?.[0]?.name || "D3 Sistem Informasi";
   const [wiName, setWiName] = useState("");
   const [wiNim, setWiNim] = useState("");
   const [wiEmail, setWiEmail] = useState("");
   const [wiPhone, setWiPhone] = useState("");
   const [wiFaculty, setWiFaculty] = useState(defaultFaculty);
-  const [wiProdi, setWiProdi] = useState(defaultProdi);
+  const [wiProdi, setWiProdi] = useState("");
 
   useEffect(() => {
     if (store.faculties.length === 0) return;
     if (wiFaculty === "Umum / Eksternal") return;
     const matchedFac = store.faculties.find((f) => f.name === wiFaculty);
     if (!matchedFac) {
-      const firstFac = store.faculties[0];
-      setWiFaculty(firstFac.name);
-      if (firstFac.study_programs?.[0]) {
-        setWiProdi(firstFac.study_programs[0].name);
-      }
-    } else if (
-      matchedFac.study_programs &&
-      matchedFac.study_programs.length > 0 &&
-      !matchedFac.study_programs.some((sp) => sp.name === wiProdi)
-    ) {
-      setWiProdi(matchedFac.study_programs[0].name);
+      setWiFaculty(store.faculties[0].name);
     }
-  }, [store.faculties, wiFaculty, wiProdi]);
+  }, [store.faculties, wiFaculty]);
   const [wiMethod, setWiMethod] = useState<"qris" | "cash" | "free">(
     event?.category === "gratis" ? "free" : "qris",
   );
@@ -307,7 +296,7 @@ export default function EventDatabaseDetailPage({
         r.payment_status,
         r.registration_status,
         t ? (t.is_checked_in ? "Hadir" : "Belum Hadir") : "-",
-        t?.checked_in_at || "-",
+        formatCheckInDateTimeWib(t?.checked_in_at) || "-",
         r.created_at,
       ]
         .map(csvCell)
@@ -576,7 +565,7 @@ export default function EventDatabaseDetailPage({
           participant_email: wiEmail.trim(),
           participant_phone: wiPhone.trim(),
           participant_faculty: wiFaculty,
-          participant_study_program: wiProdi,
+          participant_study_program: wiProdi.trim(),
           payment_method: isPaidEvent
             ? wiMethod === "free"
               ? "cash"
@@ -627,6 +616,7 @@ export default function EventDatabaseDetailPage({
       setWiNim("");
       setWiEmail("");
       setWiPhone("");
+      setWiProdi("");
       setWalkinOpen(false);
       setActiveTab("approve");
     } catch (err) {
@@ -638,9 +628,6 @@ export default function EventDatabaseDetailPage({
     }
   };
 
-  const wiSelectedFacultyObj = store.faculties.find(
-    (f) => f.name === wiFaculty,
-  );
   const inviteFullUrl =
     event.invite_token && typeof window !== "undefined"
       ? `${window.location.origin}/invite/${event.invite_token}`
@@ -1027,6 +1014,15 @@ export default function EventDatabaseDetailPage({
                                   ? "Sudah Hadir"
                                   : "Belum Check-In"}
                               </span>
+                              {ticket.is_checked_in &&
+                                formatCheckInDateTimeWib(ticket.checked_in_at) && (
+                                  <span className="flex items-center gap-1 text-[11px] font-mono text-emerald-800">
+                                    <Clock className="w-3 h-3 text-emerald-700 shrink-0" />
+                                    <span>
+                                      {formatCheckInDateTimeWib(ticket.checked_in_at)}
+                                    </span>
+                                  </span>
+                                )}
                             </div>
                           )}
                           {activeTab === "pending_payment" && (
@@ -1247,16 +1243,7 @@ export default function EventDatabaseDetailPage({
                 <label className="font-semibold text-wine-950">Fakultas *</label>
                 <select
                   value={wiFaculty}
-                  onChange={(e) => {
-                    const nextFac = e.target.value;
-                    setWiFaculty(nextFac);
-                    const found = store.faculties.find((f) => f.name === nextFac);
-                    if (found?.study_programs?.[0]) {
-                      setWiProdi(found.study_programs[0].name);
-                    } else if (nextFac === "Umum / Eksternal") {
-                      setWiProdi("Umum / Eksternal Universitas Telkom");
-                    }
-                  }}
+                  onChange={(e) => setWiFaculty(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950"
                 >
                   {store.faculties.map((f) => (
@@ -1273,29 +1260,14 @@ export default function EventDatabaseDetailPage({
               <label className="font-semibold text-wine-950">
                 Program Studi / Instansi *
               </label>
-              {wiSelectedFacultyObj?.study_programs &&
-              wiSelectedFacultyObj.study_programs.length > 0 ? (
-                <select
-                  value={wiProdi}
-                  onChange={(e) => setWiProdi(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950"
-                >
-                  {wiSelectedFacultyObj.study_programs.map((sp) => (
-                    <option key={sp.id} value={sp.name}>
-                      {sp.name}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <input
-                  type="text"
-                  required
-                  value={wiProdi}
-                  onChange={(e) => setWiProdi(e.target.value)}
-                  placeholder="Program Studi atau Asal Instansi"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm text-wine-950"
-                />
-              )}
+              <input
+                type="text"
+                required
+                value={wiProdi}
+                onChange={(e) => setWiProdi(e.target.value)}
+                placeholder="Contoh: S1 Sistem Informasi / Asal Instansi"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm text-wine-950"
+              />
             </div>
 
             {isPaidEvent && (
@@ -1535,16 +1507,7 @@ export default function EventDatabaseDetailPage({
               <label className="font-semibold text-wine-950">Fakultas</label>
               <select
                 value={editFaculty}
-                onChange={(e) => {
-                  const nextFac = e.target.value;
-                  setEditFaculty(nextFac);
-                  const found = store.faculties.find((f) => f.name === nextFac);
-                  if (found?.study_programs?.[0]) {
-                    setEditProdi(found.study_programs[0].name);
-                  } else if (nextFac === "Umum / Eksternal" && !editProdi.trim()) {
-                    setEditProdi("Umum / Eksternal Universitas Telkom");
-                  }
-                }}
+                onChange={(e) => setEditFaculty(e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950"
               >
                 {store.faculties.map((f) => (

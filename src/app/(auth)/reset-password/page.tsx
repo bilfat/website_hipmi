@@ -69,9 +69,9 @@ function ResetPasswordContent() {
   };
 
   return (
-    <div className="bg-surface-card border border-wine-950/10 rounded-3xl p-6 sm:p-10 shadow-xl backdrop-blur-md relative overflow-hidden">
+    <div className="bg-surface-card border border-neutral-border rounded-xl sm:rounded-2xl p-5 sm:p-8 shadow-floating relative overflow-hidden">
       <div className="flex items-center justify-center gap-3 mb-6">
-        <div className="w-11 h-11 rounded-2xl bg-white border border-gold-300/70 p-2 shadow-xs flex items-center justify-center">
+        <div className="w-11 h-11 rounded-lg bg-surface-white border border-gold-300/70 p-2 shadow-sm flex items-center justify-center">
           <Image
             src="/assets/assets_logo/logo_hipmi.png"
             alt="Logo HIPMI PT Telkom"
@@ -80,7 +80,7 @@ function ResetPasswordContent() {
             className="object-contain"
           />
         </div>
-        <div className="w-11 h-11 rounded-2xl bg-white border border-gold-300/70 p-2 shadow-xs flex items-center justify-center">
+        <div className="w-11 h-11 rounded-lg bg-surface-white border border-gold-300/70 p-2 shadow-sm flex items-center justify-center">
           <Image
             src="/assets/assets_logo/logo_ARTHAKARSA.PNG"
             alt="Logo Kabinet ARTHAKARSA"
@@ -98,7 +98,7 @@ function ResetPasswordContent() {
               <KeyRound className="w-3.5 h-3.5 text-gold-700" />
               <span>Konfirmasi Reset Kata Sandi</span>
             </div>
-            <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold text-wine-950">
               Pastikan Ini Anda
             </h1>
             <p className="text-xs sm:text-sm text-neutral-dark leading-relaxed">
@@ -107,8 +107,8 @@ function ResetPasswordContent() {
           </div>
 
           {emailParam && (
-            <div className="p-4 rounded-2xl bg-surface-ivory border border-gold-300/60 text-center space-y-1">
-              <span className="text-[11px] font-mono uppercase tracking-wider text-neutral-dark block">
+            <div className="p-4 rounded-xl bg-surface-ivory border border-gold-300/60 text-center space-y-1">
+              <span className="text-[11px] font-ui uppercase tracking-wider text-neutral-dark block">
                 Akun Email
               </span>
               <strong className="text-sm sm:text-base font-semibold text-brand-burgundy break-all">
@@ -120,16 +120,16 @@ function ResetPasswordContent() {
           <button
             type="button"
             onClick={() => setIdentityConfirmed(true)}
-            className="w-full py-3.5 px-5 rounded-xl bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs sm:text-sm font-semibold tracking-wide shadow-md transition-all flex items-center justify-center gap-2"
+            className="w-full min-h-[48px] py-3.5 px-5 rounded-lg bg-brand-burgundy hover:bg-brand-dark-wine text-white text-xs sm:text-sm font-semibold tracking-wide shadow-card transition-all flex items-center justify-center gap-2"
           >
             <ShieldCheck className="w-4 h-4" />
             <span>Ya, Ini Saya — Lanjut Buat Kata Sandi Baru</span>
           </button>
 
-          <div className="pt-4 border-t border-wine-950/10 text-center">
+          <div className="pt-4 border-t border-neutral-border text-center">
             <Link
               href="/masuk"
-              className="text-xs text-neutral-dark hover:text-brand-burgundy font-medium transition-colors"
+              className="min-h-[44px] inline-flex items-center text-xs text-neutral-dark hover:text-brand-burgundy font-medium transition-colors"
             >
               Bukan Anda? Batalkan &amp; Kembali ke Halaman Masuk
             </Link>
@@ -142,18 +142,18 @@ function ResetPasswordContent() {
               <KeyRound className="w-3.5 h-3.5 text-gold-700" />
               <span>Atur Ulang Kata Sandi</span>
             </div>
-            <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold text-wine-950">
               Buat Kata Sandi Baru
             </h1>
             <p className="text-xs sm:text-sm text-neutral-dark">
               Masukkan kata sandi baru minimal 8 karakter untuk mengamankan akun{" "}
-              {emailParam ? <strong className="text-brand-burgundy">{emailParam}</strong> : "HIPMI CENTRAL Anda"}.
+              {emailParam ? <strong className="text-brand-burgundy break-all">{emailParam}</strong> : "HIPMI CENTRAL Anda"}.
             </p>
           </div>
 
           {isSuccess && (
-            <div className="mb-6 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-3">
-              <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0" />
+            <div role="status" className="mb-6 p-4 rounded-lg bg-status-success-surface border border-emerald-200 text-emerald-800 text-xs flex items-center gap-3">
+              <CheckCircle2 className="w-5 h-5 text-status-success flex-shrink-0" />
               <div>
                 <p className="font-semibold text-sm">Kata Sandi Berhasil Diperbarui!</p>
                 <p className="text-emerald-700">Mengalihkan ke halaman masuk...</p>
@@ -162,8 +162,8 @@ function ResetPasswordContent() {
           )}
 
           {errorMsg && (
-            <div className="mb-6 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs flex items-center gap-2.5">
-              <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0" />
+            <div role="alert" className="mb-6 p-3.5 rounded-lg bg-status-error-surface border border-status-error/25 text-status-error text-xs flex items-center gap-2.5">
+              <AlertCircle className="w-4 h-4 text-status-error flex-shrink-0" />
               <span>{errorMsg}</span>
             </div>
           )}
@@ -174,7 +174,7 @@ function ResetPasswordContent() {
                 Kata Sandi Baru
               </label>
               <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-neutral-light">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-neutral-muted">
                   <Lock className="w-4 h-4" />
                 </div>
                 <input
@@ -186,7 +186,7 @@ function ResetPasswordContent() {
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Minimal 8 karakter"
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-xs sm:text-sm text-neutral-black focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy"
+                  className="w-full min-h-[44px] pl-10 pr-4 py-2.5 rounded-lg bg-surface-ivory/80 border border-neutral-border text-base sm:text-sm text-neutral-black placeholder:text-neutral-muted/90 focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy"
                 />
               </div>
             </div>
@@ -196,7 +196,7 @@ function ResetPasswordContent() {
                 Konfirmasi Kata Sandi Baru
               </label>
               <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-neutral-light">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-neutral-muted">
                   <Lock className="w-4 h-4" />
                 </div>
                 <input
@@ -208,7 +208,7 @@ function ResetPasswordContent() {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Ulangi kata sandi baru"
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-surface-ivory/80 border border-neutral-light/40 text-xs sm:text-sm text-neutral-black focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy"
+                  className="w-full min-h-[44px] pl-10 pr-4 py-2.5 rounded-lg bg-surface-ivory/80 border border-neutral-border text-base sm:text-sm text-neutral-black placeholder:text-neutral-muted/90 focus:outline-none focus:border-brand-burgundy focus:ring-1 focus:ring-brand-burgundy"
                 />
               </div>
             </div>
@@ -216,17 +216,17 @@ function ResetPasswordContent() {
             <button
               type="submit"
               disabled={isSuccess || isSubmitting}
-              className="w-full py-3 rounded-xl bg-brand-burgundy hover:bg-brand-darkWine disabled:opacity-60 text-white text-xs sm:text-sm font-semibold tracking-wide shadow-md transition-all flex items-center justify-center gap-2 group mt-2"
+              className="w-full min-h-[48px] py-3 rounded-lg bg-brand-burgundy hover:bg-brand-dark-wine disabled:opacity-60 text-white text-xs sm:text-sm font-semibold tracking-wide shadow-card transition-all flex items-center justify-center gap-2 group mt-2"
             >
               <span>{isSubmitting ? "Menyimpan..." : "Simpan Kata Sandi Baru"}</span>
               <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
             </button>
           </form>
 
-          <div className="mt-8 pt-6 border-t border-wine-950/10 text-center">
+          <div className="mt-8 pt-6 border-t border-neutral-border text-center">
             <Link
               href="/masuk"
-              className="text-xs text-neutral-dark hover:text-brand-burgundy font-medium transition-colors"
+              className="min-h-[44px] inline-flex items-center text-xs text-neutral-dark hover:text-brand-burgundy font-medium transition-colors"
             >
               Batal &amp; Kembali ke Halaman Masuk
             </Link>

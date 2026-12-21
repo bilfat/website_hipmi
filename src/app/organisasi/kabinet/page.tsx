@@ -15,7 +15,7 @@ export default function CabinetsListPage() {
 
   return (
     <PublicShell>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-16 pb-20">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12 sm:space-y-16 pb-16 sm:pb-20">
         {/* 1. LOGO & NAMA KABINET DI TENGAH (Hero Identity & Visi-Misi) */}
         <CabinetHeaderHero cabinet={activeCab} />
 

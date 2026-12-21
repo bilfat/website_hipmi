@@ -7,6 +7,17 @@ import {
   generateTicketPdfBytes,
 } from "@/lib/server/ticket-pdf";
 
+function isLoopbackOrigin(hostname: string): boolean {
+  const lower = hostname.toLowerCase();
+  return (
+    lower === "localhost" ||
+    lower === "127.0.0.1" ||
+    lower === "0.0.0.0" ||
+    lower === "::1" ||
+    lower === "[::1]"
+  );
+}
+
 function toAbsolutePublicUrl(
   rawUrl: string | null | undefined,
   appUrl: string,
@@ -14,12 +25,40 @@ function toAbsolutePublicUrl(
   const trimmed = rawUrl?.trim();
   if (!trimmed) return null;
   if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
-    return trimmed;
+    try {
+      const parsed = new URL(trimmed);
+      if (isLoopbackOrigin(parsed.hostname)) {
+        return `${appUrl}${parsed.pathname}${parsed.search}${parsed.hash}`;
+      }
+      return trimmed;
+    } catch {
+      return null;
+    }
   }
   if (trimmed.startsWith("/")) {
     return `${appUrl}${trimmed}`;
   }
   return null;
+}
+
+function sanitizeExternalActionUrl(rawUrl: string | null | undefined): string | undefined {
+  const trimmed = rawUrl?.trim();
+  if (!trimmed) return undefined;
+  try {
+    const withScheme = /^[a-zA-Z][a-zA-Z\d+\-.]*:\/\//.test(trimmed)
+      ? trimmed
+      : `https://${trimmed}`;
+    const parsed = new URL(withScheme);
+    if (
+      (parsed.protocol !== "http:" && parsed.protocol !== "https:") ||
+      isLoopbackOrigin(parsed.hostname)
+    ) {
+      return undefined;
+    }
+    return parsed.toString();
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -72,7 +111,7 @@ export async function dispatchIssuedTicketEmail(
       participantNim: record.participantNim,
       faculty: record.faculty ?? undefined,
       studyProgram: record.studyProgram ?? undefined,
-      whatsappGroupUrl: record.whatsappGroupUrl ?? undefined,
+      whatsappGroupUrl: sanitizeExternalActionUrl(record.whatsappGroupUrl),
       scheduleLabel: schedule.combinedLabel,
       dayLabel: schedule.dayLabel,
       dateLabel: schedule.dateLabel,
