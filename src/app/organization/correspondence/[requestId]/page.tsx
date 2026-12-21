@@ -4,6 +4,7 @@ import { use, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { OrganizationShell } from "@/components/layout/organization-shell";
+import { ModalPortal } from "@/components/ui/modal-portal";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
 import {
@@ -412,8 +413,17 @@ export default function CorrespondenceDetailPage({
 
         {/* Reopen Modal */}
         {showReopenModal && (
-          <div className="fixed inset-0 z-[120] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="max-w-md w-full bg-white rounded-2xl p-6 border border-wine-200 shadow-xl space-y-4">
+          <ModalPortal isOpen={showReopenModal} onClose={() => setShowReopenModal(false)}>
+            <div
+              className="fixed inset-0 z-[120] bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+              onClick={() => setShowReopenModal(false)}
+            >
+              <div
+                role="dialog"
+                aria-modal="true"
+                className="max-w-md w-full max-h-[90dvh] overflow-y-auto bg-white rounded-2xl p-6 border border-wine-200 shadow-xl space-y-4"
+                onClick={(e) => e.stopPropagation()}
+              >
               <h3 className="font-display font-bold text-lg text-wine-950">
                 Konfirmasi Reopen Surat Selesai
               </h3>
@@ -447,7 +457,8 @@ export default function CorrespondenceDetailPage({
                 </button>
               </div>
             </div>
-          </div>
+            </div>
+          </ModalPortal>
         )}
       </div>
     </OrganizationShell>

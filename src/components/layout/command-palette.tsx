@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAppData } from "@/lib/client/app-data";
 import { resolveServiceHref } from "@/lib/navigation/unified-nav";
+import { ModalPortal } from "@/components/ui/modal-portal";
 import {
   Search,
   X,
@@ -370,7 +371,8 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
   });
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-start justify-center pt-16 sm:pt-24 px-4">
+    <ModalPortal isOpen={isOpen} onClose={onClose}>
+      <div className="fixed inset-0 z-[120] flex items-start justify-center pt-16 sm:pt-24 px-4">
       <div
         className="fixed inset-0 bg-wine-950/55 backdrop-blur-sm"
         onClick={onClose}
@@ -483,5 +485,6 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }

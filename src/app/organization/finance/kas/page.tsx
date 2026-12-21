@@ -15,6 +15,7 @@ import {
   getDuesRoleLabel,
 } from "@/lib/dues-roles";
 import { FileUploadField } from "@/components/shared/file-upload-field";
+import { ModalPortal } from "@/components/ui/modal-portal";
 import { DateTime24Input } from "@/components/ui/time-24-input";
 import type {
   CabinetDuesConfig,
@@ -991,17 +992,18 @@ export default function BendumDuesManagementPage() {
 
       {/* Modal: Info Total Kas Tahunan per Role */}
       {infoModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="bendum-dues-info-title"
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setInfoModalOpen(false)}
-        >
+        <ModalPortal isOpen={infoModalOpen} onClose={() => setInfoModalOpen(false)}>
           <div
-            className="w-full max-w-3xl rounded-2xl bg-white border border-[#E9E1DC] overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="bendum-dues-info-title"
+            className="fixed inset-0 z-[120] bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+            onClick={() => setInfoModalOpen(false)}
           >
+            <div
+              className="w-full max-w-3xl max-h-[90dvh] flex flex-col rounded-2xl bg-white border border-[#E9E1DC] overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
             <div className="px-5 py-4 bg-[#FAF4F0] border-b border-[#E9E1DC] flex items-start justify-between gap-2">
               <div>
                 <h2
@@ -1084,23 +1086,25 @@ export default function BendumDuesManagementPage() {
               </table>
             </div>
           </div>
-        </div>
+          </div>
+        </ModalPortal>
       )}
 
       {/* Modal: Set QRIS Bendum */}
       {qrisModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="set-qris-modal-title"
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setQrisModalOpen(false)}
-        >
-          <form
-            onSubmit={handleSaveQris}
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-2xl bg-white border border-[#E9E1DC] overflow-hidden"
+        <ModalPortal isOpen={qrisModalOpen} onClose={() => setQrisModalOpen(false)}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="set-qris-modal-title"
+            className="fixed inset-0 z-[120] bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+            onClick={() => setQrisModalOpen(false)}
           >
+            <form
+              onSubmit={handleSaveQris}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-lg max-h-[90dvh] flex flex-col rounded-2xl bg-white border border-[#E9E1DC] overflow-hidden"
+            >
             <div className="px-5 py-4 bg-[#FAF4F0] border-b border-[#E9E1DC] flex items-center justify-between gap-2">
               <h2 id="set-qris-modal-title" className="font-serif text-lg font-bold text-wine-950">
                 Set QRIS Bendum (Tampil di Menu &ldquo;Bayar Disini&rdquo;)
@@ -1115,7 +1119,7 @@ export default function BendumDuesManagementPage() {
               </button>
             </div>
 
-            <div className="p-5 space-y-4">
+            <div className="p-5 space-y-4 overflow-y-auto flex-1 min-h-0">
               <FileUploadField
                 category="dues_qris"
                 entityId={activeCabinet?.id || "cabinet"}
@@ -1148,7 +1152,7 @@ export default function BendumDuesManagementPage() {
               </div>
             </div>
 
-            <div className="px-5 py-3.5 bg-[#FAF4F0] border-t border-[#E9E1DC] flex items-center justify-end gap-2">
+            <div className="px-5 py-3.5 bg-[#FAF4F0] border-t border-[#E9E1DC] flex items-center justify-end gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => setQrisModalOpen(false)}
@@ -1165,23 +1169,25 @@ export default function BendumDuesManagementPage() {
               </button>
             </div>
           </form>
-        </div>
+          </div>
+        </ModalPortal>
       )}
 
       {/* Modal: Atur Kas Tahunan & Termin 1/2/3 (Opsi A) */}
       {setupModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="setup-dues-modal-title"
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setSetupModalOpen(false)}
-        >
-          <form
-            onSubmit={handleSaveSetup}
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-5xl rounded-2xl bg-white border border-[#E9E1DC] overflow-hidden flex flex-col max-h-[90vh]"
+        <ModalPortal isOpen={setupModalOpen} onClose={() => setSetupModalOpen(false)}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="setup-dues-modal-title"
+            className="fixed inset-0 z-[120] bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+            onClick={() => setSetupModalOpen(false)}
           >
+            <form
+              onSubmit={handleSaveSetup}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-5xl rounded-2xl bg-white border border-[#E9E1DC] overflow-hidden flex flex-col max-h-[90dvh]"
+            >
             <div className="px-5 py-4 bg-[#FAF4F0] border-b border-[#E9E1DC] flex items-start justify-between gap-2 shrink-0">
               <div>
                 <h2
@@ -1406,23 +1412,25 @@ export default function BendumDuesManagementPage() {
               </button>
             </div>
           </form>
-        </div>
+          </div>
+        </ModalPortal>
       )}
 
       {/* Modal: Reject Payment Proof */}
       {rejectTarget && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="reject-dues-title"
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setRejectTarget(null)}
-        >
-          <form
-            onSubmit={handleRejectSubmit}
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl bg-white border border-[#E9E1DC] overflow-hidden"
+        <ModalPortal isOpen={Boolean(rejectTarget)} onClose={() => setRejectTarget(null)}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="reject-dues-title"
+            className="fixed inset-0 z-[120] bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+            onClick={() => setRejectTarget(null)}
           >
+            <form
+              onSubmit={handleRejectSubmit}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md max-h-[90dvh] flex flex-col rounded-2xl bg-white border border-[#E9E1DC] overflow-hidden"
+            >
             <div className="px-5 py-4 bg-[#FAF4F0] border-b border-[#E9E1DC] flex items-center justify-between gap-2">
               <h3 id="reject-dues-title" className="font-serif text-base font-bold text-wine-950">
                 Tolak Bukti Pembayaran
@@ -1475,22 +1483,24 @@ export default function BendumDuesManagementPage() {
               </button>
             </div>
           </form>
-        </div>
+          </div>
+        </ModalPortal>
       )}
 
       {/* Modal: Proof Preview */}
       {proofModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="bendum-dues-proof-title"
-          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setProofModal(null)}
-        >
+        <ModalPortal isOpen={Boolean(proofModal)} onClose={() => setProofModal(null)}>
           <div
-            className="w-full max-w-lg rounded-2xl bg-white border border-[#E9E1DC] overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="bendum-dues-proof-title"
+            className="fixed inset-0 z-[120] bg-black/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+            onClick={() => setProofModal(null)}
           >
+            <div
+              className="w-full max-w-lg max-h-[90dvh] flex flex-col rounded-2xl bg-white border border-[#E9E1DC] overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
             <div className="px-5 py-4 bg-[#FAF4F0] border-b border-[#E9E1DC] flex items-start justify-between gap-2">
               <div>
                 <h3
@@ -1537,7 +1547,8 @@ export default function BendumDuesManagementPage() {
               </button>
             </div>
           </div>
-        </div>
+          </div>
+        </ModalPortal>
       )}
     </div>
   );

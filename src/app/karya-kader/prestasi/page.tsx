@@ -4,6 +4,7 @@ import { useState, useMemo, useEffect } from "react";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import { PublicShell } from "@/components/layout/public-shell";
+import { ModalPortal } from "@/components/ui/modal-portal";
 import { useAppData } from "@/lib/client/app-data";
 import {
   ArrowRight,
@@ -340,11 +341,12 @@ export default function CadreAchievementsPage() {
         )}
 
         {/* ==================== 4. INTERACTIVE AWARD PLAQUE MODAL ==================== */}
+        <ModalPortal isOpen={Boolean(selectedAchievement)} onClose={() => setSelectedAchievement(null)} lockScroll={false}>
         <AnimatePresence>
           {selectedAchievement && (() => {
             const visual = getAchievementVisual(selectedAchievement.id);
             return (
-              <div className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+              <div className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-6 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
                 {/* Backdrop */}
                 <motion.div
                   initial={{ opacity: 0 }}
@@ -362,7 +364,7 @@ export default function CadreAchievementsPage() {
                   initial={{ opacity: 0, scale: 0.95, y: 20 }}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
                   exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                  className="relative w-full max-w-2xl overflow-hidden rounded-xl sm:rounded-2xl bg-gradient-to-b from-surface-warm-ivory via-surface-white to-surface-warm-white border border-brand-antique-gold/50 shadow-modal z-10 my-8 max-h-[90vh] flex flex-col"
+                  className="relative w-full max-w-2xl overflow-hidden rounded-xl sm:rounded-2xl bg-gradient-to-b from-surface-warm-ivory via-surface-white to-surface-warm-white border border-brand-antique-gold/50 shadow-modal z-10 max-h-[90dvh] flex flex-col"
                 >
                   {/* Close Button */}
                   <button
@@ -484,6 +486,7 @@ export default function CadreAchievementsPage() {
             );
           })()}
         </AnimatePresence>
+        </ModalPortal>
 
       </div>
     </PublicShell>

@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import { PublicShell } from "@/components/layout/public-shell";
+import { ModalPortal } from "@/components/ui/modal-portal";
 import {
   Briefcase,
   Phone,
@@ -323,11 +324,12 @@ export default function CadreBusinessesPage() {
         )}
 
         {/* ==================== 4. INTERACTIVE BUSINESS PROFILE MODAL ==================== */}
+        <ModalPortal isOpen={Boolean(activeModalBiz)} onClose={() => setActiveModalBiz(null)} lockScroll={false}>
         <AnimatePresence>
           {activeModalBiz && (() => {
             const isModalLogoFallback = activeModalBiz.image_url.includes("logo_hipmi.png");
             return (
-            <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+            <div className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-6 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
               {/* Backdrop */}
               <motion.div
                 initial={{ opacity: 0 }}
@@ -345,7 +347,7 @@ export default function CadreBusinessesPage() {
                 initial={{ opacity: 0, scale: 0.95, y: 20 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl sm:rounded-2xl bg-surface-card border border-neutral-border shadow-modal z-10 my-4 sm:my-8"
+                className="relative w-full max-w-2xl max-h-[90dvh] overflow-y-auto rounded-xl sm:rounded-2xl bg-surface-card border border-neutral-border shadow-modal z-10"
               >
                 {/* Close Button */}
                 <button
@@ -477,6 +479,7 @@ export default function CadreBusinessesPage() {
             );
           })()}
         </AnimatePresence>
+        </ModalPortal>
 
       </div>
     </PublicShell>

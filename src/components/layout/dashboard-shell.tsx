@@ -340,8 +340,8 @@ export function DashboardShell({
           )}
         </AnimatePresence>
 
-        {/* Breathable Full-Width Main Content Canvas */}
-        <main className="relative z-10 flex-1 w-full min-w-0 max-w-[1680px] mx-auto px-3 py-3.5 sm:px-6 sm:py-6 lg:px-8 xl:px-10 text-xs sm:text-sm overflow-x-clip">
+        {/* Breathable Full-Width Main Content Canvas (no z-10 trap so portaled/fixed modals stay above header) */}
+        <main className="relative flex-1 w-full min-w-0 max-w-[1680px] mx-auto px-3 py-3.5 sm:px-6 sm:py-6 lg:px-8 xl:px-10 text-xs sm:text-sm overflow-x-clip">
           {children}
         </main>
 

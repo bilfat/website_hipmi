@@ -8,6 +8,7 @@ import {
   getDuesRoleLabel,
 } from "@/lib/dues-roles";
 import { FileUploadField } from "@/components/shared/file-upload-field";
+import { ModalPortal } from "@/components/ui/modal-portal";
 import type {
   CabinetDuesConfig,
   CabinetDuesPayment,
@@ -588,17 +589,18 @@ export default function PersonalDuesPage() {
 
       {/* Modal: Annual Tariff Info per Role */}
       {rateModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="dues-rate-modal-title"
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setRateModalOpen(false)}
-        >
+        <ModalPortal isOpen={rateModalOpen} onClose={() => setRateModalOpen(false)}>
           <div
-            className="w-full max-w-2xl rounded-2xl bg-white border border-[#E9E1DC] overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="dues-rate-modal-title"
+            className="fixed inset-0 z-[120] bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+            onClick={() => setRateModalOpen(false)}
           >
+            <div
+              className="w-full max-w-2xl max-h-[90dvh] flex flex-col rounded-2xl bg-white border border-[#E9E1DC] overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
             <div className="px-5 py-4 bg-[#FAF4F0] border-b border-[#E9E1DC] flex items-start justify-between gap-3">
               <div>
                 <h2
@@ -668,22 +670,24 @@ export default function PersonalDuesPage() {
               </table>
             </div>
           </div>
-        </div>
+          </div>
+        </ModalPortal>
       )}
 
       {/* Modal: QRIS Zoom */}
       {qrisZoomOpen && config?.qris_image_url && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="qris-zoom-title"
-          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setQrisZoomOpen(false)}
-        >
+        <ModalPortal isOpen={qrisZoomOpen} onClose={() => setQrisZoomOpen(false)}>
           <div
-            className="w-full max-w-md rounded-2xl bg-white border border-[#E9E1DC] overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="qris-zoom-title"
+            className="fixed inset-0 z-[120] bg-black/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+            onClick={() => setQrisZoomOpen(false)}
           >
+            <div
+              className="w-full max-w-md max-h-[90dvh] flex flex-col rounded-2xl bg-white border border-[#E9E1DC] overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
             <div className="px-5 py-4 bg-[#FAF4F0] border-b border-[#E9E1DC] flex items-center justify-between gap-2">
               <h3 id="qris-zoom-title" className="font-serif text-lg font-bold text-wine-950">
                 Bayar Disini — QRIS Kas Bendum
@@ -711,22 +715,24 @@ export default function PersonalDuesPage() {
               )}
             </div>
           </div>
-        </div>
+          </div>
+        </ModalPortal>
       )}
 
       {/* Modal: Own Proof Preview */}
       {proofModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="own-proof-title"
-          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setProofModal(null)}
-        >
+        <ModalPortal isOpen={Boolean(proofModal)} onClose={() => setProofModal(null)}>
           <div
-            className="w-full max-w-lg rounded-2xl bg-white border border-[#E9E1DC] overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="own-proof-title"
+            className="fixed inset-0 z-[120] bg-black/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+            onClick={() => setProofModal(null)}
           >
+            <div
+              className="w-full max-w-lg max-h-[90dvh] flex flex-col rounded-2xl bg-white border border-[#E9E1DC] overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
             <div className="px-5 py-4 bg-[#FAF4F0] border-b border-[#E9E1DC] flex items-center justify-between gap-2">
               <h3 id="own-proof-title" className="font-serif text-base font-bold text-wine-950">
                 {proofModal.title}
@@ -767,7 +773,8 @@ export default function PersonalDuesPage() {
               </button>
             </div>
           </div>
-        </div>
+          </div>
+        </ModalPortal>
       )}
     </div>
   );

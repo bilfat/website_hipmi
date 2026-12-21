@@ -3,6 +3,7 @@
 import { use, useState } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
+import { ModalPortal } from "@/components/ui/modal-portal";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
 import {
@@ -277,8 +278,14 @@ export default function EventPaymentsVerificationPage({
 
         {/* Rejection Modal */}
         {rejectId && (
-          <div className="fixed inset-0 z-[120] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="max-w-md w-full bg-white rounded-2xl p-6 border border-wine-200 shadow-xl space-y-4">
+          <ModalPortal isOpen={Boolean(rejectId)} onClose={() => setRejectId(null)}>
+            <div className="fixed inset-0 z-[120] bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]" onClick={() => setRejectId(null)}>
+              <div
+                role="dialog"
+                aria-modal="true"
+                className="max-w-md w-full max-h-[90dvh] overflow-y-auto bg-white rounded-2xl p-6 border border-wine-200 shadow-xl space-y-4"
+                onClick={(e) => e.stopPropagation()}
+              >
               <h3 className="font-display font-bold text-lg text-wine-950">
                 Alasan Penolakan Bukti Pembayaran
               </h3>
@@ -309,13 +316,20 @@ export default function EventPaymentsVerificationPage({
                 </button>
               </div>
             </div>
-          </div>
+            </div>
+          </ModalPortal>
         )}
 
         {/* Image Proof Modal Preview */}
         {selectedProof && (
-          <div className="fixed inset-0 z-[120] bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="max-w-lg w-full bg-white rounded-2xl p-6 border border-wine-200 shadow-2xl space-y-4">
+          <ModalPortal isOpen={Boolean(selectedProof)} onClose={() => setSelectedProof(null)}>
+            <div className="fixed inset-0 z-[120] bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]" onClick={() => setSelectedProof(null)}>
+              <div
+                role="dialog"
+                aria-modal="true"
+                className="max-w-lg w-full max-h-[90dvh] flex flex-col bg-white rounded-2xl p-6 border border-wine-200 shadow-2xl space-y-4"
+                onClick={(e) => e.stopPropagation()}
+              >
               <div className="flex items-center justify-between">
                 <h4 className="font-display font-bold text-wine-950 text-sm">
                   Pratinjau Bukti Pembayaran QRIS
@@ -371,7 +385,8 @@ export default function EventPaymentsVerificationPage({
                 </button>
               </div>
             </div>
-          </div>
+            </div>
+          </ModalPortal>
         )}
       </div>
     </OrganizationShell>

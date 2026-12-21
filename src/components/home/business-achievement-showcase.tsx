@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAppData } from "@/lib/client/app-data";
+import { ModalPortal } from "@/components/ui/modal-portal";
 import {
   Briefcase,
   Award,
@@ -340,11 +341,18 @@ export const BusinessAchievementShowcase: React.FC = () => {
       </div>
 
       {/* ========================================================
-          MODAL POP-UP: PROFIL BISNIS KADER (DENGAN IG & TIKTOK)
+          MODAL POP-UP: PROFIL BISNIS KADER & PIAGAM PRESTASI
          ======================================================== */}
+      <ModalPortal
+        isOpen={Boolean(selectedBusiness || selectedAchievement)}
+        onClose={() => {
+          setSelectedBusiness(null);
+          setSelectedAchievement(null);
+        }}
+      >
       <AnimatePresence>
         {selectedBusiness && (
-          <div className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-4 bg-black/60">
+          <div className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-black/60">
             <motion.div
               role="dialog"
               aria-modal="true"
@@ -353,7 +361,7 @@ export const BusinessAchievementShowcase: React.FC = () => {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 15 }}
               transition={{ duration: 0.25 }}
-              className="bg-surface-white rounded-2xl max-w-lg w-full max-h-[90vh] flex flex-col border border-neutral-border shadow-modal overflow-hidden relative"
+              className="bg-surface-white rounded-2xl max-w-lg w-full max-h-[90dvh] flex flex-col border border-neutral-border shadow-modal overflow-hidden relative"
             >
               {/* Image Banner */}
               <div className="relative w-full h-36 sm:h-48 bg-wine-950 shrink-0">
@@ -492,7 +500,7 @@ export const BusinessAchievementShowcase: React.FC = () => {
             MODAL POP-UP: PIAGAM PENGHARGAAN PRESTASI KADER
            ======================================================== */}
         {selectedAchievement && (
-          <div className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+          <div className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-6 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             {/* Backdrop */}
             <motion.div
               initial={{ opacity: 0 }}
@@ -510,7 +518,7 @@ export const BusinessAchievementShowcase: React.FC = () => {
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-2xl overflow-hidden rounded-2xl bg-gradient-to-b from-surface-warm-ivory via-surface-white to-surface-warm-ivory border border-neutral-border shadow-modal z-10 my-8 max-h-[90vh] flex flex-col"
+              className="relative w-full max-w-2xl overflow-hidden rounded-2xl bg-gradient-to-b from-surface-warm-ivory via-surface-white to-surface-warm-ivory border border-neutral-border shadow-modal z-10 max-h-[90dvh] flex flex-col"
             >
               {/* Close Button */}
               <button
@@ -606,6 +614,7 @@ export const BusinessAchievementShowcase: React.FC = () => {
           </div>
         )}
       </AnimatePresence>
+      </ModalPortal>
     </section>
   );
 };

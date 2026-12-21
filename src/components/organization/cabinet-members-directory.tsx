@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useAppData } from "@/lib/client/app-data";
 import { UserAvatar } from "@/components/ui/user-avatar";
+import { ModalPortal } from "@/components/ui/modal-portal";
 
 interface CabinetRosterItem {
   id: string;
@@ -403,10 +404,11 @@ export const CabinetMembersDirectory: React.FC = () => {
       )}
 
       {/* Member Detail Dialog */}
+      <ModalPortal isOpen={Boolean(selectedMember)} onClose={() => setSelectedMember(null)}>
       <AnimatePresence>
         {selectedMember && (
           <div
-            className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-wine-950/60"
+            className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-wine-950/60"
             onClick={() => setSelectedMember(null)}
           >
             <motion.div
@@ -418,9 +420,9 @@ export const CabinetMembersDirectory: React.FC = () => {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 15 }}
               transition={{ duration: 0.2 }}
-              className="bg-surface-white rounded-2xl max-w-md w-full border border-brand-antique-gold/60 shadow-modal overflow-hidden relative"
+              className="bg-surface-white rounded-2xl max-w-md w-full max-h-[90dvh] flex flex-col border border-brand-antique-gold/60 shadow-modal overflow-hidden relative"
             >
-              <div className="p-4 sm:p-6 bg-gradient-to-r from-brand-dark-wine to-brand-burgundy text-white flex items-start justify-between gap-3">
+              <div className="p-4 sm:p-6 bg-gradient-to-r from-brand-dark-wine to-brand-burgundy text-white flex items-start justify-between gap-3 shrink-0">
                 <div className="flex items-center gap-3.5 min-w-0">
                   {(selectedMember.realPhoto || selectedMember.avatarUrl) &&
                   selectedMember.isFullBodyPhoto ? (
@@ -459,7 +461,7 @@ export const CabinetMembersDirectory: React.FC = () => {
                 </button>
               </div>
 
-              <div className="p-4 sm:p-6 space-y-4 font-ui">
+              <div className="p-4 sm:p-6 space-y-4 font-ui overflow-y-auto flex-1 min-h-0">
                 <div className="p-4 rounded-xl sm:rounded-2xl bg-surface-ivory border border-neutral-border space-y-2">
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <span className="text-neutral-dark font-medium">Unit Kerja:</span>
@@ -509,6 +511,7 @@ export const CabinetMembersDirectory: React.FC = () => {
           </div>
         )}
       </AnimatePresence>
+      </ModalPortal>
     </section>
   );
 };

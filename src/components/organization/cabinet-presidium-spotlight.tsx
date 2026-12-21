@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAppData } from "@/lib/client/app-data";
+import { ModalPortal } from "@/components/ui/modal-portal";
 import {
   Crown,
   ShieldCheck,
@@ -307,10 +308,11 @@ export const CabinetPresidiumSpotlight: React.FC = () => {
       </div>
 
       {/* Detail Modal Dialog */}
+      <ModalPortal isOpen={Boolean(selectedLeader)} onClose={() => setSelectedLeader(null)}>
       <AnimatePresence>
         {selectedLeader && (
           <div
-            className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-wine-950/60"
+            className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-wine-950/60"
             onClick={() => setSelectedLeader(null)}
           >
             <motion.div
@@ -322,10 +324,10 @@ export const CabinetPresidiumSpotlight: React.FC = () => {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 15 }}
               transition={{ duration: 0.25 }}
-              className="bg-surface-white rounded-2xl max-w-xl w-full border border-brand-antique-gold/60 shadow-modal overflow-hidden relative"
+              className="bg-surface-white rounded-2xl max-w-xl w-full max-h-[90dvh] flex flex-col border border-brand-antique-gold/60 shadow-modal overflow-hidden relative"
             >
               {/* Header */}
-              <div className="p-4 sm:p-6 bg-gradient-to-r from-brand-dark-wine to-brand-burgundy text-white flex items-start justify-between gap-3 relative">
+              <div className="p-4 sm:p-6 bg-gradient-to-r from-brand-dark-wine to-brand-burgundy text-white flex items-start justify-between gap-3 relative shrink-0">
                 <div className="space-y-1 min-w-0">
                   <span className="inline-block px-2.5 py-0.5 rounded bg-gold-500/20 text-gold-200 border border-brand-antique-gold/40 text-[11px] font-ui font-bold uppercase tracking-wider">
                     {selectedLeader.tag} • KABINET ARTHAKARSA
@@ -348,7 +350,7 @@ export const CabinetPresidiumSpotlight: React.FC = () => {
               </div>
 
               {/* Modal Body */}
-              <div className="p-4 sm:p-6 space-y-5 max-h-[75vh] overflow-y-auto">
+              <div className="p-4 sm:p-6 space-y-5 overflow-y-auto flex-1 min-h-0">
                 {/* Academic Background */}
                 <div className="p-4 rounded-xl sm:rounded-2xl bg-surface-ivory border border-neutral-border space-y-1">
                   <span className="text-[11px] font-ui uppercase tracking-wider text-brand-burgundy font-bold">
@@ -424,6 +426,7 @@ export const CabinetPresidiumSpotlight: React.FC = () => {
           </div>
         )}
       </AnimatePresence>
+      </ModalPortal>
     </section>
   );
 };

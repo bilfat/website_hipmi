@@ -18,6 +18,7 @@ import {
 import { useAppData } from "@/lib/client/app-data";
 import { InteractiveDiagramCanvas } from "@/components/ui/interactive-diagram-canvas";
 import { UserAvatar } from "@/components/ui/user-avatar";
+import { ModalPortal } from "@/components/ui/modal-portal";
 
 interface OfficeholderProfile {
   name: string;
@@ -995,10 +996,11 @@ export const CabinetOrgChart: React.FC = () => {
       </div>
 
       {/* Detail Modal when any node is clicked: Pejabat Profile + Photo + Owned Businesses */}
+      <ModalPortal isOpen={Boolean(selectedNode)} onClose={() => setSelectedNode(null)}>
       <AnimatePresence>
         {selectedNode && (
           <div
-            className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-wine-950/60"
+            className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-wine-950/60"
             onClick={() => setSelectedNode(null)}
           >
             <motion.div
@@ -1010,7 +1012,7 @@ export const CabinetOrgChart: React.FC = () => {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 15 }}
               transition={{ duration: 0.2 }}
-              className="bg-surface-white rounded-2xl max-w-lg w-full border border-brand-antique-gold/60 shadow-modal overflow-hidden relative flex flex-col max-h-[88vh]"
+              className="bg-surface-white rounded-2xl max-w-lg w-full border border-brand-antique-gold/60 shadow-modal overflow-hidden relative flex flex-col max-h-[90dvh]"
             >
               <div className="p-4 sm:p-6 bg-gradient-to-r from-brand-dark-wine to-brand-burgundy text-white flex items-start justify-between gap-3 shrink-0">
                 <div className="space-y-1 min-w-0">
@@ -1176,6 +1178,7 @@ export const CabinetOrgChart: React.FC = () => {
           </div>
         )}
       </AnimatePresence>
+      </ModalPortal>
     </section>
   );
 };

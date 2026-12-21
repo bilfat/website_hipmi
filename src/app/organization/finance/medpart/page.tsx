@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
+import { ModalPortal } from "@/components/ui/modal-portal";
 import type {
   MedpartAuditItem,
   MedpartAuditPackageSummary,
@@ -556,17 +557,18 @@ export default function FinanceMedpartAuditPage() {
 
       {/* Proof Image Preview Modal */}
       {proofModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="medpart-proof-title"
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setProofModal(null)}
-        >
+        <ModalPortal isOpen={Boolean(proofModal)} onClose={() => setProofModal(null)}>
           <div
-            className="w-full max-w-lg rounded-2xl bg-white border border-[#E9E1DC] overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="medpart-proof-title"
+            className="fixed inset-0 z-[120] bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+            onClick={() => setProofModal(null)}
           >
+            <div
+              className="w-full max-w-lg max-h-[90dvh] flex flex-col rounded-2xl bg-white border border-[#E9E1DC] overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
             <div className="px-5 py-4 bg-[#FAF4F0] border-b border-[#E9E1DC] flex items-start justify-between gap-3">
               <div>
                 <h3 id="medpart-proof-title" className="font-serif text-base font-bold text-wine-950">
@@ -610,7 +612,8 @@ export default function FinanceMedpartAuditPage() {
               </button>
             </div>
           </div>
-        </div>
+          </div>
+        </ModalPortal>
       )}
     </div>
   );

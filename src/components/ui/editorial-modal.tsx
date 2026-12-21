@@ -99,7 +99,7 @@ export function EditorialModal({
     <AnimatePresence>
       {isOpen && (
         <div
-          className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-5 print:hidden"
+          className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] print:hidden"
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
@@ -122,7 +122,7 @@ export function EditorialModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 10 }}
             transition={{ type: "spring", stiffness: 420, damping: 32 }}
-            className={`relative z-10 w-full ${WIDTH_CLASSES[maxWidth]} max-h-[90dvh] flex flex-col rounded-xl sm:rounded-2xl bg-surface-white border border-neutral-border shadow-modal overflow-hidden`}
+            className={`relative z-10 w-full ${WIDTH_CLASSES[maxWidth]} max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] flex flex-col rounded-xl sm:rounded-2xl bg-surface-white border border-neutral-border shadow-modal overflow-hidden`}
           >
             {/* Header */}
             <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-neutral-border bg-surface-warm-white flex items-start justify-between gap-3 shrink-0">
