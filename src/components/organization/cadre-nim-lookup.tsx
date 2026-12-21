@@ -7,6 +7,7 @@ import { Search, CheckCircle2, ShieldAlert, X, UserCheck } from "lucide-react";
 interface CadreNimLookupProps {
   users: User[];
   assignedUserIds?: string[];
+  blockedReasonsByUserId?: Record<string, string>;
   selectedUserId?: string;
   mode: "assign" | "select";
   onSelect: (user: User) => void;
@@ -16,6 +17,7 @@ interface CadreNimLookupProps {
 export function CadreNimLookup({
   users,
   assignedUserIds = [],
+  blockedReasonsByUserId = {},
   selectedUserId,
   mode,
   onSelect,
@@ -27,10 +29,17 @@ export function CadreNimLookup({
 
   const matchedUsers = useMemo(() => {
     if (!trimmed) {
-      // Show top 4 verified active cadres as quick preview when empty
-      return users
+      // Show top 6 verified active cadres with eligible candidates first
+      return [...users]
         .filter((u) => u.account_status === "active" && u.cadre_status === "verified")
-        .slice(0, 4);
+        .sort((a, b) => {
+          const aBlocked =
+            assignedUserIds.includes(a.id) || Boolean(blockedReasonsByUserId[a.id]) ? 1 : 0;
+          const bBlocked =
+            assignedUserIds.includes(b.id) || Boolean(blockedReasonsByUserId[b.id]) ? 1 : 0;
+          return aBlocked - bBlocked;
+        })
+        .slice(0, 6);
     }
 
     return users
@@ -42,8 +51,8 @@ export function CadreNimLookup({
         const ktaMatch = (u.member_id || "").toLowerCase().includes(trimmed);
         return nimMatch || nameMatch || fullNameMatch || emailMatch || ktaMatch;
       })
-      .slice(0, 6);
-  }, [users, trimmed]);
+      .slice(0, 8);
+  }, [users, trimmed, assignedUserIds, blockedReasonsByUserId]);
 
   const selectedUser = selectedUserId
     ? users.find((u) => u.id === selectedUserId) || null
@@ -123,6 +132,7 @@ export function CadreNimLookup({
             const isEmailPending = u.account_status === "verification_pending";
             const isCadreVerified = u.cadre_status === "verified";
             const isAlreadyAssigned = assignedUserIds.includes(u.id);
+            const blockedReason = blockedReasonsByUserId[u.id] || "";
             const isPicked = selectedUserId === u.id;
 
             return (
@@ -173,6 +183,12 @@ export function CadreNimLookup({
                           <span>Akun Nonaktif</span>
                         </span>
                       )}
+                      {blockedReason && !isAlreadyAssigned && (
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 shrink-0">
+                          <ShieldAlert className="w-3 h-3" />
+                          <span>{blockedReason}</span>
+                        </span>
+                      )}
                     </div>
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-neutral-dark">
                       <span className="font-mono font-bold text-brand-burgundy">
@@ -213,14 +229,19 @@ export function CadreNimLookup({
                   ) : (
                     <button
                       type="button"
+                      disabled={Boolean(blockedReason)}
+                      title={blockedReason || undefined}
                       onClick={() => {
+                        if (blockedReason) return;
                         onSelect(u);
                         if (mode === "assign") setQuery("");
                       }}
                       className={`px-3.5 py-1.5 rounded-full text-[11px] font-semibold transition-colors ${
-                        isPicked
-                          ? "bg-emerald-700 text-white"
-                          : "bg-brand-burgundy hover:bg-brand-darkWine text-white shadow-sm"
+                        blockedReason
+                          ? "bg-neutral-200 text-neutral-500 cursor-not-allowed opacity-70"
+                          : isPicked
+                            ? "bg-emerald-700 text-white cursor-pointer"
+                            : "bg-brand-burgundy hover:bg-brand-darkWine text-white shadow-sm cursor-pointer"
                       }`}
                     >
                       {mode === "assign" ? "Tunjuk" : isPicked ? "Dipilih" : "Pilih"}

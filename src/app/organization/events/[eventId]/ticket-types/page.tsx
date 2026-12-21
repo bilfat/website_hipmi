@@ -3,6 +3,7 @@
 import { use, useState } from "react";
 import Link from "next/link";
 import { OrganizationShell } from "@/components/layout/organization-shell";
+import { DateTime24Input } from "@/components/ui/time-24-input";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
 import {
@@ -270,22 +271,18 @@ export default function TicketTypesManagementPage({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1">
                 <label className="text-xs font-bold text-wine-900">Mulai Penjualan *</label>
-                <input
-                  type="datetime-local"
+                <DateTime24Input
                   required
                   value={formData.sales_start}
-                  onChange={(e) => setFormData({ ...formData, sales_start: e.target.value })}
-                  className="w-full text-xs p-2.5 rounded-lg border border-wine-200 focus:outline-none focus:ring-1 focus:ring-brand-burgundy text-wine-900 font-mono"
+                  onChange={(next) => setFormData({ ...formData, sales_start: next })}
                 />
               </div>
               <div className="space-y-1">
                 <label className="text-xs font-bold text-wine-900">Batas Penjualan *</label>
-                <input
-                  type="datetime-local"
+                <DateTime24Input
                   required
                   value={formData.sales_end}
-                  onChange={(e) => setFormData({ ...formData, sales_end: e.target.value })}
-                  className="w-full text-xs p-2.5 rounded-lg border border-wine-200 focus:outline-none focus:ring-1 focus:ring-brand-burgundy text-wine-900 font-mono"
+                  onChange={(next) => setFormData({ ...formData, sales_end: next })}
                 />
               </div>
             </div>

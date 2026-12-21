@@ -139,7 +139,7 @@ export default function DocumentDetailPage({
               {doc.title}
             </h1>
             <p className="text-xs text-wine-500 font-mono mt-1">
-              Diperbarui: {new Date(doc.updated_at).toLocaleString("id-ID")}
+              Diperbarui: {new Date(doc.updated_at).toLocaleString("id-ID", { hour12: false })}
             </p>
           </div>
 
@@ -174,7 +174,7 @@ export default function DocumentDetailPage({
                         <span className="font-mono font-bold text-brand-burgundy">v{v.version_number}.0</span>
                         <span className="text-wine-600 ml-2">{v.change_notes || "Pembaruan berkas"}</span>
                         <p className="text-[11px] text-wine-400 font-mono">
-                          {new Date(v.created_at).toLocaleString("id-ID")}
+                          {new Date(v.created_at).toLocaleString("id-ID", { hour12: false })}
                         </p>
                       </div>
                       {src && (

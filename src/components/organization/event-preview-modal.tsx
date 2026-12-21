@@ -56,12 +56,14 @@ export function EventPreviewModal({
         hour: "2-digit",
         minute: "2-digit",
         timeZone: "Asia/Jakarta",
+        hour12: false,
       })}${
         endDate && !Number.isNaN(endDate.getTime()) && endDate > startDate
           ? ` - ${endDate.toLocaleTimeString("id-ID", {
               hour: "2-digit",
               minute: "2-digit",
               timeZone: "Asia/Jakarta",
+              hour12: false,
             })}`
           : ""
       } WIB`;

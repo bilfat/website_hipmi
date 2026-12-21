@@ -16,7 +16,9 @@ import {
   recordActivityLog,
   recordAuditLog,
 } from "@/lib/server/logging";
+import { TOP_MANAGEMENT_AND_KABID_ROLES } from "@/lib/assignment-eligibility";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
+import type { BaseRole } from "@/types/domain";
 import {
   assertCanReadProject,
   assertIsProjectOwnerKakom,
@@ -108,6 +110,30 @@ export async function POST(
         400,
         "Pengelola Proker wajib Kader Terverifikasi dengan akun aktif",
         "CADRE_NOT_VERIFIED",
+      );
+    }
+
+    const { data: activeCabinetRoles, error: rolesErr } = await admin
+      .from("cabinet_assignments")
+      .select("base_role")
+      .eq("user_id", u.id)
+      .eq("cabinet_id", project.cabinet_id)
+      .eq("status", "active");
+
+    if (rolesErr) {
+      throwMappedDbError(rolesErr, {
+        defaultMessage: "Gagal memeriksa jabatan kader target",
+      });
+    }
+
+    const hasRestrictedRole = ((activeCabinetRoles ?? []) as Array<{ base_role: BaseRole }>).some(
+      (a) => TOP_MANAGEMENT_AND_KABID_ROLES.has(a.base_role),
+    );
+    if (hasRestrictedRole) {
+      throw new ApiError(
+        409,
+        "Top Management dan Kepala Bidang tidak dapat ditunjuk sebagai Pengelola Proker",
+        "ROLE_CONFLICT",
       );
     }
 

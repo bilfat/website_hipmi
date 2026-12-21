@@ -15,6 +15,7 @@ import { FieldSubordinateFinanceOverview } from "@/components/organization/field
 import { UnitActivityFinancePanel } from "@/components/organization/unit-activity-finance-panel";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { CadreNimLookup } from "@/components/organization/cadre-nim-lookup";
+import { buildStaffAppointmentBlockedMap } from "@/lib/assignment-eligibility";
 import { CabinetAssignment, User } from "@/types/domain";
 import {
   Layers,
@@ -1007,6 +1008,11 @@ export default function WorkspaceOverviewPage({
           <CadreNimLookup
             users={store.users}
             assignedUserIds={activeStaffUserIds}
+            blockedReasonsByUserId={buildStaffAppointmentBlockedMap(
+              store.cabinet_assignments,
+              compartment.cabinet_id,
+              compartment.id,
+            )}
             selectedUserId={selectedStaffCandidate?.id}
             mode="select"
             onSelect={(u) => setSelectedStaffCandidate(u)}

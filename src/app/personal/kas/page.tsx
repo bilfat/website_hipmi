@@ -56,6 +56,7 @@ function formatDueWib(iso: string): string {
     timeZone: "Asia/Jakarta",
     hour: "2-digit",
     minute: "2-digit",
+    hour12: false,
   });
   return `${datePart} • ${timePart} WIB`;
 }

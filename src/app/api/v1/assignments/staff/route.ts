@@ -180,6 +180,14 @@ export async function POST(request: Request) {
       );
     }
 
+    if (existingActive.length > 0) {
+      throw new ApiError(
+        409,
+        "Akun ini sudah memiliki jabatan struktural aktif di kabinet dan tidak dapat ditunjuk sebagai Staff Kompartemen",
+        "ROLE_CONFLICT",
+      );
+    }
+
     const masterPos = await resolveMasterPositionForAssignment(
       admin,
       cabinet.id,

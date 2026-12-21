@@ -482,7 +482,7 @@ function MyActivitiesContent() {
                           Check-in tervalidasi:{" "}
                           <strong className="font-mono text-wine-950">
                             {ticket.checked_in_at
-                              ? new Date(ticket.checked_in_at).toLocaleString("id-ID")
+                              ? new Date(ticket.checked_in_at).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", hour12: false })
                               : "Tercatat hadir"}
                           </strong>
                         </p>

@@ -1739,13 +1739,25 @@ describe("Task 2 — Cabinets, Structure, Tiered Assignments, Admin & Cadres API
       );
       expect(unverifiedAttempt.status).toBe(400);
 
-      // Kakom assigning verified cadre by NIM in own compartment -> 201
-      const validStaffRes = await assignStaffHandler(
+      // Kakom assigning user-kader who is already active Staff in comp-bisnis -> 409 ROLE_CONFLICT
+      const alreadyAssignedRes = await assignStaffHandler(
         new NextRequest("http://localhost:3000/api/v1/assignments/staff", {
           method: "POST",
           body: JSON.stringify({
             compartment_id: "comp-psdm",
             nim: "1301240050",
+          }),
+        }),
+      );
+      expect(alreadyAssignedRes.status).toBe(409);
+
+      // Kakom assigning Pure Project Manager (verified cadre, no structural role) by NIM in own compartment -> 201
+      const validStaffRes = await assignStaffHandler(
+        new NextRequest("http://localhost:3000/api/v1/assignments/staff", {
+          method: "POST",
+          body: JSON.stringify({
+            compartment_id: "comp-psdm",
+            nim: "1301240077",
           }),
         }),
       );
@@ -1794,7 +1806,7 @@ describe("Task 2 — Cabinets, Structure, Tiered Assignments, Admin & Cadres API
       const createStaffRes = await assignStaffHandler(
         new NextRequest("http://localhost:3000/api/v1/assignments/staff", {
           method: "POST",
-          body: JSON.stringify({ compartment_id: "comp-psdm", user_id: "user-kader" }),
+          body: JSON.stringify({ compartment_id: "comp-psdm", user_id: "user-pm" }),
         }),
       );
       const createdId = (await createStaffRes.json()).data.assignment.id;

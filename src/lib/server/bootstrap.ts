@@ -2118,11 +2118,18 @@ export async function buildAuthenticatedBootstrapPayload(
       location: ce.location ?? "",
       description: ce.description ?? "",
       visibility: ce.visibility,
+      field_id: ce.field_id ?? null,
+      compartment_id: ce.compartment_id ?? null,
+      project_id: ce.project_id ?? null,
       related_project_id: ce.project_id ?? undefined,
       linked_project_id: ce.project_id ?? undefined,
       owner_user_id:
         isCabinetMember || perms.isPureProjectManager
           ? ce.owner_user_id
+          : undefined,
+      owner_name:
+        isCabinetMember || perms.isPureProjectManager
+          ? (profileById.get(ce.owner_user_id)?.name ?? undefined)
           : undefined,
       created_at: ce.created_at,
     }));

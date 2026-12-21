@@ -15,6 +15,7 @@ import {
   getDuesRoleLabel,
 } from "@/lib/dues-roles";
 import { FileUploadField } from "@/components/shared/file-upload-field";
+import { DateTime24Input } from "@/components/ui/time-24-input";
 import type {
   CabinetDuesConfig,
   CabinetDuesOfficerRow,
@@ -83,6 +84,7 @@ function formatDueWib(iso: string): string {
     timeZone: "Asia/Jakarta",
     hour: "2-digit",
     minute: "2-digit",
+    hour12: false,
   });
   return `${datePart} • ${timePart} WIB`;
 }
@@ -1322,19 +1324,16 @@ export default function BendumDuesManagementPage() {
                           <label className="text-[11px] font-semibold text-wine-950 block">
                             Batas Pembayaran (Tanggal, Bulan &amp; Jam WIB)
                           </label>
-                          <input
-                            type="datetime-local"
+                          <DateTime24Input
                             required
                             value={term.due_local}
-                            onChange={(e) => {
-                              const val = e.target.value;
+                            onChange={(val) => {
                               setTermsDraft((prev) =>
                                 prev.map((it, i) =>
                                   i === idx ? { ...it, due_local: val } : it,
                                 ),
                               );
                             }}
-                            className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E9E1DC] font-mono text-xs text-wine-950"
                           />
                         </div>
                       </div>

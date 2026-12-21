@@ -9,6 +9,8 @@ import {
   upsertEntityInSlice,
 } from "@/lib/client/app-data-patchers";
 import { EditorialModal } from "@/components/ui/editorial-modal";
+import { Time24Input } from "@/components/ui/time-24-input";
+import { resolveCalendarEventOrigin } from "@/lib/calendar-meta";
 import { CalendarEvent } from "@/types/domain";
 import {
   Calendar as CalendarIcon,
@@ -174,51 +176,27 @@ export const ActivityCalendarPanel: React.FC<ActivityCalendarPanelProps> = ({
 
   // Resolve organizer unit label & ownership for each CalendarEvent
   const resolveEventMeta = (ev: ExtendedCalendarEvent) => {
-    const projId =
-      ev.project_id || ev.related_project_id || ev.linked_project_id || null;
-    const proj = projId ? store.projects.find((p) => p.id === projId) : null;
+    const origin = resolveCalendarEventOrigin(ev, {
+      projects: store.projects,
+      compartments: store.compartments,
+      fields: store.fields,
+      users: store.users,
+    });
+    const {
+      projId,
+      proj,
+      comp,
+      field,
+      unitLevel,
+      unitLevelBadge,
+      organizerLabel,
+      creatorName,
+    } = origin;
     const ctxObj =
       ev.workspace_context && typeof ev.workspace_context === "object"
         ? ev.workspace_context
         : null;
     const ctxId = ctxObj?.id || ev.compartment_id || ev.field_id || null;
-
-    const comp =
-      (proj ? store.compartments.find((c) => c.id === proj.compartment_id) : null) ||
-      (ev.compartment_id
-        ? store.compartments.find((c) => c.id === ev.compartment_id)
-        : null) ||
-      (ctxId ? store.compartments.find((c) => c.id === ctxId) : null);
-    const field =
-      (proj ? store.fields.find((f) => f.id === proj.field_id) : null) ||
-      (comp ? store.fields.find((f) => f.id === comp.field_id) : null) ||
-      (ev.field_id ? store.fields.find((f) => f.id === ev.field_id) : null) ||
-      (ctxId ? store.fields.find((f) => f.id === ctxId) : null);
-
-    const unitLevel: "proker" | "kompartemen" | "bidang" | "kabinet" = proj
-      ? "proker"
-      : comp
-        ? "kompartemen"
-        : field
-          ? "bidang"
-          : "kabinet";
-
-    const unitLevelBadge =
-      unitLevel === "proker"
-        ? "Proker"
-        : unitLevel === "kompartemen"
-          ? "Kompartemen"
-          : unitLevel === "bidang"
-            ? "Bidang"
-            : "Kabinet";
-
-    const organizerLabel = proj
-      ? `${proj.name}${comp ? ` • ${comp.name}` : ""}`
-      : comp
-        ? comp.name
-        : field
-          ? field.name
-          : ctxObj?.name || "Kabinet HIPMI PT";
 
     const belongsToOwnProject = Boolean(projId && managedProjectIds.has(projId));
     const belongsToOwnUnit =
@@ -246,6 +224,7 @@ export const ActivityCalendarPanel: React.FC<ActivityCalendarPanelProps> = ({
       unitLevel,
       unitLevelBadge,
       organizerLabel,
+      creatorName,
       belongsToOwnProject,
       belongsToOwnUnit,
       isOwnScope,
@@ -749,6 +728,7 @@ export const ActivityCalendarPanel: React.FC<ActivityCalendarPanelProps> = ({
                             {d.toLocaleTimeString("id-ID", {
                               hour: "2-digit",
                               minute: "2-digit",
+                              hour12: false,
                             })}{" "}
                             WIB
                           </span>
@@ -802,6 +782,7 @@ export const ActivityCalendarPanel: React.FC<ActivityCalendarPanelProps> = ({
                             {d.toLocaleTimeString("id-ID", {
                               hour: "2-digit",
                               minute: "2-digit",
+                              hour12: false,
                             })}
                           </td>
                           <td className="py-3 px-4 font-semibold text-wine-950">
@@ -1053,17 +1034,28 @@ export const ActivityCalendarPanel: React.FC<ActivityCalendarPanelProps> = ({
                   •{" "}
                   {new Date(selectedEvent.event.start_time).toLocaleTimeString(
                     "id-ID",
-                    { hour: "2-digit", minute: "2-digit" }
+                    { hour: "2-digit", minute: "2-digit", hour12: false }
                   )}{" "}
                   WIB
                 </span>
               </div>
 
               {!selectedEvent.masked && (
-                <div className="flex items-center gap-2 text-neutral-dark">
-                  <MapPin className="w-4 h-4 text-[#8C563E]" />
-                  <span>{selectedEvent.event.location}</span>
-                </div>
+                <>
+                  <div className="flex items-center gap-2 text-neutral-dark">
+                    <MapPin className="w-4 h-4 text-[#8C563E]" />
+                    <span>{selectedEvent.event.location}</span>
+                  </div>
+                  {(() => {
+                    const creator = resolveEventMeta(selectedEvent.event).creatorName;
+                    return creator ? (
+                      <div className="text-[11px] text-[#5E524E]">
+                        Pembuat agenda:{" "}
+                        <strong className="text-wine-950">{creator}</strong>
+                      </div>
+                    ) : null;
+                  })()}
+                </>
               )}
             </div>
 
@@ -1163,23 +1155,20 @@ export const ActivityCalendarPanel: React.FC<ActivityCalendarPanelProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
               <label className="font-semibold text-wine-950">Jam Mulai</label>
-              <input
-                type="time"
+              <Time24Input
                 value={startTime}
-                onChange={(e) => setStartTime(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm text-wine-950"
+                onChange={setStartTime}
+                required
               />
             </div>
             <div className="space-y-1">
               <label className="font-semibold text-wine-950">Jam Selesai</label>
-              <input
-                type="time"
+              <Time24Input
                 value={endTime}
-                onChange={(e) => setEndTime(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm text-wine-950"
+                onChange={setEndTime}
               />
             </div>
           </div>

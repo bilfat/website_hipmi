@@ -388,6 +388,7 @@ export interface CalendarEvent {
   linked_event_id?: string;
   linked_project_id?: string;
   owner_user_id?: string;
+  owner_name?: string;
   workspace_context?: {
     type: string;
     id: string;

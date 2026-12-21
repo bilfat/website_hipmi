@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+import { resolveCalendarEventOrigin } from "@/lib/calendar-meta";
+import type { CalendarEvent, User } from "@/types/domain";
+
+const FIELDS = [{ id: "field-1", name: "Bidang 1: OKK" }];
+
+const COMPARTMENTS = [
+  { id: "comp-1", field_id: "field-1", name: "Kompartemen PSDM" },
+];
+
+const PROJECTS = [
+  {
+    id: "proj-1",
+    field_id: "field-1",
+    compartment_id: "comp-1",
+    name: "Telkom Startup Expo",
+  },
+];
+
+const USERS: Array<Pick<User, "id" | "name">> = [
+  { id: "u-1", name: "Lionel Pasha" },
+  { id: "u-2", name: "Tiko Pranata" },
+];
+
+function makeEvent(partial: Partial<CalendarEvent>): CalendarEvent {
+  return {
+    id: "cal-1",
+    cabinet_id: "cab-1",
+    title: "Rapat",
+    category: "Pleno",
+    start_time: "2026-12-21T12:00:00Z",
+    end_time: "2026-12-21T14:00:00Z",
+    location: "Sekretariat",
+    description: "",
+    visibility: "internal",
+    ...partial,
+  };
+}
+
+describe("resolveCalendarEventOrigin", () => {
+  it("resolves proker + parent compartment and creator name", () => {
+    const meta = resolveCalendarEventOrigin(
+      makeEvent({ project_id: "proj-1", owner_user_id: "u-1" }),
+      { projects: PROJECTS, compartments: COMPARTMENTS, fields: FIELDS, users: USERS },
+    );
+    expect(meta.unitLevel).toBe("proker");
+    expect(meta.unitLevelBadge).toBe("Proker");
+    expect(meta.organizerLabel).toBe("Telkom Startup Expo • Kompartemen PSDM");
+    expect(meta.creatorName).toBe("Lionel Pasha");
+  });
+
+  it("resolves compartment-only calendar event cleanly without double prefix", () => {
+    const meta = resolveCalendarEventOrigin(
+      makeEvent({ compartment_id: "comp-1", owner_name: "Kakom PSDM" }),
+      { projects: PROJECTS, compartments: COMPARTMENTS, fields: FIELDS, users: USERS },
+    );
+    expect(meta.unitLevel).toBe("kompartemen");
+    expect(meta.unitLevelBadge).toBe("Kompartemen");
+    expect(meta.organizerLabel).toBe("Kompartemen PSDM");
+    expect(meta.creatorName).toBe("Kakom PSDM");
+  });
+
+  it("resolves field-only calendar event cleanly", () => {
+    const meta = resolveCalendarEventOrigin(
+      makeEvent({ field_id: "field-1", owner_user_id: "u-2" }),
+      { projects: PROJECTS, compartments: COMPARTMENTS, fields: FIELDS, users: USERS },
+    );
+    expect(meta.unitLevel).toBe("bidang");
+    expect(meta.unitLevelBadge).toBe("Bidang");
+    expect(meta.organizerLabel).toBe("Bidang 1: OKK");
+    expect(meta.creatorName).toBe("Tiko Pranata");
+  });
+});

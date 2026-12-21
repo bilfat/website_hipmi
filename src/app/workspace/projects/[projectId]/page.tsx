@@ -21,6 +21,7 @@ import { EditorialModal } from "@/components/ui/editorial-modal";
 import { FileUploadField } from "@/components/shared/file-upload-field";
 import { UnitActivityFinancePanel } from "@/components/organization/unit-activity-finance-panel";
 import { CadreNimLookup } from "@/components/organization/cadre-nim-lookup";
+import { buildProjectManagerBlockedMap } from "@/lib/assignment-eligibility";
 import { ProjectRosterPanel } from "@/components/organization/project-roster-panel";
 import {
   AppEvent,
@@ -1582,6 +1583,10 @@ function Project360Content({ project }: { project: Project }) {
             <CadreNimLookup
               users={store.users}
               assignedUserIds={activeManagers.map((m) => m.user_id)}
+              blockedReasonsByUserId={buildProjectManagerBlockedMap(
+                store.cabinet_assignments,
+                project.cabinet_id,
+              )}
               mode="assign"
               onSelect={handleAssignManagerUser}
             />

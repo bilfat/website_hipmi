@@ -188,7 +188,7 @@ export function TicketQrModal({
                       <span className="text-emerald-800 font-medium">
                         Check-in terverifikasi{" "}
                         {ticket.checked_in_at
-                          ? `(${new Date(ticket.checked_in_at).toLocaleString("id-ID")})`
+                          ? `(${new Date(ticket.checked_in_at).toLocaleString("id-ID", { hour12: false })})`
                           : ""}
                       </span>
                     </>

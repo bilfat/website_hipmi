@@ -40,6 +40,7 @@ export function formatEventTimeRangeWib(
       hour: "2-digit",
       minute: "2-digit",
       timeZone: "Asia/Jakarta",
+      hour12: false,
     });
 
   const startStr = fmt(start);

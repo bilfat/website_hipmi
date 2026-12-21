@@ -161,7 +161,7 @@ export default function UniversalNotificationCenterPage() {
                         {notif.category}
                       </span>
                       <span className="text-[11px] font-mono text-wine-400">
-                        {new Date(notif.created_at).toLocaleString("id-ID")}
+                        {new Date(notif.created_at).toLocaleString("id-ID", { hour12: false })}
                       </span>
                     </div>
 

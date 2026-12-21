@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { EditorialModal } from "@/components/ui/editorial-modal";
+import { Time24Input } from "@/components/ui/time-24-input";
 import { FileUploadField } from "@/components/shared/file-upload-field";
 import { apiFetch } from "@/lib/client/api";
 import { useAppData } from "@/lib/client/app-data";
@@ -640,21 +641,17 @@ export function EventFormModal({
           </div>
           <div className="space-y-1">
             <label className="font-semibold text-wine-950">Jam Mulai *</label>
-            <input
-              type="time"
+            <Time24Input
               required
               value={startTime}
-              onChange={(e) => setStartTime(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950"
+              onChange={setStartTime}
             />
           </div>
           <div className="space-y-1">
             <label className="font-semibold text-wine-950">Jam Selesai</label>
-            <input
-              type="time"
+            <Time24Input
               value={endTime}
-              onChange={(e) => setEndTime(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950"
+              onChange={setEndTime}
             />
           </div>
 

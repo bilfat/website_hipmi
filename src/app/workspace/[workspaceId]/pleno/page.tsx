@@ -287,6 +287,7 @@ export default function WorkspacePlenoNotesPage({
                     ? `• ${new Date(cal.start_time).toLocaleTimeString("id-ID", {
                         hour: "2-digit",
                         minute: "2-digit",
+                        hour12: false,
                       })} WIB`
                     : ""}
                 </span>

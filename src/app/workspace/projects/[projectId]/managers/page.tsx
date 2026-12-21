@@ -7,6 +7,7 @@ import { apiFetch } from "@/lib/client/api";
 import { upsertEntityInSlice } from "@/lib/client/app-data-patchers";
 import type { BootstrapProjectManager } from "@/types/bootstrap";
 import { CadreNimLookup } from "@/components/organization/cadre-nim-lookup";
+import { buildProjectManagerBlockedMap } from "@/lib/assignment-eligibility";
 import { User } from "@/types/domain";
 import {
   ArrowLeft,
@@ -258,6 +259,10 @@ export default function ProjectManagersPage({
           <CadreNimLookup
             users={store.users}
             assignedUserIds={activeManagers.map((m) => m.user_id)}
+            blockedReasonsByUserId={buildProjectManagerBlockedMap(
+              store.cabinet_assignments,
+              project.cabinet_id,
+            )}
             mode="assign"
             onSelect={(candidate) => void handleAssignManager(candidate)}
           />

@@ -8,6 +8,7 @@ import { apiFetch } from "@/lib/client/api";
 import { normalizeProjectFromApi, upsertEntityInSlice } from "@/lib/client/app-data-patchers";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { CadreNimLookup } from "@/components/organization/cadre-nim-lookup";
+import { buildProjectManagerBlockedMap } from "@/lib/assignment-eligibility";
 import { FileUploadField } from "@/components/shared/file-upload-field";
 import { Save, AlertCircle, Info } from "lucide-react";
 
@@ -321,6 +322,10 @@ export function CreateProjectModal({
             </label>
             <CadreNimLookup
               users={store.users}
+              blockedReasonsByUserId={buildProjectManagerBlockedMap(
+                store.cabinet_assignments,
+                comp?.cabinet_id,
+              )}
               selectedUserId={managerUserId}
               mode="select"
               onSelect={(u) => setManagerUserId(u.id)}

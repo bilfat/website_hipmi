@@ -81,8 +81,8 @@ export default function EventDetailPage({
               <div className="flex items-center gap-2 text-wine-900">
                 <Clock className="w-4 h-4 text-brand-burgundy" />
                 <span>
-                  {calStart.toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })} —{" "}
-                  {calEnd.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" })} WIB
+                  {calStart.toLocaleString("id-ID", { timeZone: "Asia/Jakarta", hour12: false })} —{" "}
+                  {calEnd.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta", hour12: false })} WIB
                 </span>
               </div>
               <div className="flex items-center gap-2 text-wine-900">
@@ -243,8 +243,8 @@ export default function EventDetailPage({
                 })}
               </p>
               <p className="text-wine-600 text-xs font-mono">
-                {startDate.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })} -{" "}
-                {endDate.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })} WIB
+                {startDate.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", hour12: false })} -{" "}
+                {endDate.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", hour12: false })} WIB
               </p>
             </div>
 

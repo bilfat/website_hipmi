@@ -157,7 +157,7 @@ export default function ManualCheckInDetailPage({
                 <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Waktu Check-in Tercatat:
               </span>
               <p className="font-mono">
-                {ticket.checked_in_at ? new Date(ticket.checked_in_at).toLocaleString("id-ID") : "-"} WIB
+                {ticket.checked_in_at ? new Date(ticket.checked_in_at).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", hour12: false }) : "-"} WIB
               </p>
               <p className="text-[11px] text-emerald-700">Operator ID: {ticket.check_in_operator_id || "Petugas Presensi"}</p>
             </div>

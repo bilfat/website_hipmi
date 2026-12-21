@@ -10,6 +10,7 @@ import { CreateProjectModal } from "@/components/organization/create-project-mod
 import { LetterDetailModal } from "@/components/organization/letter-modals";
 import { FundRequestDetailModal } from "@/components/organization/finance-modals";
 import { EditorialModal } from "@/components/ui/editorial-modal";
+import { resolveCalendarEventOrigin } from "@/lib/calendar-meta";
 import {
   CalendarEvent,
   CorrespondenceRequest,
@@ -28,6 +29,8 @@ import {
   Bell,
   ArrowRight,
   Users,
+  Building2,
+  User as UserIcon,
 } from "lucide-react";
 
 interface TimelineEntry {
@@ -406,7 +409,7 @@ export default function OrganizationDashboardPage() {
       items.push({
         id: `tl-letter-${l.id}`,
         dateKey: dt.slice(0, 10),
-        timeLabel: new Date(dt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }),
+        timeLabel: new Date(dt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", hour12: false }),
         type: "letter",
         title: l.title,
         subtitle: `${l.unit_name} • ${l.routing} • Pengaju: ${l.submitter_name}`,
@@ -462,7 +465,7 @@ export default function OrganizationDashboardPage() {
       items.push({
         id: `tl-lpj-${lpj.id}`,
         dateKey: dt.slice(0, 10),
-        timeLabel: new Date(dt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }),
+        timeLabel: new Date(dt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", hour12: false }),
         type: "lpj",
         title: lpj.title,
         subtitle: "Laporan Pertanggungjawaban 7-Bagian",
@@ -482,7 +485,7 @@ export default function OrganizationDashboardPage() {
       items.push({
         id: `tl-prog-${proj.id}-${latest.id}`,
         dateKey: dt.slice(0, 10),
-        timeLabel: new Date(dt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }),
+        timeLabel: new Date(dt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", hour12: false }),
         type: "progress",
         title: `Progres Proker: ${proj.name}`,
         subtitle: `${latest.stage} • ${latest.achievements || "Catatan perkembangan tercatat"}`,
@@ -950,6 +953,13 @@ export default function OrganizationDashboardPage() {
                   const timeStr = dt.toLocaleTimeString("id-ID", {
                     hour: "2-digit",
                     minute: "2-digit",
+                    hour12: false,
+                  });
+                  const origin = resolveCalendarEventOrigin(ev, {
+                    projects: store.projects,
+                    compartments: store.compartments,
+                    fields: store.fields,
+                    users: store.users,
                   });
 
                   return (
@@ -967,7 +977,7 @@ export default function OrganizationDashboardPage() {
                           </span>
                         </div>
 
-                        <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="min-w-0 flex-1 space-y-1">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="text-[11px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-[#F8EFF1] border border-[#EBD8DD] text-brand-burgundy">
                               {ev.category}
@@ -983,6 +993,26 @@ export default function OrganizationDashboardPage() {
                             <MapPin className="w-3.5 h-3.5 text-[#8C563E] shrink-0" />
                             <span className="truncate">{ev.location || "Lokasi menyusul"}</span>
                           </p>
+                          <div className="pt-0.5 space-y-0.5 text-[11px] text-[#5E524E]">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <Building2 className="w-3 h-3 text-brand-burgundy shrink-0" />
+                              <span className="truncate">
+                                <span className="font-semibold text-wine-950">
+                                  {origin.unitLevelBadge}:
+                                </span>{" "}
+                                {origin.organizerLabel}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <UserIcon className="w-3 h-3 text-[#8C563E] shrink-0" />
+                              <span className="truncate">
+                                Pembuat:{" "}
+                                <strong className="font-semibold text-wine-950">
+                                  {origin.creatorName || "Pengurus Kabinet"}
+                                </strong>
+                              </span>
+                            </div>
+                          </div>
                         </div>
                       </div>
 
@@ -1069,42 +1099,66 @@ export default function OrganizationDashboardPage() {
           </>
         }
       >
-        {selectedAnnouncement && (
-          <div className="space-y-3 text-xs">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="p-3.5 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5]">
-                <span className="text-[10px] font-mono uppercase text-[#5C5350] block">
-                  Waktu Mulai
-                </span>
-                <strong className="text-wine-950">
-                  {new Date(selectedAnnouncement.start_time).toLocaleString("id-ID", {
-                    weekday: "short",
-                    day: "numeric",
-                    month: "short",
-                    year: "numeric",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}{" "}
-                  WIB
-                </strong>
+        {selectedAnnouncement &&
+          (() => {
+            const origin = resolveCalendarEventOrigin(selectedAnnouncement, {
+              projects: store.projects,
+              compartments: store.compartments,
+              fields: store.fields,
+              users: store.users,
+            });
+            return (
+              <div className="space-y-3 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="p-3.5 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5]">
+                    <span className="text-[10px] font-mono uppercase text-[#5C5350] block">
+                      Penyelenggara / Unit ({origin.unitLevelBadge})
+                    </span>
+                    <strong className="text-wine-950">{origin.organizerLabel}</strong>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5]">
+                    <span className="text-[10px] font-mono uppercase text-[#5C5350] block">
+                      Pembuat Agenda
+                    </span>
+                    <strong className="text-wine-950">
+                      {origin.creatorName || "Pengurus Kabinet"}
+                    </strong>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5]">
+                    <span className="text-[10px] font-mono uppercase text-[#5C5350] block">
+                      Waktu Mulai
+                    </span>
+                    <strong className="text-wine-950">
+                      {new Date(selectedAnnouncement.start_time).toLocaleString("id-ID", {
+                        weekday: "short",
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        hour12: false,
+                      })}{" "}
+                      WIB
+                    </strong>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5]">
+                    <span className="text-[10px] font-mono uppercase text-[#5C5350] block">
+                      Lokasi
+                    </span>
+                    <strong className="text-wine-950">
+                      {selectedAnnouncement.location || "Menyesuaikan"}
+                    </strong>
+                  </div>
+                </div>
+                <div className="p-4 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5]">
+                  <strong className="text-wine-950 block mb-1">Keterangan Kegiatan</strong>
+                  <p className="text-neutral-dark leading-relaxed">
+                    {selectedAnnouncement.description || "Tidak ada catatan tambahan."}
+                  </p>
+                </div>
               </div>
-              <div className="p-3.5 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5]">
-                <span className="text-[10px] font-mono uppercase text-[#5C5350] block">
-                  Lokasi
-                </span>
-                <strong className="text-wine-950">
-                  {selectedAnnouncement.location || "Menyesuaikan"}
-                </strong>
-              </div>
-            </div>
-            <div className="p-4 rounded-2xl bg-[#FAF6F3] border border-[#E7DDD5]">
-              <strong className="text-wine-950 block mb-1">Keterangan Kegiatan</strong>
-              <p className="text-neutral-dark leading-relaxed">
-                {selectedAnnouncement.description || "Tidak ada catatan tambahan."}
-              </p>
-            </div>
-          </div>
-        )}
+            );
+          })()}
       </EditorialModal>
     </div>
   );

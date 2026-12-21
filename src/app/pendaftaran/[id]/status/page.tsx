@@ -194,7 +194,7 @@ export default function RegistrationStatusPage({
                   <div>
                     <span className="text-neutral-muted block text-[11px]">Waktu Terbit</span>
                     <span className="text-wine-950">
-                      {new Date(ticketIssuedAt).toLocaleString("id-ID")}
+                      {new Date(ticketIssuedAt).toLocaleString("id-ID", { hour12: false })}
                     </span>
                   </div>
                 )}
@@ -226,7 +226,7 @@ export default function RegistrationStatusPage({
               </div>
             </div>
             <p className="text-xs text-neutral-muted pt-2 border-t border-neutral-border">
-              File bukti terlampir: <strong className="font-ui tabular-nums text-wine-950 break-all">{reservation.proof_file_name || "bukti-transfer.jpg"}</strong> (Diunggah: {reservation.proof_submitted_at ? new Date(reservation.proof_submitted_at).toLocaleTimeString("id-ID") : "-"})
+              File bukti terlampir: <strong className="font-ui tabular-nums text-wine-950 break-all">{reservation.proof_file_name || "bukti-transfer.jpg"}</strong> (Diunggah: {reservation.proof_submitted_at ? new Date(reservation.proof_submitted_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", hour12: false }) : "-"})
             </p>
           </div>
         ) : isTemporaryReserved ? (

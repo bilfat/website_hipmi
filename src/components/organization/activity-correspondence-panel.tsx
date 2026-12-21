@@ -546,6 +546,7 @@ export function ActivityCorrespondencePanel({
   const [tab2RequesterName, setTab2RequesterName] = useState("");
   const [tab2Url, setTab2Url] = useState("");
   const [tab2Routing, setTab2Routing] = useState<CorrespondenceType>("Surat Umum");
+  const [tab2GeneralTarget, setTab2GeneralTarget] = useState("");
   const [tab2Checklists, setTab2Checklists] = useState<string[]>([
     "Format & kop surat sesuai template HIPMI PT",
     "Kelengkapan tanda tangan / lampiran pendukung",
@@ -788,6 +789,7 @@ export function ActivityCorrespondencePanel({
         const hit =
           l.title.toLowerCase().includes(q) ||
           (l.destination_target || "").toLowerCase().includes(q) ||
+          (l.description || "").toLowerCase().includes(q) ||
           l.unit_name.toLowerCase().includes(q) ||
           l.submitter_name.toLowerCase().includes(q);
         if (!hit) return false;
@@ -1189,6 +1191,7 @@ export function ActivityCorrespondencePanel({
     setTab2RequesterName(currentUser?.name || "");
     setTab2Url("");
     setTab2Routing("Surat Umum");
+    setTab2GeneralTarget("");
     setTab2Checklists([
       "Format & kop surat sesuai template HIPMI PT",
       "Kelengkapan tanda tangan / lampiran pendukung",
@@ -1211,7 +1214,9 @@ export function ActivityCorrespondencePanel({
     setTab2Title(letter.title);
     setTab2RequesterName(letter.unit_name || letter.submitter_name || currentUser?.name || "");
     setTab2Url(letter.document_external_url || letter.document_url || "");
-    setTab2Routing(letter.routing || "Surat Umum");
+    const resolvedRouting = letter.routing || "Surat Umum";
+    setTab2Routing(resolvedRouting);
+    setTab2GeneralTarget(resolvedRouting === "Surat Umum" ? letter.description || "" : "");
     setTab2Checklists(
       letter.checklist.length > 0
         ? letter.checklist.map((c) => c.item)
@@ -1228,6 +1233,8 @@ export function ActivityCorrespondencePanel({
     const cleanTitle = tab2Title.trim();
     const cleanRequester = tab2RequesterName.trim();
     const cleanUrl = tab2Url.trim();
+    const cleanGeneralTarget =
+      tab2Routing === "Surat Umum" ? tab2GeneralTarget.trim() : "";
     const cleanChecklists = tab2Checklists.map((s) => s.trim()).filter(Boolean);
 
     if (!finalKind) {
@@ -1240,6 +1247,10 @@ export function ActivityCorrespondencePanel({
     }
     if (cleanRequester.length < 2) {
       setTab2Error("Nama pengaju wajib diisi minimal 2 karakter.");
+      return;
+    }
+    if (tab2Routing === "Surat Umum" && cleanGeneralTarget.length < 2) {
+      setTab2Error("Tujuan surat umum wajib diisi (tuliskan ditujukan ke mana).");
       return;
     }
     if (!cleanUrl || (!cleanUrl.startsWith("https://") && !cleanUrl.startsWith("http://"))) {
@@ -1272,6 +1283,7 @@ export function ActivityCorrespondencePanel({
               destination_target: finalKind,
               event_name: tab2Scope === "internal" ? "Surat Internal" : "Surat Eksternal",
               routing: tab2Routing,
+              description: cleanGeneralTarget,
               document_external_url: cleanUrl,
               checklists: cleanChecklists,
               status: "submitted",
@@ -1303,7 +1315,7 @@ export function ActivityCorrespondencePanel({
               destination_target: finalKind,
               event_name: tab2Scope === "internal" ? "Surat Internal" : "Surat Eksternal",
               routing: tab2Routing,
-              description: "",
+              description: cleanGeneralTarget,
               document_external_url: cleanUrl,
               status: "submitted",
               checklists: cleanChecklists,
@@ -2084,8 +2096,15 @@ export function ActivityCorrespondencePanel({
                               {letter.destination_scope === "external" ? "Eksternal" : "Internal"}
                             </span>
                           </td>
-                          <td className="py-3.5 px-4 text-xs font-medium text-wine-950">
-                            {letter.destination_target || "-"}
+                          <td className="py-3.5 px-4 text-xs font-medium text-wine-950 space-y-1">
+                            <span className="block">{letter.destination_target || "-"}</span>
+                            <span className="inline-flex items-center text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] text-wine-800">
+                              {letter.routing === "Untuk Ditmawa"
+                                ? "Surat Ditmawa"
+                                : letter.description
+                                  ? `Surat Umum → ${letter.description}`
+                                  : "Surat Umum"}
+                            </span>
                           </td>
                           <td className="py-3.5 px-4 max-w-[260px]">
                             <strong className="font-semibold text-wine-950 block">
@@ -2450,43 +2469,22 @@ export function ActivityCorrespondencePanel({
                   />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-wine-950 block">
-                      Jalur Surat / Routing
-                    </label>
-                    <select
-                      value={packageDrafts[activePackageTab].routing}
-                      onChange={(e) =>
-                        updateCurrentTabDraft((prev) => ({
-                          ...prev,
-                          routing: e.target.value as CorrespondenceType,
-                        }))
-                      }
-                      className="w-full px-3 py-2.5 rounded-xl border border-[#E9E1DC] text-xs sm:text-sm bg-white focus:outline-none focus:border-brand-burgundy"
-                    >
-                      <option value="Untuk Ditmawa">Untuk Ditmawa</option>
-                      <option value="Surat Umum">Surat Umum</option>
-                    </select>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-wine-950 block">
-                      Keterangan Singkat (Opsional)
-                    </label>
-                    <input
-                      type="text"
-                      value={packageDrafts[activePackageTab].description}
-                      onChange={(e) =>
-                        updateCurrentTabDraft((prev) => ({
-                          ...prev,
-                          description: e.target.value,
-                        }))
-                      }
-                      placeholder="Catatan tambahan untuk Sekum..."
-                      className="w-full px-3 py-2.5 rounded-xl border border-[#E9E1DC] text-xs sm:text-sm focus:outline-none focus:border-brand-burgundy"
-                    />
-                  </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-wine-950 block">
+                    Keterangan Singkat (Opsional)
+                  </label>
+                  <input
+                    type="text"
+                    value={packageDrafts[activePackageTab].description}
+                    onChange={(e) =>
+                      updateCurrentTabDraft((prev) => ({
+                        ...prev,
+                        description: e.target.value,
+                      }))
+                    }
+                    placeholder="Catatan tambahan untuk Sekum..."
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E9E1DC] text-xs sm:text-sm focus:outline-none focus:border-brand-burgundy"
+                  />
                 </div>
 
                 {/* Checklist Kebutuhan */}
@@ -2612,8 +2610,18 @@ export function ActivityCorrespondencePanel({
                   </a>
                 )}
               </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-wine-950">Jalur Surat:</span>
+                <span className="font-medium text-wine-900">
+                  {selectedDoc.routing === "Untuk Ditmawa" ? "Surat Ditmawa" : "Surat Umum"}
+                </span>
+              </div>
               {selectedDoc.description && (
-                <p className="text-neutral-dark">Keterangan: {selectedDoc.description}</p>
+                <p className="text-neutral-dark">
+                  {selectedDoc.routing === "Surat Umum" && !selectedDoc.activity_id
+                    ? `Tujuan Surat: ${selectedDoc.description}`
+                    : `Keterangan: ${selectedDoc.description}`}
+                </p>
               )}
               {selectedDoc.reviewer_notes && (
                 <div className="text-rose-900 bg-rose-50 border border-rose-200 rounded-xl p-3 mt-1 space-y-0.5">
@@ -2906,14 +2914,36 @@ export function ActivityCorrespondencePanel({
               </label>
               <select
                 value={tab2Routing}
-                onChange={(e) => setTab2Routing(e.target.value as CorrespondenceType)}
+                onChange={(e) => {
+                  const nextRouting = e.target.value as CorrespondenceType;
+                  setTab2Routing(nextRouting);
+                  if (nextRouting !== "Surat Umum") {
+                    setTab2GeneralTarget("");
+                  }
+                }}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-[#E9E1DC] text-xs sm:text-sm bg-white focus:outline-none focus:border-brand-burgundy"
               >
-                <option value="Surat Umum">Surat Umum (Sekum)</option>
-                <option value="Untuk Ditmawa">Untuk Ditmawa</option>
+                <option value="Untuk Ditmawa">Surat Ditmawa</option>
+                <option value="Surat Umum">Surat Umum</option>
               </select>
             </div>
           </div>
+
+          {tab2Routing === "Surat Umum" && (
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-wine-950 block">
+                Tujuan Surat Umum <span className="text-rose-600">*</span>
+              </label>
+              <input
+                type="text"
+                required
+                value={tab2GeneralTarget}
+                onChange={(e) => setTab2GeneralTarget(e.target.value)}
+                placeholder="Tuliskan tujuannya ke mana (misal: BPP HIPMI, Dekan Fakultas, Sponsor / Mitra)..."
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[#E9E1DC] text-sm focus:outline-none focus:border-brand-burgundy"
+              />
+            </div>
+          )}
 
           {/* Link Surat */}
           <div className="space-y-1.5">

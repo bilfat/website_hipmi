@@ -11,6 +11,7 @@ import {
   upsertEntityInSlice,
 } from "@/lib/client/app-data-patchers";
 import { FileUploadField } from "@/components/shared/file-upload-field";
+import { DateTime24Input } from "@/components/ui/time-24-input";
 import type { CalendarEvent } from "@/types/domain";
 import {
   Calendar as CalendarIcon,
@@ -336,12 +337,10 @@ function AgendaFormContent() {
               <label className="text-xs font-bold text-wine-900 uppercase tracking-wider">
                 Waktu Mulai (WIB) *
               </label>
-              <input
-                type="datetime-local"
+              <DateTime24Input
                 required
                 value={formData.schedule_start}
-                onChange={(e) => setFormData({ ...formData, schedule_start: e.target.value })}
-                className="w-full text-sm px-4 py-2.5 rounded-xl border border-wine-200 focus:outline-none focus:ring-2 focus:ring-brand-burgundy/20 focus:border-brand-burgundy text-wine-900"
+                onChange={(next) => setFormData({ ...formData, schedule_start: next })}
               />
             </div>
 
@@ -349,12 +348,10 @@ function AgendaFormContent() {
               <label className="text-xs font-bold text-wine-900 uppercase tracking-wider">
                 Waktu Selesai (WIB) *
               </label>
-              <input
-                type="datetime-local"
+              <DateTime24Input
                 required
                 value={formData.schedule_end}
-                onChange={(e) => setFormData({ ...formData, schedule_end: e.target.value })}
-                className="w-full text-sm px-4 py-2.5 rounded-xl border border-wine-200 focus:outline-none focus:ring-2 focus:ring-brand-burgundy/20 focus:border-brand-burgundy text-wine-900"
+                onChange={(next) => setFormData({ ...formData, schedule_end: next })}
               />
             </div>
           </div>
