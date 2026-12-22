@@ -10,7 +10,11 @@ import {
 } from "@/lib/client/app-data-patchers";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { Time24Input } from "@/components/ui/time-24-input";
-import { resolveCalendarEventOrigin } from "@/lib/calendar-meta";
+import {
+  isCalendarEventUpcomingOrToday,
+  resolveCalendarEventOrigin,
+  toWibDateString,
+} from "@/lib/calendar-meta";
 import { CalendarEvent } from "@/types/domain";
 import {
   Calendar as CalendarIcon,
@@ -95,11 +99,6 @@ export const ActivityCalendarPanel: React.FC<ActivityCalendarPanelProps> = ({
   const [filterCompId, setFilterCompId] = useState("all");
   const [filterProjectId, setFilterProjectId] = useState("all");
   const [currentMonth, setCurrentMonth] = useState(() => {
-    const firstEv = store.calendar_events?.[0];
-    if (firstEv) {
-      const d = new Date(firstEv.start_time);
-      return new Date(d.getFullYear(), d.getMonth(), 1);
-    }
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
   });
@@ -259,10 +258,14 @@ export const ActivityCalendarPanel: React.FC<ActivityCalendarPanelProps> = ({
     return true;
   };
 
-  // Tab 1 (Daftar Kegiatan): Scoped to own unit + own projects (for Kakom/Kabid) or own proker (for PM)
+  // Tab 1 (Daftar Kegiatan): Upcoming & Today (WIB) across all manager/officer roles, closest first
+  const todayWibStr = toWibDateString(new Date());
   const scopedListEvents = useMemo(() => {
     return calendarEvents
       .filter((ev) => {
+        if (!isCalendarEventUpcomingOrToday(ev, todayWibStr)) {
+          return false;
+        }
         if (categoryFilter !== "all" && ev.category !== categoryFilter) {
           return false;
         }
@@ -276,6 +279,7 @@ export const ActivityCalendarPanel: React.FC<ActivityCalendarPanelProps> = ({
       );
   }, [
     calendarEvents,
+    todayWibStr,
     categoryFilter,
     isExecutive,
     isPMView,
@@ -670,11 +674,10 @@ export const ActivityCalendarPanel: React.FC<ActivityCalendarPanelProps> = ({
               <div className="p-6 rounded-xl bg-white border border-dashed border-[#D8CAC1] text-center space-y-2 text-xs text-[#5E524E]">
                 <CalendarIcon className="w-7 h-7 text-brand-burgundy/60 mx-auto" />
                 <p className="font-serif font-bold text-sm text-wine-950">
-                  Belum Ada Kegiatan Internal Tercatat
+                  Belum Ada Kegiatan Hari Ini atau Mendatang
                 </p>
                 <p>
-                  Klik <strong>Tambah Kegiatan</strong> untuk mencatat pleno,
-                  rasken, atau rapat koordinasi unit/proker ini.
+                  Klik <strong>Tambah Kegiatan</strong> untuk mencatat jadwal baru. Kegiatan yang sudah lewat hari otomatis tidak tampil di daftar ini dan tetap tercatat di tab <strong>Kalender</strong>.
                 </p>
               </div>
             ) : listDisplay === "card" ? (

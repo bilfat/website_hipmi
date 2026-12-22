@@ -115,6 +115,18 @@ export function toWibDateString(input: Date | string): string {
   return dt.toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
 }
 
+/** Returns true when a calendar event falls on today or any future date in WIB. */
+export function isCalendarEventUpcomingOrToday(
+  ev: Pick<CalendarEvent, "start_time" | "end_time">,
+  todayWibStr: string = toWibDateString(new Date()),
+): boolean {
+  const startDate = toWibDateString(ev.start_time);
+  if (!startDate) return false;
+  const rawEnd = ev.end_time ? toWibDateString(ev.end_time) : "";
+  const effectiveEnd = rawEnd && rawEnd >= startDate ? rawEnd : startDate;
+  return effectiveEnd >= todayWibStr;
+}
+
 /** Partitions calendar events into active today vs strictly upcoming (never past-day items). */
 export function partitionDashboardAnnouncements<T extends CalendarEvent>(
   events: ReadonlyArray<T>,

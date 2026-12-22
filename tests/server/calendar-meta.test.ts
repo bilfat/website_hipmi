@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  isCalendarEventUpcomingOrToday,
   partitionDashboardAnnouncements,
   resolveCalendarEventOrigin,
   toWibDateString,
@@ -92,6 +93,13 @@ describe("partitionDashboardAnnouncements", () => {
     expect(resPast.todayEvents).toHaveLength(0);
     expect(resPast.upcomingEvents).toHaveLength(0);
     expect(resPast.items).toHaveLength(0);
+    expect(isCalendarEventUpcomingOrToday(pastOnly[0], "2026-12-23")).toBe(false);
+    expect(
+      isCalendarEventUpcomingOrToday(
+        makeEvent({ start_time: "2026-12-23T12:00:00Z", end_time: "2026-12-23T14:00:00Z" }),
+        "2026-12-23",
+      ),
+    ).toBe(true);
   });
 
   it("prioritizes today (including multi-day active events) over future events", () => {
