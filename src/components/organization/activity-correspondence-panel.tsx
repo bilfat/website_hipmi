@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
 import {
@@ -201,6 +201,13 @@ function formatDateId(isoDate: string): string {
   });
 }
 
+function formatRemainingDaysLabel(daysLeft: number | null): string | null {
+  if (daysLeft === null) return null;
+  if (daysLeft > 0) return `Sisa ${daysLeft} hari`;
+  if (daysLeft === 0) return "Hari ini";
+  return `Lewat ${Math.abs(daysLeft)} hari`;
+}
+
 function isDocDoneStatus(status?: CorrespondenceStatus): boolean {
   return status === "completed" || status === "approved" || status === "issued";
 }
@@ -318,7 +325,7 @@ function getDocDeadlineMeta(
     targetDateIso,
     state: "reminder",
     badgeText: `Target ${offsetTag}`,
-    detailText: `Batas pengajuan ideal (${offsetTag}): ${formatDateId(targetDateIso)}`,
+    detailText: `Batas pengajuan ideal (${offsetTag}): ${formatDateId(targetDateIso)} (${daysLeft === 0 ? "hari ini" : `sisa ${daysLeft} hari`})`,
     daysLeft,
   };
 }
@@ -494,6 +501,10 @@ export function ActivityCorrespondencePanel({
   const [filterCompartmentId, setFilterCompartmentId] = useState<string>("all");
   const [filterProjectId, setFilterProjectId] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
+
+  // Collapsible guide cards (collapsed by default so page stays compact)
+  const [showMainGuide, setShowMainGuide] = useState(false);
+  const [showTab2Guide, setShowTab2Guide] = useState(false);
 
   // Expanded accordion state
   const [expandedActivityIds, setExpandedActivityIds] = useState<Record<string, boolean>>({});
@@ -1548,40 +1559,63 @@ export function ActivityCorrespondencePanel({
 
       {/* ==================== TAB 1: SURAT UTAMA KEGIATAN ==================== */}
       {activeMainTab === "utama" && (
-        <div className="space-y-5">
-          {/* Guidance Info Card */}
-          <div className="p-4 sm:p-5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-3">
-            <div className="flex items-start gap-3">
-              <div className="p-2 rounded-xl bg-brand-burgundy/10 text-brand-burgundy shrink-0">
-                <Info className="w-4 h-4" />
+        <div className="space-y-4">
+          {/* Collapsible Guidance Dropdown */}
+          <div className="rounded-xl bg-[#FCF8F6] border border-[#E6DCD6] overflow-hidden">
+            <button
+              type="button"
+              aria-expanded={showMainGuide}
+              onClick={() => setShowMainGuide((v) => !v)}
+              className="w-full px-3.5 sm:px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-[#FAF3EF] transition-colors cursor-pointer"
+            >
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <div className="p-1.5 rounded-lg bg-brand-burgundy/10 text-brand-burgundy shrink-0">
+                  <Info className="w-4 h-4" />
+                </div>
+                <span className="font-serif text-sm sm:text-base font-bold text-wine-950">
+                  Baca Panduan Surat Utama Kegiatan
+                </span>
+                <span className="text-[10px] font-mono uppercase tracking-wider font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-900 border border-amber-200">
+                  Wajib Baca Terlebih Dahulu
+                </span>
               </div>
-              <div className="space-y-1">
-                <h3 className="font-serif text-sm sm:text-base font-bold text-wine-950">
-                  Panduan Surat Utama Kegiatan
-                </h3>
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-brand-burgundy shrink-0">
+                <span className="hidden sm:inline">
+                  {showMainGuide ? "Tutup" : "Buka Panduan"}
+                </span>
+                {showMainGuide ? (
+                  <ChevronDown className="w-4 h-4" />
+                ) : (
+                  <ChevronRight className="w-4 h-4" />
+                )}
+              </span>
+            </button>
+
+            {showMainGuide && (
+              <div className="px-3.5 sm:px-4 pb-4 pt-1 border-t border-[#EDE4DF] space-y-3">
                 <p className="text-xs sm:text-sm text-neutral-dark leading-relaxed">
                   Catat nama &amp; tanggal kegiatan terlebih dahulu sebagai jangkar pengingat untuk seluruh unit, Kakom, Kabid, Sekum, dan Top Management. Setiap kegiatan mencakup 4 paket dokumen berikut:
                 </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 text-xs">
+                  <div className="p-3 rounded-xl bg-white border border-[#E9E1DC]">
+                    <strong className="text-wine-950 block">Surat Justifikasi (Opsional)</strong>
+                    <span className="text-neutral-dark">Untuk penambahan jadwal atau ubah tanggal, tempat &amp; jam.</span>
+                  </div>
+                  <div className="p-3 rounded-xl bg-white border border-[#E9E1DC]">
+                    <strong className="text-wine-950 block">Proposal Kegiatan · Target H-21</strong>
+                    <span className="text-neutral-dark">Disarankan diajukan 21 hari sebelum tanggal acara.</span>
+                  </div>
+                  <div className="p-3 rounded-xl bg-white border border-[#E9E1DC]">
+                    <strong className="text-wine-950 block">LPJ Kegiatan · Target H+5</strong>
+                    <span className="text-neutral-dark">Maksimal 5 hari setelah kegiatan selesai. Tetap bisa diajukan jika lewat.</span>
+                  </div>
+                  <div className="p-3 rounded-xl bg-white border border-[#E9E1DC]">
+                    <strong className="text-wine-950 block">Pengajuan TAK · Target H+5</strong>
+                    <span className="text-neutral-dark">Maksimal 5 hari setelah kegiatan selesai. Akan diberi peringatan jika telat.</span>
+                  </div>
+                </div>
               </div>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 text-xs">
-              <div className="p-3 rounded-xl bg-white border border-[#E9E1DC]">
-                <strong className="text-wine-950 block">Surat Justifikasi (Opsional)</strong>
-                <span className="text-neutral-dark">Untuk penambahan jadwal atau ubah tanggal, tempat &amp; jam.</span>
-              </div>
-              <div className="p-3 rounded-xl bg-white border border-[#E9E1DC]">
-                <strong className="text-wine-950 block">Proposal Kegiatan · Target H-21</strong>
-                <span className="text-neutral-dark">Disarankan diajukan 21 hari sebelum tanggal acara.</span>
-              </div>
-              <div className="p-3 rounded-xl bg-white border border-[#E9E1DC]">
-                <strong className="text-wine-950 block">LPJ Kegiatan · Target H+5</strong>
-                <span className="text-neutral-dark">Maksimal 5 hari setelah kegiatan selesai. Tetap bisa diajukan jika lewat.</span>
-              </div>
-              <div className="p-3 rounded-xl bg-white border border-[#E9E1DC]">
-                <strong className="text-wine-950 block">Pengajuan TAK · Target H+5</strong>
-                <span className="text-neutral-dark">Maksimal 5 hari setelah kegiatan selesai. Akan diberi peringatan jika telat.</span>
-              </div>
-            </div>
+            )}
           </div>
 
           {/* Filter Bar */}
@@ -1766,309 +1800,424 @@ export function ActivityCorrespondencePanel({
               </div>
             </div>
           ) : (
-            <div className="space-y-3">
-              {filteredActivities.map((act, idx) => {
-                const isExpanded = Boolean(expandedActivityIds[act.id]);
-                const docsByType = docsByActivityId.get(act.id) ?? {};
-                const summaryMeta = getActivitySummaryMeta(act, docsByType, todayIso);
-                const canMutateAct =
-                  canCreateActivity &&
-                  !isSekum &&
-                  !permissions?.isTopManagement &&
-                  (act.created_by === currentUser?.id ||
-                    (act.project_id
-                      ? permissions?.managedProjectIds.includes(act.project_id)
-                      : false) ||
-                    (act.compartment_id
-                      ? permissions?.managedCompartmentIds.includes(act.compartment_id)
-                      : false) ||
-                    (act.field_id
-                      ? permissions?.managedFieldIds.includes(act.field_id)
-                      : false));
-                const hasLockedDocs = Object.values(docsByType).some((d) =>
-                  d && isDocDoneStatus(d.status),
-                );
+            <div className="rounded-xl bg-white border border-[#E6DCD6] overflow-hidden shadow-sm">
+              <div className="px-3.5 py-2.5 border-b border-[#EDE4DF] bg-[#FAF6F3] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#5E524E]">
+                <span className="font-semibold text-wine-950">
+                  Daftar Kegiatan &amp; Paket Surat Utama ({filteredActivities.length})
+                </span>
+                <span>
+                  Klik <strong>Detail</strong> untuk membuka rincian dokumen dengan cabang tabel di bawah baris.
+                </span>
+              </div>
 
-                return (
-                  <div
-                    key={act.id}
-                    className="rounded-2xl bg-white border border-[#E9E1DC] shadow-sm overflow-hidden transition-colors hover:border-brand-burgundy/30"
-                  >
-                    {/* Collapsed Summary Row */}
-                    <div className="p-4 sm:p-5 flex flex-col gap-3">
-                      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                        <div className="flex items-start gap-3 min-w-0">
-                          <span className="w-8 h-8 rounded-xl bg-brand-burgundy/10 text-brand-burgundy font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
-                            {idx + 1}
-                          </span>
-                          <div className="min-w-0 space-y-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              {(() => {
-                                const actProj = act.project_id
-                                  ? store.projects.find((p) => p.id === act.project_id)
-                                  : null;
-                                const actCompId = act.compartment_id || actProj?.compartment_id || null;
-                                const actComp = actCompId
-                                  ? store.compartments.find((c) => c.id === actCompId)
-                                  : null;
-                                const originText = actProj
-                                  ? actComp
-                                    ? `Proker: ${actProj.name} · ${actComp.name}`
-                                    : `Proker: ${actProj.name}`
-                                  : actComp
-                                    ? actComp.name
-                                    : act.unit_name;
-                                return (
-                                  <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] text-wine-800">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs min-w-[920px]">
+                  <thead>
+                    <tr className="bg-[#FCF8F6] border-b border-[#EDE4DF] text-[11px] font-mono uppercase tracking-wider text-wine-700">
+                      <th className="py-2.5 px-3 w-10">No</th>
+                      <th className="py-2.5 px-3">Kegiatan &amp; Asal Unit</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Tanggal Acara</th>
+                      <th className="py-2.5 px-3">Proposal</th>
+                      <th className="py-2.5 px-3">Justifikasi</th>
+                      <th className="py-2.5 px-3">LPJ</th>
+                      <th className="py-2.5 px-3">TAK</th>
+                      <th className="py-2.5 px-3 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#EDE4DF]">
+                    {filteredActivities.map((act, idx) => {
+                      const isExpanded = Boolean(expandedActivityIds[act.id]);
+                      const docsByType = docsByActivityId.get(act.id) ?? {};
+                      const summaryMeta = getActivitySummaryMeta(act, docsByType, todayIso);
+                      const canMutateAct =
+                        canCreateActivity &&
+                        !isSekum &&
+                        !permissions?.isTopManagement &&
+                        (act.created_by === currentUser?.id ||
+                          (act.project_id
+                            ? permissions?.managedProjectIds.includes(act.project_id)
+                            : false) ||
+                          (act.compartment_id
+                            ? permissions?.managedCompartmentIds.includes(act.compartment_id)
+                            : false) ||
+                          (act.field_id
+                            ? permissions?.managedFieldIds.includes(act.field_id)
+                            : false));
+                      const hasLockedDocs = Object.values(docsByType).some((d) =>
+                        d && isDocDoneStatus(d.status),
+                      );
+                      const actProj = act.project_id
+                        ? store.projects.find((p) => p.id === act.project_id)
+                        : null;
+                      const actCompId = act.compartment_id || actProj?.compartment_id || null;
+                      const actComp = actCompId
+                        ? store.compartments.find((c) => c.id === actCompId)
+                        : null;
+                      const originText = actProj
+                        ? actComp
+                          ? `Proker: ${actProj.name} · ${actComp.name}`
+                          : `Proker: ${actProj.name}`
+                        : actComp
+                          ? actComp.name
+                          : act.unit_name;
+
+                      return (
+                        <Fragment key={act.id}>
+                          {/* Parent Activity Row */}
+                          <tr
+                            className={`transition-colors align-top ${
+                              isExpanded ? "bg-[#FAF6F3]/80" : "hover:bg-[#FCF8F6]/70"
+                            }`}
+                          >
+                            <td className="py-3 px-3 font-mono text-xs font-bold text-wine-700 tabular-nums">
+                              {idx + 1}
+                            </td>
+                            <td className="py-3 px-3 max-w-[260px]">
+                              <div className="space-y-1">
+                                <strong className="font-serif text-sm font-bold text-wine-950 block leading-snug">
+                                  {act.activity_name}
+                                </strong>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] text-wine-800">
                                     {originText}
+                                  </span>
+                                  <span
+                                    className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border inline-flex items-center gap-1 ${summaryMeta.tone}`}
+                                  >
+                                    {(summaryMeta.hasOverdue || summaryMeta.hasRevision) && (
+                                      <AlertTriangle className="w-2.5 h-2.5" />
+                                    )}
+                                    {summaryMeta.label}
+                                  </span>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="py-3 px-3 whitespace-nowrap">
+                              <span className="inline-flex items-center gap-1 text-xs font-medium text-wine-950">
+                                <Calendar className="w-3.5 h-3.5 text-brand-burgundy shrink-0" />
+                                {formatDateId(act.activity_date)}
+                              </span>
+                              {(() => {
+                                const eventDaysLeft = diffDaysIso(act.activity_date, todayIso);
+                                const eventCountdown =
+                                  eventDaysLeft > 0
+                                    ? `Sisa ${eventDaysLeft} hari lagi`
+                                    : eventDaysLeft === 0
+                                      ? "Berlangsung hari ini"
+                                      : `${Math.abs(eventDaysLeft)} hari lalu`;
+                                return (
+                                  <span
+                                    className={`block text-[10px] mt-0.5 font-medium ${
+                                      eventDaysLeft === 0
+                                        ? "text-amber-800"
+                                        : eventDaysLeft > 0 && eventDaysLeft <= 7
+                                          ? "text-brand-burgundy"
+                                          : "text-[#5E524E]"
+                                    }`}
+                                  >
+                                    {eventCountdown}
                                   </span>
                                 );
                               })()}
-                              <span className="inline-flex items-center gap-1 text-xs text-neutral-dark font-medium">
-                                <Calendar className="w-3.5 h-3.5 text-brand-burgundy" />
-                                {formatDateId(act.activity_date)}
-                              </span>
-                              <span
-                                className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border inline-flex items-center gap-1 ${summaryMeta.tone}`}
-                              >
-                                {(summaryMeta.hasOverdue || summaryMeta.hasRevision) && (
-                                  <AlertTriangle className="w-3 h-3" />
-                                )}
-                                {summaryMeta.label}
-                              </span>
-                            </div>
-                            <h4 className="font-serif text-base sm:text-lg font-bold text-wine-950 truncate">
-                              {act.activity_name}
-                            </h4>
-                          </div>
-                        </div>
+                            </td>
 
-                        {/* Actions */}
-                        <div className="flex flex-wrap items-center gap-2 shrink-0">
-                          {canMutateAct && (
-                            <button
-                              type="button"
-                              onClick={() => openSubmitPackagesModal(act, "proposal")}
-                              className="min-h-[40px] px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
-                            >
-                              <span>Ajukan Surat</span>
-                              <ArrowRight className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-
-                          {canMutateAct && (
-                            <button
-                              type="button"
-                              onClick={() => openEditActivity(act)}
-                              title="Edit nama atau tanggal kegiatan"
-                              aria-label="Edit nama atau tanggal kegiatan"
-                              className="min-h-[40px] px-3 py-2 rounded-full bg-[#FCF8F6] hover:bg-white border border-[#E9E1DC] text-wine-800 text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-
-                          {canMutateAct && !hasLockedDocs && (
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteActivity(act)}
-                              title="Hapus kegiatan"
-                              aria-label="Hapus kegiatan"
-                              className="min-h-[40px] px-3 py-2 rounded-full bg-[#FCF8F6] hover:bg-rose-50 border border-[#E9E1DC] hover:border-rose-200 text-rose-700 text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-
-                          <button
-                            type="button"
-                            aria-expanded={isExpanded}
-                            onClick={() => toggleExpand(act.id)}
-                            className="min-h-[40px] px-3.5 py-2 rounded-full bg-white hover:bg-[#FCF8F6] border border-[#E9E1DC] text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                          >
-                            <span>Detail Surat</span>
-                            {isExpanded ? (
-                              <ChevronDown className="w-4 h-4" />
-                            ) : (
-                              <ChevronRight className="w-4 h-4" />
-                            )}
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* 4-Column Matrix Strip (Shows status of Justifikasi, Proposal, LPJ, TAK at a glance) */}
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-[#F0EAE6]">
-                        {EXPANDED_DOC_ORDER.map((docType) => {
-                          const cfg = DOC_TYPES_CONFIG.find((c) => c.type === docType)!;
-                          const doc = docsByType[docType];
-                          const meta = getDocDeadlineMeta(
-                            act.activity_date,
-                            docType,
-                            doc,
-                            todayIso,
-                          );
-                          return (
-                            <button
-                              key={docType}
-                              type="button"
-                              onClick={() => {
-                                if (doc) {
-                                  openDocProgressModal(doc);
-                                } else {
-                                  setExpandedActivityIds((p) => ({ ...p, [act.id]: true }));
-                                }
-                              }}
-                              className={`text-left px-3 py-2 rounded-xl border transition-all cursor-pointer hover:border-brand-burgundy/40 ${pillToneForDocState(
-                                meta.state,
-                              )}`}
-                            >
-                              <div className="flex items-center justify-between gap-1">
-                                <span className="text-[11px] font-bold uppercase tracking-wide">
-                                  {cfg.shortLabel}
-                                </span>
-                                {meta.state === "done" && (
-                                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                                )}
-                              </div>
-                              <p className="text-[11px] font-medium truncate mt-0.5">
-                                {meta.badgeText}
-                              </p>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Expanded Dropdown Panel: Detailed Row per Document Type */}
-                    {isExpanded && (
-                      <div className="bg-[#FCF8F6] border-t border-[#E9E1DC] px-4 sm:px-6 py-4 space-y-2.5">
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-wine-600">
-                          Rincian Dokumen &amp; Batas Pengajuan
-                        </p>
-                        {EXPANDED_DOC_ORDER.map((docType) => {
-                          const cfg = DOC_TYPES_CONFIG.find((c) => c.type === docType)!;
-                          const doc = docsByType[docType];
-                          const meta = getDocDeadlineMeta(
-                            act.activity_date,
-                            docType,
-                            doc,
-                            todayIso,
-                          );
-                          const checklist = doc?.checklist || [];
-                          const checkedCount = checklist.filter((c) => c.checked).length;
-
-                          return (
-                            <div
-                              key={docType}
-                              className="p-3.5 sm:p-4 rounded-2xl bg-white border border-[#E9E1DC] flex flex-col md:flex-row md:items-center justify-between gap-3"
-                            >
-                              <div className="space-y-1 min-w-0">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <strong className="font-serif text-sm text-wine-950">
-                                    {cfg.label}
-                                  </strong>
-                                  <span
-                                    className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${pillToneForDocState(
-                                      meta.state,
-                                    )}`}
-                                  >
-                                    {meta.badgeText}
-                                  </span>
-                                  {doc && (
-                                    <span className="text-[11px] font-mono font-semibold text-wine-700 bg-[#FCF8F6] px-2 py-0.5 rounded-full border border-[#E9E1DC]">
-                                      Ceklis: {checkedCount}/{checklist.length}
-                                    </span>
-                                  )}
-                                  {doc?.routing && (
-                                    <span className="text-[11px] text-neutral-dark">
-                                      · {doc.routing}
-                                    </span>
-                                  )}
-                                </div>
-                                <p
-                                  className={`text-xs ${
-                                    meta.state === "overdue" || meta.state === "revision"
-                                      ? "text-rose-700 font-medium"
-                                      : "text-neutral-dark"
-                                  }`}
-                                >
-                                  {meta.detailText}
-                                </p>
-                                {doc?.reviewer_notes && (
-                                  <p className="text-xs text-rose-800 bg-rose-50/70 border border-rose-200 rounded-xl px-3 py-1.5 mt-1">
-                                    <strong>
-                                      {doc.status === "revision_needed"
-                                        ? "Alasan Revisi dari Sekum:"
-                                        : "Catatan Sekum:"}
-                                    </strong>{" "}
-                                    {doc.reviewer_notes}
-                                  </p>
-                                )}
-                              </div>
-
-                              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                                {doc?.document_url && (
-                                  <a
-                                    href={doc.document_url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="min-h-[38px] px-3 py-1.5 rounded-full bg-[#FCF8F6] hover:bg-white border border-[#E9E1DC] text-wine-950 text-xs font-semibold inline-flex items-center gap-1"
-                                  >
-                                    <ExternalLink className="w-3.5 h-3.5" />
-                                    <span>Buka Link</span>
-                                  </a>
-                                )}
-
-                                {doc ? (
-                                  <>
+                            {EXPANDED_DOC_ORDER.map((docType) => {
+                              const doc = docsByType[docType];
+                              const meta = getDocDeadlineMeta(
+                                act.activity_date,
+                                docType,
+                                doc,
+                                todayIso,
+                              );
+                              const remainingText = formatRemainingDaysLabel(meta.daysLeft);
+                              return (
+                                <td key={docType} className="py-3 px-2.5 whitespace-nowrap align-top">
+                                  <div className="space-y-1">
                                     <button
                                       type="button"
-                                      onClick={() => openDocProgressModal(doc)}
-                                      className={`min-h-[38px] px-3.5 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer border ${
-                                        isSekum
-                                          ? "bg-brand-burgundy text-white border-brand-burgundy hover:bg-brand-darkWine"
-                                          : "bg-white text-wine-950 border-[#E9E1DC] hover:border-brand-burgundy/40"
+                                      onClick={() => {
+                                        if (doc) {
+                                          openDocProgressModal(doc);
+                                        } else {
+                                          setExpandedActivityIds((p) => ({
+                                            ...p,
+                                            [act.id]: true,
+                                          }));
+                                        }
+                                      }}
+                                      className={`w-full text-left px-2.5 py-1 rounded-full border text-[11px] font-semibold inline-flex items-center justify-between gap-1 cursor-pointer transition-colors hover:border-brand-burgundy/50 ${pillToneForDocState(
+                                        meta.state,
+                                      )}`}
+                                    >
+                                      <span className="truncate">{meta.badgeText}</span>
+                                      {meta.state === "done" && (
+                                        <CheckCircle2 className="w-3 h-3 text-emerald-700 shrink-0" />
+                                      )}
+                                    </button>
+                                    <span
+                                      className={`block text-[10px] px-1 leading-tight tabular-nums ${
+                                        meta.state === "overdue"
+                                          ? "text-rose-700 font-semibold"
+                                          : meta.state === "warning"
+                                            ? "text-amber-800 font-medium"
+                                            : "text-[#5E524E]"
                                       }`}
                                     >
-                                      <FileCheck2 className="w-3.5 h-3.5" />
-                                      <span>
-                                        {isSekum ? "Ceklis & Review" : "Lihat Progres"}
-                                      </span>
-                                    </button>
-                                    {doc.status === "revision_needed" && canMutateAct && (
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          openSubmitPackagesModal(act, docType)
-                                        }
-                                        className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-rose-700 hover:bg-rose-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                                      >
-                                        <RotateCcw className="w-3.5 h-3.5" />
-                                        <span>Ajukan Kembali</span>
-                                      </button>
-                                    )}
-                                  </>
-                                ) : (
-                                  canMutateAct && (
-                                    <button
-                                      type="button"
-                                      onClick={() => openSubmitPackagesModal(act, docType)}
-                                      className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-brand-burgundy/10 hover:bg-brand-burgundy text-brand-burgundy hover:text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                                    >
-                                      <Send className="w-3.5 h-3.5" />
-                                      <span>Ajukan {cfg.shortLabel}</span>
-                                    </button>
-                                  )
+                                      {meta.targetDateIso ? (
+                                        <>
+                                          {formatDateId(meta.targetDateIso)}
+                                          {remainingText ? ` · ${remainingText}` : ""}
+                                        </>
+                                      ) : (
+                                        "Jika ada perubahan"
+                                      )}
+                                    </span>
+                                  </div>
+                                </td>
+                              );
+                            })}
+
+                            <td className="py-3 px-3 text-right whitespace-nowrap">
+                              <div className="inline-flex items-center justify-end gap-1.5">
+                                {canMutateAct && (
+                                  <button
+                                    type="button"
+                                    onClick={() => openSubmitPackagesModal(act, "proposal")}
+                                    className="min-h-[34px] px-3 py-1 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                  >
+                                    <span>Ajukan</span>
+                                    <ArrowRight className="w-3 h-3" />
+                                  </button>
                                 )}
+
+                                {canMutateAct && (
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditActivity(act)}
+                                    title="Edit nama atau tanggal kegiatan"
+                                    aria-label="Edit nama atau tanggal kegiatan"
+                                    className="min-h-[34px] px-2.5 py-1 rounded-full bg-[#FCF8F6] hover:bg-white border border-[#E9E1DC] text-wine-800 text-[11px] font-medium inline-flex items-center justify-center cursor-pointer"
+                                  >
+                                    <Pencil className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+
+                                {canMutateAct && !hasLockedDocs && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteActivity(act)}
+                                    title="Hapus kegiatan"
+                                    aria-label="Hapus kegiatan"
+                                    className="min-h-[34px] px-2.5 py-1 rounded-full bg-[#FCF8F6] hover:bg-rose-50 border border-[#E9E1DC] hover:border-rose-200 text-rose-700 text-[11px] font-medium inline-flex items-center justify-center cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+
+                                <button
+                                  type="button"
+                                  aria-expanded={isExpanded}
+                                  onClick={() => toggleExpand(act.id)}
+                                  className={`min-h-[34px] px-3 py-1 rounded-full border text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                                    isExpanded
+                                      ? "bg-wine-950 text-white border-wine-950"
+                                      : "bg-white hover:bg-[#FCF8F6] text-wine-950 border-[#E9E1DC]"
+                                  }`}
+                                >
+                                  <span>Detail</span>
+                                  {isExpanded ? (
+                                    <ChevronDown className="w-3.5 h-3.5" />
+                                  ) : (
+                                    <ChevronRight className="w-3.5 h-3.5" />
+                                  )}
+                                </button>
                               </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+                            </td>
+                          </tr>
+
+                          {/* Expanded Tree-Branch Sub-Table Row */}
+                          {isExpanded && (
+                            <tr className="bg-[#FAF6F3]/90">
+                              <td colSpan={8} className="p-0 border-t border-[#EDE4DF]">
+                                <table className="w-full text-left border-collapse text-xs">
+                                  <thead>
+                                    <tr className="border-b border-[#EDE4DF] bg-[#F5ECE7]/70 text-[10px] font-mono uppercase tracking-wider text-wine-700">
+                                      <th className="py-2 pl-12 pr-3 w-[230px]">
+                                        Rincian Dokumen
+                                      </th>
+                                      <th className="py-2 px-3 w-[150px]">Status</th>
+                                      <th className="py-2 px-3 w-[150px]">Ceklis &amp; Jalur</th>
+                                      <th className="py-2 px-3">Batas Pengajuan &amp; Catatan</th>
+                                      <th className="py-2 px-3 text-right w-[210px]">Aksi Dokumen</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {EXPANDED_DOC_ORDER.map((docType, docIdx) => {
+                                      const cfg = DOC_TYPES_CONFIG.find((c) => c.type === docType)!;
+                                      const doc = docsByType[docType];
+                                      const meta = getDocDeadlineMeta(
+                                        act.activity_date,
+                                        docType,
+                                        doc,
+                                        todayIso,
+                                      );
+                                      const checklist = doc?.checklist || [];
+                                      const checkedCount = checklist.filter((c) => c.checked).length;
+                                      const isLastDoc = docIdx === EXPANDED_DOC_ORDER.length - 1;
+
+                                      return (
+                                        <tr
+                                          key={docType}
+                                          className={`hover:bg-white/75 transition-colors ${
+                                            !isLastDoc ? "border-b border-[#EDE4DF]/80" : ""
+                                          }`}
+                                        >
+                                          {/* Tree Spine (|) + Arrow (>) + Document Label */}
+                                          <td className="relative py-2.5 pl-12 pr-3 align-middle">
+                                            {/* Vertical spine line (|) */}
+                                            <span
+                                              aria-hidden="true"
+                                              className={`absolute left-6 w-[2px] bg-[#C9B3A9] ${
+                                                isLastDoc ? "top-0 h-1/2" : "top-0 bottom-0"
+                                              }`}
+                                            />
+                                            {/* Horizontal branch + Arrow (>) */}
+                                            <span
+                                              aria-hidden="true"
+                                              className="absolute left-6 top-1/2 -translate-y-1/2 flex items-center"
+                                            >
+                                              <span className="w-3 h-[2px] bg-[#C9B3A9]" />
+                                              <ChevronRight className="w-3.5 h-3.5 text-[#8C563E] -ml-1" />
+                                            </span>
+                                            <strong className="font-serif text-xs sm:text-sm font-bold text-wine-950 block">
+                                              {cfg.label}
+                                            </strong>
+                                          </td>
+
+                                          <td className="py-2.5 px-3 whitespace-nowrap align-middle">
+                                            <span
+                                              className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border inline-flex items-center ${pillToneForDocState(
+                                                meta.state,
+                                              )}`}
+                                            >
+                                              {meta.badgeText}
+                                            </span>
+                                          </td>
+
+                                          <td className="py-2.5 px-3 whitespace-nowrap align-middle">
+                                            {doc ? (
+                                              <div className="space-y-0.5">
+                                                <span className="text-[11px] font-mono font-semibold text-wine-700 bg-white px-2 py-0.5 rounded-full border border-[#E9E1DC] inline-block">
+                                                  {checkedCount}/{checklist.length} ceklis
+                                                </span>
+                                                {doc.routing && (
+                                                  <span className="block text-[10px] text-[#5E524E]">
+                                                    {doc.routing}
+                                                  </span>
+                                                )}
+                                              </div>
+                                            ) : (
+                                              <span className="text-[11px] text-[#8C7B75]">—</span>
+                                            )}
+                                          </td>
+
+                                          <td className="py-2.5 px-3 align-middle">
+                                            <p
+                                              className={`text-xs ${
+                                                meta.state === "overdue" ||
+                                                meta.state === "revision"
+                                                  ? "text-rose-700 font-medium"
+                                                  : "text-neutral-dark"
+                                              }`}
+                                            >
+                                              {meta.detailText}
+                                            </p>
+                                            {doc?.reviewer_notes && (
+                                              <p className="text-[11px] text-rose-800 bg-rose-50/80 border border-rose-200 rounded-lg px-2.5 py-1 mt-1">
+                                                <strong>
+                                                  {doc.status === "revision_needed"
+                                                    ? "Revisi Sekum:"
+                                                    : "Catatan Sekum:"}
+                                                </strong>{" "}
+                                                {doc.reviewer_notes}
+                                              </p>
+                                            )}
+                                          </td>
+
+                                          <td className="py-2.5 px-3 text-right whitespace-nowrap align-middle">
+                                            <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                                              {doc?.document_url && (
+                                                <a
+                                                  href={doc.document_url}
+                                                  target="_blank"
+                                                  rel="noopener noreferrer"
+                                                  className="min-h-[32px] px-2.5 py-1 rounded-full bg-white hover:bg-[#FCF8F6] border border-[#E9E1DC] text-wine-950 text-[11px] font-semibold inline-flex items-center gap-1"
+                                                >
+                                                  <ExternalLink className="w-3 h-3" />
+                                                  <span>Link</span>
+                                                </a>
+                                              )}
+
+                                              {doc ? (
+                                                <>
+                                                  <button
+                                                    type="button"
+                                                    onClick={() => openDocProgressModal(doc)}
+                                                    className={`min-h-[32px] px-3 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer border ${
+                                                      isSekum
+                                                        ? "bg-brand-burgundy text-white border-brand-burgundy hover:bg-brand-darkWine"
+                                                        : "bg-white text-wine-950 border-[#E9E1DC] hover:border-brand-burgundy/40"
+                                                    }`}
+                                                  >
+                                                    <FileCheck2 className="w-3 h-3" />
+                                                    <span>
+                                                      {isSekum ? "Review" : "Progres"}
+                                                    </span>
+                                                  </button>
+                                                  {doc.status === "revision_needed" &&
+                                                    canMutateAct && (
+                                                      <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                          openSubmitPackagesModal(act, docType)
+                                                        }
+                                                        className="min-h-[32px] px-3 py-1 rounded-full bg-rose-700 hover:bg-rose-800 text-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                                      >
+                                                        <RotateCcw className="w-3 h-3" />
+                                                        <span>Revisi</span>
+                                                      </button>
+                                                    )}
+                                                </>
+                                              ) : (
+                                                canMutateAct && (
+                                                  <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                      openSubmitPackagesModal(act, docType)
+                                                    }
+                                                    className="min-h-[32px] px-3 py-1 rounded-full bg-brand-burgundy/10 hover:bg-brand-burgundy text-brand-burgundy hover:text-white text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                                                  >
+                                                    <Send className="w-3 h-3" />
+                                                    <span>Ajukan {cfg.shortLabel}</span>
+                                                  </button>
+                                                )
+                                              )}
+                                            </div>
+                                          </td>
+                                        </tr>
+                                      );
+                                    })}
+                                  </tbody>
+                                </table>
+                              </td>
+                            </tr>
+                          )}
+                        </Fragment>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
         </div>
@@ -2076,36 +2225,59 @@ export function ActivityCorrespondencePanel({
 
       {/* ==================== TAB 2: SURAT PENDUKUNG & LAINNYA (NON-UTAMA) ==================== */}
       {activeMainTab === "tab2" && (
-        <div className="space-y-5">
-          {/* Info Panduan Internal vs Eksternal */}
-          <div className="p-4 sm:p-5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-3">
-            <div className="flex items-start gap-3">
-              <div className="p-2 rounded-xl bg-brand-burgundy/10 text-brand-burgundy shrink-0">
-                <Info className="w-4 h-4" />
+        <div className="space-y-4">
+          {/* Collapsible Guidance Dropdown */}
+          <div className="rounded-xl bg-[#FCF8F6] border border-[#E6DCD6] overflow-hidden">
+            <button
+              type="button"
+              aria-expanded={showTab2Guide}
+              onClick={() => setShowTab2Guide((v) => !v)}
+              className="w-full px-3.5 sm:px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-[#FAF3EF] transition-colors cursor-pointer"
+            >
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <div className="p-1.5 rounded-lg bg-brand-burgundy/10 text-brand-burgundy shrink-0">
+                  <Info className="w-4 h-4" />
+                </div>
+                <span className="font-serif text-sm sm:text-base font-bold text-wine-950">
+                  Baca Panduan Surat Pendukung
+                </span>
+                <span className="text-[10px] font-mono uppercase tracking-wider font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-900 border border-amber-200">
+                  Wajib Baca Terlebih Dahulu
+                </span>
               </div>
-              <div className="space-y-1">
-                <h3 className="font-serif text-sm sm:text-base font-bold text-wine-950">
-                  Panduan Surat Pendukung (Selain Surat Utama)
-                </h3>
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-brand-burgundy shrink-0">
+                <span className="hidden sm:inline">
+                  {showTab2Guide ? "Tutup" : "Buka Panduan"}
+                </span>
+                {showTab2Guide ? (
+                  <ChevronDown className="w-4 h-4" />
+                ) : (
+                  <ChevronRight className="w-4 h-4" />
+                )}
+              </span>
+            </button>
+
+            {showTab2Guide && (
+              <div className="px-3.5 sm:px-4 pb-4 pt-1 border-t border-[#EDE4DF] space-y-3">
                 <p className="text-xs sm:text-sm text-neutral-dark leading-relaxed">
                   Gunakan tab ini untuk seluruh persuratan selain paket utama kegiatan (Proposal/Justifikasi/LPJ/TAK). Seluruh pengajuan dipantau dan diverifikasi kebutuhannya oleh Sekum secara real-time.
                 </p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                  <div className="p-3.5 rounded-xl bg-white border border-[#E9E1DC] space-y-1">
+                    <strong className="text-wine-950 block">Surat Internal</strong>
+                    <p className="text-neutral-dark leading-relaxed">
+                      Semua bentuk <strong>Sertifikat</strong>, <strong>MoU (Panitia)</strong>, dan <strong>Surat Keputusan (SK)</strong>.
+                    </p>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-white border border-[#E9E1DC] space-y-1">
+                    <strong className="text-wine-950 block">Surat Eksternal</strong>
+                    <p className="text-neutral-dark leading-relaxed">
+                      <strong>Peminjaman</strong> (ruangan/fasilitas/kendaraan), <strong>Undangan</strong>, <strong>TOR</strong>, <strong>MoU (Pihak Luar)</strong>, <strong>Permohonan</strong>, <strong>Dispensasi</strong>, <strong>Surat Pengantar</strong> (sponsor/proposal), serta <strong>Pemberitahuan &amp; Izin Kegiatan</strong>.
+                    </p>
+                  </div>
+                </div>
               </div>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-              <div className="p-3.5 rounded-xl bg-white border border-[#E9E1DC] space-y-1">
-                <strong className="text-wine-950 block">Surat Internal</strong>
-                <p className="text-neutral-dark leading-relaxed">
-                  Semua bentuk <strong>Sertifikat</strong>, <strong>MoU (Panitia)</strong>, dan <strong>Surat Keputusan (SK)</strong>.
-                </p>
-              </div>
-              <div className="p-3.5 rounded-xl bg-white border border-[#E9E1DC] space-y-1">
-                <strong className="text-wine-950 block">Surat Eksternal</strong>
-                <p className="text-neutral-dark leading-relaxed">
-                  <strong>Peminjaman</strong> (ruangan/fasilitas/kendaraan), <strong>Undangan</strong>, <strong>TOR</strong>, <strong>MoU (Pihak Luar)</strong>, <strong>Permohonan</strong>, <strong>Dispensasi</strong>, <strong>Surat Pengantar</strong> (sponsor/proposal), serta <strong>Pemberitahuan &amp; Izin Kegiatan</strong>.
-                </p>
-              </div>
-            </div>
+            )}
           </div>
 
           {/* Filter & Search Bar Tab 2 */}

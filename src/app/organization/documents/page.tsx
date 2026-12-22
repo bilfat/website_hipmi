@@ -216,7 +216,7 @@ export default function CorrespondenceTemplatesPage() {
         />
       </div>
 
-      {/* Templates Grid */}
+      {/* Templates Table (Responsive table on both desktop & mobile) */}
       {templates.length === 0 ? (
         <div className="p-8 rounded-xl bg-white border border-dashed border-[#E6DCD6] text-center space-y-2.5">
           <FileText className="w-10 h-10 text-wine-300 mx-auto" />
@@ -230,60 +230,91 @@ export default function CorrespondenceTemplatesPage() {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {templates.map((tpl) => (
-            <div
-              key={tpl.id}
-              className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] flex flex-col justify-between gap-3 hover:border-brand-burgundy/40 transition-colors"
-            >
-              <div className="space-y-2">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="w-9 h-9 rounded-xl bg-brand-burgundy/10 text-brand-burgundy flex items-center justify-center shrink-0">
-                    <FileText className="w-4 h-4" />
-                  </div>
+        <div className="rounded-xl bg-white border border-[#E6DCD6] overflow-hidden shadow-sm">
+          <div className="px-4 py-2.5 border-b border-[#EDE4DF] bg-[#FAF6F3] flex items-center justify-between gap-2 text-[11px] text-[#5E524E]">
+            <span className="font-semibold text-wine-950">
+              Daftar Template Surat ({templates.length} template)
+            </span>
+            <span>Klik Buka Template untuk mengakses tautan Google Docs / Drive</span>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs min-w-[680px]">
+              <thead>
+                <tr className="bg-[#FCF8F6] border-b border-[#EDE4DF] text-[11px] font-mono uppercase tracking-wider text-wine-700">
+                  <th className="py-2.5 px-3.5 w-10">No</th>
+                  <th className="py-2.5 px-3.5">Nama Template Surat</th>
+                  <th className="py-2.5 px-3.5">Deskripsi Penggunaan</th>
+                  <th className="py-2.5 px-3.5 whitespace-nowrap">Tautan</th>
                   {canManage && (
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => openEditModal(tpl)}
-                        title="Edit template"
-                        aria-label={`Edit ${tpl.name}`}
-                        className="p-2 rounded-xl hover:bg-[#FCF8F6] text-wine-700 cursor-pointer"
-                      >
-                        <Pencil className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(tpl)}
-                        title="Hapus template"
-                        aria-label={`Hapus ${tpl.name}`}
-                        className="p-2 rounded-xl hover:bg-rose-50 text-rose-700 cursor-pointer"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
+                    <th className="py-2.5 px-3.5 text-right whitespace-nowrap w-28">
+                      Aksi
+                    </th>
                   )}
-                </div>
-
-                <h2 className="font-serif text-base sm:text-lg font-bold text-wine-950 leading-snug">
-                  {tpl.name}
-                </h2>
-                <p className="text-xs sm:text-sm text-neutral-dark leading-relaxed">
-                  {tpl.description || "Belum ada deskripsi penggunaan."}
-                </p>
-              </div>
-
-              <a
-                href={tpl.template_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="min-h-[42px] px-4 py-2 rounded-full bg-[#FCF8F6] hover:bg-brand-burgundy hover:text-white border border-[#E9E1DC] hover:border-brand-burgundy text-brand-burgundy text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
-              >
-                <span>Buka Template</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            </div>
-          ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EDE4DF]">
+                {templates.map((tpl, idx) => (
+                  <tr
+                    key={tpl.id}
+                    className="hover:bg-[#FCF8F6]/70 transition-colors align-middle"
+                  >
+                    <td className="py-3 px-3.5 font-mono text-xs font-bold text-wine-700 tabular-nums">
+                      {idx + 1}
+                    </td>
+                    <td className="py-3 px-3.5 max-w-[280px]">
+                      <div className="flex items-start gap-2.5">
+                        <div className="w-7 h-7 rounded-lg bg-brand-burgundy/10 text-brand-burgundy flex items-center justify-center shrink-0 mt-0.5">
+                          <FileText className="w-3.5 h-3.5" />
+                        </div>
+                        <strong className="font-serif text-sm font-bold text-wine-950 leading-snug">
+                          {tpl.name}
+                        </strong>
+                      </div>
+                    </td>
+                    <td className="py-3 px-3.5 text-xs text-neutral-dark max-w-[320px]">
+                      {tpl.description || "Belum ada deskripsi penggunaan."}
+                    </td>
+                    <td className="py-3 px-3.5 whitespace-nowrap">
+                      <a
+                        href={tpl.template_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="min-h-[34px] px-3.5 py-1.5 rounded-full bg-[#FCF8F6] hover:bg-brand-burgundy hover:text-white border border-[#E9E1DC] hover:border-brand-burgundy text-brand-burgundy text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors"
+                      >
+                        <span>Buka Template</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    </td>
+                    {canManage && (
+                      <td className="py-3 px-3.5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1">
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(tpl)}
+                            title="Edit template"
+                            aria-label={`Edit ${tpl.name}`}
+                            className="min-h-[34px] px-2.5 py-1 rounded-full bg-[#FCF8F6] hover:bg-white border border-[#E9E1DC] text-wine-700 cursor-pointer inline-flex items-center justify-center"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(tpl)}
+                            title="Hapus template"
+                            aria-label={`Hapus ${tpl.name}`}
+                            className="min-h-[34px] px-2.5 py-1 rounded-full bg-[#FCF8F6] hover:bg-rose-50 border border-[#E9E1DC] hover:border-rose-200 text-rose-700 cursor-pointer inline-flex items-center justify-center"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
