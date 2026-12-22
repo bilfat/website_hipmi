@@ -9,8 +9,7 @@ import {
   upsertEntityInSlice,
 } from "@/lib/client/app-data-patchers";
 import { RecordTransactionModal } from "@/components/organization/finance-modals";
-import { UnitActivityFinancePanel } from "@/components/organization/unit-activity-finance-panel";
-import { FieldSubordinateFinanceOverview } from "@/components/organization/field-subordinate-finance";
+import { ScopedFinanceHub } from "@/components/organization/scoped-finance-hub";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import type { FinanceTransaction } from "@/types/domain";
 import {
@@ -97,34 +96,48 @@ export default function FinanceMultiUnitPage() {
     [store.finance_transactions],
   );
 
-  // If Kakom / Kabid, show dedicated Two-Wallet Unit Activity Ledger
+  // If Kakom / Kabid / Staff, show compact Unified Finance Hub with Source/Compartment/Proker filters
   if (isUnitScoped) {
-    const activeCab = store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
+    const fieldComps = myField
+      ? store.compartments.filter((c) => c.field_id === myField.id)
+      : [];
+    const fieldCompIdSet = new Set(fieldComps.map((c) => c.id));
+    const scopedProjects = myField
+      ? store.projects.filter(
+          (p) =>
+            p.field_id === myField.id ||
+            (p.compartment_id && fieldCompIdSet.has(p.compartment_id)),
+        )
+      : myComp
+        ? store.projects.filter((p) => p.compartment_id === myComp.id)
+        : [];
+
     return (
       <div className="space-y-6 pb-12">
         <div className="space-y-1">
           <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#AF7D66] font-bold">
-            Keuangan {myUnitName || "Unit"}
+            {profile === "kabid" ? "Administrasi Bidang" : "Administrasi Unit"} • Keuangan{" "}
+            {myUnitName || "Unit"}
           </span>
           <h1 className="font-serif text-2xl sm:text-3xl font-bold text-wine-950 tracking-tight">
             Keuangan {myUnitName || "Unit"}
           </h1>
           <p className="text-xs text-neutral-dark max-w-2xl">
-            Catatan pemasukan &amp; pengeluaran kas {myUnitName || "unit"} berdasarkan kegiatan, dilengkapi input Excel + Link Bukti serta transfer terintegrasi dengan Bendum.
+            {profile === "kabid"
+              ? `Pantau terpadu kas khusus ${myUnitName || "Bidang"}, kompartemen bawahan, dan seluruh program kerja dalam satu tampilan filter.`
+              : `Kelola kas ${myUnitName || "Kompartemen"} dan pantau transaksi seluruh program kerja di bawah unit ini menggunakan filter sumber.`}
           </p>
         </div>
 
-        <UnitActivityFinancePanel
-          unitLabel={myUnitName || "Unit"}
-          cabinetId={myComp?.cabinet_id || myField?.cabinet_id || activeCab?.id}
-          compartmentId={myComp?.id ?? null}
-          fieldId={!myComp ? (myField?.id ?? null) : null}
-          canWrite={true}
+        <ScopedFinanceHub
+          mode="admin_unit"
+          field={myField}
+          compartment={myComp}
+          compartments={fieldComps}
+          projects={scopedProjects}
+          canWriteUnit={true}
+          canWriteProject={profile === "kakom" || profile === "staff"}
         />
-
-        {profile === "kabid" && myField && (
-          <FieldSubordinateFinanceOverview field={myField} showProjectsSummary={true} />
-        )}
       </div>
     );
   }

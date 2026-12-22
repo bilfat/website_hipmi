@@ -9,7 +9,7 @@ import { ProjectCardGrid } from "@/components/organization/project-card-grid";
 import { CreateProjectModal } from "@/components/organization/create-project-modal";
 import { ActivityCalendarPanel } from "@/components/organization/activity-calendar-panel";
 import { ActivityCorrespondencePanel } from "@/components/organization/activity-correspondence-panel";
-import { UnitActivityFinancePanel } from "@/components/organization/unit-activity-finance-panel";
+import { ScopedFinanceHub } from "@/components/organization/scoped-finance-hub";
 import {
   Layers,
   FolderKanban,
@@ -108,22 +108,18 @@ export default function WorkspaceOverviewPage({
   const fieldCompIdSet = new Set(fieldComps.map((c) => c.id));
   const unitCorrespondenceActivities = (store.correspondence_activities || []).filter((a) =>
     contextType === "field" && field
-      ? a.field_id === field.id ||
-        (a.compartment_id && fieldCompIdSet.has(a.compartment_id)) ||
+      ? (a.compartment_id && fieldCompIdSet.has(a.compartment_id)) ||
         (a.project_id && unitProjectSet.has(a.project_id))
       : compartment
-        ? a.compartment_id === compartment.id ||
-          (a.project_id && unitProjectSet.has(a.project_id))
+        ? Boolean(a.project_id && unitProjectSet.has(a.project_id))
         : false,
   );
   const unitLetters = store.correspondence.filter((c) =>
     contextType === "field" && field
-      ? c.field_id === field.id ||
-        (c.compartment_id && fieldCompIdSet.has(c.compartment_id)) ||
+      ? (c.compartment_id && fieldCompIdSet.has(c.compartment_id)) ||
         (c.project_id && unitProjectSet.has(c.project_id))
       : compartment
-        ? c.compartment_id === compartment.id ||
-          (c.project_id && unitProjectSet.has(c.project_id))
+        ? Boolean(c.project_id && unitProjectSet.has(c.project_id))
         : false,
   );
   const unitLpjs = store.lpjs.filter(
@@ -133,10 +129,10 @@ export default function WorkspaceOverviewPage({
     (t) =>
       (t.wallet_scope ?? "cabinet") === "unit" &&
       t.status !== "rejected" &&
-      ((contextType === "compartment" && !t.project_id && (t.compartment_id === currentUnit?.id || t.unit_id === currentUnit?.id)) ||
-        (contextType === "field" &&
-          ((!t.project_id && !t.compartment_id && (t.field_id === currentUnit?.id || t.unit_id === currentUnit?.id)) ||
-            (!t.project_id && t.compartment_id && fieldCompIdSet.has(t.compartment_id)))) ||
+      ((contextType === "field" &&
+        !t.project_id &&
+        t.compartment_id &&
+        fieldCompIdSet.has(t.compartment_id)) ||
         (t.project_id && unitProjectSet.has(t.project_id))),
   );
   const unitEvents = store.events.filter(
@@ -161,22 +157,18 @@ export default function WorkspaceOverviewPage({
     { id: "proker", label: "Daftar Proker", icon: FolderKanban, count: unitProjects.length },
     { id: "progress", label: "Laporan Progres", icon: Sparkles, count: unitProgressCount },
     { id: "roster", label: "Tim & Roster", icon: Users, count: unitRoster.length },
-    ...(contextType === "compartment"
-      ? [
-          {
-            id: "letters" as UnitTab,
-            label: "Persuratan & LPJ",
-            icon: Mail,
-            count: unitLettersCount + unitLpjs.length,
-          },
-          {
-            id: "finance" as UnitTab,
-            label: "Keuangan Unit & Proker",
-            icon: Wallet,
-            count: unitFinanceCount,
-          },
-        ]
-      : []),
+    {
+      id: "letters",
+      label: "Persuratan & LPJ",
+      icon: Mail,
+      count: unitLettersCount + unitLpjs.length,
+    },
+    {
+      id: "finance",
+      label: contextType === "field" ? "Keuangan Bawahan" : "Keuangan Proker",
+      icon: Wallet,
+      count: unitFinanceCount,
+    },
     { id: "events", label: "Event Proker", icon: CalendarCheck, count: unitEvents.length },
     { id: "internal", label: "Kegiatan & Kalender", icon: Calendar },
   ];
@@ -338,67 +330,25 @@ export default function WorkspaceOverviewPage({
             </strong>
           </div>
 
-          {contextType === "field" ? (
-            <Link
-              href="/organization/correspondence?scope=unit"
-              className="p-2.5 sm:p-3.5 rounded-xl bg-white border border-[#E6DCD6] hover:border-brand-burgundy/40 transition-colors block group"
-            >
-              <span className="text-[11px] font-mono uppercase font-bold text-[#5E524E] flex items-center justify-between gap-1.5">
-                <span className="flex items-center gap-1.5">
-                  <Mail className="w-3.5 h-3.5 text-sky-700" />
-                  <span>Persuratan Bidang</span>
-                </span>
-                <ArrowRight className="w-3 h-3 text-brand-burgundy opacity-70 group-hover:translate-x-0.5 transition-transform" />
-              </span>
-              <strong className="font-serif text-base sm:text-lg font-bold text-wine-950 block mt-0.5 tabular-nums">
-                {unitLettersCount}
-              </strong>
-              <span className="text-[10px] text-brand-burgundy font-semibold">
-                Buka di Administrasi Bidang
-              </span>
-            </Link>
-          ) : (
-            <div className="p-2.5 sm:p-3.5 rounded-xl bg-white border border-[#E6DCD6]">
-              <span className="text-[11px] font-mono uppercase font-bold text-[#5E524E] flex items-center gap-1.5">
-                <Mail className="w-3.5 h-3.5 text-sky-700" />
-                <span>Persuratan Terkait</span>
-              </span>
-              <strong className="font-serif text-base sm:text-lg font-bold text-wine-950 block mt-0.5 tabular-nums">
-                {unitLettersCount}
-              </strong>
-            </div>
-          )}
+          <div className="p-2.5 sm:p-3.5 rounded-xl bg-white border border-[#E6DCD6]">
+            <span className="text-[11px] font-mono uppercase font-bold text-[#5E524E] flex items-center gap-1.5">
+              <Mail className="w-3.5 h-3.5 text-sky-700" />
+              <span>{contextType === "field" ? "Persuratan Bawahan" : "Persuratan Proker"}</span>
+            </span>
+            <strong className="font-serif text-base sm:text-lg font-bold text-wine-950 block mt-0.5 tabular-nums">
+              {unitLettersCount}
+            </strong>
+          </div>
 
-          {contextType === "field" ? (
-            <Link
-              href="/organization/finance?scope=unit"
-              className="p-2.5 sm:p-3.5 rounded-xl bg-white border border-[#E6DCD6] hover:border-brand-burgundy/40 transition-colors block group"
-            >
-              <span className="text-[11px] font-mono uppercase font-bold text-[#225E44] flex items-center justify-between gap-1.5">
-                <span className="flex items-center gap-1.5">
-                  <Wallet className="w-3.5 h-3.5" />
-                  <span>Keuangan Bidang</span>
-                </span>
-                <ArrowRight className="w-3 h-3 text-[#225E44] opacity-70 group-hover:translate-x-0.5 transition-transform" />
-              </span>
-              <strong className="font-serif text-base sm:text-lg font-bold text-[#153B2A] block mt-0.5 tabular-nums">
-                {unitFinanceCount}
-              </strong>
-              <span className="text-[10px] text-[#225E44] font-semibold">
-                Buka di Administrasi Bidang
-              </span>
-            </Link>
-          ) : (
-            <div className="p-2.5 sm:p-3.5 rounded-xl bg-white border border-[#E6DCD6]">
-              <span className="text-[11px] font-mono uppercase font-bold text-[#225E44] flex items-center gap-1.5">
-                <Wallet className="w-3.5 h-3.5" />
-                <span>Transaksi Unit</span>
-              </span>
-              <strong className="font-serif text-base sm:text-lg font-bold text-[#153B2A] block mt-0.5 tabular-nums">
-                {unitFinanceCount}
-              </strong>
-            </div>
-          )}
+          <div className="p-2.5 sm:p-3.5 rounded-xl bg-white border border-[#E6DCD6]">
+            <span className="text-[11px] font-mono uppercase font-bold text-[#225E44] flex items-center gap-1.5">
+              <Wallet className="w-3.5 h-3.5" />
+              <span>{contextType === "field" ? "Transaksi Bawahan" : "Transaksi Proker"}</span>
+            </span>
+            <strong className="font-serif text-base sm:text-lg font-bold text-[#153B2A] block mt-0.5 tabular-nums">
+              {unitFinanceCount}
+            </strong>
+          </div>
         </div>
       </section>
 
@@ -621,22 +571,28 @@ export default function WorkspaceOverviewPage({
             </div>
           )}
 
-          {/* TAB 4: PERSURATAN & LPJ (KHUSUS KOMPARTEMEN; BIDANG LEWAT MENU ADMINISTRASI BIDANG) */}
-          {contextType === "compartment" && activeTab === "letters" && (
+          {/* TAB 4: PERSURATAN & LPJ BAWAHAN / PROKER (SUBORDINATES ONLY) */}
+          {activeTab === "letters" && (
             <div className="space-y-4">
               <div className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5">
                 <div className="pb-2.5 border-b border-[#EDE4DF]">
                   <h2 className="font-serif text-base sm:text-lg font-bold text-wine-950">
-                    Persuratan &amp; LPJ {currentUnit.name} ({unitLettersCount})
+                    {contextType === "field"
+                      ? `Persuratan & LPJ Kompartemen & Proker — ${currentUnit.name} (${unitLettersCount})`
+                      : `Persuratan & LPJ Program Kerja — ${currentUnit.name} (${unitLettersCount})`}
                   </h2>
                   <p className="text-xs text-[#5E524E]">
-                    {`Kelola dan pantau Surat Utama (Proposal H-21, Justifikasi, LPJ/TAK H+5) & Surat Pendukung untuk ${currentUnit.name} beserta program kerjanya.`}
+                    {contextType === "field"
+                      ? `Menampilkan surat milik kompartemen bawahan dan seluruh program kerja di bawah ${currentUnit.name}. Surat khusus tingkat bidang tersedia di menu Administrasi Bidang.`
+                      : `Menampilkan seluruh surat milik program kerja di bawah ${currentUnit.name}. Surat khusus tingkat kompartemen tersedia di menu Administrasi Unit.`}
                   </p>
                 </div>
 
                 <ActivityCorrespondencePanel
                   mode="organization"
-                  scopedCompartmentId={compartment?.id}
+                  scopedFieldId={contextType === "field" ? field?.id : undefined}
+                  scopedCompartmentId={contextType === "compartment" ? compartment?.id : undefined}
+                  subordinatesOnly={true}
                   canCreateActivity={canManageCompartment || isCompartmentStaff}
                 />
               </div>
@@ -678,78 +634,32 @@ export default function WorkspaceOverviewPage({
             </div>
           )}
 
-          {/* TAB 5: KEUANGAN KOMPARTEMEN & PROKER (BIDANG LEWAT MENU ADMINISTRASI BIDANG) */}
-          {contextType === "compartment" && activeTab === "finance" && (
+          {/* TAB 5: KEUANGAN BAWAHAN / PROKER (SUBORDINATES ONLY) */}
+          {activeTab === "finance" && (
             <div className="space-y-4">
               <div className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5">
                 <div className="pb-2.5 border-b border-[#EDE4DF]">
                   <h2 className="font-serif text-base sm:text-lg font-bold text-wine-950">
-                    Catatan Keuangan {currentUnit.name}
+                    {contextType === "field"
+                      ? `Keuangan Kompartemen & Proker — ${currentUnit.name}`
+                      : `Keuangan Program Kerja — ${currentUnit.name}`}
                   </h2>
                   <p className="text-xs text-[#5E524E]">
-                    Catat pemasukan &amp; pengeluaran kas unit per kegiatan, impor via Excel dengan Link Bukti, atau transfer ke/dari Bendum.
+                    {contextType === "field"
+                      ? `Pantau terpadu kas seluruh kompartemen bawahan dan program kerja di bawah ${currentUnit.name}. Kas khusus bidang tersedia di menu Administrasi Bidang.`
+                      : `Pantau dan kelola kas program kerja di bawah ${currentUnit.name}. Kas khusus kompartemen tersedia di menu Administrasi Unit.`}
                   </p>
                 </div>
-                <UnitActivityFinancePanel
-                  unitLabel={currentUnit.name}
-                  cabinetId={currentUnit.cabinet_id}
-                  compartmentId={currentUnit.id}
-                  fieldId={null}
-                  canWrite={canManageCompartment || isCompartmentStaff}
-                />
-              </div>
 
-              <div className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5">
-                <div className="pb-2.5 border-b border-[#EDE4DF]">
-                  <h2 className="font-serif text-base sm:text-lg font-bold text-wine-950">
-                    Ringkasan Saldo Program Kerja di {currentUnit.name} ({unitProjects.length})
-                  </h2>
-                  <p className="text-xs text-[#5E524E]">
-                    Klik program kerja untuk memantau detail catatan kegiatan keuangan proker tersebut.
-                  </p>
-                </div>
-                {unitProjects.length > 0 ? (
-                  <div className="divide-y divide-[#EDE4DF] text-xs">
-                    {unitProjects.map((p) => {
-                      const pTx = (store.finance_transactions || []).filter(
-                        (t) =>
-                          (t.wallet_scope ?? "cabinet") === "unit" &&
-                          t.project_id === p.id &&
-                          t.status !== "rejected",
-                      );
-                      const pInc = pTx
-                        .filter((t) => t.type === "income")
-                        .reduce((s, t) => s + t.amount, 0);
-                      const pExp = pTx
-                        .filter((t) => t.type === "expense")
-                        .reduce((s, t) => s + t.amount, 0);
-                      const pBal = pInc - pExp;
-                      return (
-                        <Link
-                          key={p.id}
-                          href={`/workspace/projects/${p.id}?tab=finance`}
-                          className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 hover:text-brand-burgundy"
-                        >
-                          <div className="min-w-0">
-                            <strong className="font-serif text-sm text-wine-950 block truncate">
-                              {p.name}
-                            </strong>
-                            <span className="text-[11px] text-[#5E524E]">
-                              {pTx.length} transaksi • Masuk Rp {pInc.toLocaleString("id-ID")} • Keluar Rp {pExp.toLocaleString("id-ID")}
-                            </span>
-                          </div>
-                          <strong className="font-mono text-sm text-brand-burgundy shrink-0 tabular-nums">
-                            Rp {pBal.toLocaleString("id-ID")}
-                          </strong>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <p className="text-xs text-[#5E524E] p-4 rounded-lg bg-[#FAF6F3] text-center">
-                    Belum ada program kerja di unit ini.
-                  </p>
-                )}
+                <ScopedFinanceHub
+                  mode="workspace_subordinates"
+                  field={contextType === "field" ? field : null}
+                  compartment={contextType === "compartment" ? compartment : null}
+                  compartments={contextType === "field" ? fieldComps : []}
+                  projects={unitProjects}
+                  canWriteUnit={false}
+                  canWriteProject={canManageCompartment || isCompartmentStaff}
+                />
               </div>
             </div>
           )}

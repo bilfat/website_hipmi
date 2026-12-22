@@ -48,6 +48,7 @@ interface ActivityCorrespondencePanelProps {
   canCreateActivity?: boolean;
   scopedFieldId?: string;
   scopedCompartmentId?: string;
+  subordinatesOnly?: boolean;
 }
 
 interface DocTypeConfig {
@@ -469,6 +470,7 @@ export function ActivityCorrespondencePanel({
   canCreateActivity = true,
   scopedFieldId,
   scopedCompartmentId,
+  subordinatesOnly = false,
 }: ActivityCorrespondencePanelProps) {
   const { store, currentUser, permissions, patchPayload } = useAppData();
   const profile = permissions?.orgRoleProfile;
@@ -485,11 +487,12 @@ export function ActivityCorrespondencePanel({
   const [quickFilter, setQuickFilter] = useState<
     "all" | "pending_review" | "revision" | "overdue" | "done"
   >("all");
-  const [filterScopeType, setFilterScopeType] = useState<"all" | "compartment" | "project">(
-    "all",
-  );
+  const [filterScopeType, setFilterScopeType] = useState<
+    "all" | "unit_only" | "compartment" | "project"
+  >("all");
   const [filterFieldId, setFilterFieldId] = useState<string>("all");
   const [filterCompartmentId, setFilterCompartmentId] = useState<string>("all");
+  const [filterProjectId, setFilterProjectId] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
 
   // Expanded accordion state
@@ -530,8 +533,12 @@ export function ActivityCorrespondencePanel({
   const [tab2FilterScope, setTab2FilterScope] = useState<"all" | "internal" | "external">(
     "all",
   );
+  const [tab2FilterOrigin, setTab2FilterOrigin] = useState<
+    "all" | "unit_only" | "compartment" | "project"
+  >("all");
   const [tab2FilterFieldId, setTab2FilterFieldId] = useState<string>("all");
   const [tab2FilterCompartmentId, setTab2FilterCompartmentId] = useState<string>("all");
+  const [tab2FilterProjectId, setTab2FilterProjectId] = useState<string>("all");
   const [tab2FilterStatus, setTab2FilterStatus] = useState<
     "all" | "pending_review" | "revision" | "done"
   >("all");
@@ -547,6 +554,7 @@ export function ActivityCorrespondencePanel({
   const [tab2Url, setTab2Url] = useState("");
   const [tab2Routing, setTab2Routing] = useState<CorrespondenceType>("Surat Umum");
   const [tab2GeneralTarget, setTab2GeneralTarget] = useState("");
+  const [tab2TargetProjectId, setTab2TargetProjectId] = useState<string>("");
   const [tab2Checklists, setTab2Checklists] = useState<string[]>([
     "Format & kop surat sesuai template HIPMI PT",
     "Kelengkapan tanda tangan / lampiran pendukung",
@@ -587,6 +595,7 @@ export function ActivityCorrespondencePanel({
     lockedProject,
     scopedFieldId,
     scopedCompartmentId,
+    subordinatesOnly,
     isMonitorGlobal,
     profile,
     permissions?.managedFieldId,
@@ -607,20 +616,31 @@ export function ActivityCorrespondencePanel({
           .map((c) => c.id),
       );
       const fieldProjIds = new Set(unitProjects.map((p) => p.id));
-      return all.filter(
-        (a) =>
+      return all.filter((a) => {
+        if (subordinatesOnly) {
+          return (
+            Boolean(a.compartment_id && fieldCompIds.has(a.compartment_id)) ||
+            Boolean(a.project_id && fieldProjIds.has(a.project_id))
+          );
+        }
+        return (
           a.field_id === scopedFieldId ||
           (a.compartment_id && fieldCompIds.has(a.compartment_id)) ||
-          (a.project_id && fieldProjIds.has(a.project_id)),
-      );
+          (a.project_id && fieldProjIds.has(a.project_id))
+        );
+      });
     }
     if (scopedCompartmentId) {
       const compProjIds = new Set(unitProjects.map((p) => p.id));
-      return all.filter(
-        (a) =>
+      return all.filter((a) => {
+        if (subordinatesOnly) {
+          return Boolean(a.project_id && compProjIds.has(a.project_id));
+        }
+        return (
           a.compartment_id === scopedCompartmentId ||
-          (a.project_id && compProjIds.has(a.project_id)),
-      );
+          (a.project_id && compProjIds.has(a.project_id))
+        );
+      });
     }
     if (isMonitorGlobal) {
       return all.filter((a) => !activeCabinetId || a.cabinet_id === activeCabinetId);
@@ -660,6 +680,7 @@ export function ActivityCorrespondencePanel({
     lockedProject,
     scopedFieldId,
     scopedCompartmentId,
+    subordinatesOnly,
     isMonitorGlobal,
     activeCabinetId,
     profile,
@@ -695,19 +716,30 @@ export function ActivityCorrespondencePanel({
           .filter((cp) => cp.field_id === scopedFieldId)
           .map((cp) => cp.id),
       );
-      return all.filter(
-        (c) =>
+      return all.filter((c) => {
+        if (subordinatesOnly) {
+          return (
+            Boolean(c.compartment_id && fieldCompIds.has(c.compartment_id)) ||
+            Boolean(c.project_id && unitProjIds.has(c.project_id))
+          );
+        }
+        return (
           c.field_id === scopedFieldId ||
           (c.compartment_id && fieldCompIds.has(c.compartment_id)) ||
-          (c.project_id && unitProjIds.has(c.project_id)),
-      );
+          (c.project_id && unitProjIds.has(c.project_id))
+        );
+      });
     }
     if (scopedCompartmentId) {
-      return all.filter(
-        (c) =>
+      return all.filter((c) => {
+        if (subordinatesOnly) {
+          return Boolean(c.project_id && unitProjIds.has(c.project_id));
+        }
+        return (
           c.compartment_id === scopedCompartmentId ||
-          (c.project_id && unitProjIds.has(c.project_id)),
-      );
+          (c.project_id && unitProjIds.has(c.project_id))
+        );
+      });
     }
     if (isMonitorGlobal) {
       return all.filter((c) => !activeCabinetId || c.cabinet_id === activeCabinetId);
@@ -747,6 +779,7 @@ export function ActivityCorrespondencePanel({
     lockedProject,
     scopedFieldId,
     scopedCompartmentId,
+    subordinatesOnly,
     isMonitorGlobal,
     activeCabinetId,
     unitProjects,
@@ -765,17 +798,31 @@ export function ActivityCorrespondencePanel({
       if (tab2FilterScope !== "all" && l.destination_scope !== tab2FilterScope) {
         return false;
       }
-      if (tab2FilterFieldId !== "all" || tab2FilterCompartmentId !== "all") {
-        const linkedProj = l.project_id ? projectById.get(l.project_id) : null;
-        const resolvedCompId = l.compartment_id || linkedProj?.compartment_id || null;
-        const linkedComp = resolvedCompId ? compById.get(resolvedCompId) : null;
-        const resolvedFieldId = l.field_id || linkedProj?.field_id || linkedComp?.field_id || null;
-        if (tab2FilterFieldId !== "all" && resolvedFieldId !== tab2FilterFieldId) {
-          return false;
+      const linkedProj = l.project_id ? projectById.get(l.project_id) : null;
+      const resolvedCompId = l.compartment_id || linkedProj?.compartment_id || null;
+      const linkedComp = resolvedCompId ? compById.get(resolvedCompId) : null;
+      const resolvedFieldId = l.field_id || linkedProj?.field_id || linkedComp?.field_id || null;
+
+      if (tab2FilterOrigin === "unit_only") {
+        if (profile === "kabid" || scopedFieldId) {
+          if (l.project_id || resolvedCompId) return false;
+        } else {
+          if (l.project_id) return false;
         }
-        if (tab2FilterCompartmentId !== "all" && resolvedCompId !== tab2FilterCompartmentId) {
-          return false;
-        }
+      } else if (tab2FilterOrigin === "compartment") {
+        if (l.project_id || !resolvedCompId) return false;
+      } else if (tab2FilterOrigin === "project") {
+        if (!l.project_id) return false;
+      }
+
+      if (tab2FilterFieldId !== "all" && resolvedFieldId !== tab2FilterFieldId) {
+        return false;
+      }
+      if (tab2FilterCompartmentId !== "all" && resolvedCompId !== tab2FilterCompartmentId) {
+        return false;
+      }
+      if (tab2FilterProjectId !== "all" && l.project_id !== tab2FilterProjectId) {
+        return false;
       }
       if (tab2FilterStatus === "pending_review") {
         if (!["submitted", "in_review"].includes(l.status)) return false;
@@ -791,7 +838,9 @@ export function ActivityCorrespondencePanel({
           (l.destination_target || "").toLowerCase().includes(q) ||
           (l.description || "").toLowerCase().includes(q) ||
           l.unit_name.toLowerCase().includes(q) ||
-          l.submitter_name.toLowerCase().includes(q);
+          l.submitter_name.toLowerCase().includes(q) ||
+          (linkedProj?.name || "").toLowerCase().includes(q) ||
+          (linkedComp?.name || "").toLowerCase().includes(q);
         if (!hit) return false;
       }
       return true;
@@ -801,31 +850,51 @@ export function ActivityCorrespondencePanel({
     store.projects,
     store.compartments,
     tab2FilterScope,
+    tab2FilterOrigin,
     tab2FilterFieldId,
     tab2FilterCompartmentId,
+    tab2FilterProjectId,
     tab2FilterStatus,
     tab2Search,
+    profile,
+    scopedFieldId,
   ]);
 
   // Filtered activities list
   const filteredActivities = useMemo(() => {
     const projectById = new Map(store.projects.map((p) => [p.id, p]));
+    const compById = new Map(store.compartments.map((c) => [c.id, c]));
     return scopedActivities
       .filter((act) => {
         const linkedProj = act.project_id ? projectById.get(act.project_id) : null;
         const resolvedCompId = act.compartment_id || linkedProj?.compartment_id || null;
-        const resolvedFieldId = act.field_id || linkedProj?.field_id || null;
-        if (filterScopeType === "project" && act.scope_type !== "project") return false;
-        if (filterScopeType === "compartment" && act.scope_type === "project") return false;
+        const linkedComp = resolvedCompId ? compById.get(resolvedCompId) : null;
+        const resolvedFieldId = act.field_id || linkedProj?.field_id || linkedComp?.field_id || null;
+        if (filterScopeType === "unit_only") {
+          if (profile === "kabid" || scopedFieldId) {
+            if (act.scope_type === "project" || resolvedCompId) return false;
+          } else {
+            if (act.scope_type === "project") return false;
+          }
+        } else if (filterScopeType === "project") {
+          if (act.scope_type !== "project") return false;
+        } else if (filterScopeType === "compartment") {
+          if (act.scope_type === "project" || !resolvedCompId) return false;
+        }
         if (filterFieldId !== "all" && resolvedFieldId !== filterFieldId) return false;
         if (filterCompartmentId !== "all" && resolvedCompId !== filterCompartmentId) {
+          return false;
+        }
+        if (filterProjectId !== "all" && act.project_id !== filterProjectId) {
           return false;
         }
         if (searchQuery.trim()) {
           const q = searchQuery.toLowerCase();
           const hit =
             act.activity_name.toLowerCase().includes(q) ||
-            act.unit_name.toLowerCase().includes(q);
+            act.unit_name.toLowerCase().includes(q) ||
+            (linkedProj?.name || "").toLowerCase().includes(q) ||
+            (linkedComp?.name || "").toLowerCase().includes(q);
           if (!hit) return false;
         }
         const docs = docsByActivityId.get(act.id) ?? {};
@@ -840,13 +909,17 @@ export function ActivityCorrespondencePanel({
   }, [
     scopedActivities,
     store.projects,
+    store.compartments,
     filterScopeType,
     filterFieldId,
     filterCompartmentId,
+    filterProjectId,
     searchQuery,
     docsByActivityId,
     todayIso,
     quickFilter,
+    profile,
+    scopedFieldId,
   ]);
 
   const showToast = (msg: string) => {
@@ -862,13 +935,19 @@ export function ActivityCorrespondencePanel({
     setActTargetScope(
       lockedProject
         ? `project:${lockedProject.id}`
-        : permissions?.managedCompartmentId
-          ? `compartment:${permissions.managedCompartmentId}`
-          : permissions?.managedFieldId
-            ? `field:${permissions.managedFieldId}`
-            : unitProjects[0]
-              ? `project:${unitProjects[0].id}`
-              : "unit",
+        : subordinatesOnly
+          ? unitProjects[0]
+            ? `project:${unitProjects[0].id}`
+            : permissions?.managedCompartmentId
+              ? `compartment:${permissions.managedCompartmentId}`
+              : "unit"
+          : permissions?.managedCompartmentId
+            ? `compartment:${permissions.managedCompartmentId}`
+            : permissions?.managedFieldId
+              ? `field:${permissions.managedFieldId}`
+              : unitProjects[0]
+                ? `project:${unitProjects[0].id}`
+                : "unit",
     );
     setActError(null);
     setActivityModalOpen(true);
@@ -1201,6 +1280,10 @@ export function ActivityCorrespondencePanel({
       "Format & kop surat sesuai template HIPMI PT",
       "Kelengkapan tanda tangan / lampiran pendukung",
     ]);
+    setTab2TargetProjectId(
+      lockedProject?.id ??
+        (subordinatesOnly && unitProjects[0] ? unitProjects[0].id : ""),
+    );
     setTab2Error(null);
     setTab2ModalOpen(true);
   };
@@ -1267,11 +1350,20 @@ export function ActivityCorrespondencePanel({
       return;
     }
 
-    const projectId: string | null = lockedProject?.id ?? null;
+    const selectedTab2Proj = tab2TargetProjectId
+      ? unitProjects.find((p) => p.id === tab2TargetProjectId) ?? null
+      : null;
+    const projectId: string | null = lockedProject?.id ?? selectedTab2Proj?.id ?? null;
     const compartmentId: string | null =
-      lockedProject?.compartment_id ?? permissions?.managedCompartmentId ?? null;
+      lockedProject?.compartment_id ??
+      selectedTab2Proj?.compartment_id ??
+      permissions?.managedCompartmentId ??
+      null;
     const fieldId: string | null =
-      lockedProject?.field_id ?? permissions?.managedFieldId ?? null;
+      lockedProject?.field_id ??
+      selectedTab2Proj?.field_id ??
+      permissions?.managedFieldId ??
+      null;
 
     setTab2Saving(true);
     setTab2Error(null);
@@ -1533,70 +1625,128 @@ export function ActivityCorrespondencePanel({
 
               {mode === "organization" && (
                 <>
-                  <div className="flex items-center gap-1.5">
-                    <Filter className="w-3.5 h-3.5 text-wine-400 shrink-0" />
-                    <select
-                      aria-label="Filter tipe unit"
-                      value={filterScopeType}
-                      onChange={(e) =>
-                        setFilterScopeType(
-                          e.target.value as "all" | "compartment" | "project",
-                        )
-                      }
-                      className="w-full px-3 py-2 rounded-xl border border-[#E9E1DC] text-xs bg-[#FCF8F6] focus:outline-none focus:border-brand-burgundy"
-                    >
-                      <option value="all">Semua Tipe (Proker &amp; Kompartemen)</option>
-                      <option value="project">Hanya Program Kerja</option>
-                      <option value="compartment">Hanya Kompartemen / Bidang</option>
-                    </select>
-                  </div>
-
-                  {(isMonitorGlobal || (profile === "kabid" && permissions?.managedFieldId)) && (
-                    <>
-                      {isMonitorGlobal && (
-                        <select
-                          aria-label="Filter Bidang"
-                          value={filterFieldId}
-                          onChange={(e) => {
-                            setFilterFieldId(e.target.value);
+                  {!(subordinatesOnly && (scopedCompartmentId || profile === "kakom" || profile === "staff")) && (
+                    <div className="flex items-center gap-1.5">
+                      <Filter className="w-3.5 h-3.5 text-wine-400 shrink-0" />
+                      <select
+                        aria-label="Filter tipe unit"
+                        value={filterScopeType}
+                        onChange={(e) => {
+                          const next = e.target.value as
+                            | "all"
+                            | "unit_only"
+                            | "compartment"
+                            | "project";
+                          setFilterScopeType(next);
+                          if (next === "unit_only") {
                             setFilterCompartmentId("all");
+                            setFilterProjectId("all");
+                          } else if (next === "compartment") {
+                            setFilterProjectId("all");
+                          }
+                        }}
+                        className="w-full px-3 py-2 rounded-xl border border-[#E9E1DC] text-xs bg-[#FCF8F6] focus:outline-none focus:border-brand-burgundy"
+                      >
+                        <option value="all">
+                          {subordinatesOnly
+                            ? "Semua Bawahan (Kompartemen & Proker)"
+                            : profile === "kabid" || scopedFieldId
+                              ? "Semua (Bidang, Kompartemen & Proker)"
+                              : "Semua (Kompartemen & Proker)"}
+                        </option>
+                        {!subordinatesOnly && !isMonitorGlobal && (
+                          <option value="unit_only">
+                            {profile === "kabid" || scopedFieldId
+                              ? "Khusus Bidang Ini"
+                              : "Khusus Kompartemen Ini"}
+                          </option>
+                        )}
+                        {(isMonitorGlobal || profile === "kabid" || Boolean(scopedFieldId)) && (
+                          <option value="compartment">Kompartemen Bawahan</option>
+                        )}
+                        <option value="project">Program Kerja</option>
+                      </select>
+                    </div>
+                  )}
+
+                  {(isMonitorGlobal || (profile === "kabid" && permissions?.managedFieldId) || Boolean(scopedFieldId)) &&
+                    filterScopeType !== "unit_only" && (
+                      <>
+                        {isMonitorGlobal && (
+                          <select
+                            aria-label="Filter Bidang"
+                            value={filterFieldId}
+                            onChange={(e) => {
+                              setFilterFieldId(e.target.value);
+                              setFilterCompartmentId("all");
+                              setFilterProjectId("all");
+                            }}
+                            className="w-full px-3 py-2 rounded-xl border border-[#E9E1DC] text-xs bg-[#FCF8F6] focus:outline-none focus:border-brand-burgundy"
+                          >
+                            <option value="all">Semua Bidang</option>
+                            {store.fields
+                              .filter((f) => !activeCabinetId || f.cabinet_id === activeCabinetId)
+                              .map((f) => (
+                                <option key={f.id} value={f.id}>
+                                  {f.name}
+                                </option>
+                              ))}
+                          </select>
+                        )}
+
+                        <select
+                          aria-label="Filter Kompartemen"
+                          value={filterCompartmentId}
+                          onChange={(e) => {
+                            setFilterCompartmentId(e.target.value);
+                            setFilterProjectId("all");
                           }}
                           className="w-full px-3 py-2 rounded-xl border border-[#E9E1DC] text-xs bg-[#FCF8F6] focus:outline-none focus:border-brand-burgundy"
                         >
-                          <option value="all">Semua Bidang</option>
-                          {store.fields
-                            .filter((f) => !activeCabinetId || f.cabinet_id === activeCabinetId)
-                            .map((f) => (
-                              <option key={f.id} value={f.id}>
-                                {f.name}
+                          <option value="all">Semua Kompartemen</option>
+                          {store.compartments
+                            .filter((c) => {
+                              if (activeCabinetId && c.cabinet_id !== activeCabinetId) return false;
+                              const targetFld = scopedFieldId || (!isMonitorGlobal && profile === "kabid" ? permissions?.managedFieldId : null);
+                              if (targetFld) return c.field_id === targetFld;
+                              return filterFieldId === "all" || c.field_id === filterFieldId;
+                            })
+                            .map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.name}
                               </option>
                             ))}
                         </select>
-                      )}
+                      </>
+                    )}
 
+                  {filterScopeType !== "unit_only" &&
+                    filterScopeType !== "compartment" &&
+                    unitProjects.length > 0 && (
                       <select
-                        aria-label="Filter Kompartemen"
-                        value={filterCompartmentId}
-                        onChange={(e) => setFilterCompartmentId(e.target.value)}
+                        aria-label="Filter Program Kerja"
+                        value={filterProjectId}
+                        onChange={(e) => setFilterProjectId(e.target.value)}
                         className="w-full px-3 py-2 rounded-xl border border-[#E9E1DC] text-xs bg-[#FCF8F6] focus:outline-none focus:border-brand-burgundy"
                       >
-                        <option value="all">Semua Kompartemen</option>
-                        {store.compartments
-                          .filter((c) => {
-                            if (activeCabinetId && c.cabinet_id !== activeCabinetId) return false;
-                            if (!isMonitorGlobal && profile === "kabid" && permissions?.managedFieldId) {
-                              return c.field_id === permissions.managedFieldId;
+                        <option value="all">Semua Program Kerja</option>
+                        {unitProjects
+                          .filter((p) => {
+                            if (filterCompartmentId !== "all") {
+                              return p.compartment_id === filterCompartmentId;
                             }
-                            return filterFieldId === "all" || c.field_id === filterFieldId;
+                            if (filterFieldId !== "all") {
+                              return p.field_id === filterFieldId;
+                            }
+                            return true;
                           })
-                          .map((c) => (
-                            <option key={c.id} value={c.id}>
-                              {c.name}
+                          .map((p) => (
+                            <option key={p.id} value={p.id}>
+                              Proker: {p.name}
                             </option>
                           ))}
                       </select>
-                    </>
-                  )}
+                    )}
                 </>
               )}
             </div>
@@ -1653,9 +1803,27 @@ export function ActivityCorrespondencePanel({
                           </span>
                           <div className="min-w-0 space-y-1">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] text-wine-800">
-                                {act.unit_name}
-                              </span>
+                              {(() => {
+                                const actProj = act.project_id
+                                  ? store.projects.find((p) => p.id === act.project_id)
+                                  : null;
+                                const actCompId = act.compartment_id || actProj?.compartment_id || null;
+                                const actComp = actCompId
+                                  ? store.compartments.find((c) => c.id === actCompId)
+                                  : null;
+                                const originText = actProj
+                                  ? actComp
+                                    ? `Proker: ${actProj.name} · ${actComp.name}`
+                                    : `Proker: ${actProj.name}`
+                                  : actComp
+                                    ? actComp.name
+                                    : act.unit_name;
+                                return (
+                                  <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] text-wine-800">
+                                    {originText}
+                                  </span>
+                                );
+                              })()}
                               <span className="inline-flex items-center gap-1 text-xs text-neutral-dark font-medium">
                                 <Calendar className="w-3.5 h-3.5 text-brand-burgundy" />
                                 {formatDateId(act.activity_date)}
@@ -1993,52 +2161,128 @@ export function ActivityCorrespondencePanel({
                 <option value="external">Hanya Eksternal</option>
               </select>
 
-              {mode === "organization" && (isMonitorGlobal || (profile === "kabid" && permissions?.managedFieldId)) && (
-                <>
-                  {isMonitorGlobal && (
-                    <select
-                      aria-label="Filter Bidang Tab 2"
-                      value={tab2FilterFieldId}
-                      onChange={(e) => {
-                        setTab2FilterFieldId(e.target.value);
+              {mode === "organization" &&
+                !(subordinatesOnly && (scopedCompartmentId || profile === "kakom" || profile === "staff")) && (
+                  <select
+                    aria-label="Filter sumber unit Tab 2"
+                    value={tab2FilterOrigin}
+                    onChange={(e) => {
+                      const next = e.target.value as
+                        | "all"
+                        | "unit_only"
+                        | "compartment"
+                        | "project";
+                      setTab2FilterOrigin(next);
+                      if (next === "unit_only") {
                         setTab2FilterCompartmentId("all");
+                        setTab2FilterProjectId("all");
+                      } else if (next === "compartment") {
+                        setTab2FilterProjectId("all");
+                      }
+                    }}
+                    className="w-full px-3 py-2 rounded-xl border border-[#E9E1DC] text-xs bg-[#FCF8F6] focus:outline-none focus:border-brand-burgundy"
+                  >
+                    <option value="all">
+                      {subordinatesOnly
+                        ? "Semua Bawahan (Kompartemen & Proker)"
+                        : profile === "kabid" || scopedFieldId
+                          ? "Semua (Bidang, Kompartemen & Proker)"
+                          : "Semua (Kompartemen & Proker)"}
+                    </option>
+                    {!subordinatesOnly && !isMonitorGlobal && (
+                      <option value="unit_only">
+                        {profile === "kabid" || scopedFieldId
+                          ? "Khusus Bidang Ini"
+                          : "Khusus Kompartemen Ini"}
+                      </option>
+                    )}
+                    {(isMonitorGlobal || profile === "kabid" || Boolean(scopedFieldId)) && (
+                      <option value="compartment">Kompartemen Bawahan</option>
+                    )}
+                    <option value="project">Program Kerja</option>
+                  </select>
+                )}
+
+              {mode === "organization" &&
+                (isMonitorGlobal || (profile === "kabid" && permissions?.managedFieldId) || Boolean(scopedFieldId)) &&
+                tab2FilterOrigin !== "unit_only" && (
+                  <>
+                    {isMonitorGlobal && (
+                      <select
+                        aria-label="Filter Bidang Tab 2"
+                        value={tab2FilterFieldId}
+                        onChange={(e) => {
+                          setTab2FilterFieldId(e.target.value);
+                          setTab2FilterCompartmentId("all");
+                          setTab2FilterProjectId("all");
+                        }}
+                        className="w-full px-3 py-2 rounded-xl border border-[#E9E1DC] text-xs bg-[#FCF8F6] focus:outline-none focus:border-brand-burgundy"
+                      >
+                        <option value="all">Semua Bidang</option>
+                        {store.fields
+                          .filter((f) => !activeCabinetId || f.cabinet_id === activeCabinetId)
+                          .map((f) => (
+                            <option key={f.id} value={f.id}>
+                              {f.name}
+                            </option>
+                          ))}
+                      </select>
+                    )}
+
+                    <select
+                      aria-label="Filter Kompartemen Tab 2"
+                      value={tab2FilterCompartmentId}
+                      onChange={(e) => {
+                        setTab2FilterCompartmentId(e.target.value);
+                        setTab2FilterProjectId("all");
                       }}
                       className="w-full px-3 py-2 rounded-xl border border-[#E9E1DC] text-xs bg-[#FCF8F6] focus:outline-none focus:border-brand-burgundy"
                     >
-                      <option value="all">Semua Bidang</option>
-                      {store.fields
-                        .filter((f) => !activeCabinetId || f.cabinet_id === activeCabinetId)
-                        .map((f) => (
-                          <option key={f.id} value={f.id}>
-                            {f.name}
+                      <option value="all">Semua Kompartemen</option>
+                      {store.compartments
+                        .filter((c) => {
+                          if (activeCabinetId && c.cabinet_id !== activeCabinetId) return false;
+                          const targetFld = scopedFieldId || (!isMonitorGlobal && profile === "kabid" ? permissions?.managedFieldId : null);
+                          if (targetFld) return c.field_id === targetFld;
+                          return tab2FilterFieldId === "all" || c.field_id === tab2FilterFieldId;
+                        })
+                        .map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
                           </option>
                         ))}
                     </select>
-                  )}
+                  </>
+                )}
 
+              {mode === "organization" &&
+                tab2FilterOrigin !== "unit_only" &&
+                tab2FilterOrigin !== "compartment" &&
+                unitProjects.length > 0 && (
                   <select
-                    aria-label="Filter Kompartemen Tab 2"
-                    value={tab2FilterCompartmentId}
-                    onChange={(e) => setTab2FilterCompartmentId(e.target.value)}
+                    aria-label="Filter Program Kerja Tab 2"
+                    value={tab2FilterProjectId}
+                    onChange={(e) => setTab2FilterProjectId(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-[#E9E1DC] text-xs bg-[#FCF8F6] focus:outline-none focus:border-brand-burgundy"
                   >
-                    <option value="all">Semua Kompartemen</option>
-                    {store.compartments
-                      .filter((c) => {
-                        if (activeCabinetId && c.cabinet_id !== activeCabinetId) return false;
-                        if (!isMonitorGlobal && profile === "kabid" && permissions?.managedFieldId) {
-                          return c.field_id === permissions.managedFieldId;
+                    <option value="all">Semua Program Kerja</option>
+                    {unitProjects
+                      .filter((p) => {
+                        if (tab2FilterCompartmentId !== "all") {
+                          return p.compartment_id === tab2FilterCompartmentId;
                         }
-                        return tab2FilterFieldId === "all" || c.field_id === tab2FilterFieldId;
+                        if (tab2FilterFieldId !== "all") {
+                          return p.field_id === tab2FilterFieldId;
+                        }
+                        return true;
                       })
-                      .map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name}
+                      .map((p) => (
+                        <option key={p.id} value={p.id}>
+                          Proker: {p.name}
                         </option>
                       ))}
                   </select>
-                </>
-              )}
+                )}
             </div>
           </div>
 
@@ -2142,17 +2386,34 @@ export function ActivityCorrespondencePanel({
                           </td>
                           <td className="py-3.5 px-4 text-xs">
                             <span className="font-semibold text-wine-950 block">
-                              {letter.unit_name}
+                              {letter.submitter_name || letter.unit_name}
                             </span>
-                            <span className="text-[11px] text-neutral-dark block">
-                              {letter.project_id
-                                ? `Proker: ${store.projects.find((p) => p.id === letter.project_id)?.name || "Unit"}`
-                                : letter.compartment_id
-                                  ? store.compartments.find((c) => c.id === letter.compartment_id)?.name
-                                  : letter.field_id
-                                    ? store.fields.find((f) => f.id === letter.field_id)?.name
-                                    : ""}
-                            </span>
+                            {(() => {
+                              const lProj = letter.project_id
+                                ? store.projects.find((p) => p.id === letter.project_id)
+                                : null;
+                              const lCompId = letter.compartment_id || lProj?.compartment_id || null;
+                              const lComp = lCompId
+                                ? store.compartments.find((c) => c.id === lCompId)
+                                : null;
+                              const lField = letter.field_id
+                                ? store.fields.find((f) => f.id === letter.field_id)
+                                : null;
+                              const originLabel = lProj
+                                ? lComp
+                                  ? `Proker: ${lProj.name} · ${lComp.name}`
+                                  : `Proker: ${lProj.name}`
+                                : lComp
+                                  ? lComp.name
+                                  : lField
+                                    ? lField.name
+                                    : letter.unit_name;
+                              return (
+                                <span className="inline-flex items-center mt-0.5 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] text-wine-800">
+                                  {originLabel}
+                                </span>
+                              );
+                            })()}
                           </td>
                           <td className="py-3.5 px-4 whitespace-nowrap">
                             <div className="space-y-1">
@@ -2268,12 +2529,12 @@ export function ActivityCorrespondencePanel({
                 onChange={(e) => setActTargetScope(e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-[#E9E1DC] text-sm bg-white focus:outline-none focus:border-brand-burgundy"
               >
-                {permissions?.managedCompartmentId && (
+                {!subordinatesOnly && permissions?.managedCompartmentId && (
                   <option value={`compartment:${permissions.managedCompartmentId}`}>
                     Unit Kompartemen Saya
                   </option>
                 )}
-                {permissions?.managedFieldId && (
+                {!subordinatesOnly && permissions?.managedFieldId && (
                   <option value={`field:${permissions.managedFieldId}`}>
                     Unit Bidang Saya
                   </option>
@@ -2873,6 +3134,32 @@ export function ActivityCorrespondencePanel({
               </select>
             </div>
           </div>
+
+          {!editingTab2Letter && mode === "organization" && !lockedProject && unitProjects.length > 0 && (
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-wine-950 block">
+                Unit / Program Kerja Terkait
+              </label>
+              <select
+                value={tab2TargetProjectId}
+                onChange={(e) => setTab2TargetProjectId(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[#E9E1DC] text-xs sm:text-sm bg-white focus:outline-none focus:border-brand-burgundy"
+              >
+                {!subordinatesOnly && (
+                  <option value="">
+                    {profile === "kabid" || scopedFieldId
+                      ? "Unit Bidang Saya"
+                      : "Unit Kompartemen Saya"}
+                  </option>
+                )}
+                {unitProjects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    Proker: {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {tab2KindChoice === "__custom__" && (
             <div className="space-y-1.5">
