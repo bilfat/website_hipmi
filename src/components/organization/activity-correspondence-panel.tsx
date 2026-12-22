@@ -809,12 +809,16 @@ export function ActivityCorrespondencePanel({
 
   // Filtered activities list
   const filteredActivities = useMemo(() => {
+    const projectById = new Map(store.projects.map((p) => [p.id, p]));
     return scopedActivities
       .filter((act) => {
+        const linkedProj = act.project_id ? projectById.get(act.project_id) : null;
+        const resolvedCompId = act.compartment_id || linkedProj?.compartment_id || null;
+        const resolvedFieldId = act.field_id || linkedProj?.field_id || null;
         if (filterScopeType === "project" && act.scope_type !== "project") return false;
         if (filterScopeType === "compartment" && act.scope_type === "project") return false;
-        if (filterFieldId !== "all" && act.field_id !== filterFieldId) return false;
-        if (filterCompartmentId !== "all" && act.compartment_id !== filterCompartmentId) {
+        if (filterFieldId !== "all" && resolvedFieldId !== filterFieldId) return false;
+        if (filterCompartmentId !== "all" && resolvedCompId !== filterCompartmentId) {
           return false;
         }
         if (searchQuery.trim()) {
@@ -835,6 +839,7 @@ export function ActivityCorrespondencePanel({
       .sort((a, b) => a.activity_date.localeCompare(b.activity_date));
   }, [
     scopedActivities,
+    store.projects,
     filterScopeType,
     filterFieldId,
     filterCompartmentId,
@@ -1546,26 +1551,28 @@ export function ActivityCorrespondencePanel({
                     </select>
                   </div>
 
-                  {isMonitorGlobal && (
+                  {(isMonitorGlobal || (profile === "kabid" && permissions?.managedFieldId)) && (
                     <>
-                      <select
-                        aria-label="Filter Bidang"
-                        value={filterFieldId}
-                        onChange={(e) => {
-                          setFilterFieldId(e.target.value);
-                          setFilterCompartmentId("all");
-                        }}
-                        className="w-full px-3 py-2 rounded-xl border border-[#E9E1DC] text-xs bg-[#FCF8F6] focus:outline-none focus:border-brand-burgundy"
-                      >
-                        <option value="all">Semua Bidang</option>
-                        {store.fields
-                          .filter((f) => !activeCabinetId || f.cabinet_id === activeCabinetId)
-                          .map((f) => (
-                            <option key={f.id} value={f.id}>
-                              {f.name}
-                            </option>
-                          ))}
-                      </select>
+                      {isMonitorGlobal && (
+                        <select
+                          aria-label="Filter Bidang"
+                          value={filterFieldId}
+                          onChange={(e) => {
+                            setFilterFieldId(e.target.value);
+                            setFilterCompartmentId("all");
+                          }}
+                          className="w-full px-3 py-2 rounded-xl border border-[#E9E1DC] text-xs bg-[#FCF8F6] focus:outline-none focus:border-brand-burgundy"
+                        >
+                          <option value="all">Semua Bidang</option>
+                          {store.fields
+                            .filter((f) => !activeCabinetId || f.cabinet_id === activeCabinetId)
+                            .map((f) => (
+                              <option key={f.id} value={f.id}>
+                                {f.name}
+                              </option>
+                            ))}
+                        </select>
+                      )}
 
                       <select
                         aria-label="Filter Kompartemen"
@@ -1575,11 +1582,13 @@ export function ActivityCorrespondencePanel({
                       >
                         <option value="all">Semua Kompartemen</option>
                         {store.compartments
-                          .filter(
-                            (c) =>
-                              (!activeCabinetId || c.cabinet_id === activeCabinetId) &&
-                              (filterFieldId === "all" || c.field_id === filterFieldId),
-                          )
+                          .filter((c) => {
+                            if (activeCabinetId && c.cabinet_id !== activeCabinetId) return false;
+                            if (!isMonitorGlobal && profile === "kabid" && permissions?.managedFieldId) {
+                              return c.field_id === permissions.managedFieldId;
+                            }
+                            return filterFieldId === "all" || c.field_id === filterFieldId;
+                          })
                           .map((c) => (
                             <option key={c.id} value={c.id}>
                               {c.name}
@@ -1984,26 +1993,28 @@ export function ActivityCorrespondencePanel({
                 <option value="external">Hanya Eksternal</option>
               </select>
 
-              {mode === "organization" && isMonitorGlobal && (
+              {mode === "organization" && (isMonitorGlobal || (profile === "kabid" && permissions?.managedFieldId)) && (
                 <>
-                  <select
-                    aria-label="Filter Bidang Tab 2"
-                    value={tab2FilterFieldId}
-                    onChange={(e) => {
-                      setTab2FilterFieldId(e.target.value);
-                      setTab2FilterCompartmentId("all");
-                    }}
-                    className="w-full px-3 py-2 rounded-xl border border-[#E9E1DC] text-xs bg-[#FCF8F6] focus:outline-none focus:border-brand-burgundy"
-                  >
-                    <option value="all">Semua Bidang</option>
-                    {store.fields
-                      .filter((f) => !activeCabinetId || f.cabinet_id === activeCabinetId)
-                      .map((f) => (
-                        <option key={f.id} value={f.id}>
-                          {f.name}
-                        </option>
-                      ))}
-                  </select>
+                  {isMonitorGlobal && (
+                    <select
+                      aria-label="Filter Bidang Tab 2"
+                      value={tab2FilterFieldId}
+                      onChange={(e) => {
+                        setTab2FilterFieldId(e.target.value);
+                        setTab2FilterCompartmentId("all");
+                      }}
+                      className="w-full px-3 py-2 rounded-xl border border-[#E9E1DC] text-xs bg-[#FCF8F6] focus:outline-none focus:border-brand-burgundy"
+                    >
+                      <option value="all">Semua Bidang</option>
+                      {store.fields
+                        .filter((f) => !activeCabinetId || f.cabinet_id === activeCabinetId)
+                        .map((f) => (
+                          <option key={f.id} value={f.id}>
+                            {f.name}
+                          </option>
+                        ))}
+                    </select>
+                  )}
 
                   <select
                     aria-label="Filter Kompartemen Tab 2"
@@ -2013,11 +2024,13 @@ export function ActivityCorrespondencePanel({
                   >
                     <option value="all">Semua Kompartemen</option>
                     {store.compartments
-                      .filter(
-                        (c) =>
-                          (!activeCabinetId || c.cabinet_id === activeCabinetId) &&
-                          (tab2FilterFieldId === "all" || c.field_id === tab2FilterFieldId),
-                      )
+                      .filter((c) => {
+                        if (activeCabinetId && c.cabinet_id !== activeCabinetId) return false;
+                        if (!isMonitorGlobal && profile === "kabid" && permissions?.managedFieldId) {
+                          return c.field_id === permissions.managedFieldId;
+                        }
+                        return tab2FilterFieldId === "all" || c.field_id === tab2FilterFieldId;
+                      })
                       .map((c) => (
                         <option key={c.id} value={c.id}>
                           {c.name}

@@ -29,10 +29,54 @@ export default function CorrespondenceMultiUnitPage() {
 
   const activeCab =
     store.cabinets.find((c) => c.status === "active") ?? store.cabinets[0];
-  const activities = (store.correspondence_activities || []).filter(
+  const allCabActivities = (store.correspondence_activities || []).filter(
     (a) => !activeCab || a.cabinet_id === activeCab.id,
   );
-  const letters = store.correspondence || [];
+  const allCabLetters = (store.correspondence || []).filter(
+    (l) => !activeCab || l.cabinet_id === activeCab.id,
+  );
+
+  const scopedFieldCompIds = new Set(
+    myField ? store.compartments.filter((c) => c.field_id === myField.id).map((c) => c.id) : [],
+  );
+  const scopedFieldProjIds = new Set(
+    myField ? store.projects.filter((p) => p.field_id === myField.id).map((p) => p.id) : [],
+  );
+  const scopedCompProjIds = new Set(
+    myComp ? store.projects.filter((p) => p.compartment_id === myComp.id).map((p) => p.id) : [],
+  );
+
+  const activities =
+    profile === "kabid" && myField
+      ? allCabActivities.filter(
+          (a) =>
+            a.field_id === myField.id ||
+            (a.compartment_id && scopedFieldCompIds.has(a.compartment_id)) ||
+            (a.project_id && scopedFieldProjIds.has(a.project_id)),
+        )
+      : (profile === "kakom" || profile === "staff") && myComp
+        ? allCabActivities.filter(
+            (a) =>
+              a.compartment_id === myComp.id ||
+              (a.project_id && scopedCompProjIds.has(a.project_id)),
+          )
+        : allCabActivities;
+
+  const letters =
+    profile === "kabid" && myField
+      ? allCabLetters.filter(
+          (l) =>
+            l.field_id === myField.id ||
+            (l.compartment_id && scopedFieldCompIds.has(l.compartment_id)) ||
+            (l.project_id && scopedFieldProjIds.has(l.project_id)),
+        )
+      : (profile === "kakom" || profile === "staff") && myComp
+        ? allCabLetters.filter(
+            (l) =>
+              l.compartment_id === myComp.id ||
+              (l.project_id && scopedCompProjIds.has(l.project_id)),
+          )
+        : allCabLetters;
 
   const pendingReviewCount = letters.filter(
     (l) => l.status === "submitted" || l.status === "in_review",
@@ -62,9 +106,11 @@ export default function CorrespondenceMultiUnitPage() {
           <p className="text-xs sm:text-sm text-neutral-dark max-w-3xl">
             {isSekum
               ? "Pantau seluruh kegiatan proker maupun kompartemen dalam satu matriks 4 dokumen (Justifikasi, Proposal, LPJ, TAK), centang kelengkapan ceklis, dan tandai revisi atau selesai."
-              : isUnitScoped
-                ? "Catat agenda kegiatan unit terlebih dahulu untuk pengingat otomatis Proposal (H-21) dan LPJ/TAK (H+5), lalu ajukan paket surat ke Sekum."
-                : "Pantau seluruh Surat Utama Kegiatan (Justifikasi, Proposal H-21, LPJ/TAK H+5) serta Surat Pendukung Internal & Eksternal dari seluruh Proker, Kompartemen, dan Bidang."}
+              : profile === "kabid"
+                ? `Kelola surat tingkat bidang sekaligus pantau seluruh Surat Utama (H-21 / H+5) dan Surat Pendukung dari kompartemen & program kerja di bawah ${myUnitName || "Bidang Anda"}.`
+                : isUnitScoped
+                  ? "Catat agenda kegiatan unit terlebih dahulu untuk pengingat otomatis Proposal (H-21) dan LPJ/TAK (H+5), lalu ajukan paket surat ke Sekum."
+                  : "Pantau seluruh Surat Utama Kegiatan (Justifikasi, Proposal H-21, LPJ/TAK H+5) serta Surat Pendukung Internal & Eksternal dari seluruh Proker, Kompartemen, dan Bidang."}
           </p>
         </div>
 

@@ -135,3 +135,65 @@ describe("resolveActiveNavHref — Single active menu accuracy", () => {
     ).toBe("/organization/finance/revenue");
   });
 });
+
+describe("buildUnifiedTopNav — Kakom & Staff independent Staff Kompartemen menu", () => {
+  it("places Staff Kompartemen (/organization/staff) right after Pengelolaan Proker for Kakom and Staff", () => {
+    const kakomNav = buildUnifiedTopNav(
+      makeResolvedPermissions({
+        orgRoleProfile: "kakom",
+        isKabid: false,
+        isKakom: true,
+        managedFieldId: null,
+        managedCompartmentId: "comp-1",
+        managedCompartmentIds: ["comp-1"],
+      }),
+    );
+
+    expect(kakomNav.map((i) => i.label).slice(0, 4)).toEqual([
+      "Dashboard",
+      "Pengelolaan Proker",
+      "Staff Kompartemen",
+      "Administrasi Unit",
+    ]);
+    expect(
+      kakomNav.find((i) => i.id === "staff-kompartemen")?.href,
+    ).toBe("/organization/staff");
+    expect(
+      resolveActiveNavHref(kakomNav, "/organization/staff"),
+    ).toBe("/organization/staff");
+
+    const staffNav = buildUnifiedTopNav(
+      makeResolvedPermissions({
+        orgRoleProfile: "staff",
+        isKabid: false,
+        isKakom: false,
+        managedFieldId: null,
+        managedCompartmentId: "comp-1",
+        managedCompartmentIds: ["comp-1"],
+      }),
+    );
+
+    expect(staffNav.map((i) => i.label).slice(0, 4)).toEqual([
+      "Dashboard",
+      "Kompartemen & Proker",
+      "Staff Kompartemen",
+      "Administrasi Unit",
+    ]);
+    expect(
+      staffNav.find((i) => i.id === "staff-kompartemen")?.href,
+    ).toBe("/organization/staff");
+  });
+
+  it("uses Kompartemen & Proker label for Kabid workspace monitor menu", () => {
+    const kabidNav = buildUnifiedTopNav(
+      makeResolvedPermissions({
+        orgRoleProfile: "kabid",
+        isKabid: true,
+      }),
+    );
+
+    expect(
+      kabidNav.find((i) => i.id === "pengelolaan-proker")?.label,
+    ).toBe("Kompartemen & Proker");
+  });
+});

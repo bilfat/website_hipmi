@@ -394,7 +394,7 @@ export function buildUnifiedTopNav(permissions: ResolvedPermissions): TopNavItem
       { id: "dashboard", label: "Dashboard", href: "/organization/dashboard" },
       {
         id: "pengelolaan-proker",
-        label: "Pengelolaan Proker",
+        label: "Kompartemen & Proker",
         href: fieldId ? `/workspace/${fieldId}` : "/organization/structure",
       },
       {
@@ -404,12 +404,12 @@ export function buildUnifiedTopNav(permissions: ResolvedPermissions): TopNavItem
           {
             label: "Surat & LPJ Bidang",
             href: "/organization/correspondence?scope=unit",
-            description: "Pengajuan surat & LPJ khusus tingkat bidang",
+            description: "Surat bidang serta pantauan surat kompartemen & proker bawahan",
           },
           {
             label: "Keuangan Bidang",
             href: "/organization/finance?scope=unit",
-            description: "Catatan pemasukan, pengeluaran & kas khusus tingkat bidang",
+            description: "Kas bidang serta pantauan keuangan kompartemen & proker bawahan",
           },
         ],
       },
@@ -445,6 +445,11 @@ export function buildUnifiedTopNav(permissions: ResolvedPermissions): TopNavItem
         id: "pengelolaan-proker",
         label: "Pengelolaan Proker",
         href: compId ? `/workspace/${compId}` : "/organization/structure",
+      },
+      {
+        id: "staff-kompartemen",
+        label: "Staff Kompartemen",
+        href: "/organization/staff",
       },
       {
         id: "administrasi-unit",
@@ -493,6 +498,11 @@ export function buildUnifiedTopNav(permissions: ResolvedPermissions): TopNavItem
       id: "kompartemen-proker",
       label: "Kompartemen & Proker",
       href: compId ? `/workspace/${compId}` : "/organization/structure",
+    },
+    {
+      id: "staff-kompartemen",
+      label: "Staff Kompartemen",
+      href: "/organization/staff",
     },
     {
       id: "administrasi-unit",

@@ -5,18 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useAppData } from "@/lib/client/app-data";
-import { apiFetch } from "@/lib/client/api";
-import { upsertEntityInSlice } from "@/lib/client/app-data-patchers";
 import { ProjectCardGrid } from "@/components/organization/project-card-grid";
 import { CreateProjectModal } from "@/components/organization/create-project-modal";
 import { ActivityCalendarPanel } from "@/components/organization/activity-calendar-panel";
 import { ActivityCorrespondencePanel } from "@/components/organization/activity-correspondence-panel";
-import { FieldSubordinateFinanceOverview } from "@/components/organization/field-subordinate-finance";
 import { UnitActivityFinancePanel } from "@/components/organization/unit-activity-finance-panel";
-import { EditorialModal } from "@/components/ui/editorial-modal";
-import { CadreNimLookup } from "@/components/organization/cadre-nim-lookup";
-import { buildStaffAppointmentBlockedMap } from "@/lib/assignment-eligibility";
-import { CabinetAssignment, User } from "@/types/domain";
 import {
   Layers,
   FolderKanban,
@@ -24,16 +17,12 @@ import {
   CalendarCheck,
   Mail,
   Wallet,
-  Plus,
   CheckCircle2,
-  ClipboardList,
   ArrowRight,
   Building,
   Eye,
   Handshake,
   Users,
-  UserPlus,
-  UserMinus,
   AlertCircle,
   Sparkles,
   FileText,
@@ -56,15 +45,12 @@ export default function WorkspaceOverviewPage({
   const { workspaceId } = use(params);
   const router = useRouter();
   const shouldReduceMotion = useReducedMotion();
-  const { store, currentUser, permissions, patchPayload, refreshMeOnly } = useAppData();
+  const { store, currentUser, permissions } = useAppData();
 
   const [activeTab, setActiveTab] = useState<UnitTab>("proker");
   const [createProjOpen, setCreateProjOpen] = useState(false);
-  const [staffModalOpen, setStaffModalOpen] = useState(false);
-  const [selectedStaffCandidate, setSelectedStaffCandidate] = useState<User | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [isBusy, setIsBusy] = useState(false);
 
   const field = store.fields.find((f) => f.id === workspaceId);
   const compartment = store.compartments.find((c) => c.id === workspaceId);
@@ -116,84 +102,6 @@ export default function WorkspaceOverviewPage({
     contextType === "compartment" &&
     Boolean(permissions?.isStaff) &&
     Boolean(compartment && permissions?.managedCompartmentIds.includes(compartment.id));
-
-  const activeCompartmentStaff = compartment
-    ? (store.cabinet_assignments || []).filter(
-        (a) =>
-          a.cabinet_id === compartment.cabinet_id &&
-          a.compartment_id === compartment.id &&
-          a.base_role === "staff" &&
-          a.status === "active",
-      )
-    : [];
-  const activeStaffUserIds = activeCompartmentStaff.map((a) => a.user_id);
-
-  const handleAppointStaff = async () => {
-    if (!compartment || !selectedStaffCandidate) return;
-    setIsBusy(true);
-    setErrorMsg(null);
-    try {
-      const res = await apiFetch<{ assignment: CabinetAssignment }>(
-        "/api/v1/assignments/staff",
-        {
-          method: "POST",
-          skipGlobalMutationEvent: true,
-          body: {
-            cabinet_id: compartment.cabinet_id,
-            compartment_id: compartment.id,
-            user_id: selectedStaffCandidate.id,
-          },
-        },
-      );
-      patchPayload(
-        (prev) => ({
-          ...prev,
-          cabinetAssignments: upsertEntityInSlice(prev.cabinetAssignments, res.assignment),
-        }),
-        { touchesPublicSlice: true },
-      );
-      if (selectedStaffCandidate.id === currentUser?.id) {
-        await refreshMeOnly();
-      }
-      setToastMsg(
-        `${selectedStaffCandidate.name} resmi ditunjuk sebagai Staff ${compartment.name} (otomatis mewarisi paket layanan unit).`,
-      );
-      setSelectedStaffCandidate(null);
-      setStaffModalOpen(false);
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Gagal menunjuk staff kompartemen.");
-    } finally {
-      setIsBusy(false);
-    }
-  };
-
-  const handleRevokeStaff = async (assignmentId: string, staffName: string) => {
-    if (!compartment) return;
-    if (!window.confirm(`Cabut penugasan Staff ${staffName} pada ${compartment.name}?`)) return;
-    setIsBusy(true);
-    setErrorMsg(null);
-    try {
-      const res = await apiFetch<{ assignment: CabinetAssignment }>(
-        `/api/v1/assignments/${encodeURIComponent(assignmentId)}/end`,
-        { method: "POST", skipGlobalMutationEvent: true },
-      );
-      patchPayload(
-        (prev) => ({
-          ...prev,
-          cabinetAssignments: upsertEntityInSlice(prev.cabinetAssignments, res.assignment),
-        }),
-        { touchesPublicSlice: true },
-      );
-      if (res.assignment?.user_id === currentUser?.id) {
-        await refreshMeOnly();
-      }
-      setToastMsg(`Penugasan Staff ${staffName} pada ${compartment.name} telah diakhiri.`);
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Gagal mencabut penugasan staff.");
-    } finally {
-      setIsBusy(false);
-    }
-  };
 
   const unitProjectIds = unitProjects.map((p) => p.id);
   const unitProjectSet = new Set(unitProjectIds);
@@ -253,8 +161,22 @@ export default function WorkspaceOverviewPage({
     { id: "proker", label: "Daftar Proker", icon: FolderKanban, count: unitProjects.length },
     { id: "progress", label: "Laporan Progres", icon: Sparkles, count: unitProgressCount },
     { id: "roster", label: "Tim & Roster", icon: Users, count: unitRoster.length },
-    { id: "letters", label: "Persuratan & LPJ", icon: Mail, count: unitLettersCount + unitLpjs.length },
-    { id: "finance", label: "Keuangan Unit & Proker", icon: Wallet, count: unitFinanceCount },
+    ...(contextType === "compartment"
+      ? [
+          {
+            id: "letters" as UnitTab,
+            label: "Persuratan & LPJ",
+            icon: Mail,
+            count: unitLettersCount + unitLpjs.length,
+          },
+          {
+            id: "finance" as UnitTab,
+            label: "Keuangan Unit & Proker",
+            icon: Wallet,
+            count: unitFinanceCount,
+          },
+        ]
+      : []),
     { id: "events", label: "Event Proker", icon: CalendarCheck, count: unitEvents.length },
     { id: "internal", label: "Kegiatan & Kalender", icon: Calendar },
   ];
@@ -299,7 +221,7 @@ export default function WorkspaceOverviewPage({
           <div className="p-3.5 rounded-xl bg-white border border-[#E6DCD6] space-y-3">
             <div className="px-2 pb-2.5 border-b border-[#EDE4DF]">
               <span className="text-[11px] font-mono uppercase tracking-wider text-[#AF7D66] font-bold block">
-                Pengelolaan Proker
+                {contextType === "field" ? "Kompartemen & Proker" : "Pengelolaan Proker"}
               </span>
               <strong className="font-serif text-base text-wine-950 block truncate mt-0.5">
                 {currentUnit.name}
@@ -378,49 +300,17 @@ export default function WorkspaceOverviewPage({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {canManageCompartment && currentUser && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedStaffCandidate(null);
-                    setStaffModalOpen(true);
-                  }}
-                  className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-[#FAF6F3] border border-[#E6DCD6] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <UserPlus className="w-3.5 h-3.5 text-brand-burgundy" />
-                  <span>Kelola Staff ({activeCompartmentStaff.length})</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCreateProjOpen(true)}
-                  className="min-h-[38px] px-4 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Buat Proker Baru</span>
-                </button>
-              </>
-            )}
-
-            {contextType === "compartment" && (
+          {contextType === "field" && (
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <Link
-                href={`/workspace/${workspaceId}/pleno`}
+                href={`/workspace/${workspaceId}/calendar`}
                 className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-[#FAF6F3] border border-[#E6DCD6] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
               >
-                <ClipboardList className="w-3.5 h-3.5 text-brand-burgundy" />
-                <span>Pleno &amp; Aktivitas Unit</span>
+                <Calendar className="w-3.5 h-3.5 text-[#8C563E]" />
+                <span>Kalender Unit</span>
               </Link>
-            )}
-
-            <Link
-              href={`/workspace/${workspaceId}/calendar`}
-              className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-[#FAF6F3] border border-[#E6DCD6] hover:border-brand-burgundy/40 text-wine-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
-            >
-              <Calendar className="w-3.5 h-3.5 text-[#8C563E]" />
-              <span>Kalender Unit</span>
-            </Link>
-          </div>
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 pt-3 border-t border-[#EDE4DF]">
@@ -448,25 +338,67 @@ export default function WorkspaceOverviewPage({
             </strong>
           </div>
 
-          <div className="p-2.5 sm:p-3.5 rounded-xl bg-white border border-[#E6DCD6]">
-            <span className="text-[11px] font-mono uppercase font-bold text-[#5E524E] flex items-center gap-1.5">
-              <Mail className="w-3.5 h-3.5 text-sky-700" />
-              <span>Persuratan Terkait</span>
-            </span>
-            <strong className="font-serif text-base sm:text-lg font-bold text-wine-950 block mt-0.5 tabular-nums">
-              {unitLettersCount}
-            </strong>
-          </div>
+          {contextType === "field" ? (
+            <Link
+              href="/organization/correspondence?scope=unit"
+              className="p-2.5 sm:p-3.5 rounded-xl bg-white border border-[#E6DCD6] hover:border-brand-burgundy/40 transition-colors block group"
+            >
+              <span className="text-[11px] font-mono uppercase font-bold text-[#5E524E] flex items-center justify-between gap-1.5">
+                <span className="flex items-center gap-1.5">
+                  <Mail className="w-3.5 h-3.5 text-sky-700" />
+                  <span>Persuratan Bidang</span>
+                </span>
+                <ArrowRight className="w-3 h-3 text-brand-burgundy opacity-70 group-hover:translate-x-0.5 transition-transform" />
+              </span>
+              <strong className="font-serif text-base sm:text-lg font-bold text-wine-950 block mt-0.5 tabular-nums">
+                {unitLettersCount}
+              </strong>
+              <span className="text-[10px] text-brand-burgundy font-semibold">
+                Buka di Administrasi Bidang
+              </span>
+            </Link>
+          ) : (
+            <div className="p-2.5 sm:p-3.5 rounded-xl bg-white border border-[#E6DCD6]">
+              <span className="text-[11px] font-mono uppercase font-bold text-[#5E524E] flex items-center gap-1.5">
+                <Mail className="w-3.5 h-3.5 text-sky-700" />
+                <span>Persuratan Terkait</span>
+              </span>
+              <strong className="font-serif text-base sm:text-lg font-bold text-wine-950 block mt-0.5 tabular-nums">
+                {unitLettersCount}
+              </strong>
+            </div>
+          )}
 
-          <div className="p-2.5 sm:p-3.5 rounded-xl bg-white border border-[#E6DCD6]">
-            <span className="text-[11px] font-mono uppercase font-bold text-[#225E44] flex items-center gap-1.5">
-              <Wallet className="w-3.5 h-3.5" />
-              <span>Transaksi Unit</span>
-            </span>
-            <strong className="font-serif text-base sm:text-lg font-bold text-[#153B2A] block mt-0.5 tabular-nums">
-              {unitFinanceCount}
-            </strong>
-          </div>
+          {contextType === "field" ? (
+            <Link
+              href="/organization/finance?scope=unit"
+              className="p-2.5 sm:p-3.5 rounded-xl bg-white border border-[#E6DCD6] hover:border-brand-burgundy/40 transition-colors block group"
+            >
+              <span className="text-[11px] font-mono uppercase font-bold text-[#225E44] flex items-center justify-between gap-1.5">
+                <span className="flex items-center gap-1.5">
+                  <Wallet className="w-3.5 h-3.5" />
+                  <span>Keuangan Bidang</span>
+                </span>
+                <ArrowRight className="w-3 h-3 text-[#225E44] opacity-70 group-hover:translate-x-0.5 transition-transform" />
+              </span>
+              <strong className="font-serif text-base sm:text-lg font-bold text-[#153B2A] block mt-0.5 tabular-nums">
+                {unitFinanceCount}
+              </strong>
+              <span className="text-[10px] text-[#225E44] font-semibold">
+                Buka di Administrasi Bidang
+              </span>
+            </Link>
+          ) : (
+            <div className="p-2.5 sm:p-3.5 rounded-xl bg-white border border-[#E6DCD6]">
+              <span className="text-[11px] font-mono uppercase font-bold text-[#225E44] flex items-center gap-1.5">
+                <Wallet className="w-3.5 h-3.5" />
+                <span>Transaksi Unit</span>
+              </span>
+              <strong className="font-serif text-base sm:text-lg font-bold text-[#153B2A] block mt-0.5 tabular-nums">
+                {unitFinanceCount}
+              </strong>
+            </div>
+          )}
         </div>
       </section>
 
@@ -506,93 +438,6 @@ export default function WorkspaceOverviewPage({
         >
           {activeTab === "proker" && (
             <>
-
-      {contextType === "compartment" && compartment && (
-        <section className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h2 className="font-serif text-lg font-bold text-wine-950 flex items-center gap-2">
-                <Users className="w-4 h-4 text-brand-burgundy" />
-                <span>Staff {compartment.name} ({activeCompartmentStaff.length})</span>
-              </h2>
-              <p className="text-xs text-neutral-dark">
-                Penunjukan &amp; pencabutan Staff Kompartemen merupakan wewenang Kepala Kompartemen (wajib Kader Terverifikasi). Staff aktif otomatis mewarisi hak penuh Paket Layanan Khusus unit ini.
-              </p>
-            </div>
-            {canManageCompartment && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedStaffCandidate(null);
-                  setStaffModalOpen(true);
-                }}
-                className="min-h-[42px] px-4 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold inline-flex items-center gap-1.5 self-start sm:self-auto shrink-0"
-              >
-                <UserPlus className="w-3.5 h-3.5" />
-                <span>Tunjuk Staff via NIM</span>
-              </button>
-            )}
-          </div>
-
-          {activeCompartmentStaff.length > 0 ? (
-            <div className="overflow-x-auto rounded-2xl border border-[#E7DDD5]">
-              <table className="w-full text-left border-collapse min-w-[560px]">
-                <thead className="bg-[#FAF6F3] border-b border-[#E2D7D0]">
-                  <tr className="text-[11px] font-mono uppercase tracking-wider text-[#5C5350] font-bold">
-                    <th className="py-3 px-4 w-12">No</th>
-                    <th className="py-3 px-4">Nama Lengkap</th>
-                    <th className="py-3 px-4">NIM</th>
-                    <th className="py-3 px-4">Jabatan</th>
-                    {canManageCompartment && <th className="py-3 px-4 text-right">Aksi</th>}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#EFE7E1] text-xs bg-white">
-                  {activeCompartmentStaff.map((asg, index) => {
-                    const usr = store.users.find((u) => u.id === asg.user_id);
-                    if (!usr) return null;
-                    return (
-                      <tr key={asg.id} className="hover:bg-[#FAF6F3]/80 transition-colors">
-                        <td className="py-3 px-4 font-mono text-[#6B6260]">{index + 1}</td>
-                        <td className="py-3 px-4">
-                          <strong className="font-serif text-sm text-wine-950 block">{usr.name}</strong>
-                          <span className="text-[11px] text-neutral-dark">{usr.email}</span>
-                        </td>
-                        <td className="py-3 px-4 font-mono font-semibold text-wine-950 whitespace-nowrap">
-                          {usr.nim || "-"}
-                        </td>
-                        <td className="py-3 px-4">
-                          <span className="px-2.5 py-0.5 rounded-full bg-[#FAF6F3] border border-[#E7DDD5] text-brand-burgundy text-[11px] font-semibold">
-                            {asg.position_title || "Staff Kompartemen"}
-                          </span>
-                        </td>
-                        {canManageCompartment && (
-                          <td className="py-3 px-4 text-right whitespace-nowrap">
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => void handleRevokeStaff(asg.id, usr.name)}
-                              className="min-h-[34px] px-3 py-1 rounded-full bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[11px] font-semibold inline-flex items-center gap-1 disabled:opacity-40 transition-colors"
-                              title="Cabut Penugasan Staff"
-                            >
-                              <UserMinus className="w-3.5 h-3.5" />
-                              <span>Cabut</span>
-                            </button>
-                          </td>
-                        )}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <p className="text-xs text-neutral-dark p-4 rounded-2xl bg-[#FAF6F3] border border-dashed border-[#D8CAC1] text-center">
-              Belum ada Staff Kompartemen aktif pada unit ini.
-            </p>
-          )}
-        </section>
-      )}
-
       {contextType === "field" && fieldComps.length > 0 && (
         <section className="space-y-3">
           <h2 className="font-serif text-lg font-bold text-wine-950 flex items-center gap-2">
@@ -776,8 +621,8 @@ export default function WorkspaceOverviewPage({
             </div>
           )}
 
-          {/* TAB 4: PERSURATAN & LPJ (UNIT, KOMPARTEMEN BAWAHAN & PROKER) */}
-          {activeTab === "letters" && (
+          {/* TAB 4: PERSURATAN & LPJ (KHUSUS KOMPARTEMEN; BIDANG LEWAT MENU ADMINISTRASI BIDANG) */}
+          {contextType === "compartment" && activeTab === "letters" && (
             <div className="space-y-4">
               <div className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5">
                 <div className="pb-2.5 border-b border-[#EDE4DF]">
@@ -785,21 +630,14 @@ export default function WorkspaceOverviewPage({
                     Persuratan &amp; LPJ {currentUnit.name} ({unitLettersCount})
                   </h2>
                   <p className="text-xs text-[#5E524E]">
-                    {contextType === "field"
-                      ? `Pantauan terintegrasi Surat Utama (Proposal H-21, Justifikasi, LPJ/TAK H+5) & Surat Pendukung dari tingkat Bidang, Kompartemen bawahan, serta Program Kerja di bawah ${currentUnit.name}.`
-                      : `Kelola dan pantau Surat Utama (Proposal H-21, Justifikasi, LPJ/TAK H+5) & Surat Pendukung untuk ${currentUnit.name} beserta program kerjanya.`}
+                    {`Kelola dan pantau Surat Utama (Proposal H-21, Justifikasi, LPJ/TAK H+5) & Surat Pendukung untuk ${currentUnit.name} beserta program kerjanya.`}
                   </p>
                 </div>
 
                 <ActivityCorrespondencePanel
                   mode="organization"
-                  scopedFieldId={contextType === "field" ? field?.id : undefined}
-                  scopedCompartmentId={contextType === "compartment" ? compartment?.id : undefined}
-                  canCreateActivity={
-                    contextType === "compartment"
-                      ? canManageCompartment || isCompartmentStaff
-                      : false
-                  }
+                  scopedCompartmentId={compartment?.id}
+                  canCreateActivity={canManageCompartment || isCompartmentStaff}
                 />
               </div>
 
@@ -840,8 +678,8 @@ export default function WorkspaceOverviewPage({
             </div>
           )}
 
-          {/* TAB 5: KEUANGAN UNIT & PROKER */}
-          {activeTab === "finance" && (
+          {/* TAB 5: KEUANGAN KOMPARTEMEN & PROKER (BIDANG LEWAT MENU ADMINISTRASI BIDANG) */}
+          {contextType === "compartment" && activeTab === "finance" && (
             <div className="space-y-4">
               <div className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5">
                 <div className="pb-2.5 border-b border-[#EDE4DF]">
@@ -855,19 +693,11 @@ export default function WorkspaceOverviewPage({
                 <UnitActivityFinancePanel
                   unitLabel={currentUnit.name}
                   cabinetId={currentUnit.cabinet_id}
-                  compartmentId={contextType === "compartment" ? currentUnit.id : null}
-                  fieldId={contextType === "field" ? currentUnit.id : null}
-                  canWrite={
-                    contextType === "compartment"
-                      ? canManageCompartment || isCompartmentStaff
-                      : Boolean(permissions?.isKabid)
-                  }
+                  compartmentId={currentUnit.id}
+                  fieldId={null}
+                  canWrite={canManageCompartment || isCompartmentStaff}
                 />
               </div>
-
-              {contextType === "field" && field && (
-                <FieldSubordinateFinanceOverview field={field} showProjectsSummary={false} />
-              )}
 
               <div className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5">
                 <div className="pb-2.5 border-b border-[#EDE4DF]">
@@ -976,50 +806,6 @@ export default function WorkspaceOverviewPage({
       </AnimatePresence>
         </div>
       </div>
-
-      {canManageCompartment && compartment && (
-        <EditorialModal
-          isOpen={staffModalOpen}
-          onClose={() => setStaffModalOpen(false)}
-          badge="Kewenangan Kepala Kompartemen"
-          title={`Tunjuk Staff ${compartment.name}`}
-          subtitle="Cari Kader Terverifikasi berdasarkan NIM atau nama untuk bergabung menjadi Staff Kompartemen pada periode kabinet aktif."
-          maxWidth="md"
-          footer={
-            <>
-              <button
-                type="button"
-                onClick={() => setStaffModalOpen(false)}
-                className="px-4 py-2 rounded-full border border-[#E9E1DC] bg-white text-xs font-semibold text-wine-950"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                disabled={!selectedStaffCandidate || isBusy}
-                onClick={() => void handleAppointStaff()}
-                className="px-5 py-2 rounded-full bg-brand-burgundy hover:bg-brand-darkWine disabled:opacity-40 text-white text-xs font-semibold shadow-sm"
-              >
-                {isBusy ? "Menyimpan..." : "Tetapkan Staff Kompartemen"}
-              </button>
-            </>
-          }
-        >
-          <CadreNimLookup
-            users={store.users}
-            assignedUserIds={activeStaffUserIds}
-            blockedReasonsByUserId={buildStaffAppointmentBlockedMap(
-              store.cabinet_assignments,
-              compartment.cabinet_id,
-              compartment.id,
-            )}
-            selectedUserId={selectedStaffCandidate?.id}
-            mode="select"
-            onSelect={(u) => setSelectedStaffCandidate(u)}
-            onClearSelection={() => setSelectedStaffCandidate(null)}
-          />
-        </EditorialModal>
-      )}
 
       {canManageCompartment && currentUser && (
         <CreateProjectModal
