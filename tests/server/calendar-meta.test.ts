@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { resolveCalendarEventOrigin } from "@/lib/calendar-meta";
+import {
+  partitionDashboardAnnouncements,
+  resolveCalendarEventOrigin,
+  toWibDateString,
+} from "@/lib/calendar-meta";
 import type { CalendarEvent, User } from "@/types/domain";
 
 const FIELDS = [{ id: "field-1", name: "Bidang 1: OKK" }];
@@ -69,5 +73,53 @@ describe("resolveCalendarEventOrigin", () => {
     expect(meta.unitLevelBadge).toBe("Bidang");
     expect(meta.organizerLabel).toBe("Bidang 1: OKK");
     expect(meta.creatorName).toBe("Tiko Pranata");
+  });
+});
+
+describe("partitionDashboardAnnouncements", () => {
+  it("excludes past-day events and falls back cleanly when nothing upcoming exists", () => {
+    const nowWibDec23Morning = new Date("2026-12-22T22:50:00Z"); // 2026-12-23 05:50 WIB
+    expect(toWibDateString(nowWibDec23Morning)).toBe("2026-12-23");
+
+    const pastOnly = [
+      makeEvent({
+        id: "past-1",
+        start_time: "2026-12-21T12:00:00Z", // 21 Des 19:00 WIB
+        end_time: "2026-12-21T14:00:00Z",
+      }),
+    ];
+    const resPast = partitionDashboardAnnouncements(pastOnly, nowWibDec23Morning);
+    expect(resPast.todayEvents).toHaveLength(0);
+    expect(resPast.upcomingEvents).toHaveLength(0);
+    expect(resPast.items).toHaveLength(0);
+  });
+
+  it("prioritizes today (including multi-day active events) over future events", () => {
+    const nowWibDec23 = new Date("2026-12-22T17:05:00Z"); // 2026-12-23 00:05 WIB
+    const events = [
+      makeEvent({
+        id: "past-1",
+        start_time: "2026-12-21T12:00:00Z",
+        end_time: "2026-12-21T14:00:00Z",
+      }),
+      makeEvent({
+        id: "today-1",
+        start_time: "2026-12-23T02:00:00Z", // 23 Des 09:00 WIB
+        end_time: "2026-12-23T04:00:00Z",
+      }),
+      makeEvent({
+        id: "future-1",
+        start_time: "2026-12-25T02:00:00Z",
+        end_time: "2026-12-25T04:00:00Z",
+      }),
+    ];
+    const res = partitionDashboardAnnouncements(events, nowWibDec23);
+    expect(res.isShowingToday).toBe(true);
+    expect(res.items.map((e) => e.id)).toEqual(["today-1"]);
+
+    const futureOnly = events.filter((e) => e.id !== "today-1");
+    const resFuture = partitionDashboardAnnouncements(futureOnly, nowWibDec23);
+    expect(resFuture.isShowingToday).toBe(false);
+    expect(resFuture.items.map((e) => e.id)).toEqual(["future-1"]);
   });
 });

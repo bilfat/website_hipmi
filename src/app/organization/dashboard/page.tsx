@@ -10,7 +10,10 @@ import { CreateProjectModal } from "@/components/organization/create-project-mod
 import { LetterDetailModal } from "@/components/organization/letter-modals";
 import { FundRequestDetailModal } from "@/components/organization/finance-modals";
 import { EditorialModal } from "@/components/ui/editorial-modal";
-import { resolveCalendarEventOrigin } from "@/lib/calendar-meta";
+import {
+  partitionDashboardAnnouncements,
+  resolveCalendarEventOrigin,
+} from "@/lib/calendar-meta";
 import {
   CalendarEvent,
   CorrespondenceRequest,
@@ -100,28 +103,10 @@ export default function OrganizationDashboardPage() {
 
   // ==================== BLOK 1: PENGUMUMAN HARI INI (FROM KALENDER ORGANISASI 00.01 WIB) ====================
   const calendarEvents = store.calendar_events || [];
-  const todayStr = new Date().toISOString().split("T")[0];
-
-  const todayCalendarEvents = useMemo(
-    () =>
-      calendarEvents
-        .filter((ev) => (ev.start_time || "").slice(0, 10) === todayStr)
-        .sort((a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime()),
-    [calendarEvents, todayStr]
+  const { isShowingToday, items: announcementItems } = useMemo(
+    () => partitionDashboardAnnouncements(calendarEvents),
+    [calendarEvents],
   );
-
-  const upcomingCalendarEvents = useMemo(
-    () =>
-      [...calendarEvents]
-        .sort((a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime())
-        .slice(0, 3),
-    [calendarEvents]
-  );
-
-  const isShowingToday = todayCalendarEvents.length > 0;
-  const announcementItems = isShowingToday
-    ? todayCalendarEvents
-    : upcomingCalendarEvents.slice(0, 2);
 
   const isUnitRole = profile === "kakom" || profile === "kabid" || profile === "staff";
   const myComp =
@@ -1029,7 +1014,7 @@ export default function OrganizationDashboardPage() {
               </div>
             ) : (
               <div className="p-5 rounded-lg bg-[#FAF6F3] border border-dashed border-[#E6DCD6] text-xs sm:text-sm text-[#5E524E] text-center">
-                Belum ada kegiatan yang dijadwalkan pada Kalender.
+                Tidak ada pengumuman kegiatan untuk hari ini maupun jadwal mendatang.
               </div>
             )}
           </section>

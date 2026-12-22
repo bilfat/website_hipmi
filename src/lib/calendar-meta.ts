@@ -107,3 +107,58 @@ export function resolveCalendarEventOrigin(
     creatorName: rawOwnerName,
   };
 }
+
+/** Formats a Date or ISO timestamp as YYYY-MM-DD in Asia/Jakarta (WIB). */
+export function toWibDateString(input: Date | string): string {
+  const dt = input instanceof Date ? input : new Date(input);
+  if (Number.isNaN(dt.getTime())) return "";
+  return dt.toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
+}
+
+/** Partitions calendar events into active today vs strictly upcoming (never past-day items). */
+export function partitionDashboardAnnouncements<T extends CalendarEvent>(
+  events: ReadonlyArray<T>,
+  now: Date = new Date(),
+): {
+  todayWibStr: string;
+  todayEvents: T[];
+  upcomingEvents: T[];
+  isShowingToday: boolean;
+  items: T[];
+} {
+  const todayWibStr = toWibDateString(now);
+  const todayEvents: T[] = [];
+  const upcomingEvents: T[] = [];
+
+  for (const ev of events) {
+    const startDate = toWibDateString(ev.start_time);
+    if (!startDate) continue;
+    const rawEnd = ev.end_time ? toWibDateString(ev.end_time) : "";
+    const effectiveEnd = rawEnd && rawEnd >= startDate ? rawEnd : startDate;
+
+    if (effectiveEnd < todayWibStr) {
+      continue;
+    }
+    if (startDate <= todayWibStr && effectiveEnd >= todayWibStr) {
+      todayEvents.push(ev);
+    } else if (startDate > todayWibStr) {
+      upcomingEvents.push(ev);
+    }
+  }
+
+  const byStartAsc = (a: T, b: T) =>
+    new Date(a.start_time).getTime() - new Date(b.start_time).getTime();
+
+  todayEvents.sort(byStartAsc);
+  upcomingEvents.sort(byStartAsc);
+
+  const limitedUpcoming = upcomingEvents.slice(0, 3);
+  const isShowingToday = todayEvents.length > 0;
+  return {
+    todayWibStr,
+    todayEvents,
+    upcomingEvents: limitedUpcoming,
+    isShowingToday,
+    items: isShowingToday ? todayEvents : limitedUpcoming.slice(0, 2),
+  };
+}

@@ -370,7 +370,7 @@ function getActivitySummaryMeta(
   if (hasOverdue) {
     const firstOverdue = metas.find((m) => m.meta.state === "overdue")!;
     return {
-      label: `Peringatan: ${firstOverdue.meta.badgeText}`,
+      label: firstOverdue.meta.badgeText,
       tone: "bg-rose-50 text-rose-800 border-rose-200",
       hasOverdue,
       hasRevision,
@@ -380,7 +380,7 @@ function getActivitySummaryMeta(
   }
   if (hasPendingReview) {
     return {
-      label: "Sedang Direview Sekum",
+      label: "Review Sekum",
       tone: "bg-amber-50 text-amber-900 border-amber-200",
       hasOverdue,
       hasRevision,
@@ -390,7 +390,7 @@ function getActivitySummaryMeta(
   }
   if (allMandatoryDone) {
     return {
-      label: "Proposal, LPJ & TAK Selesai",
+      label: "Lengkap",
       tone: "bg-emerald-50 text-emerald-800 border-emerald-200",
       hasOverdue,
       hasRevision,
@@ -409,9 +409,8 @@ function getActivitySummaryMeta(
       allMandatoryDone,
     };
   }
-  const proposalMeta = metas.find((m) => m.type === "proposal")!.meta;
   return {
-    label: `Pengingat Proposal ${formatDateId(proposalMeta.targetDateIso || "")}`,
+    label: "Terjadwal",
     tone: "bg-[#FCF8F6] text-wine-800 border-[#E9E1DC]",
     hasOverdue,
     hasRevision,
@@ -1872,17 +1871,17 @@ export function ActivityCorrespondencePanel({
                             <td className="py-3 px-3 font-mono text-xs font-bold text-wine-700 tabular-nums">
                               {idx + 1}
                             </td>
-                            <td className="py-3 px-3 max-w-[260px]">
-                              <div className="space-y-1">
-                                <strong className="font-serif text-sm font-bold text-wine-950 block leading-snug">
-                                  {act.activity_name}
-                                </strong>
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] text-wine-800">
+                            <td className="py-3 px-3 min-w-[240px] max-w-[300px]">
+                              <div className="space-y-1.5">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span
+                                    title={originText}
+                                    className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-[#FCF8F6] border border-[#E9E1DC] text-wine-800 whitespace-nowrap max-w-[170px] sm:max-w-[210px] truncate"
+                                  >
                                     {originText}
                                   </span>
                                   <span
-                                    className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border inline-flex items-center gap-1 ${summaryMeta.tone}`}
+                                    className={`text-[10px] font-semibold px-2 py-0.5 rounded-md border whitespace-nowrap inline-flex items-center gap-1 ${summaryMeta.tone}`}
                                   >
                                     {(summaryMeta.hasOverdue || summaryMeta.hasRevision) && (
                                       <AlertTriangle className="w-2.5 h-2.5" />
@@ -1890,6 +1889,9 @@ export function ActivityCorrespondencePanel({
                                     {summaryMeta.label}
                                   </span>
                                 </div>
+                                <strong className="font-serif text-sm font-bold text-wine-950 block leading-snug">
+                                  {act.activity_name}
+                                </strong>
                               </div>
                             </td>
                             <td className="py-3 px-3 whitespace-nowrap">
