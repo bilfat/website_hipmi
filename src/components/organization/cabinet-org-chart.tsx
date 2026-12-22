@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { useAppData } from "@/lib/client/app-data";
 import { InteractiveDiagramCanvas } from "@/components/ui/interactive-diagram-canvas";
-import { UserAvatar } from "@/components/ui/user-avatar";
+import { ProfilePortrait, UserAvatar } from "@/components/ui/user-avatar";
 import { ModalPortal } from "@/components/ui/modal-portal";
 
 interface OfficeholderProfile {
@@ -1066,33 +1066,24 @@ export const CabinetOrgChart: React.FC = () => {
                           key={`${holder.name}-${idx}`}
                           className="p-3.5 sm:p-4 rounded-xl sm:rounded-2xl bg-surface-ivory border border-neutral-border space-y-3"
                         >
-                          {/* Profile + Photo */}
-                          <div className="flex items-center gap-3.5">
-                            {holder.photoUrl && holder.isFullBodyPhoto ? (
-                              <img
-                                src={holder.photoUrl}
-                                alt={`Foto profil ${holder.name}`}
-                                className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover object-top shrink-0 border border-brand-antique-gold/60 bg-surface-white shadow-sm"
-                              />
-                            ) : (
-                              <UserAvatar
-                                src={holder.photoUrl}
-                                name={holder.name}
-                                className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl border border-brand-antique-gold/60"
-                                textClassName="text-lg sm:text-xl font-display"
-                              />
-                            )}
+                          {/* Vertical Portrait First (Frameless), Details Underneath */}
+                          <div className="flex flex-col items-center text-center gap-3.5 pt-1">
+                            <ProfilePortrait
+                              src={holder.photoUrl}
+                              name={holder.name}
+                              className="w-44 h-52 sm:w-52 sm:h-60"
+                            />
 
-                            <div className="min-w-0 flex-1 space-y-1">
-                              <span className="inline-block px-2 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy text-[11px] font-ui font-bold uppercase tracking-wide">
+                            <div className="w-full space-y-1.5">
+                              <span className="inline-block px-2.5 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy text-[11px] font-ui font-bold uppercase tracking-wide">
                                 {holder.positionTitle}
                               </span>
-                              <h4 className="font-display font-bold text-base sm:text-lg text-wine-950 leading-tight">
+                              <h4 className="font-display font-bold text-lg sm:text-xl text-wine-950 leading-tight">
                                 {holder.name}
                               </h4>
                               {(holder.studyProgram || holder.faculty) && (
-                                <div className="flex items-start gap-1.5 text-xs text-neutral-dark font-ui pt-0.5">
-                                  <GraduationCap className="w-3.5 h-3.5 text-gold-700 shrink-0 mt-0.5" />
+                                <div className="inline-flex items-center justify-center gap-1.5 text-xs text-neutral-dark font-ui pt-0.5">
+                                  <GraduationCap className="w-3.5 h-3.5 text-gold-700 shrink-0" />
                                   <span className="leading-snug">
                                     {[holder.studyProgram, holder.faculty]
                                       .filter(Boolean)

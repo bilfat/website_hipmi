@@ -12,7 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { useAppData } from "@/lib/client/app-data";
-import { UserAvatar } from "@/components/ui/user-avatar";
+import { ProfilePortrait, UserAvatar } from "@/components/ui/user-avatar";
 import { ModalPortal } from "@/components/ui/modal-portal";
 
 interface CabinetRosterItem {
@@ -422,46 +422,35 @@ export const CabinetMembersDirectory: React.FC = () => {
               transition={{ duration: 0.2 }}
               className="bg-surface-white rounded-2xl max-w-md w-full max-h-[90dvh] flex flex-col border border-brand-antique-gold/60 shadow-modal overflow-hidden relative"
             >
-              <div className="p-4 sm:p-6 bg-gradient-to-r from-brand-dark-wine to-brand-burgundy text-white flex items-start justify-between gap-3 shrink-0">
-                <div className="flex items-center gap-3.5 min-w-0">
-                  {(selectedMember.realPhoto || selectedMember.avatarUrl) &&
-                  selectedMember.isFullBodyPhoto ? (
-                    <img
-                      src={selectedMember.realPhoto || selectedMember.avatarUrl}
-                      alt={`Foto profil ${selectedMember.name}`}
-                      className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover object-top shrink-0 border-2 border-brand-antique-gold/75 bg-surface-white shadow-md"
-                    />
-                  ) : (
-                    <UserAvatar
-                      src={selectedMember.realPhoto || selectedMember.avatarUrl}
-                      name={selectedMember.name}
-                      className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl border-2 border-brand-antique-gold/75 object-top"
-                      textClassName="text-lg sm:text-xl font-display"
-                    />
-                  )}
-                  <div className="space-y-1 min-w-0">
-                    <span className="inline-block px-2.5 py-0.5 rounded bg-gold-500/20 text-gold-200 border border-brand-antique-gold/40 text-[11px] font-ui font-bold uppercase tracking-wider">
+              <button
+                type="button"
+                onClick={() => setSelectedMember(null)}
+                aria-label="Tutup"
+                className="absolute top-3.5 right-3.5 z-10 min-h-[40px] min-w-[40px] rounded-full bg-surface-ivory hover:bg-brand-burgundy text-wine-950 hover:text-white border border-neutral-border transition-colors flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+
+              <div className="p-4 sm:p-6 space-y-4 font-ui overflow-y-auto flex-1 min-h-0">
+                {/* Large Frameless Portrait on Top + Details Underneath */}
+                <div className="flex flex-col items-center text-center gap-3 pt-2">
+                  <ProfilePortrait
+                    src={selectedMember.realPhoto || selectedMember.avatarUrl}
+                    name={selectedMember.name}
+                    className="w-44 h-52 sm:w-52 sm:h-60"
+                  />
+                  <div className="space-y-1">
+                    <span className="inline-block px-2.5 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy border border-brand-burgundy/20 text-[11px] font-ui font-bold uppercase tracking-wider">
                       {selectedMember.tier} • KABINET ARTHAKARSA
                     </span>
-                    <h3 id="member-modal-title" className="font-display text-lg sm:text-2xl font-bold leading-tight">
+                    <h3 id="member-modal-title" className="font-display text-xl sm:text-2xl font-bold text-wine-950 leading-tight">
                       {selectedMember.name}
                     </h3>
-                    <p className="text-xs text-gold-200/90 font-ui font-medium">
+                    <p className="text-xs sm:text-sm text-brand-burgundy font-ui font-semibold">
                       {selectedMember.role}
                     </p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedMember(null)}
-                  aria-label="Tutup"
-                  className="min-h-[44px] min-w-[44px] rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors flex items-center justify-center shrink-0"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              <div className="p-4 sm:p-6 space-y-4 font-ui overflow-y-auto flex-1 min-h-0">
                 <div className="p-4 rounded-xl sm:rounded-2xl bg-surface-ivory border border-neutral-border space-y-2">
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <span className="text-neutral-dark font-medium">Unit Kerja:</span>

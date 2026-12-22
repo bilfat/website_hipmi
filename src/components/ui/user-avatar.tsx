@@ -51,3 +51,47 @@ export function UserAvatar({
     </div>
   );
 }
+
+interface ProfilePortraitProps {
+  src?: string | null;
+  name?: string | null;
+  className?: string;
+}
+
+/** Large frameless profile portrait (no circle, box, border, or shadow wrapper). */
+export function ProfilePortrait({
+  src,
+  name,
+  className = "w-44 h-52 sm:w-52 sm:h-60",
+}: ProfilePortraitProps) {
+  const [hasError, setHasError] = useState(false);
+
+  useEffect(() => {
+    setHasError(false);
+  }, [src]);
+
+  const cleanSrc = typeof src === "string" ? src.trim() : "";
+
+  if (cleanSrc && !hasError) {
+    return (
+      <div className={`${className} mx-auto flex items-end justify-center shrink-0`}>
+        <img
+          src={cleanSrc}
+          alt={name ? `Foto profil ${name}` : "Foto profil"}
+          onError={() => setHasError(true)}
+          className="w-full h-full object-contain object-bottom block select-none"
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      role="img"
+      aria-label={name || "Pengguna"}
+      className={`${className} mx-auto flex items-center justify-center font-display text-4xl font-bold text-brand-burgundy/40 select-none`}
+    >
+      {getInitials(name)}
+    </div>
+  );
+}
