@@ -12,14 +12,10 @@ import {
   parseJsonBody,
   requireAuth,
 } from "@/lib/server/http";
-import {
-  createUserNotification,
-  recordActivityLog,
-  recordAuditLog,
-} from "@/lib/server/logging";
+import { appendRevisionNote } from "@/lib/correspondence-notes";
+import { createUserNotification } from "@/lib/server/logging";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 import { assertActiveCabinetScope } from "@/lib/server/scope-access";
-import { resolveActorName } from "@/lib/server/workspace-domain";
 
 export const dynamic = "force-dynamic";
 
@@ -152,7 +148,9 @@ export async function PATCH(
     const admin = createSupabaseAdminClient();
     const { data: existing } = await admin
       .from("correspondence_requests")
-      .select("*")
+      .select(
+        "*, correspondence_checklists(id, item_label, is_checked, checked_by, sort_order, checked_at)",
+      )
       .eq("id", id)
       .maybeSingle();
 
@@ -169,6 +167,15 @@ export async function PATCH(
       submitter_user_id: string;
       title: string;
       status: string;
+      reviewer_notes?: string | null;
+      correspondence_checklists?: Array<{
+        id: string;
+        item_label: string;
+        is_checked: boolean;
+        checked_by?: string | null;
+        sort_order?: number | null;
+        checked_at?: string | null;
+      }>;
     };
     await assertCabinetActive(admin, row.cabinet_id);
     assertActiveCabinetScope(auth.perms, row.cabinet_id);
@@ -192,22 +199,32 @@ export async function PATCH(
           "SEKUM_REQUIRED",
         );
       }
+      const checkedAtIso = parsed.toggle_checklist_checked ? new Date().toISOString() : null;
       await admin
         .from("correspondence_checklists")
         .update({
           is_checked: Boolean(parsed.toggle_checklist_checked),
           checked_by: auth.userId,
-          checked_at: parsed.toggle_checklist_checked ? new Date().toISOString() : null,
+          checked_at: checkedAtIso,
         })
         .eq("id", parsed.toggle_checklist_id)
         .eq("correspondence_id", row.id);
 
+      if (row.correspondence_checklists) {
+        row.correspondence_checklists = row.correspondence_checklists.map((c) =>
+          c.id === parsed.toggle_checklist_id
+            ? {
+                ...c,
+                is_checked: Boolean(parsed.toggle_checklist_checked),
+                checked_by: auth.userId,
+                checked_at: checkedAtIso,
+              }
+            : c,
+        );
+      }
+
       if (parsed.status === undefined) {
-        const { data: currentChecklists } = await admin
-          .from("correspondence_checklists")
-          .select("id, is_checked")
-          .eq("correspondence_id", row.id);
-        const list = currentChecklists ?? [];
+        const list = row.correspondence_checklists ?? [];
         const allChecked = list.length > 0 && list.every((c) => Boolean(c.is_checked));
         if (allChecked && row.status !== "completed") {
           patch.status = "completed";
@@ -344,30 +361,42 @@ export async function PATCH(
       if (!isReviewer) {
         throw new ApiError(403, "Hanya Sekretaris Umum yang dapat menambahkan catatan review", "SEKUM_REQUIRED");
       }
-      patch.reviewer_notes = parsed.reviewer_notes;
-    }
-
-    if (Object.keys(patch).length > 0) {
-      const { error: updateErr } = await admin
-        .from("correspondence_requests")
-        .update(patch)
-        .eq("id", row.id);
-      if (updateErr) {
-        throwMappedDbError(updateErr, { defaultMessage: "Gagal memperbarui pengajuan surat" });
+      if (parsed.reviewer_notes && parsed.status === "revision_needed") {
+        patch.reviewer_notes = appendRevisionNote(row.reviewer_notes, parsed.reviewer_notes);
+      } else if (parsed.reviewer_notes) {
+        patch.reviewer_notes = parsed.reviewer_notes;
       }
     }
 
-    const { data: refreshed } = await admin
-      .from("correspondence_requests")
-      .select(
-        "*, correspondence_checklists(id, item_label, is_checked, checked_by, sort_order, checked_at)",
-      )
-      .eq("id", row.id)
-      .single();
+    let refreshed: unknown = null;
+    if (Object.keys(patch).length > 0) {
+      const { data: updatedRow, error: updateErr } = await admin
+        .from("correspondence_requests")
+        .update(patch)
+        .eq("id", row.id)
+        .select(
+          "*, correspondence_checklists(id, item_label, is_checked, checked_by, sort_order, checked_at)",
+        )
+        .single();
+      if (updateErr) {
+        throwMappedDbError(updateErr, { defaultMessage: "Gagal memperbarui pengajuan surat" });
+      }
+      refreshed = updatedRow;
+    } else if (parsed.toggle_checklist_id && !hasContentEdits && !parsed.mark_all_checklists_done) {
+      refreshed = row;
+    } else {
+      const { data: freshRow } = await admin
+        .from("correspondence_requests")
+        .select(
+          "*, correspondence_checklists(id, item_label, is_checked, checked_by, sort_order, checked_at)",
+        )
+        .eq("id", row.id)
+        .single();
+      refreshed = freshRow;
+    }
 
     const nextStatus = typeof patch.status === "string" ? patch.status : null;
     if (nextStatus && nextStatus !== row.status) {
-      const actorName = await resolveActorName(admin, auth.userId, auth.email);
       const revNote =
         typeof patch.reviewer_notes === "string" && patch.reviewer_notes.trim()
           ? patch.reviewer_notes.trim()
@@ -379,31 +408,13 @@ export async function PATCH(
             ? `Seluruh kebutuhan surat "${row.title}" telah diverifikasi selesai oleh Sekum.`
             : `Status pengajuan surat Anda kini: ${nextStatus}.`;
 
-      await Promise.all([
-        createUserNotification({
-          userId: row.submitter_user_id,
-          category: "correspondence",
-          title: `Status Surat Diperbarui: ${row.title}`,
-          message: notifMessage,
-          sourceRoute: `/organization/correspondence`,
-        }),
-        recordAuditLog({
-          actorId: auth.userId,
-          actorName,
-          action: "UPDATE_CORRESPONDENCE_STATUS",
-          resourceType: "CorrespondenceRequest",
-          resourceId: row.id,
-          beforeState: { status: row.status },
-          afterState: { status: nextStatus },
-        }),
-        recordActivityLog({
-          actorUserId: auth.userId,
-          actorName,
-          action: "memperbarui status surat",
-          target: `${row.title} -> ${nextStatus}`,
-          module: "Persuratan",
-        }),
-      ]);
+      await createUserNotification({
+        userId: row.submitter_user_id,
+        category: "correspondence",
+        title: `Status Surat Diperbarui: ${row.title}`,
+        message: notifMessage,
+        sourceRoute: `/organization/correspondence`,
+      });
     }
 
     return apiOk({ request: refreshed });

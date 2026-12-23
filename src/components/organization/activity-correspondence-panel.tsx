@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
 import {
@@ -10,6 +10,7 @@ import {
   upsertEntityInSlice,
 } from "@/lib/client/app-data-patchers";
 import { EditorialModal } from "@/components/ui/editorial-modal";
+import { parseRevisionEntries } from "@/lib/correspondence-notes";
 import type {
   CorrespondenceActivity,
   CorrespondenceDocType,
@@ -531,6 +532,8 @@ export function ActivityCorrespondencePanel({
   const [reviewNotesInput, setReviewNotesInput] = useState("");
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [reviewBusy, setReviewBusy] = useState(false);
+  const checklistSeqRef = useRef(0);
+  const checklistQueueRef = useRef<Promise<void>>(Promise.resolve());
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   // Tab 2 (Surat Pendukung / Selain Surat Utama) states
@@ -1178,43 +1181,98 @@ export function ActivityCorrespondencePanel({
   // ==================== HANDLERS: PROGRES & SEKUM REVIEW ====================
   const openDocProgressModal = (doc: CorrespondenceRequest) => {
     setSelectedDocId(doc.id);
-    setReviewNotesInput(doc.reviewer_notes || "");
+    setReviewNotesInput("");
     setReviewError(null);
   };
 
-  const handleToggleChecklistItem = async (
+  const handleToggleChecklistItem = (
     doc: CorrespondenceRequest,
     checklistId: string,
     nextChecked: boolean,
   ) => {
     if (!isSekum) return;
-    setReviewBusy(true);
-    try {
-      const res = await apiFetch<{ request: Record<string, unknown> }>(
-        `/api/v1/correspondence/${encodeURIComponent(doc.id)}`,
-        {
-          method: "PATCH",
-          body: {
-            toggle_checklist_id: checklistId,
-            toggle_checklist_checked: nextChecked,
-          },
-        },
+    const seq = ++checklistSeqRef.current;
+
+    // 0ms optimistic UI update so rapid checklist clicks respond instantaneously
+    patchPayload((prev) => {
+      const targetDoc =
+        prev.correspondenceRequests.find((c) => c.id === doc.id) ?? doc;
+      const updatedChecklist = targetDoc.checklist.map((item) =>
+        item.id === checklistId ? { ...item, checked: nextChecked } : item,
       );
-      patchPayload((prev) => ({
+      const allChecked =
+        updatedChecklist.length > 0 && updatedChecklist.every((c) => c.checked);
+      const nextStatus = allChecked
+        ? "completed"
+        : targetDoc.status === "completed"
+          ? "in_review"
+          : nextChecked &&
+              (targetDoc.status === "submitted" ||
+                targetDoc.status === "revision_needed")
+            ? "in_review"
+            : targetDoc.status;
+
+      return {
         ...prev,
-        correspondenceRequests: upsertEntityInSlice(
-          prev.correspondenceRequests,
-          normalizeCorrespondenceFromApi(
-            res.request,
-            prev.correspondenceRequests.find((c) => c.id === doc.id),
-          ),
-        ),
-      }));
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : "Gagal memperbarui ceklis.");
-    } finally {
-      setReviewBusy(false);
-    }
+        correspondenceRequests: upsertEntityInSlice(prev.correspondenceRequests, {
+          ...targetDoc,
+          checklist: updatedChecklist,
+          status: nextStatus,
+        }),
+      };
+    });
+
+    // Serialize API requests behind the scenes to preserve toggle ordering & allChecked state
+    checklistQueueRef.current = checklistQueueRef.current
+      .catch(() => undefined)
+      .then(async () => {
+        try {
+          const res = await apiFetch<{ request: Record<string, unknown> }>(
+            `/api/v1/correspondence/${encodeURIComponent(doc.id)}`,
+            {
+              method: "PATCH",
+              skipGlobalMutationEvent: true,
+              body: {
+                toggle_checklist_id: checklistId,
+                toggle_checklist_checked: nextChecked,
+              },
+            },
+          );
+          if (seq === checklistSeqRef.current) {
+            patchPayload((prev) => ({
+              ...prev,
+              correspondenceRequests: upsertEntityInSlice(
+                prev.correspondenceRequests,
+                normalizeCorrespondenceFromApi(
+                  res.request,
+                  prev.correspondenceRequests.find((c) => c.id === doc.id),
+                ),
+              ),
+            }));
+          }
+        } catch (err) {
+          // Revert only this item on failure
+          patchPayload((prev) => {
+            const currentDoc =
+              prev.correspondenceRequests.find((c) => c.id === doc.id) ?? doc;
+            return {
+              ...prev,
+              correspondenceRequests: upsertEntityInSlice(
+                prev.correspondenceRequests,
+                {
+                  ...currentDoc,
+                  checklist: currentDoc.checklist.map((item) =>
+                    item.id === checklistId ? { ...item, checked: !nextChecked } : item,
+                  ),
+                },
+              ),
+            };
+          });
+          showToast(
+            err instanceof Error ? err.message : "Gagal memperbarui ceklis.",
+          );
+        }
+      });
   };
 
   const handleSekumDecision = async (
@@ -1235,9 +1293,10 @@ export function ActivityCorrespondencePanel({
         `/api/v1/correspondence/${encodeURIComponent(doc.id)}`,
         {
           method: "PATCH",
+          skipGlobalMutationEvent: true,
           body: {
             status: decision,
-            reviewer_notes: reviewNotesInput.trim() || null,
+            ...(reviewNotesInput.trim() ? { reviewer_notes: reviewNotesInput.trim() } : {}),
             ...(decision === "completed" ? { mark_all_checklists_done: true } : {}),
           },
         },
@@ -2315,7 +2374,7 @@ export function ActivityCorrespondencePanel({
           ) : (
             <div className="rounded-xl bg-white border border-[#E6DCD6] overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs min-w-[780px]">
+                <table className="w-full text-left border-collapse text-xs min-w-[880px]">
                   <thead>
                     <tr className="bg-[#FCF8F6] border-b border-[#EDE4DF] text-[11px] font-mono uppercase tracking-wider text-wine-700">
                       <th className="py-2.5 px-3 w-10">No</th>
@@ -2346,6 +2405,12 @@ export function ActivityCorrespondencePanel({
                           (letter.field_id
                             ? permissions?.managedFieldIds.includes(letter.field_id)
                             : false));
+                      const routingLabel =
+                        letter.routing === "Untuk Ditmawa"
+                          ? "Surat Ditmawa"
+                          : letter.description
+                            ? `Surat Umum → ${letter.description}`
+                            : "Surat Umum";
 
                       return (
                         <tr
@@ -2357,7 +2422,7 @@ export function ActivityCorrespondencePanel({
                           </td>
                           <td className="py-3.5 px-4 whitespace-nowrap">
                             <span
-                              className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
+                              className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-md border ${
                                 letter.destination_scope === "external"
                                   ? "bg-amber-50 text-amber-900 border-amber-200"
                                   : "bg-[#FCF8F6] text-wine-900 border-[#E9E1DC]"
@@ -2366,17 +2431,20 @@ export function ActivityCorrespondencePanel({
                               {letter.destination_scope === "external" ? "Eksternal" : "Internal"}
                             </span>
                           </td>
-                          <td className="py-3.5 px-4 text-xs font-medium text-wine-950 space-y-1">
-                            <span className="block">{letter.destination_target || "-"}</span>
-                            <span className="inline-flex items-center text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] text-wine-800">
-                              {letter.routing === "Untuk Ditmawa"
-                                ? "Surat Ditmawa"
-                                : letter.description
-                                  ? `Surat Umum → ${letter.description}`
-                                  : "Surat Umum"}
-                            </span>
+                          <td className="py-3.5 px-4 min-w-[175px] max-w-[220px] text-xs">
+                            <div className="space-y-1.5">
+                              <span
+                                title={routingLabel}
+                                className="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-md bg-[#FCF8F6] border border-[#E9E1DC] text-wine-800 whitespace-nowrap max-w-[175px] truncate"
+                              >
+                                {routingLabel}
+                              </span>
+                              <strong className="font-semibold text-wine-950 block leading-snug">
+                                {letter.destination_target || "-"}
+                              </strong>
+                            </div>
                           </td>
-                          <td className="py-3.5 px-4 max-w-[260px]">
+                          <td className="py-3.5 px-4 min-w-[180px] max-w-[260px]">
                             <strong className="font-semibold text-wine-950 block">
                               {letter.title}
                             </strong>
@@ -2391,16 +2459,8 @@ export function ActivityCorrespondencePanel({
                                 <span>Buka Link Surat</span>
                               </a>
                             )}
-                            {letter.reviewer_notes && (
-                              <p className="text-[11px] text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-2 py-1 mt-1">
-                                Revisi: {letter.reviewer_notes}
-                              </p>
-                            )}
                           </td>
-                          <td className="py-3.5 px-4 text-xs">
-                            <span className="font-semibold text-wine-950 block">
-                              {letter.submitter_name || letter.unit_name}
-                            </span>
+                          <td className="py-3.5 px-4 min-w-[205px] max-w-[250px] text-xs">
                             {(() => {
                               const lProj = letter.project_id
                                 ? store.projects.find((p) => p.id === letter.project_id)
@@ -2422,9 +2482,17 @@ export function ActivityCorrespondencePanel({
                                     ? lField.name
                                     : letter.unit_name;
                               return (
-                                <span className="inline-flex items-center mt-0.5 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] text-wine-800">
-                                  {originLabel}
-                                </span>
+                                <div className="space-y-1.5">
+                                  <span
+                                    title={originLabel}
+                                    className="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-md bg-[#FCF8F6] border border-[#E9E1DC] text-wine-800 whitespace-nowrap max-w-[195px] truncate"
+                                  >
+                                    {originLabel}
+                                  </span>
+                                  <strong className="font-semibold text-wine-950 block leading-snug">
+                                    {letter.submitter_name || letter.unit_name}
+                                  </strong>
+                                </div>
                               );
                             })()}
                           </td>
@@ -2684,12 +2752,21 @@ export function ActivityCorrespondencePanel({
                     <p className="font-semibold">{selectedTabConfig.description}</p>
                     <p>{meta.detailText}</p>
                     {currentTabExisting?.reviewer_notes && (
-                      <p className="text-rose-900 font-semibold pt-1">
-                        {currentTabExisting.status === "revision_needed"
-                          ? "Alasan Revisi dari Sekum:"
-                          : "Catatan Sekum:"}{" "}
-                        {currentTabExisting.reviewer_notes}
-                      </p>
+                      <div className="pt-1 space-y-1">
+                        <span className="text-rose-900 font-semibold block">
+                          {currentTabExisting.status === "revision_needed"
+                            ? "Alasan Revisi dari Sekum:"
+                            : "Riwayat Catatan Revisi:"}
+                        </span>
+                        {parseRevisionEntries(currentTabExisting.reviewer_notes).map((entry) => (
+                          <div key={entry.index} className="text-rose-900 flex items-start gap-1.5">
+                            <span className="px-1.5 py-0.5 rounded bg-rose-100 border border-rose-200 text-[10px] font-mono font-bold shrink-0">
+                              Revisi {entry.index}
+                            </span>
+                            <span>{entry.note}</span>
+                          </div>
+                        ))}
+                      </div>
                     )}
                   </div>
                 </div>
@@ -2995,16 +3072,41 @@ export function ActivityCorrespondencePanel({
                 </div>
               )}
 
-              {selectedDoc.reviewer_notes && (
-                <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs space-y-1">
-                  <strong className="block">
-                    {selectedDoc.status === "revision_needed"
-                      ? "Alasan Revisi dari Sekum:"
-                      : "Catatan Sekum:"}
-                  </strong>
-                  <p className="leading-relaxed">{selectedDoc.reviewer_notes}</p>
-                </div>
-              )}
+              {selectedDoc.reviewer_notes && (() => {
+                const revisionEntries = parseRevisionEntries(selectedDoc.reviewer_notes);
+                const isActiveRevision = selectedDoc.status === "revision_needed";
+                return (
+                  <div
+                    className={`p-3.5 rounded-xl border text-xs space-y-2 ${
+                      isActiveRevision
+                        ? "bg-rose-50 border-rose-200 text-rose-950"
+                        : "bg-[#FAF6F3] border-[#E6DCD6] text-wine-950"
+                    }`}
+                  >
+                    <strong className="block">
+                      {isActiveRevision
+                        ? "Alasan Revisi dari Sekum"
+                        : "Riwayat Catatan Revisi"}
+                    </strong>
+                    <div className="space-y-1.5">
+                      {revisionEntries.map((entry) => (
+                        <div key={entry.index} className="flex items-start gap-2">
+                          <span
+                            className={`px-2 py-0.5 rounded-md border text-[10px] font-mono font-bold shrink-0 ${
+                              isActiveRevision
+                                ? "bg-white border-rose-200 text-rose-800"
+                                : "bg-white border-[#E6DCD6] text-brand-burgundy"
+                            }`}
+                          >
+                            Revisi {entry.index}
+                          </span>
+                          <p className="leading-relaxed pt-0.5">{entry.note}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Checklist Section */}
               <div className="space-y-2">
@@ -3027,7 +3129,7 @@ export function ActivityCorrespondencePanel({
                       <button
                         key={item.id ?? i}
                         type="button"
-                        disabled={!isSekum || !item.id || reviewBusy}
+                        disabled={!isSekum || !item.id}
                         onClick={() =>
                           item.id &&
                           handleToggleChecklistItem(selectedDoc, item.id, !item.checked)
@@ -3194,9 +3296,16 @@ export function ActivityCorrespondencePanel({
       >
         <form onSubmit={handleSaveTab2Letter} className="space-y-4">
           {editingTab2Letter?.reviewer_notes && (
-            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs space-y-0.5">
-              <strong className="block">Alasan Revisi dari Sekum:</strong>
-              <p>{editingTab2Letter.reviewer_notes}</p>
+            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs space-y-1.5">
+              <strong className="block">Riwayat Catatan Revisi dari Sekum:</strong>
+              {parseRevisionEntries(editingTab2Letter.reviewer_notes).map((entry) => (
+                <div key={entry.index} className="flex items-start gap-2">
+                  <span className="px-2 py-0.5 rounded-md bg-white border border-rose-200 text-rose-800 text-[10px] font-mono font-bold shrink-0">
+                    Revisi {entry.index}
+                  </span>
+                  <p className="leading-relaxed">{entry.note}</p>
+                </div>
+              ))}
             </div>
           )}
 
