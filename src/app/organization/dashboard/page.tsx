@@ -51,14 +51,26 @@ interface TimelineEntry {
   fundRef?: FundRequest;
 }
 
+// Tracks once per login or browser refresh without re-triggering on tab/menu navigation
+let shownDailyAgendaPopupKey: string | null = null;
+
 export default function OrganizationDashboardPage() {
   const router = useRouter();
-  const { store, currentUser, permissions, uiPermissions } = useAppData();
+  const {
+    store,
+    currentUser,
+    permissions,
+    uiPermissions,
+    isLoading,
+    isAuthenticated,
+    authEpoch,
+  } = useAppData();
   const profile = permissions?.orgRoleProfile;
 
   // Modals
   const [createProjOpen, setCreateProjOpen] = useState(false);
   const [selectedAnnouncement, setSelectedAnnouncement] = useState<CalendarEvent | null>(null);
+  const [dailyAgendaModalOpen, setDailyAgendaModalOpen] = useState(false);
   const [selectedLetter, setSelectedLetter] = useState<CorrespondenceRequest | null>(null);
   const [selectedFund, setSelectedFund] = useState<FundRequest | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -101,9 +113,24 @@ export default function OrganizationDashboardPage() {
     [scopedProjects]
   );
 
+  // Show daily announcement popup once per login or browser F5 refresh (after app data finishes loading)
+  useEffect(() => {
+    if (isLoading || !isAuthenticated || !currentUser?.id) return;
+    if (permissions?.isPureProjectManager) return;
+    const popupKey = `${authEpoch}:${currentUser.id}`;
+    if (shownDailyAgendaPopupKey === popupKey) return;
+    shownDailyAgendaPopupKey = popupKey;
+    setDailyAgendaModalOpen(true);
+  }, [isLoading, isAuthenticated, currentUser?.id, authEpoch, permissions?.isPureProjectManager]);
+
   // ==================== BLOK 1: PENGUMUMAN HARI INI (FROM KALENDER ORGANISASI 00.01 WIB) ====================
   const calendarEvents = store.calendar_events || [];
-  const { isShowingToday, items: announcementItems } = useMemo(
+  const {
+    todayWibStr,
+    todayEvents: todayAnnouncements,
+    isShowingToday,
+    items: announcementItems,
+  } = useMemo(
     () => partitionDashboardAnnouncements(calendarEvents),
     [calendarEvents],
   );
@@ -589,6 +616,109 @@ export default function OrganizationDashboardPage() {
         </div>
       )}
 
+      {/* Horizontal Pengumuman Kegiatan Bar (Top of Dashboard — Swipe on Mobile, Row on Desktop) */}
+      <section className="p-3.5 sm:p-4 rounded-xl bg-white border border-[#E6DCD6] space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#EDE4DF]">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-serif text-sm sm:text-base font-bold text-wine-950 flex items-center gap-1.5">
+              <Bell className="w-4 h-4 text-brand-burgundy shrink-0" />
+              <span>Pengumuman Kegiatan</span>
+            </h2>
+            <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy">
+              {isShowingToday
+                ? `Hari Ini · ${todayAnnouncements.length} Agenda`
+                : announcementItems.length > 0
+                  ? `Jadwal Terdekat · ${announcementItems.length}`
+                  : "0 Agenda"}
+            </span>
+          </div>
+          <div className="flex items-center gap-3 text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => setDailyAgendaModalOpen(true)}
+              className="text-wine-800 hover:text-brand-burgundy underline underline-offset-2 cursor-pointer"
+            >
+              Popup Hari Ini
+            </button>
+            <Link
+              href="/organization/calendar"
+              className="text-brand-burgundy hover:underline inline-flex items-center gap-1"
+            >
+              <span>Semua</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        </div>
+
+        {announcementItems.length > 0 ? (
+          <div className="flex gap-3 overflow-x-auto snap-x pb-1">
+            {announcementItems.map((ev) => {
+              const dt = new Date(ev.start_time);
+              const dayNum = dt.toLocaleDateString("id-ID", { day: "numeric" });
+              const monthShort = dt.toLocaleDateString("id-ID", { month: "short" });
+              const timeStr = dt.toLocaleTimeString("id-ID", {
+                hour: "2-digit",
+                minute: "2-digit",
+                hour12: false,
+              });
+              const origin = resolveCalendarEventOrigin(ev, {
+                projects: store.projects,
+                compartments: store.compartments,
+                fields: store.fields,
+                users: store.users,
+              });
+
+              return (
+                <button
+                  key={ev.id}
+                  type="button"
+                  onClick={() => setSelectedAnnouncement(ev)}
+                  className="snap-start text-left min-w-[265px] sm:min-w-[300px] lg:min-w-0 lg:flex-1 p-3 rounded-xl bg-[#FAF6F3]/80 hover:bg-white border border-[#E6DCD6] hover:border-brand-burgundy/40 transition-colors flex items-start gap-3 cursor-pointer"
+                >
+                  <div className="w-11 text-center py-1.5 px-1 rounded-lg bg-white border border-[#EDE4DF] shrink-0">
+                    <strong className="font-serif text-base font-bold text-wine-950 leading-none block">
+                      {dayNum}
+                    </strong>
+                    <span className="text-[10px] font-semibold text-brand-burgundy uppercase block mt-0.5">
+                      {monthShort}
+                    </span>
+                  </div>
+
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-[10px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-[#F8EFF1] border border-[#EBD8DD] text-brand-burgundy">
+                        {ev.category}
+                      </span>
+                      <span className="text-[11px] font-mono text-[#5E524E]">
+                        {timeStr} WIB
+                      </span>
+                    </div>
+                    <strong className="font-serif text-sm font-bold text-wine-950 block truncate">
+                      {ev.title}
+                    </strong>
+                    <div className="flex items-center gap-2 text-[11px] text-[#5E524E] truncate">
+                      <span className="truncate">
+                        {origin.unitLevelBadge}: {origin.organizerLabel}
+                      </span>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="px-3.5 py-2.5 rounded-lg bg-[#FAF6F3] border border-dashed border-[#E6DCD6] text-xs text-[#5E524E] flex items-center justify-between gap-2">
+            <span>Tidak ada pengumuman kegiatan hari ini maupun jadwal mendatang.</span>
+            <Link
+              href="/organization/calendar"
+              className="text-brand-burgundy font-semibold hover:underline shrink-0"
+            >
+              + Tambah di Kalender
+            </Link>
+          </div>
+        )}
+      </section>
+
       {/* 4 Hierarchical Role KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
         {kpiCards.map((card, idx) => {
@@ -734,9 +864,8 @@ export default function OrganizationDashboardPage() {
         </section>
       )}
 
-      {/* Widescreen 2-Column Layout: Main Proker & Timeline (Left 8 cols) + Pengumuman Sticky Rail (Right 4 cols) */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 xl:gap-8 items-start">
-        <div className="xl:col-span-8 min-w-0 space-y-8">
+      {/* Full-Width Main Content: Proker Overview & Timeline */}
+      <div className="space-y-8">
           {/* ==================== BLOK 2: OVERVIEW PROGRAM KERJA (CeLOE COURSE OVERVIEW STYLE!) ==================== */}
           <ProjectCardGrid
             store={store}
@@ -901,124 +1030,6 @@ export default function OrganizationDashboardPage() {
               )}
             </div>
           </section>
-        </div>
-
-        {/* Right Sticky Column (4 cols on xl): Pengumuman Kegiatan Hari Ini */}
-        <aside className="xl:col-span-4 xl:sticky xl:top-24 space-y-4">
-          <section className="p-3.5 sm:p-5 rounded-xl bg-white border border-[#E6DCD6] space-y-3.5">
-            <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-[#EDE4DF]">
-              <div className="space-y-1">
-                <h2 className="font-serif text-base sm:text-lg font-bold text-wine-950 flex items-center gap-2">
-                  <Bell className="w-4 h-4 text-brand-burgundy" />
-                  <span>Pengumuman Kegiatan</span>
-                </h2>
-                <span className="inline-block text-[11px] font-mono font-bold uppercase px-2 py-0.5 rounded-full bg-brand-burgundy/10 text-brand-burgundy">
-                  {isShowingToday
-                    ? "Aktif 00.01 WIB • Kalender"
-                    : "Jadwal Terdekat • Kalender"}
-                </span>
-              </div>
-              <Link
-                href="/organization/calendar"
-                className="text-xs font-semibold text-brand-burgundy hover:underline inline-flex items-center gap-1 shrink-0 pt-1"
-              >
-                <span>Semua</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-
-            {announcementItems.length > 0 ? (
-              <div className="divide-y divide-[#EDE4DF]">
-                {announcementItems.map((ev) => {
-                  const dt = new Date(ev.start_time);
-                  const dayNum = dt.toLocaleDateString("id-ID", { day: "numeric" });
-                  const monthShort = dt.toLocaleDateString("id-ID", {
-                    month: "short",
-                  });
-                  const timeStr = dt.toLocaleTimeString("id-ID", {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                    hour12: false,
-                  });
-                  const origin = resolveCalendarEventOrigin(ev, {
-                    projects: store.projects,
-                    compartments: store.compartments,
-                    fields: store.fields,
-                    users: store.users,
-                  });
-
-                  return (
-                    <div
-                      key={ev.id}
-                      className="py-3 first:pt-0 last:pb-0 space-y-2.5"
-                    >
-                      <div className="flex items-start gap-3">
-                        <div className="w-12 text-center py-1.5 px-1 rounded-lg bg-[#FAF6F3] border border-[#EDE4DF] shrink-0">
-                          <strong className="font-serif text-lg font-bold text-wine-950 leading-none block">
-                            {dayNum}
-                          </strong>
-                          <span className="text-[11px] font-semibold text-brand-burgundy uppercase block mt-0.5">
-                            {monthShort}
-                          </span>
-                        </div>
-
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-[11px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-[#F8EFF1] border border-[#EBD8DD] text-brand-burgundy">
-                              {ev.category}
-                            </span>
-                            <span className="text-xs font-mono text-[#5E524E]">
-                              {timeStr} WIB
-                            </span>
-                          </div>
-                          <h3 className="font-serif text-sm sm:text-base font-bold text-wine-950 leading-snug">
-                            {ev.title}
-                          </h3>
-                          <p className="text-xs text-[#5E524E] inline-flex items-center gap-1">
-                            <MapPin className="w-3.5 h-3.5 text-[#8C563E] shrink-0" />
-                            <span className="truncate">{ev.location || "Lokasi menyusul"}</span>
-                          </p>
-                          <div className="pt-0.5 space-y-0.5 text-[11px] text-[#5E524E]">
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <Building2 className="w-3 h-3 text-brand-burgundy shrink-0" />
-                              <span className="truncate">
-                                <span className="font-semibold text-wine-950">
-                                  {origin.unitLevelBadge}:
-                                </span>{" "}
-                                {origin.organizerLabel}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <UserIcon className="w-3 h-3 text-[#8C563E] shrink-0" />
-                              <span className="truncate">
-                                Pembuat:{" "}
-                                <strong className="font-semibold text-wine-950">
-                                  {origin.creatorName || "Pengurus Kabinet"}
-                                </strong>
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => setSelectedAnnouncement(ev)}
-                        className="w-full min-h-[38px] px-4 py-1.5 rounded-full border border-brand-burgundy/40 bg-white text-brand-burgundy hover:bg-brand-burgundy hover:text-white text-xs font-semibold transition-colors cursor-pointer"
-                      >
-                        Lihat Detail
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="p-5 rounded-lg bg-[#FAF6F3] border border-dashed border-[#E6DCD6] text-xs sm:text-sm text-[#5E524E] text-center">
-                Tidak ada pengumuman kegiatan untuk hari ini maupun jadwal mendatang.
-              </div>
-            )}
-          </section>
-        </aside>
       </div>
 
       {/* ==================== MODALS ==================== */}
@@ -1056,6 +1067,118 @@ export default function OrganizationDashboardPage() {
         )}
         onUpdated={(msg) => setToastMsg(msg)}
       />
+
+      {/* Daily Login & Refresh Agenda Announcement Modal */}
+      <EditorialModal
+        isOpen={dailyAgendaModalOpen}
+        onClose={() => setDailyAgendaModalOpen(false)}
+        badge="Pemberitahuan Agenda Hari Ini"
+        title="Agenda Kegiatan Hari Ini"
+        subtitle={
+          todayWibStr
+            ? new Date(`${todayWibStr}T12:00:00`).toLocaleDateString("id-ID", {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+              }) + " (WIB)"
+            : "Jadwal hari ini dari Kalender Organisasi"
+        }
+        maxWidth="md"
+        footer={
+          <>
+            <Link
+              href="/organization/calendar"
+              onClick={() => setDailyAgendaModalOpen(false)}
+              className="px-4 py-2 rounded-full border border-[#E9E1DC] bg-white text-xs font-semibold text-wine-950"
+            >
+              Buka Kalender
+            </Link>
+            <button
+              type="button"
+              onClick={() => setDailyAgendaModalOpen(false)}
+              className="px-5 py-2 rounded-full bg-brand-burgundy text-white text-xs font-semibold cursor-pointer"
+            >
+              Tutup
+            </button>
+          </>
+        }
+      >
+        {todayAnnouncements.length > 0 ? (
+          <div className="space-y-2.5 text-xs">
+            {todayAnnouncements.map((ev) => {
+              const dt = new Date(ev.start_time);
+              const timeStr = dt.toLocaleTimeString("id-ID", {
+                hour: "2-digit",
+                minute: "2-digit",
+                hour12: false,
+              });
+              const origin = resolveCalendarEventOrigin(ev, {
+                projects: store.projects,
+                compartments: store.compartments,
+                fields: store.fields,
+                users: store.users,
+              });
+              return (
+                <div
+                  key={ev.id}
+                  className="p-3.5 rounded-xl bg-[#FAF6F3] border border-[#E7DDD5] space-y-1.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-[#F8EFF1] border border-[#EBD8DD] text-brand-burgundy">
+                        {ev.category}
+                      </span>
+                      <span className="font-mono font-semibold text-wine-950">
+                        {timeStr} WIB
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDailyAgendaModalOpen(false);
+                        setSelectedAnnouncement(ev);
+                      }}
+                      className="text-[11px] font-semibold text-brand-burgundy hover:underline cursor-pointer"
+                    >
+                      Lihat Detail
+                    </button>
+                  </div>
+                  <strong className="font-serif text-sm font-bold text-wine-950 block">
+                    {ev.title}
+                  </strong>
+                  <div className="text-[11px] text-[#5E524E] space-y-0.5">
+                    <div className="flex items-center gap-1.5">
+                      <MapPin className="w-3 h-3 text-[#8C563E] shrink-0" />
+                      <span>{ev.location || "Lokasi menyusul"}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Building2 className="w-3 h-3 text-brand-burgundy shrink-0" />
+                      <span>
+                        <strong>{origin.unitLevelBadge}:</strong> {origin.organizerLabel}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <UserIcon className="w-3 h-3 text-[#8C563E] shrink-0" />
+                      <span>Pembuat: {origin.creatorName || "Pengurus Kabinet"}</span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="p-6 rounded-xl bg-[#FAF6F3] border border-dashed border-[#E6DCD6] text-center space-y-1.5">
+            <Calendar className="w-7 h-7 text-brand-burgundy/55 mx-auto" />
+            <p className="font-serif text-sm font-bold text-wine-950">
+              Tidak ada kegiatan
+            </p>
+            <p className="text-xs text-[#5E524E]">
+              Tidak ada agenda kegiatan organisasi yang dijadwalkan untuk hari ini.
+            </p>
+          </div>
+        )}
+      </EditorialModal>
 
       {/* Calendar Announcement Detail Modal */}
       <EditorialModal

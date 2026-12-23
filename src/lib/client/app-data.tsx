@@ -568,6 +568,7 @@ export interface AppDataContextValue {
   mediaAssets: BootstrapMediaAsset[];
   isLoading: boolean;
   isAuthenticated: boolean;
+  authEpoch: number;
   error: string | null;
   refresh: () => Promise<void>;
   refreshMeOnly: () => Promise<void>;
@@ -593,6 +594,8 @@ const PUBLIC_DATA_MUTATION_GROUPS = new Set([
   "calendar", "cms", "events", "me", "medpart", "projects", "ticketing",
 ]);
 const PUBLIC_BOOTSTRAP_REUSE_MS = 20_000;
+const BACKGROUND_SYNC_INTERVAL_MS = 60_000;
+const FOCUS_SYNC_COOLDOWN_MS = 30_000;
 
 export function AppDataProvider({
   children,
@@ -605,6 +608,7 @@ export function AppDataProvider({
     dataRef.current = data;
   }, [data]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [authEpoch, setAuthEpoch] = useState<number>(0);
   const [error, setError] = useState<string | null>(null);
   const requestSeqRef = useRef(0);
   const publicCacheRef = useRef<{ payload: BootstrapPayload; fetchedAt: number } | null>(null);
@@ -614,6 +618,7 @@ export function AppDataProvider({
   const anonymousRef = useRef(false);
   const authMutationRef = useRef(false);
   const mutationVersionRef = useRef(0);
+  const lastSyncAtRef = useRef(0);
   const refreshInFlightRef = useRef<{ version: number; promise: Promise<void> } | null>(null);
 
   useEffect(() => {
@@ -704,6 +709,7 @@ export function AppDataProvider({
       }
     }
 
+    lastSyncAtRef.current = Date.now();
     setIsLoading(false);
     })();
     refreshInFlightRef.current = { version, promise };
@@ -720,13 +726,47 @@ export function AppDataProvider({
     void refresh();
   }, [refresh]);
 
+  // Server-friendly silent auto-sync: polls every 60s when visible & authenticated,
+  // and refreshes on returning to tab after >= 30s cooldown.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const triggerSilentSync = (minGapMs: number) => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+        return;
+      }
+      if (!sessionKnownRef.current || anonymousRef.current) return;
+      if (refreshInFlightRef.current) return;
+      if (Date.now() - lastSyncAtRef.current < minGapMs) return;
+      void refresh();
+    };
+
+    const handleVisibilityOrFocus = () => {
+      triggerSilentSync(FOCUS_SYNC_COOLDOWN_MS);
+    };
+
+    const intervalId = window.setInterval(() => {
+      triggerSilentSync(BACKGROUND_SYNC_INTERVAL_MS - 1_000);
+    }, BACKGROUND_SYNC_INTERVAL_MS);
+
+    window.addEventListener("focus", handleVisibilityOrFocus);
+    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", handleVisibilityOrFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+    };
+  }, [refresh]);
+
   const clearAppDataCaches = useCallback(() => {
     publicCacheRef.current = null;
     publicLoadedVersionRef.current = -1;
     sessionKnownRef.current = false;
     anonymousRef.current = false;
     authMutationRef.current = true;
+    lastSyncAtRef.current = 0;
     refreshInFlightRef.current = null;
+    setAuthEpoch((prev) => prev + 1);
   }, []);
 
   const patchPayload = useCallback(
@@ -773,6 +813,7 @@ export function AppDataProvider({
       sessionKnownRef.current = true;
       anonymousRef.current = !mePayload.authenticated;
       authMutationRef.current = false;
+      lastSyncAtRef.current = Date.now();
       setData((prev) => {
         const next = mergePublicAndMeBootstrap(
           publicCacheRef.current?.payload ?? prev,
@@ -863,6 +904,7 @@ export function AppDataProvider({
       mediaAssets: data.mediaAssets,
       isLoading,
       isAuthenticated: Boolean(data.authenticated && data.currentUser),
+      authEpoch,
       error,
       refresh,
       refreshMeOnly,
@@ -877,6 +919,7 @@ export function AppDataProvider({
       uiPermissions,
       activeCabinet,
       isLoading,
+      authEpoch,
       error,
       refresh,
       refreshMeOnly,
