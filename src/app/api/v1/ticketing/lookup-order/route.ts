@@ -3,6 +3,7 @@ import { ApiError, apiError, apiOk, parseJsonBody } from "@/lib/server/http";
 import { enforcePublicRateLimit } from "@/lib/server/rate-limit";
 import { resolvePublicAssetUrl } from "@/lib/server/r2";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
+import { safePurgeExpiredTicketReservations } from "@/lib/server/ticket-reservation-cleanup";
 
 export const dynamic = "force-dynamic";
 
@@ -81,6 +82,7 @@ export async function POST(request: Request) {
     const verifierLower = parsed.verifier.trim().toLowerCase();
 
     const admin = createSupabaseAdminClient();
+    await safePurgeExpiredTicketReservations(admin);
 
     // 1. Direct lookup by unique order_code or EVT-... ticket_token
     let { data: resRow } = await admin

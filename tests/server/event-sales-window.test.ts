@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   getEventPublicAvailability,
+  getMultiTierEventPublicSummary,
   getPublicEventSortPriority,
   getTicketSalesPhase,
   parseWibSalesEndIso,
@@ -116,5 +117,41 @@ describe("event-sales-window", () => {
     expect(getPublicEventSortPriority(comingEvent, types)).toBeLessThan(
       getPublicEventSortPriority(closedEvent, types),
     );
+  });
+
+  it("summarizes single-tier directly to daftar and multi-tier via tiket selector", () => {
+    const paidEvent = { id: "ev-multi", status: "published", category: "berbayar" } as AppEvent;
+
+    const singleSummary = getMultiTierEventPublicSummary(paidEvent, [
+      { status: "open", price: 25000, quota_total: 50, quota_reserved: 0, quota_sold: 0, sales_phase: "open" },
+    ]);
+    expect(singleSummary.isMultiTier).toBe(false);
+    expect(singleSummary.ctaPathSuffix).toBe("daftar");
+    expect(singleSummary.priceLabel).toBe("Rp 25.000");
+
+    const multiOpenSummary = getMultiTierEventPublicSummary(paidEvent, [
+      { status: "open", price: 25000, quota_total: 50, quota_reserved: 0, quota_sold: 50, sales_phase: "closed" },
+      { status: "open", price: 35000, quota_total: 100, quota_reserved: 0, quota_sold: 10, sales_phase: "open" },
+      { status: "open", price: 75000, quota_total: 30, quota_reserved: 0, quota_sold: 0, sales_phase: "coming_soon" },
+    ]);
+    expect(multiOpenSummary.isMultiTier).toBe(true);
+    expect(multiOpenSummary.ctaPathSuffix).toBe("tiket");
+    expect(multiOpenSummary.availability.isOpen).toBe(true);
+    expect(multiOpenSummary.badgeText).toBe("3 Kategori Tiket");
+    expect(multiOpenSummary.priceLabel).toBe("Mulai Rp 25.000");
+
+    const multiComingSummary = getMultiTierEventPublicSummary(paidEvent, [
+      { status: "open", price: 25000, quota_total: 50, quota_reserved: 0, quota_sold: 0, sales_phase: "coming_soon" },
+      { status: "open", price: 35000, quota_total: 100, quota_reserved: 0, quota_sold: 0, sales_phase: "coming_soon" },
+    ]);
+    expect(multiComingSummary.availability.isComingSoon).toBe(true);
+    expect(multiComingSummary.availability.statusPillLabel).toBe("Coming Soon");
+
+    const multiClosedSummary = getMultiTierEventPublicSummary(paidEvent, [
+      { status: "open", price: 25000, quota_total: 50, quota_reserved: 0, quota_sold: 50, sales_phase: "closed" },
+      { status: "open", price: 35000, quota_total: 100, quota_reserved: 0, quota_sold: 80, sales_phase: "closed" },
+    ]);
+    expect(multiClosedSummary.availability.isClosed).toBe(true);
+    expect(multiClosedSummary.availability.statusPillLabel).toBe("Event Tutup");
   });
 });

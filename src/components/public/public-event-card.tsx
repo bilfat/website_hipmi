@@ -5,13 +5,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { Clock, Eye, MapPin, Ticket, ArrowRight } from "lucide-react";
 import { getEventVisual } from "@/lib/ui/visuals";
-import { getEventPublicAvailability } from "@/lib/event-sales-window";
+import { getMultiTierEventPublicSummary } from "@/lib/event-sales-window";
 import { formatEventTimeRangeWib } from "@/components/public/public-event-detail-modal";
 import type { AppEvent, EventTicketType } from "@/types/domain";
 
 interface PublicEventCardProps {
   event: AppEvent;
   ticketType?: EventTicketType | null;
+  ticketTypes?: EventTicketType[];
   imageSizes: string;
   onOpenDesktopModal: (event: AppEvent) => void;
 }
@@ -19,18 +20,23 @@ interface PublicEventCardProps {
 export function PublicEventCard({
   event,
   ticketType = null,
+  ticketTypes,
   imageSizes,
   onOpenDesktopModal,
 }: PublicEventCardProps) {
   const visual = getEventVisual(event.id);
-  const isFree = event.category === "gratis" || ticketType?.price === 0;
-  const badgeText = ticketType?.name || visual.tag;
-  const priceText = isFree
-    ? "GRATIS"
-    : ticketType?.price && ticketType.price > 0
-      ? `Rp ${ticketType.price.toLocaleString("id-ID")}`
-      : visual.priceDisplay;
-  const availability = getEventPublicAvailability(event, ticketType);
+  const tiers = ticketTypes ?? (ticketType ? [ticketType] : []);
+  const summary = getMultiTierEventPublicSummary(
+    event,
+    tiers,
+    Date.now(),
+    visual.tag,
+    visual.priceDisplay,
+  );
+  const { availability, badgeText, priceLabel: priceText, ctaPathSuffix } = summary;
+  const isFree =
+    event.category === "gratis" ||
+    (tiers.length > 0 && tiers.every((t) => t.price === 0));
 
   const dateObj = event.schedule_start ? new Date(event.schedule_start) : null;
   const validDate = dateObj && !Number.isNaN(dateObj.getTime()) ? dateObj : null;
@@ -171,7 +177,7 @@ export function PublicEventCard({
             </span>
           ) : isFree ? (
             <Link
-              href={`/aktivitas/agenda/${event.id}/daftar`}
+              href={`/aktivitas/agenda/${event.id}/${ctaPathSuffix}`}
               className="min-h-[40px] sm:min-h-[44px] inline-flex items-center justify-center gap-1 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] sm:text-xs font-semibold shadow-sm transition-colors"
             >
               <span>Daftar</span>
@@ -179,11 +185,11 @@ export function PublicEventCard({
             </Link>
           ) : (
             <Link
-              href={`/aktivitas/agenda/${event.id}/daftar`}
+              href={`/aktivitas/agenda/${event.id}/${ctaPathSuffix}`}
               className="min-h-[40px] sm:min-h-[44px] inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-full bg-brand-burgundy hover:bg-wine-950 text-white text-[11px] sm:text-xs font-semibold shadow-sm transition-colors"
             >
               <Ticket className="w-3.5 h-3.5 shrink-0" />
-              <span>Daftar</span>
+              <span>{summary.isMultiTier ? "Pilih Tiket" : "Daftar"}</span>
             </Link>
           )}
         </div>

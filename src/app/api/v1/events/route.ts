@@ -48,12 +48,26 @@ const createEventSchema = z
     poster_key: nullableTrimmed(300).optional(),
     qris_image_key: nullableTrimmed(300).optional(),
     has_certificate: z.boolean().optional().default(true),
-    // Simplified 1-step ticket config (1 Event = 1 Jenis Tiket utama)
+    // Simplified 1-step OR multi-tier ticket config
     ticket_name: z.string().trim().min(2).max(150).optional(),
     price: z.number().int().min(0).optional(),
     quota_total: z.number().int().min(1).max(100_000).optional(),
     sales_start: z.string().trim().min(8).optional(),
     sales_end: z.string().trim().min(8).optional(),
+    ticket_tiers: z
+      .array(
+        z.object({
+          name: z.string().trim().min(2).max(150),
+          description: z.string().trim().max(1000).optional().default(""),
+          price: z.number().int().min(0),
+          quota_total: z.number().int().min(1).max(100_000),
+          sales_start: z.string().trim().min(8).optional(),
+          sales_end: z.string().trim().min(8).optional(),
+        }),
+      )
+      .min(1)
+      .max(20)
+      .optional(),
   })
   .strict();
 
@@ -195,8 +209,19 @@ export async function POST(request: Request) {
       if (comp) fieldId = comp.field_id;
     }
 
-    if (parsed.category === "berbayar" && (!parsed.price || parsed.price <= 0)) {
+    if (
+      parsed.category === "berbayar" &&
+      !parsed.ticket_tiers &&
+      (!parsed.price || parsed.price <= 0)
+    ) {
       throw new ApiError(400, "Event berbayar wajib memiliki harga tiket > 0", "PRICE_REQUIRED");
+    }
+    if (
+      parsed.category === "berbayar" &&
+      parsed.ticket_tiers &&
+      !parsed.ticket_tiers.some((t) => t.price > 0)
+    ) {
+      throw new ApiError(400, "Minimal satu kategori pada event berbayar wajib memiliki harga > 0", "PRICE_REQUIRED");
     }
 
     const inviteToken =
@@ -238,59 +263,79 @@ export async function POST(request: Request) {
     }
 
     const evRow = data as Record<string, unknown> & { id: string };
-    let createdTicketType: Record<string, unknown> | null = null;
+    const createdTicketTypes: Array<Record<string, unknown>> = [];
 
-    if (parsed.ticket_name || parsed.quota_total !== undefined || parsed.price !== undefined) {
-      let salesStart = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-      const endMs = Math.max(
-        new Date(parsed.schedule_end).getTime() || Date.now(),
-        new Date(parsed.schedule_start).getTime() || Date.now(),
-        Date.now(),
-      );
-      let salesEnd = new Date(endMs + 7 * 24 * 60 * 60 * 1000).toISOString();
+    const endMs = Math.max(
+      new Date(parsed.schedule_end).getTime() || Date.now(),
+      new Date(parsed.schedule_start).getTime() || Date.now(),
+      Date.now(),
+    );
+    const defaultSalesStart = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const defaultSalesEnd = new Date(endMs + 7 * 24 * 60 * 60 * 1000).toISOString();
 
-      try {
-        if (parsed.sales_start) {
-          salesStart = parseWibSalesStartIso(parsed.sales_start);
+    const tiersToInsert = parsed.ticket_tiers
+      ? parsed.ticket_tiers
+      : parsed.ticket_name || parsed.quota_total !== undefined || parsed.price !== undefined
+        ? [
+            {
+              name: parsed.ticket_name || "Tiket Reguler",
+              description: parsed.description || "",
+              price: parsed.category === "gratis" ? 0 : (parsed.price ?? 0),
+              quota_total: parsed.quota_total ?? 100,
+              sales_start: parsed.sales_start,
+              sales_end: parsed.sales_end,
+            },
+          ]
+        : [];
+
+    if (tiersToInsert.length > 0) {
+      const insertPayloads = tiersToInsert.map((tier) => {
+        let salesStart = defaultSalesStart;
+        let salesEnd = defaultSalesEnd;
+        try {
+          if (tier.sales_start) {
+            salesStart = parseWibSalesStartIso(tier.sales_start);
+          }
+          if (tier.sales_end) {
+            salesEnd = parseWibSalesEndIso(tier.sales_end);
+          }
+        } catch (err) {
+          throw new ApiError(
+            400,
+            err instanceof Error ? err.message : "Format tanggal penjualan tiket tidak valid",
+            "INVALID_SALES_WINDOW",
+          );
         }
-        if (parsed.sales_end) {
-          salesEnd = parseWibSalesEndIso(parsed.sales_end);
+        if (new Date(salesEnd).getTime() < new Date(salesStart).getTime()) {
+          throw new ApiError(
+            400,
+            `Tanggal tutup penjualan kategori "${tier.name}" tidak boleh lebih awal dari tanggal mulai`,
+            "INVALID_SALES_WINDOW",
+          );
         }
-      } catch (err) {
-        throw new ApiError(
-          400,
-          err instanceof Error ? err.message : "Format tanggal penjualan tiket tidak valid",
-          "INVALID_SALES_WINDOW",
-        );
-      }
-
-      if (new Date(salesEnd).getTime() < new Date(salesStart).getTime()) {
-        throw new ApiError(
-          400,
-          "Tanggal tutup penjualan tiket tidak boleh lebih awal dari tanggal mulai",
-          "INVALID_SALES_WINDOW",
-        );
-      }
-
-      const { data: ttRow, error: ttErr } = await admin
-        .from("event_ticket_types")
-        .insert({
+        return {
           event_id: evRow.id,
-          name: parsed.ticket_name || "Tiket Reguler",
-          description: parsed.description || "",
-          price: parsed.category === "gratis" ? 0 : (parsed.price ?? 0),
-          quota_total: parsed.quota_total ?? 100,
+          name: tier.name,
+          description: tier.description ?? parsed.description ?? "",
+          price: parsed.category === "gratis" ? 0 : tier.price,
+          quota_total: tier.quota_total,
           sales_start: salesStart,
           sales_end: salesEnd,
           status: "open",
-        })
-        .select("*")
-        .single();
+        };
+      });
+
+      const { data: ttRows, error: ttErr } = await admin
+        .from("event_ticket_types")
+        .insert(insertPayloads)
+        .select("*");
 
       if (ttErr) {
-        throwMappedDbError(ttErr, { defaultMessage: "Event terbuat, namun gagal menyimpan tiket utama" });
+        throwMappedDbError(ttErr, { defaultMessage: "Event terbuat, namun gagal menyimpan kategori tiket" });
       }
-      createdTicketType = (ttRow as Record<string, unknown>) ?? null;
+      if (Array.isArray(ttRows)) {
+        createdTicketTypes.push(...(ttRows as Array<Record<string, unknown>>));
+      }
     }
 
     return apiOk(
@@ -304,9 +349,10 @@ export async function POST(request: Request) {
           qris_image_url: resolvePublicAssetUrl(
             typeof evRow.qris_image_key === "string" ? evRow.qris_image_key : null,
           ),
-          event_ticket_types: createdTicketType ? [createdTicketType] : [],
+          event_ticket_types: createdTicketTypes,
         },
-        ticket_type: createdTicketType,
+        ticket_type: createdTicketTypes[0] ?? null,
+        ticket_types: createdTicketTypes,
       },
       201,
     );

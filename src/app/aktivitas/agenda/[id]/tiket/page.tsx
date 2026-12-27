@@ -1,8 +1,8 @@
 "use client";
 
-import { use, useEffect, useState } from "react";
+import { Suspense, use, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { PublicShell } from "@/components/layout/public-shell";
 import { useTicketEventDetail } from "@/lib/client/ticket-event";
 import { getEventPublicAvailability } from "@/lib/event-sales-window";
@@ -14,9 +14,23 @@ export default function TicketSelectionPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  return (
+    <Suspense fallback={<BrandLoader message="Memuat jenis tiket..." />}>
+      <TicketSelectionContent params={params} />
+    </Suspense>
+  );
+}
+
+function TicketSelectionContent({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
   const { id } = use(params);
   const router = useRouter();
-  const { event: evt, loading, error } = useTicketEventDetail(id);
+  const searchParams = useSearchParams();
+  const inviteToken = searchParams.get("invite");
+  const { event: evt, loading, error } = useTicketEventDetail(id, inviteToken);
   const ticketTypes = evt?.event_ticket_types ?? [];
   const firstAvailable = ticketTypes.find(
     (tt) => getEventPublicAvailability(evt, tt).isOpen,
@@ -53,7 +67,12 @@ export default function TicketSelectionPage({
 
   const handleContinue = () => {
     if (!selectedTicket || !selectedAvailability.isOpen) return;
-    router.push(`/aktivitas/agenda/${evt.id}/daftar?ticket_type_id=${selectedTicket.id}`);
+    const inviteQuery = inviteToken
+      ? `&invite=${encodeURIComponent(inviteToken)}`
+      : "";
+    router.push(
+      `/aktivitas/agenda/${evt.id}/daftar?ticket_type_id=${encodeURIComponent(selectedTicket.id)}${inviteQuery}`,
+    );
   };
 
   return (
@@ -61,7 +80,11 @@ export default function TicketSelectionPage({
       <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-8 pb-16">
         {/* Navigation Breadcrumb */}
         <Link
-          href={`/aktivitas/agenda/${evt.id}`}
+          href={
+            inviteToken
+              ? `/invite/${encodeURIComponent(inviteToken)}`
+              : `/aktivitas/agenda/${evt.id}`
+          }
           className="min-h-[44px] inline-flex items-center gap-1.5 text-xs text-neutral-dark hover:text-brand-burgundy transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5" />

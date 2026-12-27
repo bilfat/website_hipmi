@@ -65,6 +65,7 @@ import {
   getTicketSalesPhase,
   sanitizePublicTicketType,
 } from "@/lib/event-sales-window";
+import { safePurgeExpiredTicketReservations } from "./ticket-reservation-cleanup";
 import { createSupabaseAdminClient } from "./supabase";
 
 export const PROFILE_SELECT_COLUMNS =
@@ -776,6 +777,7 @@ function emptyBasePayload(
  */
 export async function buildPublicBootstrapPayload(): Promise<BootstrapPayload> {
   const admin = createSupabaseAdminClient();
+  await safePurgeExpiredTicketReservations(admin);
 
   const [
     facultiesRes,
@@ -1390,6 +1392,8 @@ export async function buildAuthenticatedBootstrapPayload(
 
   const emptyResult = <T>(data: T) =>
     Promise.resolve({ data, error: null as { message: string } | null });
+
+  await safePurgeExpiredTicketReservations(admin);
 
   const [
     facultiesRes,

@@ -189,13 +189,15 @@ export default function PublicEventsPage() {
         ) : (
           <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-6">
             {filteredEvents.map((evt) => {
-              const primaryTt =
-                store.ticket_types.find((tt) => tt.event_id === evt.id) ?? null;
+              const evtTiers = store.ticket_types.filter(
+                (tt) => tt.event_id === evt.id,
+              );
               return (
                 <PublicEventCard
                   key={evt.id}
                   event={evt}
-                  ticketType={primaryTt}
+                  ticketType={evtTiers[0] ?? null}
+                  ticketTypes={evtTiers}
                   imageSizes="(max-width: 1024px) 50vw, 33vw"
                   onOpenDesktopModal={setDetailEvent}
                 />
@@ -212,6 +214,11 @@ export default function PublicEventsPage() {
           detailEvent
             ? store.ticket_types.find((tt) => tt.event_id === detailEvent.id) ?? null
             : null
+        }
+        ticketTypes={
+          detailEvent
+            ? store.ticket_types.filter((tt) => tt.event_id === detailEvent.id)
+            : []
         }
         onClose={() => setDetailEvent(null)}
       />

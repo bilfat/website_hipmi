@@ -164,7 +164,7 @@ export async function POST(
       })
       .eq("id", ticket.id)
       .eq("is_checked_in", false)
-      .select("*")
+      .select("*, event_ticket_types(id, name, price)")
       .maybeSingle();
 
     if (updateErr) {

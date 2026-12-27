@@ -6,7 +6,10 @@ import Image from "next/image";
 import { PublicShell } from "@/components/layout/public-shell";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { apiFetch } from "@/lib/client/api";
-import { getEventPublicAvailability } from "@/lib/event-sales-window";
+import {
+  getEventPublicAvailability,
+  getMultiTierEventPublicSummary,
+} from "@/lib/event-sales-window";
 import type { TicketSalesPhase } from "@/types/domain";
 import {
   AlertTriangle,
@@ -119,9 +122,13 @@ export default function PrivateInviteEventPage({
     );
   }
 
-  const primaryTt = event.event_ticket_types?.[0] ?? null;
-  const availability = getEventPublicAvailability(event, primaryTt);
-  const isFree = event.category === "gratis" || (primaryTt?.price ?? 0) === 0;
+  const tiers = event.event_ticket_types ?? [];
+  const primaryTt = tiers[0] ?? null;
+  const summary = getMultiTierEventPublicSummary(event, tiers);
+  const { availability, badgeText, priceLabel, ctaPathSuffix, isMultiTier } = summary;
+  const isFree =
+    event.category === "gratis" ||
+    (tiers.length > 0 && tiers.every((t) => t.price === 0));
   const startDate = new Date(event.schedule_start);
   const endDate = event.schedule_end ? new Date(event.schedule_end) : null;
 
@@ -162,7 +169,7 @@ export default function PrivateInviteEventPage({
           </span>
 
           <span className="px-3 py-1 rounded-full bg-brand-burgundy/10 border border-brand-burgundy/25 text-brand-burgundy text-xs font-bold">
-            {primaryTt?.name || "Tiket Undangan"}
+            {badgeText || primaryTt?.name || "Tiket Undangan"}
           </span>
         </div>
 
@@ -199,9 +206,7 @@ export default function PrivateInviteEventPage({
                   Harga Tiket
                 </span>
                 <strong className="font-display text-2xl font-bold text-brand-burgundy tabular-nums block">
-                  {isFree
-                    ? "GRATIS"
-                    : `Rp ${(primaryTt?.price ?? 0).toLocaleString("id-ID")}`}
+                  {priceLabel}
                 </strong>
                 <span
                   className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-ui font-bold ${
@@ -266,6 +271,51 @@ export default function PrivateInviteEventPage({
               </div>
             )}
 
+            {isMultiTier && (
+              <div className="space-y-2 border-t border-neutral-border pt-4">
+                <span className="text-[11px] font-ui uppercase tracking-wider text-brand-burgundy font-bold block">
+                  Pilihan Kategori Tiket ({tiers.length}):
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {tiers.map((tier) => {
+                    const tierAvail = getEventPublicAvailability(event, tier);
+                    const tierPriceStr =
+                      event.category === "gratis" || tier.price === 0
+                        ? "GRATIS"
+                        : `Rp ${tier.price.toLocaleString("id-ID")}`;
+                    return (
+                      <div
+                        key={tier.id}
+                        className="p-3 rounded-xl bg-surface-warm-white border border-neutral-border flex items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <strong className="text-xs text-wine-950 block truncate">
+                            {tier.name}
+                          </strong>
+                          <span className="text-xs font-semibold text-brand-burgundy tabular-nums">
+                            {tierPriceStr}
+                          </span>
+                        </div>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-ui font-bold shrink-0 ${
+                            tierAvail.isComingSoon
+                              ? "bg-amber-100 text-amber-900"
+                              : tierAvail.isClosed
+                                ? "bg-neutral-200 text-neutral-dark"
+                                : tierAvail.isSoldOut
+                                  ? "bg-status-error-surface text-status-error"
+                                  : "bg-status-success-surface text-emerald-800"
+                          }`}
+                        >
+                          {tierAvail.statusPillLabel}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             <div className="pt-4 border-t border-neutral-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-2 text-xs text-neutral-dark">
                 <ShieldCheck className="w-4 h-4 text-status-success shrink-0" />
@@ -286,11 +336,17 @@ export default function PrivateInviteEventPage({
                 </span>
               ) : (
                 <Link
-                  href={`/aktivitas/agenda/${encodeURIComponent(event.id)}/daftar?invite=${encodeURIComponent(token)}`}
+                  href={`/aktivitas/agenda/${encodeURIComponent(event.id)}/${ctaPathSuffix}?invite=${encodeURIComponent(token)}`}
                   className="min-h-[44px] px-7 py-3 rounded-full bg-brand-burgundy hover:bg-brand-dark-wine text-white text-xs sm:text-sm font-semibold shadow-card-hover inline-flex items-center justify-center gap-2 shrink-0 transition-colors"
                 >
                   <Ticket className="w-4 h-4" />
-                  <span>{isFree ? "Daftar Event Sekarang" : "Pesan Tiket Sekarang"}</span>
+                  <span>
+                    {isMultiTier
+                      ? "Pilih Kategori Tiket"
+                      : isFree
+                        ? "Daftar Event Sekarang"
+                        : "Pesan Tiket Sekarang"}
+                  </span>
                   <ArrowRight className="w-4 h-4" />
                 </Link>
               )}

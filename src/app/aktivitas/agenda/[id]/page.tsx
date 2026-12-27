@@ -16,7 +16,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { getEventVisual } from "@/lib/ui/visuals";
-import { getEventPublicAvailability } from "@/lib/event-sales-window";
+import { getMultiTierEventPublicSummary } from "@/lib/event-sales-window";
 import { ShareEventIconButton } from "@/components/public/share-event-icon-button";
 import {
   formatEventDateWib,
@@ -68,13 +68,17 @@ export default function EventDetailPage({
     evt.schedule_start,
     evt.schedule_end,
   );
-  const isFree = evt.category === "gratis" || primaryTt?.price === 0;
-  const priceDisplay = isFree
-    ? "GRATIS"
-    : primaryTt?.price && primaryTt.price > 0
-      ? `Rp ${primaryTt.price.toLocaleString("id-ID")}`
-      : visual.priceDisplay;
-  const availability = getEventPublicAvailability(evt, primaryTt);
+  const summary = getMultiTierEventPublicSummary(
+    evt,
+    ticketTypes,
+    Date.now(),
+    visual.tag,
+    visual.priceDisplay,
+  );
+  const { availability, badgeText, priceLabel: priceDisplay, ctaPathSuffix, isMultiTier } = summary;
+  const isFree =
+    evt.category === "gratis" ||
+    (ticketTypes.length > 0 && ticketTypes.every((t) => t.price === 0));
 
   return (
     <PublicShell>
@@ -196,7 +200,7 @@ export default function EventDetailPage({
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="text-[11px] sm:text-xs font-semibold text-wine-950">
-                      {primaryTt?.name || "Tiket Reguler"}
+                      {badgeText}
                     </span>
                     <span
                       className={`px-2 py-0.5 rounded-full font-ui text-[11px] font-bold ${
@@ -235,14 +239,19 @@ export default function EventDetailPage({
                 </span>
               ) : (
                 <Link
-                  href={`/aktivitas/agenda/${evt.id}/daftar`}
+                  href={`/aktivitas/agenda/${evt.id}/${ctaPathSuffix}`}
                   className={`w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-full text-white text-xs sm:text-[13px] font-semibold transition-colors inline-flex items-center justify-center gap-1.5 shrink-0 ${
                     isFree
                       ? "bg-emerald-700 hover:bg-emerald-800"
                       : "bg-brand-burgundy hover:bg-brand-dark-wine"
                   }`}
                 >
-                  {isFree ? (
+                  {isMultiTier ? (
+                    <>
+                      <Ticket className="w-3.5 h-3.5" />
+                      <span>Pilih Kategori Tiket</span>
+                    </>
+                  ) : isFree ? (
                     <>
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       <span>Daftar Gratis</span>

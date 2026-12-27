@@ -51,7 +51,9 @@ function TicketRegistrationContent({
   );
   const ticketTypes = evt?.event_ticket_types ?? [];
   const selectedTicket =
-    ticketTypes.find((tt) => tt.id === ticketTypeId) || ticketTypes[0];
+    ticketTypes.find((tt) => tt.id === ticketTypeId) ||
+    ticketTypes.find((tt) => getEventPublicAvailability(evt, tt).isOpen) ||
+    ticketTypes[0];
 
   // Map faculty & study program from currentUser if available
   const userFacultyObj = store.faculties.find((f) => f.id === currentUser?.faculty_id) || store.faculties[0];
@@ -215,17 +217,26 @@ function TicketRegistrationContent({
     }
   };
 
+  const backTargetHref =
+    ticketTypes.length > 1
+      ? `/aktivitas/agenda/${evt.id}/tiket${inviteToken ? `?invite=${encodeURIComponent(inviteToken)}` : ""}`
+      : inviteToken
+        ? `/invite/${encodeURIComponent(inviteToken)}`
+        : `/aktivitas/agenda/${evt.id}`;
+  const backTargetLabel =
+    ticketTypes.length > 1 ? "Kembali ke Pilih Tiket" : "Kembali ke Detail Agenda";
+
   return (
     <PublicShell>
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pb-6 lg:-mt-4">
         {/* Top Utility Bar */}
         <div className="flex items-center justify-between gap-2 mb-3">
           <Link
-            href={`/aktivitas/agenda/${evt.id}/tiket`}
+            href={backTargetHref}
             className="min-h-[44px] inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-medium text-neutral-dark hover:text-brand-burgundy transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Kembali ke Pilih Tiket</span>
+            <span>{backTargetLabel}</span>
           </Link>
           <span className="text-[11px] px-2.5 py-0.5 rounded-full font-ui tabular-nums font-bold uppercase bg-surface-warm-white border border-neutral-border text-neutral-muted">
             Langkah 2 dari 3
@@ -431,10 +442,10 @@ function TicketRegistrationContent({
               {/* Action Buttons */}
               <div className="pt-3 border-t border-neutral-stroke-soft flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2.5 sm:gap-3">
                 <Link
-                  href={`/aktivitas/agenda/${evt.id}/tiket`}
+                  href={backTargetHref}
                   className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center px-5 py-2.5 rounded-full border border-neutral-border text-xs font-semibold text-wine-950 hover:bg-surface-warm-white transition-colors"
                 >
-                  Ubah Tiket
+                  {ticketTypes.length > 1 ? "Ubah Tiket" : "Kembali"}
                 </Link>
 
                 <button

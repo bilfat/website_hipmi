@@ -5,7 +5,10 @@ import Image from "next/image";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { ShareEventIconButton } from "@/components/public/share-event-icon-button";
 import { getEventVisual } from "@/lib/ui/visuals";
-import { getEventPublicAvailability } from "@/lib/event-sales-window";
+import {
+  getEventPublicAvailability,
+  getMultiTierEventPublicSummary,
+} from "@/lib/event-sales-window";
 import type { AppEvent, EventTicketType } from "@/types/domain";
 import {
   ArrowRight,
@@ -60,25 +63,32 @@ export function formatEventTimeRangeWib(
 interface PublicEventDetailModalProps {
   event: AppEvent | null;
   ticketType?: EventTicketType | null;
+  ticketTypes?: EventTicketType[];
   onClose: () => void;
 }
 
 export function PublicEventDetailModal({
   event,
   ticketType = null,
+  ticketTypes,
   onClose,
 }: PublicEventDetailModalProps) {
   if (!event) return null;
 
   const visual = getEventVisual(event.id);
-  const isFree = event.category === "gratis" || ticketType?.price === 0;
-  const badgeText = ticketType?.name || visual.tag;
-  const priceText = isFree
-    ? "GRATIS"
-    : ticketType?.price && ticketType.price > 0
-      ? `Rp ${ticketType.price.toLocaleString("id-ID")}`
-      : visual.priceDisplay;
-  const availability = getEventPublicAvailability(event, ticketType);
+  const tiers = ticketTypes ?? (ticketType ? [ticketType] : []);
+  const summary = getMultiTierEventPublicSummary(
+    event,
+    tiers,
+    Date.now(),
+    visual.tag,
+    visual.priceDisplay,
+  );
+  const { availability, badgeText, priceLabel: priceText, ctaPathSuffix, isMultiTier } = summary;
+  const primaryTier = tiers[0] ?? ticketType;
+  const isFree =
+    event.category === "gratis" ||
+    (tiers.length > 0 && tiers.every((t) => t.price === 0));
 
   return (
     <EditorialModal
@@ -117,7 +127,7 @@ export function PublicEventDetailModal({
             </span>
           ) : (
             <Link
-              href={`/aktivitas/agenda/${event.id}/daftar`}
+              href={`/aktivitas/agenda/${event.id}/${ctaPathSuffix}`}
               onClick={onClose}
               className={`min-h-[44px] inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-white text-xs font-semibold shadow-sm transition-colors ${
                 isFree
@@ -125,7 +135,12 @@ export function PublicEventDetailModal({
                   : "bg-brand-burgundy hover:bg-brand-dark-wine"
               }`}
             >
-              {isFree ? (
+              {isMultiTier ? (
+                <>
+                  <Ticket className="w-3.5 h-3.5" />
+                  <span>Pilih Kategori Tiket</span>
+                </>
+              ) : isFree ? (
                 <>
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   <span>Daftar Gratis Mahasiswa</span>
@@ -215,43 +230,93 @@ export function PublicEventDetailModal({
           </div>
         )}
 
-        {/* Ticket Summary Card (No Remaining Quota Numbers) */}
-        {ticketType && (
-          <div className="p-3.5 rounded-lg bg-surface-white border border-neutral-border flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div className="space-y-0.5 min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="px-2 py-0.5 rounded-full bg-brand-burgundy/10 border border-brand-burgundy/25 text-[11px] font-semibold text-brand-burgundy">
-                  {ticketType.name}
+        {/* Ticket Summary Card (Single vs Multi-Tier) */}
+        {tiers.length > 0 && (
+          isMultiTier ? (
+            <div className="p-3.5 rounded-lg bg-surface-white border border-neutral-border space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-ui uppercase tracking-wider text-brand-burgundy font-bold">
+                  Pilihan Kategori Tiket ({tiers.length})
                 </span>
-                <span
-                  className={`px-2 py-0.5 rounded-full font-ui text-[11px] font-bold uppercase ${
-                    availability.isComingSoon
-                      ? "bg-amber-100 text-amber-900"
-                      : availability.isClosed
-                        ? "bg-neutral-200 text-neutral-dark"
-                        : availability.isSoldOut
-                          ? "bg-status-error-surface text-status-error"
-                          : "bg-status-success-surface text-emerald-800"
-                  }`}
-                >
-                  {availability.statusPillLabel}
-                </span>
-                <span className="inline-flex items-center gap-1 text-[11px] text-status-success font-semibold">
-                  <ShieldCheck className="w-3 h-3" />
-                  <span>{isFree ? "Terbit Instan" : "QRIS Resmi"}</span>
+                <span className="font-ui font-bold text-xs text-wine-950 tabular-nums">
+                  {priceText}
                 </span>
               </div>
-              {ticketType.description && (
-                <p className="text-[11px] sm:text-xs text-neutral-dark leading-relaxed">
-                  {ticketType.description}
-                </p>
-              )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {tiers.map((tier) => {
+                  const tierAvail = getEventPublicAvailability(event, tier);
+                  const tierPriceStr =
+                    event.category === "gratis" || tier.price === 0
+                      ? "GRATIS"
+                      : `Rp ${tier.price.toLocaleString("id-ID")}`;
+                  return (
+                    <div
+                      key={tier.id}
+                      className="px-2.5 py-2 rounded-lg bg-surface-warm-white border border-neutral-stroke-soft flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <strong className="text-[11px] text-wine-950 block truncate">
+                          {tier.name}
+                        </strong>
+                        <span className="text-[11px] font-ui font-semibold text-brand-burgundy tabular-nums">
+                          {tierPriceStr}
+                        </span>
+                      </div>
+                      <span
+                        className={`px-2 py-0.5 rounded-full font-ui text-[10px] font-bold shrink-0 ${
+                          tierAvail.isComingSoon
+                            ? "bg-amber-100 text-amber-900"
+                            : tierAvail.isClosed
+                              ? "bg-neutral-200 text-neutral-dark"
+                              : tierAvail.isSoldOut
+                                ? "bg-status-error-surface text-status-error"
+                                : "bg-status-success-surface text-emerald-800"
+                        }`}
+                      >
+                        {tierAvail.statusPillLabel}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
+          ) : primaryTier ? (
+            <div className="p-3.5 rounded-lg bg-surface-white border border-neutral-border flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="space-y-0.5 min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="px-2 py-0.5 rounded-full bg-brand-burgundy/10 border border-brand-burgundy/25 text-[11px] font-semibold text-brand-burgundy">
+                    {primaryTier.name}
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full font-ui text-[11px] font-bold uppercase ${
+                      availability.isComingSoon
+                        ? "bg-amber-100 text-amber-900"
+                        : availability.isClosed
+                          ? "bg-neutral-200 text-neutral-dark"
+                          : availability.isSoldOut
+                            ? "bg-status-error-surface text-status-error"
+                            : "bg-status-success-surface text-emerald-800"
+                    }`}
+                  >
+                    {availability.statusPillLabel}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[11px] text-status-success font-semibold">
+                    <ShieldCheck className="w-3 h-3" />
+                    <span>{isFree ? "Terbit Instan" : "QRIS Resmi"}</span>
+                  </span>
+                </div>
+                {primaryTier.description && (
+                  <p className="text-[11px] sm:text-xs text-neutral-dark leading-relaxed">
+                    {primaryTier.description}
+                  </p>
+                )}
+              </div>
 
-            <div className="font-ui font-bold text-sm sm:text-base text-wine-950 shrink-0 tabular-nums">
-              {priceText}
+              <div className="font-ui font-bold text-sm sm:text-base text-wine-950 shrink-0 tabular-nums">
+                {priceText}
+              </div>
             </div>
-          </div>
+          ) : null
         )}
       </div>
     </EditorialModal>

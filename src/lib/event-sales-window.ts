@@ -240,14 +240,193 @@ export function getEventPublicAvailability(
 }
 
 /**
- * Computes aggregated availability across multiple ticket tiers (for /tiket tier selector page)
- * or uses the primary tier when only one exists.
+ * Computes aggregated public availability across 1 or multiple ticket tiers of an event.
+ * - Single-tier events preserve a 1-step checkout flow directly to `/daftar` and show single price.
+ * - Multi-tier events route through `/tiket`, aggregate overall availability (`open` if any tier
+ *   is open, else `coming_soon` if any is coming soon, else `sold_out` or `closed`), and show price range.
  */
+export interface MultiTierEventPublicSummary {
+  isMultiTier: boolean;
+  tierCount: number;
+  availability: PublicEventAvailability;
+  badgeText: string;
+  priceLabel: string;
+  ctaPathSuffix: "daftar" | "tiket";
+}
+
+export function getMultiTierEventPublicSummary(
+  event?: {
+    id?: string;
+    status?: string | null;
+    category?: string | null;
+  } | null,
+  ticketTypes: SalesWindowTicketLike[] = [],
+  nowMs = Date.now(),
+  fallbackTag = "Tiket Reguler",
+  fallbackPriceDisplay = "GRATIS",
+): MultiTierEventPublicSummary {
+  const validTiers = ticketTypes.filter((tt) => tt.status !== "draft");
+  if (validTiers.length <= 1) {
+    const single = validTiers[0] ?? null;
+    const avail = getEventPublicAvailability(event, single, nowMs);
+    const isFree = event?.category === "gratis" || Number(single?.price ?? 0) === 0;
+    const singlePrice = Number(single?.price ?? 0);
+    const priceLabel = isFree
+      ? "GRATIS"
+      : singlePrice > 0
+        ? `Rp ${singlePrice.toLocaleString("id-ID")}`
+        : fallbackPriceDisplay;
+    const tierName =
+      "name" in (single ?? {}) && typeof (single as { name?: unknown }).name === "string"
+        ? String((single as { name?: string }).name)
+        : "";
+    return {
+      isMultiTier: false,
+      tierCount: validTiers.length,
+      availability: avail,
+      badgeText: tierName || fallbackTag,
+      priceLabel,
+      ctaPathSuffix: "daftar",
+    };
+  }
+
+  const tierAvailabilities = validTiers.map((tt) => ({
+    tier: tt,
+    avail: getEventPublicAvailability(event, tt, nowMs),
+  }));
+
+  const isEventClosed =
+    event?.status === "completed" || event?.status === "cancelled";
+  const allFree =
+    event?.category === "gratis" ||
+    validTiers.every((t) => Number(t.price ?? 0) === 0);
+
+  const openEntry = tierAvailabilities.find((x) => x.avail.state === "open");
+  const comingEntry = tierAvailabilities.find(
+    (x) => x.avail.state === "coming_soon",
+  );
+  const soldOutEntry = tierAvailabilities.find(
+    (x) => x.avail.state === "sold_out",
+  );
+
+  let availability: PublicEventAvailability;
+  if (isEventClosed || (!openEntry && !comingEntry && !soldOutEntry)) {
+    availability = {
+      state: "closed",
+      salesPhase: "closed",
+      isOpen: false,
+      isComingSoon: false,
+      isClosed: true,
+      isSoldOut: false,
+      remainingQuota: 0,
+      topBadgeLabel: "TUTUP",
+      statusPillLabel: "Event Tutup",
+      actionButtonLabel: "Event Tutup",
+      sortPriority: 3,
+    };
+  } else if (openEntry) {
+    availability = {
+      state: "open",
+      salesPhase: "open",
+      isOpen: true,
+      isComingSoon: false,
+      isClosed: false,
+      isSoldOut: false,
+      remainingQuota: tierAvailabilities.reduce(
+        (sum, x) => sum + (x.avail.isOpen ? x.avail.remainingQuota : 0),
+        0,
+      ),
+      topBadgeLabel: allFree ? "GRATIS" : "TERBUKA",
+      statusPillLabel: "Tersedia",
+      actionButtonLabel: null,
+      sortPriority: 0,
+    };
+  } else if (comingEntry) {
+    availability = {
+      state: "coming_soon",
+      salesPhase: "coming_soon",
+      isOpen: false,
+      isComingSoon: true,
+      isClosed: false,
+      isSoldOut: false,
+      remainingQuota: 0,
+      topBadgeLabel: "COMING SOON",
+      statusPillLabel: "Coming Soon",
+      actionButtonLabel: "Coming Soon",
+      sortPriority: 1,
+    };
+  } else {
+    availability = {
+      state: "sold_out",
+      salesPhase: "open",
+      isOpen: false,
+      isComingSoon: false,
+      isClosed: false,
+      isSoldOut: true,
+      remainingQuota: 0,
+      topBadgeLabel: "HABIS",
+      statusPillLabel: "Tiket Habis",
+      actionButtonLabel: "Tiket Habis",
+      sortPriority: 2,
+    };
+  }
+
+  let priceLabel = "GRATIS";
+  if (!allFree) {
+    const paidPrices = validTiers
+      .map((t) => Number(t.price ?? 0))
+      .filter((p) => Number.isFinite(p) && p >= 0);
+    const minP = Math.min(...paidPrices);
+    const maxP = Math.max(...paidPrices);
+    priceLabel =
+      minP === maxP
+        ? minP === 0
+          ? "GRATIS"
+          : `Rp ${minP.toLocaleString("id-ID")}`
+        : minP === 0
+          ? `Gratis – Rp ${maxP.toLocaleString("id-ID")}`
+          : `Mulai Rp ${minP.toLocaleString("id-ID")}`;
+  }
+
+  return {
+    isMultiTier: true,
+    tierCount: validTiers.length,
+    availability,
+    badgeText: `${validTiers.length} Kategori Tiket`,
+    priceLabel,
+    ctaPathSuffix: "tiket",
+  };
+}
+
+/**
+ * Returns true if an unpaid reservation has exceeded its 5-minute TTL (or is marked expired).
+ */
+export function isReservationUnpaidExpired(
+  row: {
+    payment_status?: string | null;
+    registration_status?: string | null;
+    reservation_expires_at?: string | null;
+  },
+  nowMs = Date.now(),
+): boolean {
+  if (row.payment_status === "expired" || row.registration_status === "expired") {
+    return true;
+  }
+  if (row.payment_status === "unpaid" && row.reservation_expires_at) {
+    const expMs = new Date(row.reservation_expires_at).getTime();
+    if (Number.isFinite(expMs) && expMs <= nowMs) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function getPublicEventSortPriority(
   event: AppEvent,
   ticketTypes: EventTicketType[],
   nowMs = Date.now(),
 ): number {
-  const primaryTt = ticketTypes.find((tt) => tt.event_id === event.id) ?? null;
-  return getEventPublicAvailability(event, primaryTt, nowMs).sortPriority;
+  const eventTiers = ticketTypes.filter((tt) => tt.event_id === event.id);
+  return getMultiTierEventPublicSummary(event, eventTiers, nowMs).availability
+    .sortPriority;
 }

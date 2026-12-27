@@ -9,6 +9,7 @@ import {
 } from "@/lib/server/ticket-claim-access";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 import { enforcePublicRateLimit } from "@/lib/server/rate-limit";
+import { safePurgeExpiredTicketReservations } from "@/lib/server/ticket-reservation-cleanup";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,7 @@ export async function GET(
     const { id } = await context.params;
     assertValidId(id, "Reservation ID");
     const admin = createSupabaseAdminClient();
+    await safePurgeExpiredTicketReservations(admin);
     const { data, error } = await admin
       .from("ticket_reservations")
       .select(

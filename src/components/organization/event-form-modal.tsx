@@ -9,6 +9,7 @@ import { useAppData } from "@/lib/client/app-data";
 import {
   normalizeEventFromApi,
   normalizeTicketTypeFromApi,
+  removeEntityFromSlice,
   upsertEntityInSlice,
 } from "@/lib/client/app-data-patchers";
 import {
@@ -44,6 +45,16 @@ interface EventFormModalProps {
   onSuccess?: (message: string, savedEvent: AppEvent) => void;
 }
 
+interface DraftTicketTier {
+  id?: string;
+  name: string;
+  price: string;
+  quota_total: string;
+  sales_start_date: string;
+  sales_end_date: string;
+  committedCount: number;
+}
+
 function toWibDateInput(iso?: string | null, fallback = "2026-12-20"): string {
   return toWibDateInputValue(iso, fallback);
 }
@@ -74,10 +85,21 @@ export function EventFormModal({
   const isEditing = Boolean(existingEvent);
 
   const [title, setTitle] = useState("");
-  const [ticketName, setTicketName] = useState("Early Bird");
   const [category, setCategory] = useState<TicketCategory>("gratis");
-  const [price, setPrice] = useState("25000");
-  const [quotaTotal, setQuotaTotal] = useState("100");
+  const [ticketTiers, setTicketTiers] = useState<DraftTicketTier[]>(() => {
+    const today = toWibDateInputValue(new Date().toISOString(), "2026-12-20");
+    return [
+      {
+        name: "Tiket Reguler",
+        price: "25000",
+        quota_total: "100",
+        sales_start_date: today,
+        sales_end_date: today,
+        committedCount: 0,
+      },
+    ];
+  });
+  const [deletedTierIds, setDeletedTierIds] = useState<string[]>([]);
   const [ticketVisibility, setTicketVisibility] =
     useState<TicketVisibility>("public");
   const [benefits, setBenefits] = useState<string[]>([
@@ -87,12 +109,6 @@ export function EventFormModal({
   const [benefitInput, setBenefitInput] = useState("");
   const [projectId, setProjectId] = useState("");
   const [dateStr, setDateStr] = useState("2026-12-20");
-  const [salesStartDate, setSalesStartDate] = useState(() =>
-    toWibDateInputValue(new Date().toISOString(), "2026-12-20"),
-  );
-  const [salesEndDate, setSalesEndDate] = useState(() =>
-    toWibDateInputValue(new Date().toISOString(), "2026-12-20"),
-  );
   const [startTime, setStartTime] = useState("09:00");
   const [endTime, setEndTime] = useState("12:00");
   const [location, setLocation] = useState(
@@ -114,14 +130,51 @@ export function EventFormModal({
     if (!isOpen) return;
     setErrorMsg(null);
     setCopiedInvite(false);
+    setDeletedTierIds([]);
+    const fallbackToday = toWibDateInputValue(
+      new Date().toISOString(),
+      "2026-12-20",
+    );
     if (existingEvent) {
       setTitle(existingEvent.title);
-      setTicketName(existingTicketType?.name || "Tiket Reguler");
       setCategory(
         existingEvent.category === "berbayar" ? "berbayar" : "gratis",
       );
-      setPrice(String(existingTicketType?.price ?? 25000));
-      setQuotaTotal(String(existingTicketType?.quota_total ?? 100));
+      const eventDate = toWibDateInput(existingEvent.schedule_start, fallbackToday);
+      const existingList = store.ticket_types.filter(
+        (tt) => tt.event_id === existingEvent.id,
+      );
+      const sourceTiers =
+        existingList.length > 0
+          ? existingList
+          : existingTicketType
+            ? [existingTicketType]
+            : [];
+      setTicketTiers(
+        sourceTiers.length > 0
+          ? sourceTiers.map((tt) => ({
+              id: tt.id,
+              name: tt.name || "Tiket Reguler",
+              price: String(tt.price ?? 25000),
+              quota_total: String(tt.quota_total ?? 100),
+              sales_start_date: toWibDateInput(tt.sales_start, fallbackToday),
+              sales_end_date: toWibDateInput(
+                tt.sales_end,
+                toWibDateInput(existingEvent.schedule_end || existingEvent.schedule_start, eventDate),
+              ),
+              committedCount: (tt.quota_reserved ?? 0) + (tt.quota_sold ?? 0),
+            }))
+          : [
+              {
+                name: "Tiket Reguler",
+                price: "25000",
+                quota_total: "100",
+                sales_start_date: fallbackToday,
+                sales_end_date: eventDate,
+                committedCount: 0,
+              },
+            ],
+      );
       setTicketVisibility(
         existingEvent.ticket_visibility === "private" ? "private" : "public",
       );
@@ -130,22 +183,8 @@ export function EventFormModal({
           ? existingEvent.benefits
           : [],
       );
-      const fallbackToday = toWibDateInputValue(
-        new Date().toISOString(),
-        "2026-12-20",
-      );
-      const eventDate = toWibDateInput(existingEvent.schedule_start, fallbackToday);
       setProjectId(existingEvent.project_id || "");
       setDateStr(eventDate);
-      setSalesStartDate(
-        toWibDateInput(existingTicketType?.sales_start, fallbackToday),
-      );
-      setSalesEndDate(
-        toWibDateInput(
-          existingTicketType?.sales_end,
-          toWibDateInput(existingEvent.schedule_end || existingEvent.schedule_start, eventDate),
-        ),
-      );
       setStartTime(toWibTimeInput(existingEvent.schedule_start, "09:00"));
       setEndTime(
         toWibTimeInput(
@@ -165,24 +204,25 @@ export function EventFormModal({
       setPublishNow(existingEvent.status === "published");
     } else {
       setTitle("");
-      setTicketName("Tiket Reguler");
       setCategory("gratis");
-      setPrice("25000");
-      setQuotaTotal("100");
+      setTicketTiers([
+        {
+          name: "Tiket Reguler",
+          price: "25000",
+          quota_total: "100",
+          sales_start_date: fallbackToday,
+          sales_end_date: fallbackToday,
+          committedCount: 0,
+        },
+      ]);
       setTicketVisibility("public");
       setBenefits([
         "E-Sertifikat Resmi Peserta",
         "Networking & Knowledge Session",
       ]);
       setBenefitInput("");
-      const fallbackToday = toWibDateInputValue(
-        new Date().toISOString(),
-        "2026-12-20",
-      );
       setProjectId(lockedProject?.id || "");
       setDateStr(fallbackToday);
-      setSalesStartDate(fallbackToday);
-      setSalesEndDate(fallbackToday);
       setStartTime("09:00");
       setEndTime("12:00");
       setLocation("Auditorium Universitas Telkom, Bandung");
@@ -194,7 +234,7 @@ export function EventFormModal({
       setQrisUrl("");
       setPublishNow(true);
     }
-  }, [isOpen, existingEvent, existingTicketType, lockedProject]);
+  }, [isOpen, existingEvent, existingTicketType, lockedProject, store.ticket_types]);
 
   const handleAddBenefit = () => {
     const clean = benefitInput.trim();
@@ -209,6 +249,46 @@ export function EventFormModal({
     setBenefits((prev) => prev.filter((_, i) => i !== idx));
   };
 
+  const handleAddTier = () => {
+    const lastTier = ticketTiers[ticketTiers.length - 1];
+    const fallbackToday = toWibDateInputValue(new Date().toISOString(), "2026-12-20");
+    setTicketTiers((prev) => [
+      ...prev,
+      {
+        name: `Kategori ${prev.length + 1}`,
+        price: lastTier?.price || "35000",
+        quota_total: "50",
+        sales_start_date: lastTier?.sales_end_date || dateStr || fallbackToday,
+        sales_end_date: dateStr || lastTier?.sales_end_date || fallbackToday,
+        committedCount: 0,
+      },
+    ]);
+  };
+
+  const handleUpdateTier = (
+    idx: number,
+    patch: Partial<DraftTicketTier>,
+  ) => {
+    setTicketTiers((prev) =>
+      prev.map((item, i) => (i === idx ? { ...item, ...patch } : item)),
+    );
+  };
+
+  const handleRemoveTier = (idx: number) => {
+    if (ticketTiers.length <= 1) return;
+    const target = ticketTiers[idx];
+    if (target?.committedCount > 0) {
+      setErrorMsg(
+        `Kategori "${target.name}" sudah memiliki peserta/pesanan dan tidak dapat dihapus.`,
+      );
+      return;
+    }
+    if (target?.id) {
+      setDeletedTierIds((prev) => [...prev, target.id!]);
+    }
+    setTicketTiers((prev) => prev.filter((_, i) => i !== idx));
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
@@ -217,26 +297,43 @@ export function EventFormModal({
       setErrorMsg("Nama event wajib diisi.");
       return;
     }
-    if (!ticketName.trim()) {
-      setErrorMsg("Jenis tiket wajib diisi (misal: Early Bird, Reguler, VIP).");
+    if (ticketTiers.length === 0) {
+      setErrorMsg("Minimal 1 kategori tiket wajib diisi.");
       return;
     }
-    if (category === "berbayar" && (!Number(price) || Number(price) <= 0)) {
-      setErrorMsg("Tiket berbayar wajib memiliki harga lebih besar dari Rp 0.");
+    for (let i = 0; i < ticketTiers.length; i += 1) {
+      const t = ticketTiers[i];
+      if (!t.name.trim()) {
+        setErrorMsg(`Nama kategori tiket #${i + 1} wajib diisi.`);
+        return;
+      }
+      const quotaNum = Number(t.quota_total);
+      if (!Number.isFinite(quotaNum) || quotaNum < Math.max(1, t.committedCount)) {
+        setErrorMsg(
+          `Kuota kategori "${t.name}" minimal ${Math.max(1, t.committedCount)}.`,
+        );
+        return;
+      }
+      if (!t.sales_start_date || !t.sales_end_date) {
+        setErrorMsg(`Tanggal mulai & tutup penjualan untuk "${t.name}" wajib diisi.`);
+        return;
+      }
+      if (t.sales_end_date < t.sales_start_date) {
+        setErrorMsg(
+          `Tanggal tutup penjualan "${t.name}" tidak boleh lebih awal dari tanggal mulai penjualan.`,
+        );
+        return;
+      }
+    }
+    if (
+      category === "berbayar" &&
+      !ticketTiers.some((t) => Number(t.price) > 0)
+    ) {
+      setErrorMsg("Event berbayar wajib memiliki minimal satu kategori dengan harga lebih dari Rp 0.");
       return;
     }
     if (category === "berbayar" && !qrisKey && !qrisUrl) {
       setErrorMsg("Tiket berbayar wajib melampirkan gambar QRIS pembayaran.");
-      return;
-    }
-    if (!salesStartDate || !salesEndDate) {
-      setErrorMsg("Tanggal mulai dan tutup penjualan tiket wajib diisi.");
-      return;
-    }
-    if (salesEndDate < salesStartDate) {
-      setErrorMsg(
-        "Tanggal tutup penjualan tiket tidak boleh lebih awal dari tanggal mulai penjualan.",
-      );
       return;
     }
 
@@ -244,8 +341,15 @@ export function EventFormModal({
     const safeEnd =
       endTime && endTime > startTime ? endTime : startTime;
     const endIso = `${dateStr}T${safeEnd}:00+07:00`;
-    const salesStartIso = parseWibSalesStartIso(salesStartDate);
-    const salesEndIso = parseWibSalesEndIso(salesEndDate);
+    const serializedTiers = ticketTiers.map((t) => ({
+      ...(t.id ? { id: t.id } : {}),
+      name: t.name.trim(),
+      price: category === "gratis" ? 0 : Math.max(0, Number(t.price) || 0),
+      quota_total: Math.max(1, Number(t.quota_total) || 100),
+      sales_start: parseWibSalesStartIso(t.sales_start_date),
+      sales_end: parseWibSalesEndIso(t.sales_end_date),
+    }));
+    const firstTier = serializedTiers[0];
 
     const activeCab =
       store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
@@ -261,15 +365,16 @@ export function EventFormModal({
           description.trim() ||
           `Agenda resmi ${effectiveProject?.name || unitName || "HIPMI PT Telkom"}.`,
         category,
-        ticket_name: ticketName.trim(),
-        price: category === "gratis" ? 0 : Math.max(1000, Number(price) || 0),
-        quota_total: Math.max(1, Number(quotaTotal) || 100),
+        ticket_name: firstTier.name,
+        price: firstTier.price,
+        quota_total: firstTier.quota_total,
+        sales_start: firstTier.sales_start,
+        sales_end: firstTier.sales_end,
+        ticket_tiers: serializedTiers,
         ticket_visibility: ticketVisibility,
         benefits,
         schedule_start: startIso,
         schedule_end: endIso,
-        sales_start: salesStartIso,
-        sales_end: salesEndIso,
         location: location.trim() || "Universitas Telkom",
         whatsapp_group_url: whatsappGroupUrl.trim() || null,
         visibility: "public",
@@ -282,11 +387,16 @@ export function EventFormModal({
         const res = await apiFetch<{
           event: Record<string, unknown>;
           ticket_type?: Record<string, unknown> | null;
+          ticket_types?: Array<Record<string, unknown>>;
+          deleted_ticket_type_ids?: string[];
         }>(`/api/v1/events/${encodeURIComponent(existingEvent.id)}`, {
           method: "PATCH",
           skipGlobalMutationEvent: true,
           body: {
             ...commonPayload,
+            ...(deletedTierIds.length > 0
+              ? { deleted_ticket_type_ids: deletedTierIds }
+              : {}),
             ...(existingTicketType?.id
               ? { ticket_type_id: existingTicketType.id }
               : {}),
@@ -294,22 +404,35 @@ export function EventFormModal({
         });
         const normalizedEvent = normalizeEventFromApi(res.event);
         patchPayload(
-          (prev) => ({
-            ...prev,
-            events: upsertEntityInSlice(
-              prev.events,
-              normalizeEventFromApi(
-                res.event,
-                prev.events.find((item) => item.id === existingEvent.id),
+          (prev) => {
+            let nextTypes = prev.ticketTypes;
+            for (const delId of res.deleted_ticket_type_ids ?? []) {
+              nextTypes = removeEntityFromSlice(nextTypes, delId);
+            }
+            const returnedTiers =
+              Array.isArray(res.ticket_types) && res.ticket_types.length > 0
+                ? res.ticket_types
+                : res.ticket_type
+                  ? [res.ticket_type]
+                  : [];
+            for (const ttRow of returnedTiers) {
+              nextTypes = upsertEntityInSlice(
+                nextTypes,
+                normalizeTicketTypeFromApi(ttRow),
+              );
+            }
+            return {
+              ...prev,
+              events: upsertEntityInSlice(
+                prev.events,
+                normalizeEventFromApi(
+                  res.event,
+                  prev.events.find((item) => item.id === existingEvent.id),
+                ),
               ),
-            ),
-            ticketTypes: res.ticket_type
-              ? upsertEntityInSlice(
-                  prev.ticketTypes,
-                  normalizeTicketTypeFromApi(res.ticket_type),
-                )
-              : prev.ticketTypes,
-          }),
+              ticketTypes: nextTypes,
+            };
+          },
           { touchesPublicSlice: true },
         );
         onSuccess?.(
@@ -321,6 +444,7 @@ export function EventFormModal({
         const res = await apiFetch<{
           event: Record<string, unknown>;
           ticket_type?: Record<string, unknown> | null;
+          ticket_types?: Array<Record<string, unknown>>;
         }>("/api/v1/events", {
           method: "POST",
           skipGlobalMutationEvent: true,
@@ -337,16 +461,26 @@ export function EventFormModal({
         });
         const normalizedEvent = normalizeEventFromApi(res.event);
         patchPayload(
-          (prev) => ({
-            ...prev,
-            events: upsertEntityInSlice(prev.events, normalizedEvent, "prepend"),
-            ticketTypes: res.ticket_type
-              ? upsertEntityInSlice(
-                  prev.ticketTypes,
-                  normalizeTicketTypeFromApi(res.ticket_type),
-                )
-              : prev.ticketTypes,
-          }),
+          (prev) => {
+            let nextTypes = prev.ticketTypes;
+            const returnedTiers =
+              Array.isArray(res.ticket_types) && res.ticket_types.length > 0
+                ? res.ticket_types
+                : res.ticket_type
+                  ? [res.ticket_type]
+                  : [];
+            for (const ttRow of returnedTiers) {
+              nextTypes = upsertEntityInSlice(
+                nextTypes,
+                normalizeTicketTypeFromApi(ttRow),
+              );
+            }
+            return {
+              ...prev,
+              events: upsertEntityInSlice(prev.events, normalizedEvent, "prepend"),
+              ticketTypes: nextTypes,
+            };
+          },
           { touchesPublicSlice: true },
         );
         onSuccess?.(
@@ -387,7 +521,7 @@ export function EventFormModal({
             ? `Buat Event Proker — ${lockedProject.name}`
             : "Tambah Event & Pengaturan Tiket"
       }
-      subtitle="1 Event = 1 Jenis Tiket utama. Untuk merilis batch atau kategori lain, cukup buat entri event baru dengan jenis tiket berbeda."
+      subtitle="1 Event bisa menampung 1 tiket reguler maupun lebih dari 1 kategori harga & jadwal jual sekaligus."
       maxWidth="lg"
       footer={
         <>
@@ -427,9 +561,9 @@ export function EventFormModal({
           </div>
         )}
 
-        {/* Section 1: Nama, Jenis Tiket (Badge), & Unit */}
+        {/* Section 1: Nama Event & Unit */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          <div className="sm:col-span-2 space-y-1">
+          <div className={isEditing || lockedProject || isUnitScoped ? "space-y-1 sm:col-span-2" : "space-y-1"}>
             <label className="font-semibold text-wine-950">Nama Event *</label>
             <input
               type="text"
@@ -437,20 +571,6 @@ export function EventFormModal({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Contoh: OPEN MIND HIPMI 2026"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm text-wine-950 focus:outline-none focus:ring-2 focus:ring-brand-burgundy/25"
-            />
-          </div>
-
-          <div className="space-y-1">
-            <label className="font-semibold text-wine-950">
-              Jenis Tiket (Tampil sebagai Badge) *
-            </label>
-            <input
-              type="text"
-              required
-              value={ticketName}
-              onChange={(e) => setTicketName(e.target.value)}
-              placeholder="Contoh: Early Bird, Presale 1, VIP"
               className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm text-wine-950 focus:outline-none focus:ring-2 focus:ring-brand-burgundy/25"
             />
           </div>
@@ -476,7 +596,7 @@ export function EventFormModal({
           )}
 
           {(lockedProject || isUnitScoped) && (
-            <div className="space-y-1">
+            <div className="sm:col-span-2 space-y-1">
               <label className="font-semibold text-wine-950">
                 Unit Penyelenggara
               </label>
@@ -487,10 +607,10 @@ export function EventFormModal({
           )}
         </div>
 
-        {/* Section 2: Tipe Tiket & Pengaturan Harga */}
+        {/* Section 2: Tipe Tiket & Upload QRIS */}
         <div className="space-y-2.5">
           <span className="font-semibold text-wine-950 block">
-            Tipe Tiket &amp; Pengaturan Harga *
+            Tipe Pembayaran Event *
           </span>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button
@@ -533,45 +653,9 @@ export function EventFormModal({
                 </span>
               </div>
               <p className="text-[11px] text-neutral-dark mt-1">
-                Pembayaran scan QRIS dengan batas sesi 5 menit &amp; verifikasi bukti bayar panitia.
+                Pembayaran scan QRIS dengan verifikasi bukti bayar panitia. Tiap kategori bisa punya harga berbeda.
               </p>
             </button>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
-            {category === "berbayar" && (
-              <div className="space-y-1">
-                <label className="font-semibold text-wine-950">
-                  Harga Tiket (Rp) *
-                </label>
-                <input
-                  type="number"
-                  min={1000}
-                  step={500}
-                  required
-                  value={price}
-                  onChange={(e) => setPrice(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm font-mono font-bold text-wine-950"
-                />
-              </div>
-            )}
-
-            <div className="space-y-1">
-              <label className="font-semibold text-wine-950">
-                Kuota Tiket (Maksimal Peserta) *
-              </label>
-              <input
-                type="number"
-                min={1}
-                required
-                value={quotaTotal}
-                onChange={(e) => setQuotaTotal(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm font-mono font-bold text-wine-950"
-              />
-              <span className="text-[10px] text-neutral-light block">
-                1 kali pembelian per transaksi (tidak ada multi-qty).
-              </span>
-            </div>
           </div>
 
           {category === "berbayar" && (
@@ -579,7 +663,7 @@ export function EventFormModal({
               <FileUploadField
                 category="event_qris"
                 entityId={uploadEntityId}
-                label="Upload Gambar QRIS Event (Maks 5 MB → Auto Kompres ≤ 1 MB) *"
+                label="Upload Gambar QRIS Event (Upload 1x • Maks 5 MB → Auto Kompres ≤ 1 MB) *"
                 accept="image/jpeg,image/png,image/webp"
                 preserveSharpness
                 previewUrl={qrisUrl || null}
@@ -590,6 +674,158 @@ export function EventFormModal({
               />
             </div>
           )}
+        </div>
+
+        {/* Section 3: Unified Ticket Tiers & Internal Sales Window */}
+        <div className="p-3.5 sm:p-4 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="space-y-0.5">
+              <strong className="text-xs font-bold text-wine-950 flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5 text-brand-burgundy shrink-0" />
+                <span>
+                  {ticketTiers.length === 1
+                    ? "Tiket & Jadwal Penjualan (Khusus Internal • Tidak Tampil di Publik)"
+                    : `Kategori Tiket & Jadwal Penjualan (${ticketTiers.length} Kategori • Internal)`}
+                </span>
+              </strong>
+              <p className="text-[11px] text-neutral-dark leading-relaxed">
+                Tanggal mulai &amp; tutup mengatur status <strong className="text-wine-950">Coming Soon</strong> / <strong className="text-wine-950">Event Tutup</strong> otomatis dan dirahasiakan dari publik, E-Tiket, maupun email.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleAddTier}
+              className="min-h-[36px] px-3.5 py-1.5 rounded-xl bg-brand-burgundy hover:bg-brand-darkWine text-white font-semibold text-xs inline-flex items-center gap-1.5 shrink-0 cursor-pointer self-start sm:self-auto"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Tambah Kategori Tiket</span>
+            </button>
+          </div>
+
+          <div className="space-y-2.5">
+            {ticketTiers.map((tier, idx) => (
+              <div
+                key={tier.id ?? `draft-tier-${idx}`}
+                className="p-3 sm:p-3.5 rounded-xl bg-white border border-[#E9E1DC] space-y-2.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-muted">
+                    {ticketTiers.length === 1 ? "TIKET UTAMA" : `KATEGORI #${idx + 1}`}
+                    {tier.committedCount > 0 ? ` • ${tier.committedCount} terjual/hold` : ""}
+                  </span>
+                  {ticketTiers.length > 1 && (
+                    <button
+                      type="button"
+                      disabled={tier.committedCount > 0}
+                      onClick={() => handleRemoveTier(idx)}
+                      title={
+                        tier.committedCount > 0
+                          ? "Kategori yang sudah ada pesanan tidak dapat dihapus"
+                          : `Hapus kategori ${tier.name}`
+                      }
+                      className="px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 disabled:opacity-45 text-rose-700 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>Hapus</span>
+                    </button>
+                  )}
+                </div>
+
+                <div
+                  className={`grid grid-cols-1 gap-2.5 ${
+                    category === "berbayar" ? "sm:grid-cols-3" : "sm:grid-cols-2"
+                  }`}
+                >
+                  <div className="space-y-1">
+                    <label className="font-semibold text-wine-950 text-[11px]">
+                      {ticketTiers.length === 1
+                        ? "Jenis Tiket (Tampil sebagai Badge) *"
+                        : "Nama Kategori Tiket *"}
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={tier.name}
+                      onChange={(e) => handleUpdateTier(idx, { name: e.target.value })}
+                      placeholder="Contoh: Tiket Reguler, Presale 1, VIP"
+                      className="w-full px-3 py-2 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950"
+                    />
+                  </div>
+
+                  {category === "berbayar" && (
+                    <div className="space-y-1">
+                      <label className="font-semibold text-wine-950 text-[11px]">
+                        Harga Tiket (Rp) *
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        step={500}
+                        required
+                        value={tier.price}
+                        onChange={(e) => handleUpdateTier(idx, { price: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl bg-white border border-[#E9E1DC] text-xs font-mono font-bold text-wine-950"
+                      />
+                    </div>
+                  )}
+
+                  <div className="space-y-1">
+                    <label className="font-semibold text-wine-950 text-[11px]">
+                      Kuota Tiket *
+                    </label>
+                    <input
+                      type="number"
+                      min={Math.max(1, tier.committedCount)}
+                      required
+                      value={tier.quota_total}
+                      onChange={(e) =>
+                        handleUpdateTier(idx, { quota_total: e.target.value })
+                      }
+                      className="w-full px-3 py-2 rounded-xl bg-white border border-[#E9E1DC] text-xs font-mono font-bold text-wine-950"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 border-t border-[#F0EAE6]">
+                  <div className="space-y-1">
+                    <label className="font-semibold text-wine-950 text-[11px]">
+                      Tanggal Mulai Penjualan (00.00 WIB) *
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={tier.sales_start_date}
+                      onChange={(e) =>
+                        handleUpdateTier(idx, { sales_start_date: e.target.value })
+                      }
+                      className="w-full px-3 py-2 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="font-semibold text-wine-950 text-[11px]">
+                      Tanggal Tutup Penjualan (23.59 WIB) *
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      min={tier.sales_start_date}
+                      value={tier.sales_end_date}
+                      onChange={(e) =>
+                        handleUpdateTier(idx, { sales_end_date: e.target.value })
+                      }
+                      className="w-full px-3 py-2 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950"
+                    />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <p className="text-[11px] text-neutral-dark px-2.5 py-2 rounded-xl bg-white border border-[#E9E1DC]">
+            {ticketTiers.length === 1
+              ? "Mode 1 Tiket: di publik langsung menampilkan harga tunggal dan tombol Daftar menuju formulir data diri tanpa halaman pilih kategori."
+              : `Mode Multi-Kategori (${ticketTiers.length} Tiket): di publik tetap tampil 1 kartu & 1 poster; pembeli memilih kategori yang sedang buka sebelum mengisi data diri.`}
+          </p>
         </div>
 
         {/* Section 3: Visibilitas Akses Tiket */}
@@ -703,51 +939,6 @@ export function EventFormModal({
               placeholder="Contoh: Gedung FEB Telkom University"
               className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm text-wine-950"
             />
-          </div>
-
-          <div className="sm:col-span-3 p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-2.5">
-            <div className="space-y-0.5">
-              <strong className="text-xs font-bold text-wine-950 flex items-center gap-1.5">
-                <Lock className="w-3.5 h-3.5 text-brand-burgundy shrink-0" />
-                <span>Jadwal Penjualan Tiket (Khusus Internal • Tidak Tampil di Publik)</span>
-              </strong>
-              <p className="text-[11px] text-neutral-dark leading-relaxed">
-                Mengatur kapan tiket otomatis dibuka (<strong className="text-wine-950">Coming Soon</strong> sebelumnya) dan otomatis ditutup (<strong className="text-wine-950">Event Tutup</strong> setelahnya). Tanggal ini dirahasiakan dari halaman publik, E-Tiket, dan email.
-              </p>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label className="font-semibold text-wine-950 text-xs">
-                  Tanggal Mulai Penjualan Tiket *
-                </label>
-                <input
-                  type="date"
-                  required
-                  value={salesStartDate}
-                  onChange={(e) => setSalesStartDate(e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950"
-                />
-                <span className="text-[10px] text-neutral-muted block">
-                  Otomatis mulai dibuka pukul 00.00 WIB.
-                </span>
-              </div>
-              <div className="space-y-1">
-                <label className="font-semibold text-wine-950 text-xs">
-                  Tanggal Tutup Penjualan Tiket *
-                </label>
-                <input
-                  type="date"
-                  required
-                  min={salesStartDate}
-                  value={salesEndDate}
-                  onChange={(e) => setSalesEndDate(e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950"
-                />
-                <span className="text-[10px] text-neutral-muted block">
-                  Otomatis ditutup pukul 23.59 WIB di tanggal akhir.
-                </span>
-              </div>
-            </div>
           </div>
         </div>
 

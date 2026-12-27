@@ -107,8 +107,11 @@ export default function PaymentQRISPage({
         <div className="max-w-xl mx-auto px-4 sm:px-6 py-20 text-center space-y-4">
           <AlertTriangle className="w-12 h-12 text-status-warning mx-auto" />
           <h1 className="font-display text-2xl font-bold text-wine-950">
-            Data Reservasi Tidak Ditemukan
+            Reservasi Tidak Ditemukan atau Sesi 5 Menit Berakhir
           </h1>
+          <p className="text-xs text-neutral-dark max-w-md mx-auto">
+            Batas waktu pembayaran 5 menit telah berakhir sehingga reservasi otomatis dihapus dan kuota dikembalikan. Silakan lakukan pemesanan ulang dari halaman agenda.
+          </p>
           <Link
             href="/aktivitas/agenda"
             className="min-h-[44px] inline-flex items-center justify-center px-6 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-dark-wine text-white text-xs font-semibold transition-colors"

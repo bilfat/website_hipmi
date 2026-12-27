@@ -28,6 +28,7 @@ interface CheckInScanResult {
   message: string;
   participantName?: string;
   participantNim?: string;
+  ticketTierName?: string | null;
   checkedInAt?: string | null;
 }
 
@@ -99,10 +100,12 @@ export default function FullscreenEventScannerPage({
       const res = await apiFetch<{
         ticket: {
           id: string;
+          ticket_type_id?: string;
           ticket_token: string;
           participant_name: string;
           participant_nim: string;
           checked_in_at: string;
+          event_ticket_types?: { id?: string; name?: string; price?: number } | null;
         };
       }>(`/api/v1/events/${encodeURIComponent(eventId)}/check-in`, {
         method: "POST",
@@ -132,12 +135,19 @@ export default function FullscreenEventScannerPage({
           : prev,
       );
 
+      const resolvedTierName =
+        res.ticket.event_ticket_types?.name ||
+        store.ticket_types.find((tt) => tt.id === res.ticket.ticket_type_id)
+          ?.name ||
+        null;
+
       setLastResult({
         ok: true,
         ticketToken: res.ticket.ticket_token,
         message: "Check-In Berhasil! Peserta Dinyatakan Hadir.",
         participantName: res.ticket.participant_name,
         participantNim: res.ticket.participant_nim,
+        ticketTierName: resolvedTierName,
         checkedInAt: res.ticket.checked_in_at,
       });
     } catch (err) {
@@ -387,10 +397,17 @@ export default function FullscreenEventScannerPage({
                 {lastResult.message}
               </strong>
               {lastResult.participantName && (
-                <p className="text-sm">
-                  <strong>{lastResult.participantName}</strong> • NIM:{" "}
-                  <span className="font-mono">{lastResult.participantNim}</span>
-                </p>
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <p>
+                    <strong>{lastResult.participantName}</strong> • NIM:{" "}
+                    <span className="font-mono">{lastResult.participantNim}</span>
+                  </p>
+                  {lastResult.ticketTierName && (
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#E8B577]/25 border border-[#E8B577]/50 text-[#E8B577] text-[11px] font-bold">
+                      {lastResult.ticketTierName}
+                    </span>
+                  )}
+                </div>
               )}
               <p className="font-mono text-[11px] opacity-80">
                 Token: {lastResult.ticketToken}

@@ -141,6 +141,9 @@ export default function OrganizationEventsPage() {
   const getPrimaryTicketType = (eventId: string): EventTicketType | null =>
     store.ticket_types.find((t) => t.event_id === eventId) ?? null;
 
+  const getEventTicketTypes = (eventId: string): EventTicketType[] =>
+    store.ticket_types.filter((t) => t.event_id === eventId);
+
   const handleTogglePublish = async (evt: AppEvent) => {
     const nextStatus = evt.status === "published" ? "draft" : "published";
     setTogglingId(evt.id);
@@ -418,10 +421,25 @@ export default function OrganizationEventsPage() {
               </thead>
               <tbody className="divide-y divide-[#E9E1DC]/70 text-xs">
                 {filteredEvents.map((evt) => {
-                  const tt = getPrimaryTicketType(evt.id);
-                  const totalQuota = tt?.quota_total ?? 0;
-                  const used = (tt?.quota_sold ?? 0) + (tt?.quota_reserved ?? 0);
-                  const remaining = Math.max(0, totalQuota - used);
+                  const eventTiers = getEventTicketTypes(evt.id);
+                  const tt = eventTiers[0] ?? null;
+                  const totalQuota = eventTiers.reduce(
+                    (sum, tier) => sum + (tier.quota_total ?? 0),
+                    0,
+                  );
+                  const soldCount = eventTiers.reduce(
+                    (sum, tier) => sum + (tier.quota_sold ?? 0),
+                    0,
+                  );
+                  const reservedCount = eventTiers.reduce(
+                    (sum, tier) => sum + (tier.quota_reserved ?? 0),
+                    0,
+                  );
+                  const remaining = Math.max(0, totalQuota - soldCount - reservedCount);
+                  const minPrice =
+                    eventTiers.length > 0
+                      ? Math.min(...eventTiers.map((tier) => tier.price ?? 0))
+                      : 0;
                   const isPublished = evt.status === "published";
                   const isPrivate = evt.ticket_visibility === "private";
                   const canManageRow = canManageSingleEvent(evt);
@@ -495,13 +513,22 @@ export default function OrganizationEventsPage() {
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <div className="space-y-1">
                           <span className="px-2.5 py-1 rounded-full bg-brand-burgundy/10 border border-brand-burgundy/25 text-brand-burgundy font-bold text-[11px] inline-block">
-                            {tt?.name || "Tiket Reguler"}
+                            {eventTiers.length > 1
+                              ? `${eventTiers.length} Kategori Tiket`
+                              : tt?.name || "Tiket Reguler"}
                           </span>
                           <span className="block font-mono text-[11px] font-semibold text-wine-950">
-                            {evt.category === "berbayar" && (tt?.price ?? 0) > 0
-                              ? `Rp ${(tt?.price ?? 0).toLocaleString("id-ID")}`
+                            {evt.category === "berbayar" && minPrice > 0
+                              ? eventTiers.length > 1
+                                ? `Mulai Rp ${minPrice.toLocaleString("id-ID")}`
+                                : `Rp ${minPrice.toLocaleString("id-ID")}`
                               : "Gratis"}
                           </span>
+                          {eventTiers.length > 1 && (
+                            <span className="block text-[10px] text-neutral-light max-w-[180px] truncate">
+                              {eventTiers.map((t) => t.name).join(" • ")}
+                            </span>
+                          )}
                         </div>
                       </td>
 
@@ -518,7 +545,7 @@ export default function OrganizationEventsPage() {
                           {remaining} sisa
                         </span>
                         <span className="block text-[10px] text-neutral-light">
-                          {tt?.quota_sold ?? 0} terjual • {tt?.quota_reserved ?? 0} hold
+                          {soldCount} terjual • {reservedCount} hold
                         </span>
                       </td>
 

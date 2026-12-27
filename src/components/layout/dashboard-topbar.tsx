@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
@@ -48,6 +48,102 @@ interface RecentEntry {
 
 const RECENT_STORAGE_KEY = "hipmi-central:recent-pages:v1";
 
+interface NavIndicatorState {
+  left: number;
+  width: number;
+  visible: boolean;
+  animate: boolean;
+}
+
+const lastNavIndicatorByTrack = new Map<string, { left: number; width: number }>();
+
+/**
+ * Computes and animates an underline strictly along the horizontal X axis inside `<nav>`
+ * (`translate3d(left, 0, 0)` locked at `bottom: 0`). Never measures or animates Y viewport coordinates,
+ * so scrolling down before navigating never causes the indicator to float/fly vertically.
+ */
+function useSlidingNavIndicator(
+  trackKey: string,
+  navRef: React.RefObject<HTMLElement | null>,
+  activeItemId: string | null,
+  layoutDepsKey: string,
+): NavIndicatorState {
+  const [indicator, setIndicator] = useState<NavIndicatorState>(() => {
+    const prev = lastNavIndicatorByTrack.get(trackKey);
+    if (prev && activeItemId) {
+      return { left: prev.left, width: prev.width, visible: true, animate: false };
+    }
+    return { left: 0, width: 0, visible: false, animate: false };
+  });
+  const hasMeasuredRef = useRef(false);
+
+  const measure = useCallback(
+    (allowAnimate: boolean) => {
+      const navEl = navRef.current;
+      if (!navEl || !activeItemId) {
+        setIndicator((curr) => (curr.visible ? { ...curr, visible: false } : curr));
+        return;
+      }
+      const targetEl = navEl.querySelector<HTMLElement>(
+        `[data-nav-id="${CSS.escape(activeItemId)}"]`,
+      );
+      if (!targetEl) {
+        setIndicator((curr) => (curr.visible ? { ...curr, visible: false } : curr));
+        return;
+      }
+      const navRect = navEl.getBoundingClientRect();
+      const itemRect = targetEl.getBoundingClientRect();
+      if (itemRect.width <= 0 || navRect.width <= 0) {
+        return;
+      }
+      const insetX = Math.min(10, Math.max(4, Math.floor(itemRect.width * 0.12)));
+      const nextLeft = Math.round((itemRect.left - navRect.left + insetX) * 10) / 10;
+      const nextWidth = Math.max(16, Math.round((itemRect.width - insetX * 2) * 10) / 10);
+
+      lastNavIndicatorByTrack.set(trackKey, { left: nextLeft, width: nextWidth });
+      setIndicator({
+        left: nextLeft,
+        width: nextWidth,
+        visible: true,
+        animate: allowAnimate,
+      });
+    },
+    [navRef, activeItemId, trackKey],
+  );
+
+  useLayoutEffect(() => {
+    if (!activeItemId) {
+      setIndicator((curr) => (curr.visible ? { ...curr, visible: false } : curr));
+      return;
+    }
+
+    const hadCached = lastNavIndicatorByTrack.has(trackKey);
+    if (!hasMeasuredRef.current) {
+      hasMeasuredRef.current = true;
+      if (hadCached) {
+        const raf = requestAnimationFrame(() => measure(true));
+        return () => cancelAnimationFrame(raf);
+      }
+      measure(false);
+      return;
+    }
+
+    measure(true);
+  }, [activeItemId, layoutDepsKey, trackKey, measure]);
+
+  useEffect(() => {
+    const navEl = navRef.current;
+    if (!navEl || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      measure(false);
+    });
+    observer.observe(navEl);
+    return () => observer.disconnect();
+  }, [navRef, measure]);
+
+  return indicator;
+}
+
 export function DashboardTopbar({
   currentArea,
   onToggleMobileSidebar,
@@ -85,6 +181,7 @@ export function DashboardTopbar({
   };
 
   const navRef = useRef<HTMLDivElement>(null);
+  const adminNavRef = useRef<HTMLDivElement>(null);
   const cabRef = useRef<HTMLDivElement>(null);
   const recentRef = useRef<HTMLDivElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
@@ -95,6 +192,9 @@ export function DashboardTopbar({
     const handlePointerDown = (e: MouseEvent) => {
       const target = e.target as Node;
       if (navRef.current && !navRef.current.contains(target)) {
+        setOpenDropdownId(null);
+      }
+      if (adminNavRef.current && !adminNavRef.current.contains(target)) {
         setOpenDropdownId(null);
       }
       if (cabRef.current && !cabRef.current.contains(target)) {
@@ -253,6 +353,54 @@ export function DashboardTopbar({
     return false;
   };
 
+  const isCabinetCenter =
+    isAdminArea &&
+    (pathname === "/admin" ||
+      pathname === "/admin/cabinets" ||
+      pathname === "/admin/kabinet");
+  const adminCabMatch = pathname.match(/^\/admin\/cabinets\/([^/]+)/);
+  const adminActiveCab = isAdminArea
+    ? (adminCabMatch && adminCabMatch[1] !== "form"
+        ? store.cabinets.find((c) => c.id === adminCabMatch[1])
+        : null) ||
+      store.cabinets.find((c) => c.status === "active") ||
+      store.cabinets[0]
+    : null;
+  const adminCabId = adminActiveCab?.id || "";
+  const adminNavItems = isAdminArea && adminCabId ? buildAdminCabinetTopNav(adminCabId) : [];
+  const activeAdminHref =
+    isAdminArea && adminCabId
+      ? resolveActiveNavHref(adminNavItems, pathname, currentSearch, {
+          adminCabinetId: adminCabId,
+        })
+      : null;
+  const isAdminRouteActive = (href: string) => activeAdminHref === href;
+
+  const activeUnifiedNavId = !isAdminArea
+    ? (navItems.find((item) => isNavItemActive(item))?.id ?? null)
+    : null;
+  const activeAdminNavId =
+    isAdminArea && !isCabinetCenter
+      ? (adminNavItems.find((item) =>
+          item.href
+            ? isAdminRouteActive(item.href)
+            : (item.children || []).some((ch) => isAdminRouteActive(ch.href)),
+        )?.id ?? null)
+      : null;
+
+  const unifiedIndicator = useSlidingNavIndicator(
+    "unified",
+    navRef,
+    activeUnifiedNavId,
+    navItems.map((i) => i.id).join("|"),
+  );
+  const adminIndicator = useSlidingNavIndicator(
+    "admin",
+    adminNavRef,
+    activeAdminNavId,
+    adminNavItems.map((i) => i.id).join("|"),
+  );
+
   const fallbackRecent: RecentEntry[] = permissions.assignedWorkspaces.slice(0, 4).map((w) => ({
     label: w.name,
     href: w.href,
@@ -268,27 +416,8 @@ export function DashboardTopbar({
 
   // ==================== ADMIN PANEL CeLOE-STYLE TOPBAR ====================
   if (isAdminArea) {
-    const isCabinetCenter =
-      pathname === "/admin" ||
-      pathname === "/admin/cabinets" ||
-      pathname === "/admin/kabinet";
-    const cabMatch = pathname.match(/^\/admin\/cabinets\/([^/]+)/);
-    const activeCab =
-      (cabMatch && cabMatch[1] !== "form"
-        ? store.cabinets.find((c) => c.id === cabMatch[1])
-        : null) ||
-      store.cabinets.find((c) => c.status === "active") ||
-      store.cabinets[0];
-    const cabId = activeCab?.id || "";
-    const adminNavItems = cabId ? buildAdminCabinetTopNav(cabId) : [];
-
-    const activeAdminHref = resolveActiveNavHref(
-      adminNavItems,
-      pathname,
-      currentSearch,
-      { adminCabinetId: cabId },
-    );
-    const isAdminRouteActive = (href: string) => activeAdminHref === href;
+    const activeCab = adminActiveCab;
+    const cabId = adminCabId;
 
     const getCompactAdminLabel = (item: TopNavItem) => {
       return <span>{item.label}</span>;
@@ -416,8 +545,8 @@ export function DashboardTopbar({
               <>
                 <span className="hidden lg:block h-5 w-px bg-[#E9E1DC] shrink-0" aria-hidden="true" />
                 <nav
-                  ref={navRef}
-                  className="hidden lg:flex items-center gap-1 xl:gap-2 h-[68px] shrink-0"
+                  ref={adminNavRef}
+                  className="hidden lg:flex items-center gap-1 xl:gap-2 h-[68px] shrink-0 relative"
                   aria-label="Navigasi Admin Kabinet"
                 >
                   {adminNavItems.map((item) => {
@@ -428,7 +557,7 @@ export function DashboardTopbar({
 
                     if (item.children && item.children.length > 0) {
                       return (
-                        <div key={item.id} className="relative h-full flex items-center">
+                        <div key={item.id} data-nav-id={item.id} className="relative h-full flex items-center">
                           <button
                             type="button"
                             onClick={() => {
@@ -451,9 +580,6 @@ export function DashboardTopbar({
                               className={`w-3.5 h-3.5 shrink-0 transition-transform ${isOpen ? "rotate-180 text-brand-burgundy" : "text-[#6B6260]"
                                 }`}
                             />
-                            {active && (
-                              <span className="absolute left-2.5 right-2.5 bottom-0 h-[2.5px] rounded-t-full bg-brand-burgundy" />
-                            )}
                           </button>
                           <AnimatePresence>
                             {isOpen && (
@@ -514,20 +640,34 @@ export function DashboardTopbar({
                     return (
                       <Link
                         key={item.id}
+                        data-nav-id={item.id}
                         href={item.href || "/admin/cabinets"}
-                        onClick={() => setOpenDropdownId(null)}
+                        onClick={() => {
+                          handleHrefClickSearchSync(item.href);
+                          setOpenDropdownId(null);
+                        }}
                         className={`relative h-full px-3 xl:px-3.5 text-[13px] xl:text-sm font-semibold inline-flex items-center transition-colors whitespace-nowrap ${active
                           ? "text-brand-burgundy"
                           : "text-neutral-dark hover:text-wine-950"
                           }`}
                       >
                         {getCompactAdminLabel(item)}
-                        {active && (
-                          <span className="absolute left-2.5 right-2.5 bottom-0 h-[2.5px] rounded-t-full bg-brand-burgundy" />
-                        )}
                       </Link>
                     );
                   })}
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: `${adminIndicator.width}px`,
+                      transform: `translate3d(${adminIndicator.left}px, 0, 0)`,
+                      opacity: adminIndicator.visible ? 1 : 0,
+                    }}
+                    className={`pointer-events-none absolute left-0 bottom-0 h-[3px] rounded-t-full bg-brand-burgundy ${
+                      adminIndicator.animate
+                        ? "transition-[transform,width,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                        : "transition-opacity duration-150"
+                    }`}
+                  />
                 </nav>
               </>
             )}
@@ -611,7 +751,7 @@ export function DashboardTopbar({
           {/* Desktop 100% Stable Horizontal Navigation */}
           <nav
             ref={navRef}
-            className="hidden lg:flex items-center gap-0.5 2xl:gap-1 h-[68px]"
+            className="hidden lg:flex items-center gap-0.5 2xl:gap-1 h-[68px] relative"
             aria-label="Navigasi Utama"
           >
             {navItems.map((item) => {
@@ -620,7 +760,7 @@ export function DashboardTopbar({
 
               if (item.children && item.children.length > 0) {
                 return (
-                  <div key={item.id} className="relative h-full flex items-center">
+                  <div key={item.id} data-nav-id={item.id} className="relative h-full flex items-center">
                     <button
                       type="button"
                       onClick={() => {
@@ -645,13 +785,6 @@ export function DashboardTopbar({
                         className={`w-3.5 h-3.5 transition-transform duration-200 ${isOpen ? "rotate-180 text-brand-burgundy" : "text-[#6B6260]"
                           }`}
                       />
-                      {active && (
-                        <motion.span
-                          layoutId="unified-topbar-underline"
-                          transition={{ type: "spring", stiffness: 450, damping: 36 }}
-                          className="absolute left-3 right-3 bottom-0 h-[2.5px] rounded-t-full bg-brand-burgundy"
-                        />
-                      )}
                     </button>
 
                     <AnimatePresence>
@@ -669,7 +802,10 @@ export function DashboardTopbar({
                               <Link
                                 key={child.href + child.label}
                                 href={child.href}
-                                onClick={() => setOpenDropdownId(null)}
+                                onClick={() => {
+                                  handleHrefClickSearchSync(child.href);
+                                  setOpenDropdownId(null);
+                                }}
                                 aria-current={childActive ? "page" : undefined}
                                 className={`flex items-start justify-between gap-2.5 px-3 py-2.5 rounded-xl border transition-colors ${childActive
                                   ? "bg-brand-burgundy/10 text-brand-burgundy border-brand-burgundy/25"
@@ -710,24 +846,34 @@ export function DashboardTopbar({
               return (
                 <Link
                   key={item.id}
+                  data-nav-id={item.id}
                   href={item.href || "/"}
-                  onClick={() => setOpenDropdownId(null)}
+                  onClick={() => {
+                    handleHrefClickSearchSync(item.href);
+                    setOpenDropdownId(null);
+                  }}
                   className={`relative h-full px-1.5 xl:px-2 2xl:px-3 text-[11px] xl:text-[12px] 2xl:text-[13px] font-semibold inline-flex items-center transition-colors whitespace-nowrap ${active
                     ? "text-brand-burgundy"
                     : "text-neutral-dark hover:text-wine-950"
                     }`}
                 >
                   <span>{item.label}</span>
-                  {active && (
-                    <motion.span
-                      layoutId="unified-topbar-underline"
-                      transition={{ type: "spring", stiffness: 450, damping: 36 }}
-                      className="absolute left-3 right-3 bottom-0 h-[2.5px] rounded-t-full bg-brand-burgundy"
-                    />
-                  )}
                 </Link>
               );
             })}
+            <span
+              aria-hidden="true"
+              style={{
+                width: `${unifiedIndicator.width}px`,
+                transform: `translate3d(${unifiedIndicator.left}px, 0, 0)`,
+                opacity: unifiedIndicator.visible ? 1 : 0,
+              }}
+              className={`pointer-events-none absolute left-0 bottom-0 h-[3px] rounded-t-full bg-brand-burgundy ${
+                unifiedIndicator.animate
+                  ? "transition-[transform,width,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                  : "transition-opacity duration-150"
+              }`}
+            />
           </nav>
         </div>
 

@@ -12,6 +12,10 @@ import {
   upsertEntityInSlice,
 } from "@/lib/client/app-data-patchers";
 import { EditorialModal } from "@/components/ui/editorial-modal";
+import {
+  getEventPublicAvailability,
+  isReservationUnpaidExpired,
+} from "@/lib/event-sales-window";
 import { formatCheckInDateTimeWib } from "@/lib/ticket-checkin-time";
 import { EventFormModal } from "@/components/organization/event-form-modal";
 import { EventPreviewModal } from "@/components/organization/event-preview-modal";
@@ -26,6 +30,7 @@ import {
   Edit3,
   ExternalLink,
   Eye,
+  Info,
   Mail,
   QrCode,
   Search,
@@ -89,11 +94,19 @@ export default function EventDatabaseDetailPage({
             permissions.managedCompartmentIds.includes(linkedProj.compartment_id)))),
   );
   const ticketTypes = store.ticket_types.filter((tt) => tt.event_id === eventId);
+  const ticketTypeById = useMemo(() => {
+    const map = new Map<string, (typeof ticketTypes)[number]>();
+    for (const tt of ticketTypes) {
+      map.set(tt.id, tt);
+    }
+    return map;
+  }, [ticketTypes]);
   const primaryTicketType = ticketTypes[0] ?? null;
   const reservations = store.reservations.filter((r) => r.event_id === eventId);
   const tickets = store.tickets.filter((t) => t.event_id === eventId);
 
   const [activeTab, setActiveTab] = useState<OrderTab>("verifikasi");
+  const [tierFilter, setTierFilter] = useState<string>("all");
   const [searchTerm, setSearchTerm] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [copiedInvite, setCopiedInvite] = useState(false);
@@ -102,6 +115,7 @@ export default function EventDatabaseDetailPage({
   // Modals
   const [editEventOpen, setEditEventOpen] = useState(false);
   const [previewEventOpen, setPreviewEventOpen] = useState(false);
+  const [tierInfoOpen, setTierInfoOpen] = useState(false);
   const [walkinOpen, setWalkinOpen] = useState(false);
   const [selectedProof, setSelectedProof] = useState<string | null>(null);
   const [rejectRes, setRejectRes] = useState<TicketReservation | null>(null);
@@ -140,9 +154,30 @@ export default function EventDatabaseDetailPage({
   const [wiMethod, setWiMethod] = useState<"qris" | "cash" | "free">(
     event?.category === "gratis" ? "free" : "qris",
   );
+  const [wiTicketTypeId, setWiTicketTypeId] = useState<string>(
+    () => ticketTypes[0]?.id || "",
+  );
   const [wiCheckInNow, setWiCheckInNow] = useState(true);
   const [wiSubmitting, setWiSubmitting] = useState(false);
   const [wiError, setWiError] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  const hasActiveUnpaidReservation = useMemo(
+    () =>
+      reservations.some(
+        (r) =>
+          r.payment_status === "unpaid" &&
+          r.registration_status === "reserved" &&
+          new Date(r.reservation_expires_at).getTime() > nowMs,
+      ),
+    [reservations, nowMs],
+  );
+
+  useEffect(() => {
+    if (!hasActiveUnpaidReservation) return;
+    const timer = setInterval(() => setNowMs(Date.now()), 10_000);
+    return () => clearInterval(timer);
+  }, [hasActiveUnpaidReservation]);
 
   const ticketsByReservationId = useMemo(() => {
     const map = new Map<string, (typeof tickets)[number]>();
@@ -170,26 +205,29 @@ export default function EventDatabaseDetailPage({
     () =>
       reservations.filter(
         (r) =>
-          r.payment_status === "unpaid" ||
-          r.payment_status === "rejected" ||
-          r.payment_status === "expired" ||
-          r.registration_status === "reserved" ||
-          r.registration_status === "expired",
+          (r.payment_status === "unpaid" || r.registration_status === "reserved") &&
+          !isReservationUnpaidExpired(r, nowMs),
       ),
-    [reservations],
+    [reservations, nowMs],
   );
 
   const filterSearch = (list: TicketReservation[]) => {
+    const tierScoped =
+      tierFilter === "all"
+        ? list
+        : list.filter((r) => r.ticket_type_id === tierFilter);
     const q = searchTerm.trim().toLowerCase();
-    if (!q) return list;
-    return list.filter((r) => {
+    if (!q) return tierScoped;
+    return tierScoped.filter((r) => {
       const t = ticketsByReservationId.get(r.id);
+      const tierName = ticketTypeById.get(r.ticket_type_id)?.name || "";
       return (
         (r.order_code || "").toLowerCase().includes(q) ||
         r.participant_name.toLowerCase().includes(q) ||
         r.participant_nim.toLowerCase().includes(q) ||
         r.participant_email.toLowerCase().includes(q) ||
         r.participant_phone.toLowerCase().includes(q) ||
+        tierName.toLowerCase().includes(q) ||
         (t?.ticket_token || "").toLowerCase().includes(q)
       );
     });
@@ -213,11 +251,32 @@ export default function EventDatabaseDetailPage({
 
   const totalRevenue = approvedRows.reduce((sum, r) => sum + (r.amount || 0), 0);
   const checkedInCount = tickets.filter((t) => t.is_checked_in).length;
-  const totalSold = primaryTicketType?.quota_sold ?? approvedRows.length;
-  const totalQuota = primaryTicketType?.quota_total ?? 0;
+  const totalSold =
+    ticketTypes.length > 0
+      ? ticketTypes.reduce((sum, tt) => sum + (tt.quota_sold ?? 0), 0)
+      : approvedRows.length;
+  const totalReserved = ticketTypes.reduce(
+    (sum, tt) => sum + (tt.quota_reserved ?? 0),
+    0,
+  );
+  const totalQuota = ticketTypes.reduce(
+    (sum, tt) => sum + (tt.quota_total ?? 0),
+    0,
+  );
+
+  const wiSelectedTier =
+    ticketTypeById.get(wiTicketTypeId) ||
+    ticketTypes.find(
+      (tt) => tt.quota_total - tt.quota_reserved - tt.quota_sold > 0,
+    ) ||
+    primaryTicketType;
 
   const isPaidEvent =
-    event.category === "berbayar" && (primaryTicketType?.price ?? 0) > 0;
+    event.category === "berbayar" &&
+    ((wiSelectedTier?.price ?? 0) > 0 ||
+      ticketTypes.some((tt) => (tt.price ?? 0) > 0));
+  const isWiTierPaid =
+    event.category === "berbayar" && (wiSelectedTier?.price ?? 0) > 0;
   const qrisImg = event.qris_image_url || event.qris_demo_image || "";
 
   const handleTogglePublish = async () => {
@@ -291,7 +350,9 @@ export default function EventDatabaseDetailPage({
         r.participant_phone,
         r.participant_faculty,
         r.participant_study_program,
-        primaryTicketType?.name || "Reguler",
+        ticketTypeById.get(r.ticket_type_id)?.name ||
+          primaryTicketType?.name ||
+          "Reguler",
         r.amount,
         r.payment_status,
         r.registration_status,
@@ -559,14 +620,14 @@ export default function EventDatabaseDetailPage({
         method: "POST",
         skipGlobalMutationEvent: true,
         body: {
-          ticket_type_id: primaryTicketType?.id,
+          ticket_type_id: wiSelectedTier?.id,
           participant_name: wiName.trim(),
           participant_nim: wiNim.trim(),
           participant_email: wiEmail.trim(),
           participant_phone: wiPhone.trim(),
           participant_faculty: wiFaculty,
           participant_study_program: wiProdi.trim(),
-          payment_method: isPaidEvent
+          payment_method: isWiTierPaid
             ? wiMethod === "free"
               ? "cash"
               : wiMethod
@@ -595,10 +656,10 @@ export default function EventDatabaseDetailPage({
             res.ticket,
             "prepend",
           ),
-          ticketTypes: primaryTicketType
+          ticketTypes: wiSelectedTier
             ? patchEntityInSlice(
                 prev.ticketTypes,
-                primaryTicketType.id,
+                wiSelectedTier.id,
                 (tt) => ({
                   ...tt,
                   quota_sold: tt.quota_sold + 1,
@@ -670,7 +731,9 @@ export default function EventDatabaseDetailPage({
               {event.title}
             </h1>
             <span className="px-3 py-1 rounded-full bg-brand-burgundy/10 border border-brand-burgundy/25 text-brand-burgundy text-[11px] font-bold">
-              {primaryTicketType?.name || "Tiket Reguler"}
+              {ticketTypes.length > 1
+                ? `${ticketTypes.length} Kategori Tiket`
+                : primaryTicketType?.name || "Tiket Reguler"}
             </span>
             {!canManageThisEvent && (
               <span className="px-2.5 py-0.5 rounded-full bg-[#FCF8F6] border border-[#E9E1DC] text-[#8C563E] text-[10px] font-mono font-bold uppercase">
@@ -754,7 +817,16 @@ export default function EventDatabaseDetailPage({
             <button
               type="button"
               onClick={() => {
-                setWiMethod(isPaidEvent ? "qris" : "free");
+                const defaultTier =
+                  ticketTypes.find(
+                    (tt) => tt.quota_total - tt.quota_reserved - tt.quota_sold > 0,
+                  ) || primaryTicketType;
+                setWiTicketTypeId(defaultTier?.id || "");
+                setWiMethod(
+                  event.category === "berbayar" && (defaultTier?.price ?? 0) > 0
+                    ? "qris"
+                    : "free",
+                );
                 setWiError(null);
                 setWalkinOpen(true);
               }}
@@ -836,10 +908,22 @@ export default function EventDatabaseDetailPage({
           <strong className="font-serif text-lg sm:text-2xl font-bold text-wine-950 block tabular-nums">
             {totalSold} / {totalQuota}
           </strong>
-          <span className="text-[11px] text-[#5E524E] block">
-            Sisa {Math.max(0, totalQuota - totalSold - (primaryTicketType?.quota_reserved ?? 0))} kuota • Hold 5m:{" "}
-            {primaryTicketType?.quota_reserved ?? 0}
-          </span>
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+            <span className="text-[11px] text-[#5E524E]">
+              Sisa {Math.max(0, totalQuota - totalSold - totalReserved)} kuota • Hold 5m:{" "}
+              {totalReserved}
+            </span>
+            {ticketTypes.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setTierInfoOpen(true)}
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FCF8F6] hover:bg-brand-burgundy/10 border border-[#E6DCD6] text-[11px] font-semibold text-brand-burgundy cursor-pointer transition-colors shrink-0"
+              >
+                <Info className="w-3 h-3" />
+                <span>Info Lengkap</span>
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="p-3 sm:p-4 rounded-xl bg-white border border-[#E6DCD6] space-y-0.5">
@@ -892,15 +976,39 @@ export default function EventDatabaseDetailPage({
             })}
           </div>
 
-          <div className="relative sm:w-80">
-            <Search className="w-3.5 h-3.5 text-neutral-light absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Cari ID Order, nama, NIM, token..."
-              className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950"
-            />
+          <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+            {ticketTypes.length > 1 && (
+              <select
+                value={tierFilter}
+                onChange={(e) => setTierFilter(e.target.value)}
+                aria-label="Filter kategori tiket"
+                className="px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs font-semibold text-wine-950"
+              >
+                <option value="all">
+                  Semua Kategori ({ticketTypes.length})
+                </option>
+                {ticketTypes.map((tt) => (
+                  <option key={tt.id} value={tt.id}>
+                    {tt.name} (
+                    {tt.price === 0
+                      ? "Gratis"
+                      : `Rp ${tt.price.toLocaleString("id-ID")}`}
+                    )
+                  </option>
+                ))}
+              </select>
+            )}
+
+            <div className="relative sm:w-80">
+              <Search className="w-3.5 h-3.5 text-neutral-light absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Cari ID Order, nama, NIM, token..."
+                className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950"
+              />
+            </div>
           </div>
         </div>
 
@@ -913,7 +1021,7 @@ export default function EventDatabaseDetailPage({
               {activeTab === "approve" &&
                 "Belum ada peserta yang disetujui atau diterbitkan E-Ticket."}
               {activeTab === "pending_payment" &&
-                "Tidak ada pesanan menunggu pembayaran, kedaluwarsa, atau ditolak."}
+                "Tidak ada pesanan yang sedang menunggu pembayaran dalam sesi 5 menit saat ini."}
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -923,7 +1031,7 @@ export default function EventDatabaseDetailPage({
                     <th className="py-2.5 px-3 font-semibold">ID Order Unik</th>
                     <th className="py-2.5 px-3 font-semibold">Pembeli</th>
                     <th className="py-2.5 px-3 font-semibold">NIM &amp; Akademik</th>
-                    <th className="py-2.5 px-3 font-semibold">Nominal</th>
+                    <th className="py-2.5 px-3 font-semibold">Kategori &amp; Nominal</th>
                     <th className="py-2.5 px-3 font-semibold">
                       {activeTab === "approve" ? "E-Tiket & Kehadiran" : "Status"}
                     </th>
@@ -934,11 +1042,14 @@ export default function EventDatabaseDetailPage({
                   {currentRows.map((resRow) => {
                     const ticket = ticketsByReservationId.get(resRow.id);
                     const isWalkin = resRow.sale_channel === "walk_in";
-                    const isExpired =
-                      resRow.payment_status === "expired" ||
-                      resRow.registration_status === "expired" ||
-                      (resRow.payment_status === "unpaid" &&
-                        new Date(resRow.reservation_expires_at).getTime() <= Date.now());
+                    const remainingSec = Math.max(
+                      0,
+                      Math.ceil(
+                        (new Date(resRow.reservation_expires_at).getTime() - nowMs) / 1000,
+                      ),
+                    );
+                    const remMin = Math.floor(remainingSec / 60);
+                    const remSec = remainingSec % 60;
 
                     return (
                       <tr
@@ -986,10 +1097,17 @@ export default function EventDatabaseDetailPage({
                           </span>
                         </td>
 
-                        <td className="py-3.5 px-4 font-mono font-bold text-wine-950 whitespace-nowrap">
-                          {resRow.amount > 0
-                            ? `Rp ${resRow.amount.toLocaleString("id-ID")}`
-                            : "Gratis"}
+                        <td className="py-3.5 px-4 whitespace-nowrap space-y-1">
+                          <span className="inline-block px-2 py-0.5 rounded-full bg-brand-burgundy/10 border border-brand-burgundy/25 text-brand-burgundy text-[10px] font-bold">
+                            {ticketTypeById.get(resRow.ticket_type_id)?.name ||
+                              primaryTicketType?.name ||
+                              "Tiket Reguler"}
+                          </span>
+                          <strong className="font-mono font-bold text-wine-950 block">
+                            {resRow.amount > 0
+                              ? `Rp ${resRow.amount.toLocaleString("id-ID")}`
+                              : "Gratis"}
+                          </strong>
                         </td>
 
                         <td className="py-3.5 px-4 whitespace-nowrap">
@@ -1027,26 +1145,9 @@ export default function EventDatabaseDetailPage({
                           )}
                           {activeTab === "pending_payment" && (
                             <div className="space-y-1 max-w-[200px] whitespace-normal">
-                              <span
-                                className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${
-                                  resRow.payment_status === "rejected"
-                                    ? "bg-rose-50 border-rose-200 text-rose-800"
-                                    : isExpired
-                                      ? "bg-neutral-100 border-neutral-200 text-neutral-700"
-                                      : "bg-amber-50 border-amber-200 text-amber-800"
-                                }`}
-                              >
-                                {resRow.payment_status === "rejected"
-                                  ? "Bukti Ditolak"
-                                  : isExpired
-                                    ? "Sesi 5 Menit Habis"
-                                    : "Menunggu Transfer"}
+                              <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold border bg-amber-50 border-amber-200 text-amber-800">
+                                Menunggu Transfer ({remMin}:{String(remSec).padStart(2, "0")})
                               </span>
-                              {resRow.rejection_reason && (
-                                <p className="text-[11px] text-rose-700">
-                                  Alasan: {resRow.rejection_reason}
-                                </p>
-                              )}
                             </div>
                           )}
                         </td>
@@ -1271,7 +1372,36 @@ export default function EventDatabaseDetailPage({
               />
             </div>
 
-            {isPaidEvent && (
+            {ticketTypes.length > 1 && (
+              <div className="space-y-1">
+                <label className="font-semibold text-wine-950">
+                  Pilih Kategori Tiket *
+                </label>
+                <select
+                  value={wiSelectedTier?.id || ""}
+                  onChange={(e) => setWiTicketTypeId(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-xs font-semibold text-wine-950"
+                >
+                  {ticketTypes.map((tt) => {
+                    const rem = Math.max(
+                      0,
+                      tt.quota_total - tt.quota_reserved - tt.quota_sold,
+                    );
+                    return (
+                      <option key={tt.id} value={tt.id} disabled={rem === 0}>
+                        {tt.name} —{" "}
+                        {tt.price === 0
+                          ? "GRATIS"
+                          : `Rp ${tt.price.toLocaleString("id-ID")}`}{" "}
+                        (Sisa {rem})
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+            )}
+
+            {isWiTierPaid && (
               <div className="space-y-1.5 pt-1">
                 <label className="font-semibold text-wine-950 block">
                   Metode Pembayaran OTS
@@ -1329,7 +1459,7 @@ export default function EventDatabaseDetailPage({
                   {event.title}
                 </strong>
                 <span className="inline-block mt-1.5 px-2.5 py-0.5 rounded-full bg-[#E8B577]/20 border border-[#E8B577]/45 text-[#E8B577] text-[10px] font-bold">
-                  {primaryTicketType?.name || "Tiket Reguler"}
+                  {wiSelectedTier?.name || "Tiket Reguler"}
                 </span>
               </div>
 
@@ -1338,13 +1468,13 @@ export default function EventDatabaseDetailPage({
                   Total Pembayaran
                 </span>
                 <strong className="font-serif text-3xl font-bold text-[#E8B577] block mt-1">
-                  {isPaidEvent
-                    ? `Rp ${(primaryTicketType?.price ?? 0).toLocaleString("id-ID")}`
+                  {isWiTierPaid
+                    ? `Rp ${(wiSelectedTier?.price ?? 0).toLocaleString("id-ID")}`
                     : "GRATIS"}
                 </strong>
               </div>
 
-              {isPaidEvent && wiMethod === "qris" && (
+              {isWiTierPaid && wiMethod === "qris" && (
                 <div className="p-4 rounded-xl bg-white text-center space-y-2">
                   {qrisImg ? (
                     <img
@@ -1363,11 +1493,11 @@ export default function EventDatabaseDetailPage({
                 </div>
               )}
 
-              {isPaidEvent && wiMethod === "cash" && (
+              {isWiTierPaid && wiMethod === "cash" && (
                 <div className="p-4 rounded-xl bg-white/10 border border-white/15 text-xs text-white/85">
                   Pastikan kasir telah menerima uang tunai sejumlah{" "}
                   <strong className="text-[#E8B577]">
-                    Rp {(primaryTicketType?.price ?? 0).toLocaleString("id-ID")}
+                    Rp {(wiSelectedTier?.price ?? 0).toLocaleString("id-ID")}
                   </strong>{" "}
                   sebelum menekan tombol terbitkan tiket.
                 </div>
@@ -1609,6 +1739,170 @@ export default function EventDatabaseDetailPage({
         onClose={() => setPreviewEventOpen(false)}
         onEdit={() => setEditEventOpen(true)}
       />
+
+      {/* MODAL: Info Lengkap Rincian Kategori Tiket */}
+      <EditorialModal
+        isOpen={tierInfoOpen}
+        onClose={() => setTierInfoOpen(false)}
+        badge={
+          ticketTypes.length > 1
+            ? `${ticketTypes.length} Kategori Tiket`
+            : "Rincian Tiket Event"
+        }
+        title="Info Lengkap Kuota & Pendapatan"
+        subtitle={`Ringkasan penjualan, sisa kuota, jadwal internal, dan kehadiran per kategori untuk ${event.title}.`}
+        maxWidth="lg"
+        footer={
+          <div className="flex items-center justify-end gap-2 w-full">
+            <button
+              type="button"
+              onClick={() => setTierInfoOpen(false)}
+              className="min-h-[38px] px-5 py-1.5 rounded-full bg-brand-burgundy hover:bg-brand-darkWine text-white text-xs font-semibold cursor-pointer"
+            >
+              Tutup
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-4 text-xs">
+          {/* Summary Gabungan */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div className="p-3 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC]">
+              <span className="text-[10px] font-mono uppercase text-[#5E524E] block">
+                Total Terjual Gabungan
+              </span>
+              <strong className="font-serif text-lg text-wine-950 tabular-nums">
+                {totalSold} / {totalQuota}
+              </strong>
+            </div>
+            <div className="p-3 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC]">
+              <span className="text-[10px] font-mono uppercase text-[#5E524E] block">
+                Total Sisa &amp; Hold 5m
+              </span>
+              <strong className="font-serif text-lg text-wine-950 tabular-nums">
+                {Math.max(0, totalQuota - totalSold - totalReserved)} sisa
+              </strong>
+              <span className="text-[11px] text-[#5E524E] ml-1.5">
+                ({totalReserved} hold)
+              </span>
+            </div>
+            <div className="p-3 rounded-xl bg-[#FCF8F6] border border-[#E9E1DC]">
+              <span className="text-[10px] font-mono uppercase text-[#5E524E] block">
+                Total Pendapatan
+              </span>
+              <strong className="font-serif text-lg text-brand-burgundy tabular-nums">
+                Rp {totalRevenue.toLocaleString("id-ID")}
+              </strong>
+            </div>
+          </div>
+
+          {/* Per Kategori */}
+          <div className="space-y-2.5">
+            {ticketTypes.map((tt) => {
+              const ttSold = tt.quota_sold ?? 0;
+              const ttReserved = tt.quota_reserved ?? 0;
+              const ttTotal = tt.quota_total ?? 0;
+              const ttRem = Math.max(0, ttTotal - ttSold - ttReserved);
+              const pct = ttTotal > 0 ? Math.min(100, Math.round((ttSold / ttTotal) * 100)) : 0;
+              const tierAvail = getEventPublicAvailability(event, tt, nowMs);
+              const tierRevenue = approvedRows
+                .filter((r) => r.ticket_type_id === tt.id)
+                .reduce((sum, r) => sum + (r.amount || 0), 0);
+              const tierTickets = tickets.filter((t) => t.ticket_type_id === tt.id);
+              const tierCheckedIn = tierTickets.filter((t) => t.is_checked_in).length;
+
+              const fmtSalesDate = (iso?: string | null) => {
+                if (!iso) return "-";
+                const d = new Date(iso);
+                if (Number.isNaN(d.getTime())) return "-";
+                return d.toLocaleDateString("id-ID", {
+                  day: "numeric",
+                  month: "short",
+                  year: "numeric",
+                  timeZone: "Asia/Jakarta",
+                });
+              };
+
+              return (
+                <div
+                  key={tt.id}
+                  className="p-3.5 sm:p-4 rounded-2xl bg-white border border-[#E9E1DC] space-y-2.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <strong className="font-serif text-sm sm:text-base text-wine-950">
+                        {tt.name}
+                      </strong>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                          tierAvail.isComingSoon
+                            ? "bg-amber-50 border-amber-200 text-amber-800"
+                            : tierAvail.isClosed
+                              ? "bg-neutral-100 border-neutral-200 text-neutral-700"
+                              : tierAvail.isSoldOut
+                                ? "bg-rose-50 border-rose-200 text-rose-700"
+                                : "bg-emerald-50 border-emerald-200 text-emerald-800"
+                        }`}
+                      >
+                        {tierAvail.statusPillLabel}
+                      </span>
+                    </div>
+                    <strong className="font-mono text-sm font-bold text-brand-burgundy tabular-nums">
+                      {event.category === "gratis" || tt.price === 0
+                        ? "GRATIS"
+                        : `Rp ${tt.price.toLocaleString("id-ID")}`}
+                    </strong>
+                  </div>
+
+                  {/* Progress Bar */}
+                  <div className="w-full h-2 rounded-full bg-[#F3ECE8] overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-brand-burgundy transition-all"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] pt-0.5">
+                    <div>
+                      <span className="text-[#5E524E] block">Terjual</span>
+                      <strong className="font-mono text-wine-950 tabular-nums">
+                        {ttSold} / {ttTotal} ({pct}%)
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-[#5E524E] block">Sisa &amp; Hold</span>
+                      <strong className="font-mono text-wine-950 tabular-nums">
+                        {ttRem} sisa • {ttReserved} hold
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-[#5E524E] block">Pendapatan</span>
+                      <strong className="font-mono text-wine-950 tabular-nums">
+                        Rp {tierRevenue.toLocaleString("id-ID")}
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-[#5E524E] block">Check-In</span>
+                      <strong className="font-mono text-emerald-700 tabular-nums">
+                        {tierCheckedIn} / {tierTickets.length} hadir
+                      </strong>
+                    </div>
+                  </div>
+
+                  {(tt.sales_start || tt.sales_end) && (
+                    <div className="pt-2 border-t border-[#F0EAE6] text-[11px] text-[#5E524E] flex items-center justify-between gap-2">
+                      <span>Periode Penjualan (Internal):</span>
+                      <strong className="font-mono text-wine-950">
+                        {fmtSalesDate(tt.sales_start)} &ndash; {fmtSalesDate(tt.sales_end)}
+                      </strong>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </EditorialModal>
     </div>
   );
 }

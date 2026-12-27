@@ -572,17 +572,32 @@ export function resolveActiveNavHref(
     if (queryPart) {
       const expected = new URLSearchParams(queryPart);
       let allMatch = true;
+      let hasExplicitConflict = false;
       for (const [k, v] of expected.entries()) {
-        if (currentParams.get(k) !== v) {
+        const actual = currentParams.get(k);
+        if (actual !== v) {
           allMatch = false;
-          break;
+          if (actual !== null) {
+            hasExplicitConflict = true;
+            break;
+          }
         }
       }
-      if (!allMatch) continue;
-      if (pathname === cleanHref) {
-        score = 2000 + cleanHref.length + queryPart.length;
-      } else if (pathname.startsWith(cleanHref + "/")) {
-        score = 500 + cleanHref.length + queryPart.length;
+      if (hasExplicitConflict) continue;
+      if (allMatch) {
+        if (pathname === cleanHref) {
+          score = 2000 + cleanHref.length + queryPart.length;
+        } else if (pathname.startsWith(cleanHref + "/")) {
+          score = 500 + cleanHref.length + queryPart.length;
+        }
+      } else {
+        // Fallback when visiting a unit-scoped route or subpage (e.g. /organization/events/[id])
+        // without the query string present on the link.
+        if (pathname === cleanHref) {
+          score = 450 + cleanHref.length;
+        } else if (pathname.startsWith(cleanHref + "/")) {
+          score = 250 + cleanHref.length;
+        }
       }
     } else {
       if (cabId && cleanHref === `/admin/cabinets/${cabId}/structure`) {
@@ -627,6 +642,12 @@ export function resolveActiveNavHref(
         pathname.startsWith("/workspace/projects/")
       ) {
         score = 200 + cleanHref.length;
+      } else if (
+        cleanHref.startsWith("/workspace/") &&
+        !cleanHref.startsWith("/workspace/projects/") &&
+        pathname.startsWith("/workspace/")
+      ) {
+        score = 150 + cleanHref.length;
       } else if (pathname.startsWith(cleanHref + "/")) {
         score = 300 + cleanHref.length;
       }

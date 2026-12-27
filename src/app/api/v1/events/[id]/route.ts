@@ -43,13 +43,29 @@ const updateEventSchema = z
     schedule_end: z.string().trim().min(8).optional(),
     public_terms: z.string().trim().max(2000).optional(),
     has_certificate: z.boolean().optional(),
-    // Optional inline update of primary ticket type
+    // Optional inline update of primary ticket type or multi-tier batch
     ticket_type_id: z.string().uuid().optional(),
     ticket_name: z.string().trim().min(2).max(150).optional(),
     price: z.number().int().min(0).optional(),
     quota_total: z.number().int().min(1).max(100_000).optional(),
     sales_start: z.string().trim().min(8).optional(),
     sales_end: z.string().trim().min(8).optional(),
+    ticket_tiers: z
+      .array(
+        z.object({
+          id: z.string().uuid().optional(),
+          name: z.string().trim().min(2).max(150),
+          description: z.string().trim().max(1000).optional().default(""),
+          price: z.number().int().min(0),
+          quota_total: z.number().int().min(1).max(100_000),
+          sales_start: z.string().trim().min(8).optional(),
+          sales_end: z.string().trim().min(8).optional(),
+        }),
+      )
+      .min(1)
+      .max(20)
+      .optional(),
+    deleted_ticket_type_ids: z.array(z.string().uuid()).max(20).optional(),
   })
   .strict();
 
@@ -185,6 +201,8 @@ export async function PATCH(
       quota_total,
       sales_start,
       sales_end,
+      ticket_tiers,
+      deleted_ticket_type_ids,
       ...eventFields
     } = parsed;
 
@@ -238,7 +256,140 @@ export async function PATCH(
     }
 
     let updatedTicketType: Record<string, unknown> | null = null;
-    if (
+    if (ticket_tiers && ticket_tiers.length > 0) {
+      const { data: existingEventTiers, error: fetchTiersErr } = await admin
+        .from("event_ticket_types")
+        .select("id, quota_reserved, quota_sold, sales_start, sales_end, status")
+        .eq("event_id", id);
+      if (fetchTiersErr) {
+        throwMappedDbError(fetchTiersErr, { defaultMessage: "Gagal memuat kategori tiket" });
+      }
+      const existingById = new Map(
+        ((existingEventTiers ?? []) as Array<{
+          id: string;
+          quota_reserved: number;
+          quota_sold: number;
+          sales_start: string;
+          sales_end: string;
+          status: string;
+        }>).map((row) => [row.id, row]),
+      );
+
+      const deleteIds = (deleted_ticket_type_ids ?? []).filter((delId) =>
+        existingById.has(delId),
+      );
+      for (const delId of deleteIds) {
+        const curr = existingById.get(delId);
+        if (curr && curr.quota_reserved + curr.quota_sold > 0) {
+          throw new ApiError(
+            409,
+            "Kategori tiket yang sudah memiliki pesanan atau peserta tidak dapat dihapus.",
+            "TICKET_TIER_IN_USE",
+          );
+        }
+      }
+      if (deleteIds.length > 0) {
+        const { error: delErr } = await admin
+          .from("event_ticket_types")
+          .delete()
+          .eq("event_id", id)
+          .in("id", deleteIds);
+        if (delErr) {
+          throwMappedDbError(delErr, { defaultMessage: "Gagal menghapus kategori tiket" });
+        }
+      }
+
+      if (
+        parsed.category === "berbayar" &&
+        !ticket_tiers.some((t) => t.price > 0)
+      ) {
+        throw new ApiError(
+          400,
+          "Minimal satu kategori pada event berbayar wajib memiliki harga > 0",
+          "PRICE_REQUIRED",
+        );
+      }
+
+      const defaultStart = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+      const defaultEnd = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+
+      for (const tier of ticket_tiers) {
+        const existing = tier.id ? existingById.get(tier.id) : undefined;
+        let nextStartIso = existing?.sales_start ?? defaultStart;
+        let nextEndIso = existing?.sales_end ?? defaultEnd;
+        try {
+          if (tier.sales_start) nextStartIso = parseWibSalesStartIso(tier.sales_start);
+          if (tier.sales_end) nextEndIso = parseWibSalesEndIso(tier.sales_end);
+        } catch (err) {
+          throw new ApiError(
+            400,
+            err instanceof Error ? err.message : "Format tanggal penjualan tiket tidak valid",
+            "INVALID_SALES_WINDOW",
+          );
+        }
+        if (new Date(nextEndIso).getTime() < new Date(nextStartIso).getTime()) {
+          throw new ApiError(
+            400,
+            `Tanggal tutup penjualan kategori "${tier.name}" tidak boleh lebih awal dari tanggal mulai`,
+            "INVALID_SALES_WINDOW",
+          );
+        }
+
+        const effectivePrice = parsed.category === "gratis" ? 0 : tier.price;
+        if (existing && tier.id) {
+          const committed = existing.quota_reserved + existing.quota_sold;
+          if (tier.quota_total < committed) {
+            throw new ApiError(
+              409,
+              `Kuota baru "${tier.name}" (${tier.quota_total}) tidak boleh lebih kecil dari tiket terjual/dipesan (${committed}).`,
+              "QUOTA_TOO_SMALL",
+            );
+          }
+          const { data: patchedRow, error: patchErr } = await admin
+            .from("event_ticket_types")
+            .update({
+              name: tier.name,
+              description: tier.description ?? "",
+              price: effectivePrice,
+              quota_total: tier.quota_total,
+              sales_start: nextStartIso,
+              sales_end: nextEndIso,
+              status: tier.quota_total <= committed ? "sold_out" : "open",
+            })
+            .eq("id", tier.id)
+            .eq("event_id", id)
+            .select("*")
+            .single();
+          if (patchErr) {
+            throwMappedDbError(patchErr, { defaultMessage: "Gagal memperbarui kategori tiket" });
+          }
+          if (!updatedTicketType) {
+            updatedTicketType = (patchedRow as Record<string, unknown>) ?? null;
+          }
+        } else {
+          const { data: insertedRow, error: insertErr } = await admin
+            .from("event_ticket_types")
+            .insert({
+              event_id: id,
+              name: tier.name,
+              description: tier.description ?? "",
+              price: effectivePrice,
+              quota_total: tier.quota_total,
+              sales_start: nextStartIso,
+              sales_end: nextEndIso,
+              status: "open",
+            })
+            .select("*")
+            .single();
+          if (insertErr) {
+            throwMappedDbError(insertErr, { defaultMessage: "Gagal menambah kategori tiket baru" });
+          }
+          if (!updatedTicketType) {
+            updatedTicketType = (insertedRow as Record<string, unknown>) ?? null;
+          }
+        }
+      }
+    } else if (
       ticket_name !== undefined ||
       price !== undefined ||
       quota_total !== undefined ||
@@ -360,6 +511,9 @@ export async function PATCH(
         : null;
 
     const evRow = fullEvent as Record<string, unknown>;
+    const allEventTicketTypes = Array.isArray(evRow.event_ticket_types)
+      ? (evRow.event_ticket_types as Array<Record<string, unknown>>)
+      : [];
     return apiOk({
       event: {
         ...evRow,
@@ -371,7 +525,9 @@ export async function PATCH(
           typeof evRow.qris_image_key === "string" ? evRow.qris_image_key : null,
         ),
       },
-      ticket_type: updatedTicketType,
+      ticket_type: updatedTicketType ?? allEventTicketTypes[0] ?? null,
+      ticket_types: allEventTicketTypes,
+      deleted_ticket_type_ids: deleted_ticket_type_ids ?? [],
       ...(syncedFinanceTx ? { synced_transaction: syncedFinanceTx } : {}),
     });
   } catch (error) {

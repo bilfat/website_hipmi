@@ -79,13 +79,15 @@ export const AgendaTicketShowcase: React.FC = () => {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 lg:gap-7">
             {publishedEvents.map((evt) => {
-              const primaryTt =
-                store.ticket_types.find((tt) => tt.event_id === evt.id) ?? null;
+              const evtTiers = store.ticket_types.filter(
+                (tt) => tt.event_id === evt.id,
+              );
               return (
                 <PublicEventCard
                   key={evt.id}
                   event={evt}
-                  ticketType={primaryTt}
+                  ticketType={evtTiers[0] ?? null}
+                  ticketTypes={evtTiers}
                   imageSizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
                   onOpenDesktopModal={setDetailEvent}
                 />
@@ -98,6 +100,11 @@ export const AgendaTicketShowcase: React.FC = () => {
       <PublicEventDetailModal
         event={detailEvent}
         ticketType={detailTicketType}
+        ticketTypes={
+          detailEvent
+            ? store.ticket_types.filter((tt) => tt.event_id === detailEvent.id)
+            : []
+        }
         onClose={() => setDetailEvent(null)}
       />
     </section>
