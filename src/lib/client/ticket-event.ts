@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { TicketSalesPhase } from "@/types/domain";
 import { apiFetch } from "./api";
 
 export interface TicketEventType {
@@ -12,8 +13,9 @@ export interface TicketEventType {
   quota_total: number;
   quota_reserved: number;
   quota_sold: number;
-  sales_start: string;
-  sales_end: string;
+  sales_start?: string;
+  sales_end?: string;
+  sales_phase?: TicketSalesPhase;
   status: string;
 }
 
@@ -21,6 +23,7 @@ export interface TicketEventDetail {
   id: string;
   title: string;
   organizer_unit: string;
+  category?: "gratis" | "berbayar";
   schedule_start: string;
   location: string;
   status: string;

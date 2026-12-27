@@ -3,6 +3,7 @@ import { ApiError, apiError, apiOk } from "@/lib/server/http";
 import { enforcePublicRateLimit } from "@/lib/server/rate-limit";
 import { resolvePublicAssetUrl } from "@/lib/server/r2";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
+import { sanitizePublicTicketType } from "@/lib/event-sales-window";
 
 export const dynamic = "force-dynamic";
 
@@ -34,19 +35,21 @@ export async function GET(
     const ticketTypes = Array.isArray(row.event_ticket_types)
       ? (row.event_ticket_types as Array<Record<string, unknown>>)
           .filter((type) => type.status !== "draft")
-          .map((type) => ({
-            id: type.id,
-            event_id: type.event_id,
-            name: type.name,
-            description: type.description,
-            price: type.price,
-            quota_total: type.quota_total,
-            quota_reserved: type.quota_reserved,
-            quota_sold: type.quota_sold,
-            sales_start: type.sales_start,
-            sales_end: type.sales_end,
-            status: type.status,
-          }))
+          .map((type) =>
+            sanitizePublicTicketType({
+              id: type.id,
+              event_id: type.event_id,
+              name: type.name,
+              description: type.description,
+              price: type.price,
+              quota_total: type.quota_total,
+              quota_reserved: type.quota_reserved,
+              quota_sold: type.quota_sold,
+              sales_start: type.sales_start,
+              sales_end: type.sales_end,
+              status: type.status,
+            }),
+          )
       : [];
 
     return apiOk({

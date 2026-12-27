@@ -98,11 +98,15 @@ export async function POST(request: Request) {
     });
 
     if (rpcErr || !rpcResult) {
-      throw new ApiError(
-        409,
-        rpcErr?.message || "Kuota tiket habis atau pendaftaran tidak tersedia",
-        "RESERVATION_FAILED",
-      );
+      const rawMessage = rpcErr?.message || "";
+      const friendlyMessage =
+        rawMessage.includes("Ticket sales window is closed") ||
+        rawMessage.includes("Ticket sales are not open")
+          ? "Penjualan tiket belum dibuka atau sudah ditutup."
+          : rawMessage.includes("Ticket quota is sold out")
+            ? "Kuota tiket sudah habis."
+            : rawMessage || "Kuota tiket habis atau pendaftaran tidak tersedia";
+      throw new ApiError(409, friendlyMessage, "RESERVATION_FAILED");
     }
 
     const result = rpcResult as {

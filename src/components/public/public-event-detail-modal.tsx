@@ -5,6 +5,7 @@ import Image from "next/image";
 import { EditorialModal } from "@/components/ui/editorial-modal";
 import { ShareEventIconButton } from "@/components/public/share-event-icon-button";
 import { getEventVisual } from "@/lib/ui/visuals";
+import { getEventPublicAvailability } from "@/lib/event-sales-window";
 import type { AppEvent, EventTicketType } from "@/types/domain";
 import {
   ArrowRight,
@@ -77,12 +78,7 @@ export function PublicEventDetailModal({
     : ticketType?.price && ticketType.price > 0
       ? `Rp ${ticketType.price.toLocaleString("id-ID")}`
       : visual.priceDisplay;
-  const isSoldOut = ticketType
-    ? Math.max(
-        0,
-        ticketType.quota_total - ticketType.quota_reserved - ticketType.quota_sold,
-      ) === 0
-    : false;
+  const availability = getEventPublicAvailability(event, ticketType);
 
   return (
     <EditorialModal
@@ -109,9 +105,15 @@ export function PublicEventDetailModal({
           >
             Halaman Penuh
           </Link>
-          {isSoldOut ? (
-            <span className="min-h-[44px] inline-flex items-center px-5 py-2 rounded-full bg-neutral-200 text-neutral-dark text-xs font-semibold">
-              Tiket Habis
+          {!availability.isOpen ? (
+            <span
+              className={`min-h-[44px] inline-flex items-center px-5 py-2 rounded-full text-xs font-semibold ${
+                availability.isComingSoon
+                  ? "bg-amber-100 text-amber-900 border border-amber-300"
+                  : "bg-neutral-200 text-neutral-dark"
+              }`}
+            >
+              {availability.actionButtonLabel}
             </span>
           ) : (
             <Link
@@ -223,12 +225,16 @@ export function PublicEventDetailModal({
                 </span>
                 <span
                   className={`px-2 py-0.5 rounded-full font-ui text-[11px] font-bold uppercase ${
-                    isSoldOut
-                      ? "bg-status-error-surface text-status-error"
-                      : "bg-status-success-surface text-emerald-800"
+                    availability.isComingSoon
+                      ? "bg-amber-100 text-amber-900"
+                      : availability.isClosed
+                        ? "bg-neutral-200 text-neutral-dark"
+                        : availability.isSoldOut
+                          ? "bg-status-error-surface text-status-error"
+                          : "bg-status-success-surface text-emerald-800"
                   }`}
                 >
-                  {isSoldOut ? "Tiket Habis" : "Tersedia"}
+                  {availability.statusPillLabel}
                 </span>
                 <span className="inline-flex items-center gap-1 text-[11px] text-status-success font-semibold">
                   <ShieldCheck className="w-3 h-3" />

@@ -6,6 +6,8 @@ import Image from "next/image";
 import { PublicShell } from "@/components/layout/public-shell";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { apiFetch } from "@/lib/client/api";
+import { getEventPublicAvailability } from "@/lib/event-sales-window";
+import type { TicketSalesPhase } from "@/types/domain";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -27,6 +29,7 @@ interface InviteTicketType {
   quota_total: number;
   quota_reserved: number;
   quota_sold: number;
+  sales_phase?: TicketSalesPhase;
   status: string;
 }
 
@@ -117,12 +120,7 @@ export default function PrivateInviteEventPage({
   }
 
   const primaryTt = event.event_ticket_types?.[0] ?? null;
-  const isSoldOut = primaryTt
-    ? Math.max(
-        0,
-        primaryTt.quota_total - primaryTt.quota_reserved - primaryTt.quota_sold,
-      ) === 0
-    : false;
+  const availability = getEventPublicAvailability(event, primaryTt);
   const isFree = event.category === "gratis" || (primaryTt?.price ?? 0) === 0;
   const startDate = new Date(event.schedule_start);
   const endDate = event.schedule_end ? new Date(event.schedule_end) : null;
@@ -207,12 +205,16 @@ export default function PrivateInviteEventPage({
                 </strong>
                 <span
                   className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-ui font-bold ${
-                    isSoldOut
-                      ? "bg-status-error-surface text-status-error"
-                      : "bg-status-success-surface text-emerald-800"
+                    availability.isComingSoon
+                      ? "bg-amber-100 text-amber-900"
+                      : availability.isClosed
+                        ? "bg-neutral-200 text-neutral-dark"
+                        : availability.isSoldOut
+                          ? "bg-status-error-surface text-status-error"
+                          : "bg-status-success-surface text-emerald-800"
                   }`}
                 >
-                  {isSoldOut ? "Tiket Habis" : "Tersedia"}
+                  {availability.statusPillLabel}
                 </span>
               </div>
             </div>
@@ -272,9 +274,15 @@ export default function PrivateInviteEventPage({
                 </span>
               </div>
 
-              {isSoldOut ? (
-                <span className="min-h-[44px] inline-flex items-center justify-center px-6 py-3 rounded-full bg-neutral-200 text-neutral-dark text-xs font-semibold text-center">
-                  Kuota Tiket Habis
+              {!availability.isOpen ? (
+                <span
+                  className={`min-h-[44px] inline-flex items-center justify-center px-6 py-3 rounded-full text-xs font-semibold text-center ${
+                    availability.isComingSoon
+                      ? "bg-amber-100 text-amber-900 border border-amber-300"
+                      : "bg-neutral-200 text-neutral-dark"
+                  }`}
+                >
+                  {availability.actionButtonLabel}
                 </span>
               ) : (
                 <Link

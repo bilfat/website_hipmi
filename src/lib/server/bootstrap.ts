@@ -61,6 +61,10 @@ import {
   resolveDocumentGateStatus,
   resolveGate1Status,
 } from "./medpart-sync";
+import {
+  getTicketSalesPhase,
+  sanitizePublicTicketType,
+} from "@/lib/event-sales-window";
 import { createSupabaseAdminClient } from "./supabase";
 
 export const PROFILE_SELECT_COLUMNS =
@@ -1164,7 +1168,14 @@ export async function buildPublicBootstrapPayload(): Promise<BootstrapPayload> {
   const publicEventIds = new Set(publicEvents.map((e) => e.id));
   const ticketTypes: EventTicketType[] = (
     assertDbOk("event_ticket_types", ticketTypesRes) as EventTicketType[]
-  ).filter((tt) => publicEventIds.has(tt.event_id) && tt.status !== "draft");
+  )
+    .filter((tt) => publicEventIds.has(tt.event_id) && tt.status !== "draft")
+    .map(
+      (tt) =>
+        sanitizePublicTicketType(
+          tt as unknown as Record<string, unknown>,
+        ) as unknown as EventTicketType,
+    );
 
   const articles: ArticleItem[] = (
     assertDbOk("articles", articlesRes) as Array<{
@@ -2203,14 +2214,28 @@ export async function buildAuthenticatedBootstrapPayload(
   const visibleEventIds = new Set(events.map((e) => e.id));
   const ticketTypes = (
     assertDbOk("event_ticket_types", ticketTypesRes) as EventTicketType[]
-  ).filter((tt) => {
-    if (!visibleEventIds.has(tt.event_id)) return false;
-    const event = eventById.get(tt.event_id);
-    if (isCabinetMember && event && isInActiveCabinet(event.cabinet_id)) return true;
-    const ev = event;
-    if (ev && perms.isPureProjectManager && canManageEventRow(ev)) return true;
-    return tt.status !== "draft";
-  });
+  )
+    .filter((tt) => {
+      if (!visibleEventIds.has(tt.event_id)) return false;
+      const event = eventById.get(tt.event_id);
+      if (isCabinetMember && event && isInActiveCabinet(event.cabinet_id)) return true;
+      const ev = event;
+      if (ev && perms.isPureProjectManager && canManageEventRow(ev)) return true;
+      return tt.status !== "draft";
+    })
+    .map((tt) => {
+      const ev = eventById.get(tt.event_id);
+      const canSeeSalesDates = Boolean(ev && canViewEventOpsRow(ev));
+      if (canSeeSalesDates) {
+        return {
+          ...tt,
+          sales_phase: getTicketSalesPhase(tt),
+        };
+      }
+      return sanitizePublicTicketType(
+        tt as unknown as Record<string, unknown>,
+      ) as unknown as EventTicketType;
+    });
 
   // Ticket reservations & issued tickets (STRICT Bendum PII isolation!)
   type RawReservation = TicketReservation & {

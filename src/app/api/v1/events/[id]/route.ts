@@ -17,6 +17,11 @@ import { cleanupReplacedR2Object, resolvePublicAssetUrl } from "@/lib/server/r2"
 import { assertCanManageEvent, fetchEventScope } from "@/lib/server/event-access";
 import { syncEventRevenueToUnitWallet } from "@/lib/server/finance-sync";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
+import {
+  parseWibSalesEndIso,
+  parseWibSalesStartIso,
+  sanitizePublicTicketType,
+} from "@/lib/event-sales-window";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +48,8 @@ const updateEventSchema = z
     ticket_name: z.string().trim().min(2).max(150).optional(),
     price: z.number().int().min(0).optional(),
     quota_total: z.number().int().min(1).max(100_000).optional(),
+    sales_start: z.string().trim().min(8).optional(),
+    sales_end: z.string().trim().min(8).optional(),
   })
   .strict();
 
@@ -97,19 +104,21 @@ export async function GET(
       const ticketTypes = Array.isArray(row.event_ticket_types)
         ? (row.event_ticket_types as Array<Record<string, unknown>>)
             .filter((type) => type.status !== "draft")
-            .map((type) => ({
-              id: type.id,
-              event_id: type.event_id,
-              name: type.name,
-              description: type.description,
-              price: type.price,
-              quota_total: type.quota_total,
-              quota_reserved: type.quota_reserved,
-              quota_sold: type.quota_sold,
-              sales_start: type.sales_start,
-              sales_end: type.sales_end,
-              status: type.status,
-            }))
+            .map((type) =>
+              sanitizePublicTicketType({
+                id: type.id,
+                event_id: type.event_id,
+                name: type.name,
+                description: type.description,
+                price: type.price,
+                quota_total: type.quota_total,
+                quota_reserved: type.quota_reserved,
+                quota_sold: type.quota_sold,
+                sales_start: type.sales_start,
+                sales_end: type.sales_end,
+                status: type.status,
+              }),
+            )
         : [];
       return apiOk({
         event: {
@@ -174,6 +183,8 @@ export async function PATCH(
       ticket_name,
       price,
       quota_total,
+      sales_start,
+      sales_end,
       ...eventFields
     } = parsed;
 
@@ -231,6 +242,8 @@ export async function PATCH(
       ticket_name !== undefined ||
       price !== undefined ||
       quota_total !== undefined ||
+      sales_start !== undefined ||
+      sales_end !== undefined ||
       parsed.category !== undefined
     ) {
       let targetTtId = ticket_type_id;
@@ -248,7 +261,7 @@ export async function PATCH(
       if (targetTtId) {
         const { data: currTt } = await admin
           .from("event_ticket_types")
-          .select("id, quota_total, quota_reserved, quota_sold, status")
+          .select("id, quota_total, quota_reserved, quota_sold, sales_start, sales_end, status")
           .eq("id", targetTtId)
           .eq("event_id", id)
           .maybeSingle();
@@ -257,6 +270,8 @@ export async function PATCH(
           const tt = currTt as {
             quota_reserved: number;
             quota_sold: number;
+            sales_start: string;
+            sales_end: string;
             status: string;
           };
           const ttPatch: Record<string, unknown> = {};
@@ -277,6 +292,37 @@ export async function PATCH(
             }
             ttPatch.quota_total = quota_total;
             ttPatch.status = quota_total <= committed ? "sold_out" : "open";
+          }
+          let nextStartIso = tt.sales_start;
+          let nextEndIso = tt.sales_end;
+          try {
+            if (sales_start !== undefined) {
+              nextStartIso = parseWibSalesStartIso(sales_start);
+              ttPatch.sales_start = nextStartIso;
+            }
+            if (sales_end !== undefined) {
+              nextEndIso = parseWibSalesEndIso(sales_end);
+              ttPatch.sales_end = nextEndIso;
+            }
+          } catch (err) {
+            throw new ApiError(
+              400,
+              err instanceof Error ? err.message : "Format tanggal penjualan tiket tidak valid",
+              "INVALID_SALES_WINDOW",
+            );
+          }
+          const nextStartMs = new Date(nextStartIso).getTime();
+          const nextEndMs = new Date(nextEndIso).getTime();
+          if (
+            Number.isFinite(nextStartMs) &&
+            Number.isFinite(nextEndMs) &&
+            nextEndMs < nextStartMs
+          ) {
+            throw new ApiError(
+              400,
+              "Tanggal tutup penjualan tiket tidak boleh lebih awal dari tanggal mulai",
+              "INVALID_SALES_WINDOW",
+            );
           }
           if (Object.keys(ttPatch).length > 0) {
             const { data: patchedTt, error: ttPatchErr } = await admin

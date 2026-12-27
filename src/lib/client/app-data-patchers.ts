@@ -292,6 +292,12 @@ export function normalizeTicketTypeFromApi(
     quota_sold: num(raw.quota_sold, existing?.quota_sold ?? 0),
     sales_start: str(raw.sales_start, existing?.sales_start ?? ""),
     sales_end: str(raw.sales_end, existing?.sales_end ?? ""),
+    sales_phase:
+      raw.sales_phase === "coming_soon" ||
+      raw.sales_phase === "open" ||
+      raw.sales_phase === "closed"
+        ? raw.sales_phase
+        : existing?.sales_phase,
     status: str(raw.status, existing?.status ?? "open") as EventTicketType["status"],
   };
 }

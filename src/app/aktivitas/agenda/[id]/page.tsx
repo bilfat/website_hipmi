@@ -16,6 +16,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { getEventVisual } from "@/lib/ui/visuals";
+import { getEventPublicAvailability } from "@/lib/event-sales-window";
 import { ShareEventIconButton } from "@/components/public/share-event-icon-button";
 import {
   formatEventDateWib,
@@ -73,9 +74,7 @@ export default function EventDetailPage({
     : primaryTt?.price && primaryTt.price > 0
       ? `Rp ${primaryTt.price.toLocaleString("id-ID")}`
       : visual.priceDisplay;
-  const isSoldOut = primaryTt
-    ? Math.max(0, primaryTt.quota_total - primaryTt.quota_reserved - primaryTt.quota_sold) === 0
-    : false;
+  const availability = getEventPublicAvailability(evt, primaryTt);
 
   return (
     <PublicShell>
@@ -201,12 +200,16 @@ export default function EventDetailPage({
                     </span>
                     <span
                       className={`px-2 py-0.5 rounded-full font-ui text-[11px] font-bold ${
-                        isSoldOut
-                          ? "bg-status-error-surface text-status-error"
-                          : "bg-status-success-surface text-emerald-800"
+                        availability.isComingSoon
+                          ? "bg-amber-100 text-amber-900"
+                          : availability.isClosed
+                            ? "bg-neutral-200 text-neutral-dark"
+                            : availability.isSoldOut
+                              ? "bg-status-error-surface text-status-error"
+                              : "bg-status-success-surface text-emerald-800"
                       }`}
                     >
-                      {isSoldOut ? "Tiket Habis" : "Tersedia"}
+                      {availability.statusPillLabel}
                     </span>
                   </div>
                   <span className="text-[11px] text-status-success font-semibold flex items-center gap-1">
@@ -220,9 +223,15 @@ export default function EventDetailPage({
                 </span>
               </div>
 
-              {isSoldOut ? (
-                <span className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-full bg-neutral-200 text-neutral-dark text-xs font-semibold inline-flex items-center justify-center shrink-0">
-                  Tiket Habis
+              {!availability.isOpen ? (
+                <span
+                  className={`w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-full text-xs font-semibold inline-flex items-center justify-center shrink-0 ${
+                    availability.isComingSoon
+                      ? "bg-amber-100 text-amber-900 border border-amber-300"
+                      : "bg-neutral-200 text-neutral-dark"
+                  }`}
+                >
+                  {availability.actionButtonLabel}
                 </span>
               ) : (
                 <Link

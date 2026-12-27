@@ -397,6 +397,8 @@ export interface CalendarEvent {
   created_at?: string;
 }
 
+export type TicketSalesPhase = "coming_soon" | "open" | "closed";
+
 export interface EventTicketType {
   id: string;
   event_id: string;
@@ -406,8 +408,9 @@ export interface EventTicketType {
   quota_total: number;
   quota_reserved: number;
   quota_sold: number;
-  sales_start: string;
-  sales_end: string;
+  sales_start?: string;
+  sales_end?: string;
+  sales_phase?: TicketSalesPhase;
   status: TicketTypeStatus;
 }
 

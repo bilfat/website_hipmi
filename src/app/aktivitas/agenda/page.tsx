@@ -6,6 +6,7 @@ import { PublicShell } from "@/components/layout/public-shell";
 import { useAppData } from "@/lib/client/app-data";
 import { PublicEventCard } from "@/components/public/public-event-card";
 import { PublicEventDetailModal } from "@/components/public/public-event-detail-modal";
+import { getPublicEventSortPriority } from "@/lib/event-sales-window";
 import type { AppEvent } from "@/types/domain";
 import {
   Calendar,
@@ -21,13 +22,25 @@ export default function PublicEventsPage() {
   const [detailEvent, setDetailEvent] = useState<AppEvent | null>(null);
 
   const publicEvents = useMemo(() => {
-    return store.events.filter(
+    const visible = store.events.filter(
       (e) =>
         e.visibility === "public" &&
         e.ticket_visibility !== "private" &&
-        e.status === "published",
+        (e.status === "published" ||
+          e.status === "ongoing" ||
+          e.status === "completed"),
     );
-  }, [store.events]);
+    return [...visible].sort((a, b) => {
+      const pDiff =
+        getPublicEventSortPriority(a, store.ticket_types) -
+        getPublicEventSortPriority(b, store.ticket_types);
+      if (pDiff !== 0) return pDiff;
+      return (
+        new Date(a.schedule_start).getTime() -
+        new Date(b.schedule_start).getTime()
+      );
+    });
+  }, [store.events, store.ticket_types]);
 
   const filteredEvents = useMemo(() => {
     return publicEvents.filter((evt) => {

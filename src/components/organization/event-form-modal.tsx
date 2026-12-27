@@ -11,6 +11,11 @@ import {
   normalizeTicketTypeFromApi,
   upsertEntityInSlice,
 } from "@/lib/client/app-data-patchers";
+import {
+  parseWibSalesEndIso,
+  parseWibSalesStartIso,
+  toWibDateInputValue,
+} from "@/lib/event-sales-window";
 import type {
   AppEvent,
   EventTicketType,
@@ -39,17 +44,8 @@ interface EventFormModalProps {
   onSuccess?: (message: string, savedEvent: AppEvent) => void;
 }
 
-function toWibDateInput(iso?: string | null): string {
-  if (!iso) return "2026-12-20";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "2026-12-20";
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Jakarta",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(d);
-  return parts;
+function toWibDateInput(iso?: string | null, fallback = "2026-12-20"): string {
+  return toWibDateInputValue(iso, fallback);
 }
 
 function toWibTimeInput(iso?: string | null, fallback = "09:00"): string {
@@ -91,6 +87,12 @@ export function EventFormModal({
   const [benefitInput, setBenefitInput] = useState("");
   const [projectId, setProjectId] = useState("");
   const [dateStr, setDateStr] = useState("2026-12-20");
+  const [salesStartDate, setSalesStartDate] = useState(() =>
+    toWibDateInputValue(new Date().toISOString(), "2026-12-20"),
+  );
+  const [salesEndDate, setSalesEndDate] = useState(() =>
+    toWibDateInputValue(new Date().toISOString(), "2026-12-20"),
+  );
   const [startTime, setStartTime] = useState("09:00");
   const [endTime, setEndTime] = useState("12:00");
   const [location, setLocation] = useState(
@@ -128,8 +130,22 @@ export function EventFormModal({
           ? existingEvent.benefits
           : [],
       );
+      const fallbackToday = toWibDateInputValue(
+        new Date().toISOString(),
+        "2026-12-20",
+      );
+      const eventDate = toWibDateInput(existingEvent.schedule_start, fallbackToday);
       setProjectId(existingEvent.project_id || "");
-      setDateStr(toWibDateInput(existingEvent.schedule_start));
+      setDateStr(eventDate);
+      setSalesStartDate(
+        toWibDateInput(existingTicketType?.sales_start, fallbackToday),
+      );
+      setSalesEndDate(
+        toWibDateInput(
+          existingTicketType?.sales_end,
+          toWibDateInput(existingEvent.schedule_end || existingEvent.schedule_start, eventDate),
+        ),
+      );
       setStartTime(toWibTimeInput(existingEvent.schedule_start, "09:00"));
       setEndTime(
         toWibTimeInput(
@@ -159,8 +175,14 @@ export function EventFormModal({
         "Networking & Knowledge Session",
       ]);
       setBenefitInput("");
+      const fallbackToday = toWibDateInputValue(
+        new Date().toISOString(),
+        "2026-12-20",
+      );
       setProjectId(lockedProject?.id || "");
-      setDateStr("2026-12-20");
+      setDateStr(fallbackToday);
+      setSalesStartDate(fallbackToday);
+      setSalesEndDate(fallbackToday);
       setStartTime("09:00");
       setEndTime("12:00");
       setLocation("Auditorium Universitas Telkom, Bandung");
@@ -207,11 +229,23 @@ export function EventFormModal({
       setErrorMsg("Tiket berbayar wajib melampirkan gambar QRIS pembayaran.");
       return;
     }
+    if (!salesStartDate || !salesEndDate) {
+      setErrorMsg("Tanggal mulai dan tutup penjualan tiket wajib diisi.");
+      return;
+    }
+    if (salesEndDate < salesStartDate) {
+      setErrorMsg(
+        "Tanggal tutup penjualan tiket tidak boleh lebih awal dari tanggal mulai penjualan.",
+      );
+      return;
+    }
 
     const startIso = `${dateStr}T${startTime}:00+07:00`;
     const safeEnd =
       endTime && endTime > startTime ? endTime : startTime;
     const endIso = `${dateStr}T${safeEnd}:00+07:00`;
+    const salesStartIso = parseWibSalesStartIso(salesStartDate);
+    const salesEndIso = parseWibSalesEndIso(salesEndDate);
 
     const activeCab =
       store.cabinets.find((c) => c.status === "active") || store.cabinets[0];
@@ -234,6 +268,8 @@ export function EventFormModal({
         benefits,
         schedule_start: startIso,
         schedule_end: endIso,
+        sales_start: salesStartIso,
+        sales_end: salesEndIso,
         location: location.trim() || "Universitas Telkom",
         whatsapp_group_url: whatsappGroupUrl.trim() || null,
         visibility: "public",
@@ -667,6 +703,51 @@ export function EventFormModal({
               placeholder="Contoh: Gedung FEB Telkom University"
               className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E9E1DC] text-sm text-wine-950"
             />
+          </div>
+
+          <div className="sm:col-span-3 p-3.5 rounded-2xl bg-[#FCF8F6] border border-[#E9E1DC] space-y-2.5">
+            <div className="space-y-0.5">
+              <strong className="text-xs font-bold text-wine-950 flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5 text-brand-burgundy shrink-0" />
+                <span>Jadwal Penjualan Tiket (Khusus Internal • Tidak Tampil di Publik)</span>
+              </strong>
+              <p className="text-[11px] text-neutral-dark leading-relaxed">
+                Mengatur kapan tiket otomatis dibuka (<strong className="text-wine-950">Coming Soon</strong> sebelumnya) dan otomatis ditutup (<strong className="text-wine-950">Event Tutup</strong> setelahnya). Tanggal ini dirahasiakan dari halaman publik, E-Tiket, dan email.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="font-semibold text-wine-950 text-xs">
+                  Tanggal Mulai Penjualan Tiket *
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={salesStartDate}
+                  onChange={(e) => setSalesStartDate(e.target.value)}
+                  className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950"
+                />
+                <span className="text-[10px] text-neutral-muted block">
+                  Otomatis mulai dibuka pukul 00.00 WIB.
+                </span>
+              </div>
+              <div className="space-y-1">
+                <label className="font-semibold text-wine-950 text-xs">
+                  Tanggal Tutup Penjualan Tiket *
+                </label>
+                <input
+                  type="date"
+                  required
+                  min={salesStartDate}
+                  value={salesEndDate}
+                  onChange={(e) => setSalesEndDate(e.target.value)}
+                  className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#E9E1DC] text-xs text-wine-950"
+                />
+                <span className="text-[10px] text-neutral-muted block">
+                  Otomatis ditutup pukul 23.59 WIB di tanggal akhir.
+                </span>
+              </div>
+            </div>
           </div>
         </div>
 

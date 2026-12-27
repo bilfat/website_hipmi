@@ -8,6 +8,7 @@ import { useAppData } from "@/lib/client/app-data";
 import { apiFetch } from "@/lib/client/api";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { useTicketEventDetail } from "@/lib/client/ticket-event";
+import { getEventPublicAvailability } from "@/lib/event-sales-window";
 import {
   ArrowLeft,
   ArrowRight,
@@ -95,6 +96,52 @@ function TicketRegistrationContent({
   const handleFacultyChange = (newFaculty: string) => {
     setFaculty(newFaculty);
   };
+
+  const availability = getEventPublicAvailability(evt, selectedTicket);
+  if (!availability.isOpen) {
+    return (
+      <PublicShell>
+        <div className="max-w-xl mx-auto px-4 sm:px-6 py-20 text-center space-y-4">
+          <Ticket className="w-12 h-12 text-brand-burgundy mx-auto" />
+          <span
+            className={`inline-block px-3 py-1 rounded-full text-xs font-ui font-bold ${
+              availability.isComingSoon
+                ? "bg-amber-100 text-amber-900"
+                : availability.isClosed
+                  ? "bg-neutral-200 text-neutral-dark"
+                  : "bg-status-error-surface text-status-error"
+            }`}
+          >
+            {availability.statusPillLabel}
+          </span>
+          <h1 className="font-display text-2xl font-bold text-wine-950">
+            {availability.isComingSoon
+              ? "Penjualan Tiket Belum Dibuka"
+              : availability.isClosed
+                ? "Penjualan Tiket & Event Sudah Tutup"
+                : "Kuota Tiket Sudah Habis"}
+          </h1>
+          <p className="text-xs text-neutral-dark leading-relaxed">
+            {availability.isComingSoon
+              ? `Pendaftaran untuk "${evt.title}" belum dibuka saat ini. Silakan pantau kembali halaman agenda.`
+              : availability.isClosed
+                ? `Periode pendaftaran untuk "${evt.title}" telah ditutup.`
+                : `Seluruh kuota tiket untuk "${evt.title}" telah terpenuhi.`}
+          </p>
+          <Link
+            href={
+              inviteToken
+                ? `/invite/${encodeURIComponent(inviteToken)}`
+                : `/aktivitas/agenda/${evt.id}`
+            }
+            className="min-h-[44px] inline-flex items-center justify-center px-6 py-2.5 rounded-full bg-brand-burgundy hover:bg-brand-dark-wine text-white text-xs font-semibold transition-colors"
+          >
+            Kembali ke Detail Agenda
+          </Link>
+        </div>
+      </PublicShell>
+    );
+  }
 
   const handlePrefillCurrentUser = () => {
     if (currentUser) {

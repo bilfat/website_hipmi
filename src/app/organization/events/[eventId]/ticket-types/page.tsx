@@ -72,8 +72,8 @@ export default function TicketTypesManagementPage({
       description: tier.description,
       price: tier.price,
       quota_total: tier.quota_total,
-      sales_start: tier.sales_start.slice(0, 16),
-      sales_end: tier.sales_end.slice(0, 16),
+      sales_start: (tier.sales_start || "").slice(0, 16),
+      sales_end: (tier.sales_end || "").slice(0, 16),
       status: tier.status as "draft" | "open" | "closed" | "sold_out",
     });
   };

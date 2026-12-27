@@ -6,19 +6,32 @@ import { Calendar, ArrowRight } from "lucide-react";
 import { useAppData } from "@/lib/client/app-data";
 import { PublicEventCard } from "@/components/public/public-event-card";
 import { PublicEventDetailModal } from "@/components/public/public-event-detail-modal";
+import { getPublicEventSortPriority } from "@/lib/event-sales-window";
 import type { AppEvent } from "@/types/domain";
 
 export const AgendaTicketShowcase: React.FC = () => {
   const { store } = useAppData();
   const [detailEvent, setDetailEvent] = useState<AppEvent | null>(null);
 
-  const publishedEvents = store.events
+  const publishedEvents = [...store.events]
     .filter(
       (e) =>
-        e.status === "published" &&
+        (e.status === "published" ||
+          e.status === "ongoing" ||
+          e.status === "completed") &&
         e.visibility === "public" &&
         e.ticket_visibility !== "private",
     )
+    .sort((a, b) => {
+      const pDiff =
+        getPublicEventSortPriority(a, store.ticket_types) -
+        getPublicEventSortPriority(b, store.ticket_types);
+      if (pDiff !== 0) return pDiff;
+      return (
+        new Date(a.schedule_start).getTime() -
+        new Date(b.schedule_start).getTime()
+      );
+    })
     .slice(0, 4);
 
   const detailTicketType = detailEvent

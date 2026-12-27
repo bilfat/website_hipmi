@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Clock, Eye, MapPin, Ticket, ArrowRight } from "lucide-react";
 import { getEventVisual } from "@/lib/ui/visuals";
+import { getEventPublicAvailability } from "@/lib/event-sales-window";
 import { formatEventTimeRangeWib } from "@/components/public/public-event-detail-modal";
 import type { AppEvent, EventTicketType } from "@/types/domain";
 
@@ -29,12 +30,7 @@ export function PublicEventCard({
     : ticketType?.price && ticketType.price > 0
       ? `Rp ${ticketType.price.toLocaleString("id-ID")}`
       : visual.priceDisplay;
-  const isSoldOut = ticketType
-    ? Math.max(
-        0,
-        ticketType.quota_total - ticketType.quota_reserved - ticketType.quota_sold,
-      ) === 0
-    : false;
+  const availability = getEventPublicAvailability(event, ticketType);
 
   const dateObj = event.schedule_start ? new Date(event.schedule_start) : null;
   const validDate = dateObj && !Number.isNaN(dateObj.getTime()) ? dateObj : null;
@@ -91,12 +87,18 @@ export function PublicEventCard({
 
           <span
             className={`px-1.5 sm:px-2 py-0.5 rounded-md text-[11px] font-ui font-bold uppercase tracking-wide shadow-sm border whitespace-nowrap ${
-              isFree
-                ? "bg-emerald-900/95 text-emerald-100 border-emerald-400/40"
-                : "bg-wine-950/95 text-gold-200 border-gold-400/50"
+              availability.isComingSoon
+                ? "bg-amber-900/95 text-amber-100 border-amber-300/60"
+                : availability.isClosed
+                  ? "bg-neutral-900/95 text-neutral-100 border-neutral-400/40"
+                  : availability.isSoldOut
+                    ? "bg-rose-950/95 text-rose-100 border-rose-400/40"
+                    : isFree
+                      ? "bg-emerald-900/95 text-emerald-100 border-emerald-400/40"
+                      : "bg-wine-950/95 text-gold-200 border-gold-400/50"
             }`}
           >
-            {isFree ? "GRATIS" : "TERBUKA"}
+            {availability.topBadgeLabel}
           </span>
         </div>
 
@@ -157,9 +159,15 @@ export function PublicEventCard({
             <span>Detail</span>
           </Link>
 
-          {isSoldOut ? (
-            <span className="min-h-[40px] sm:min-h-[44px] inline-flex items-center justify-center px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-full bg-neutral-200 text-neutral-dark text-[11px] sm:text-xs font-semibold">
-              Tiket Habis
+          {!availability.isOpen ? (
+            <span
+              className={`min-h-[40px] sm:min-h-[44px] inline-flex items-center justify-center px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-full text-[11px] sm:text-xs font-semibold ${
+                availability.isComingSoon
+                  ? "bg-amber-100 text-amber-900 border border-amber-300"
+                  : "bg-neutral-200 text-neutral-dark"
+              }`}
+            >
+              {availability.actionButtonLabel}
             </span>
           ) : isFree ? (
             <Link

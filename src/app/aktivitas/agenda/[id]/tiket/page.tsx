@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PublicShell } from "@/components/layout/public-shell";
 import { useTicketEventDetail } from "@/lib/client/ticket-event";
+import { getEventPublicAvailability } from "@/lib/event-sales-window";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { ArrowLeft, ArrowRight, Calendar, MapPin, Ticket, Check, ShieldAlert } from "lucide-react";
 
@@ -18,7 +19,7 @@ export default function TicketSelectionPage({
   const { event: evt, loading, error } = useTicketEventDetail(id);
   const ticketTypes = evt?.event_ticket_types ?? [];
   const firstAvailable = ticketTypes.find(
-    (tt) => Math.max(0, tt.quota_total - tt.quota_sold - tt.quota_reserved) > 0,
+    (tt) => getEventPublicAvailability(evt, tt).isOpen,
   );
   const [selectedTicketId, setSelectedTicketId] = useState("");
 
@@ -48,12 +49,10 @@ export default function TicketSelectionPage({
   }
 
   const selectedTicket = ticketTypes.find((t) => t.id === selectedTicketId) || firstAvailable || ticketTypes[0];
-  const selectedRemaining = selectedTicket
-    ? Math.max(0, selectedTicket.quota_total - selectedTicket.quota_sold - selectedTicket.quota_reserved)
-    : 0;
+  const selectedAvailability = getEventPublicAvailability(evt, selectedTicket);
 
   const handleContinue = () => {
-    if (!selectedTicket || selectedRemaining <= 0) return;
+    if (!selectedTicket || !selectedAvailability.isOpen) return;
     router.push(`/aktivitas/agenda/${evt.id}/daftar?ticket_type_id=${selectedTicket.id}`);
   };
 
@@ -132,20 +131,20 @@ export default function TicketSelectionPage({
 
           <div className="space-y-3">
             {ticketTypes.map((tt) => {
-              const remaining = Math.max(0, tt.quota_total - tt.quota_reserved - tt.quota_sold);
+              const ttAvailability = getEventPublicAvailability(evt, tt);
               const isSelected = selectedTicketId === tt.id;
-              const isSoldOut = remaining === 0;
+              const isDisabled = !ttAvailability.isOpen;
 
               return (
                 <button
                   key={tt.id}
                   type="button"
-                  disabled={isSoldOut}
+                  disabled={isDisabled}
                   aria-pressed={isSelected}
-                  onClick={() => !isSoldOut && setSelectedTicketId(tt.id)}
+                  onClick={() => !isDisabled && setSelectedTicketId(tt.id)}
                   className={`w-full text-left p-5 sm:p-6 rounded-xl border transition-all relative ${
-                    isSoldOut
-                      ? "opacity-50 bg-neutral-100 border-neutral-300 cursor-not-allowed"
+                    isDisabled
+                      ? "opacity-60 bg-neutral-100 border-neutral-300 cursor-not-allowed"
                       : isSelected
                       ? "bg-surface-card border-brand-burgundy shadow-card-hover ring-2 ring-brand-burgundy/20 cursor-pointer"
                       : "bg-surface-card border-neutral-border hover:border-brand-burgundy/40 cursor-pointer"
@@ -166,15 +165,19 @@ export default function TicketSelectionPage({
                         <h3 className="font-display text-lg font-bold text-wine-950">
                           {tt.name}
                         </h3>
-                        {isSoldOut ? (
-                          <span className="text-[11px] px-2 py-0.5 rounded-full bg-status-error-surface text-status-error font-ui font-bold">
-                            Tiket Habis
-                          </span>
-                        ) : (
-                          <span className="text-[11px] px-2 py-0.5 rounded-full bg-status-success-surface text-emerald-800 font-ui font-bold">
-                            Tersedia
-                          </span>
-                        )}
+                        <span
+                          className={`text-[11px] px-2 py-0.5 rounded-full font-ui font-bold ${
+                            ttAvailability.isComingSoon
+                              ? "bg-amber-100 text-amber-900"
+                              : ttAvailability.isClosed
+                                ? "bg-neutral-200 text-neutral-dark"
+                                : ttAvailability.isSoldOut
+                                  ? "bg-status-error-surface text-status-error"
+                                  : "bg-status-success-surface text-emerald-800"
+                          }`}
+                        >
+                          {ttAvailability.statusPillLabel}
+                        </span>
                       </div>
                       <p className="text-xs text-neutral-dark pl-7 sm:pl-8">
                         {tt.description || "Akses seminar, e-certificate resmi, coffee break, & merchandise pack."}
@@ -220,10 +223,14 @@ export default function TicketSelectionPage({
 
           <button
             onClick={handleContinue}
-            disabled={!selectedTicket || selectedRemaining <= 0}
+            disabled={!selectedTicket || !selectedAvailability.isOpen}
             className="w-full sm:w-auto min-h-[44px] px-8 py-3 rounded-full bg-brand-burgundy hover:bg-wine-800 text-white font-medium text-xs sm:text-sm shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50"
           >
-            <span>{selectedRemaining <= 0 ? "Kuota Tiket Habis" : "Lanjut ke Formulir Data Diri"}</span>
+            <span>
+              {!selectedTicket || !selectedAvailability.isOpen
+                ? selectedAvailability.actionButtonLabel || "Tiket Tidak Tersedia"
+                : "Lanjut ke Formulir Data Diri"}
+            </span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>

@@ -18,6 +18,11 @@ import {
 import { resolvePublicAssetUrl } from "@/lib/server/r2";
 import { assertCanCreateEvent } from "@/lib/server/event-access";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
+import {
+  parseWibSalesEndIso,
+  parseWibSalesStartIso,
+  sanitizePublicTicketType,
+} from "@/lib/event-sales-window";
 
 export const dynamic = "force-dynamic";
 
@@ -47,6 +52,8 @@ const createEventSchema = z
     ticket_name: z.string().trim().min(2).max(150).optional(),
     price: z.number().int().min(0).optional(),
     quota_total: z.number().int().min(1).max(100_000).optional(),
+    sales_start: z.string().trim().min(8).optional(),
+    sales_end: z.string().trim().min(8).optional(),
   })
   .strict();
 
@@ -91,19 +98,21 @@ export async function GET(request: Request) {
       const ticketTypes = Array.isArray(ev.event_ticket_types)
         ? (ev.event_ticket_types as Array<Record<string, unknown>>)
             .filter((ticketType) => ticketType.status !== "draft")
-            .map((ticketType) => ({
-              id: ticketType.id,
-              event_id: ticketType.event_id,
-              name: ticketType.name,
-              description: ticketType.description,
-              price: ticketType.price,
-              quota_total: ticketType.quota_total,
-              quota_reserved: ticketType.quota_reserved,
-              quota_sold: ticketType.quota_sold,
-              sales_start: ticketType.sales_start,
-              sales_end: ticketType.sales_end,
-              status: ticketType.status,
-            }))
+            .map((ticketType) =>
+              sanitizePublicTicketType({
+                id: ticketType.id,
+                event_id: ticketType.event_id,
+                name: ticketType.name,
+                description: ticketType.description,
+                price: ticketType.price,
+                quota_total: ticketType.quota_total,
+                quota_reserved: ticketType.quota_reserved,
+                quota_sold: ticketType.quota_sold,
+                sales_start: ticketType.sales_start,
+                sales_end: ticketType.sales_end,
+                status: ticketType.status,
+              }),
+            )
         : [];
       return {
         id: ev.id,
@@ -232,13 +241,37 @@ export async function POST(request: Request) {
     let createdTicketType: Record<string, unknown> | null = null;
 
     if (parsed.ticket_name || parsed.quota_total !== undefined || parsed.price !== undefined) {
-      const salesStart = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+      let salesStart = new Date(Date.now() - 60 * 60 * 1000).toISOString();
       const endMs = Math.max(
         new Date(parsed.schedule_end).getTime() || Date.now(),
         new Date(parsed.schedule_start).getTime() || Date.now(),
         Date.now(),
       );
-      const salesEnd = new Date(endMs + 7 * 24 * 60 * 60 * 1000).toISOString();
+      let salesEnd = new Date(endMs + 7 * 24 * 60 * 60 * 1000).toISOString();
+
+      try {
+        if (parsed.sales_start) {
+          salesStart = parseWibSalesStartIso(parsed.sales_start);
+        }
+        if (parsed.sales_end) {
+          salesEnd = parseWibSalesEndIso(parsed.sales_end);
+        }
+      } catch (err) {
+        throw new ApiError(
+          400,
+          err instanceof Error ? err.message : "Format tanggal penjualan tiket tidak valid",
+          "INVALID_SALES_WINDOW",
+        );
+      }
+
+      if (new Date(salesEnd).getTime() < new Date(salesStart).getTime()) {
+        throw new ApiError(
+          400,
+          "Tanggal tutup penjualan tiket tidak boleh lebih awal dari tanggal mulai",
+          "INVALID_SALES_WINDOW",
+        );
+      }
+
       const { data: ttRow, error: ttErr } = await admin
         .from("event_ticket_types")
         .insert({
